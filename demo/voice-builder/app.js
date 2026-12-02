@@ -211,7 +211,7 @@ function renderGauges() {
   $('speedo').hidden = !base;
   if (!base) {
     $('capmap').hidden = true;
-    $('capmap-toggle').setAttribute('aria-expanded', 'false');
+    syncMapToggle();
   } else if (!$('capmap').hidden) {
     // Rows are the session counts the conversation offers, so a picked cell is always a valid choice.
     const sessions = SLOT('concurrency')?.options(c) ?? [];
@@ -229,13 +229,26 @@ function syncAvoid(force = false) {
   requestAnimationFrame(() => bench.avoid(open ? [$('capmap').getBoundingClientRect()] : []));
 }
 addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
-$('capmap-toggle').addEventListener('click', () => {
-  const open = $('capmap').hidden;
-  $('capmap').hidden = !open;
+function syncMapToggle() {
+  const open = !$('capmap').hidden;
   $('capmap-toggle').setAttribute('aria-expanded', String(open));
+  $('capmap-toggle').textContent = open ? 'Hide capacity map' : 'What can it handle?';
+}
+$('capmap-toggle').addEventListener('click', () => {
+  $('capmap').hidden = !$('capmap').hidden;
+  syncMapToggle();
   renderGauges();
   syncAvoid();
 });
+// Calm mode hides the typing box and tool buttons; remembered across reloads.
+function setCalm(on, moveFocus) {
+  document.querySelector('.shell').classList.toggle('calm', on);
+  localStorage.setItem('vb.calm', on ? '1' : '');
+  if (moveFocus) $(on ? 'calm-exit' : 'calm').focus();
+}
+setCalm(localStorage.getItem('vb.calm') === '1', false);
+$('calm').addEventListener('click', () => setCalm(true, true));
+$('calm-exit').addEventListener('click', () => setCalm(false, true));
 let micRaw = 0;
 const orb = createOrb($('orb'), {
   micLevel: () => levelOf(micRaw),

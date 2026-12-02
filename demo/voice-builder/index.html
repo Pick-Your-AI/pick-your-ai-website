@@ -299,6 +299,31 @@
       #speedo[hidden] {
         display: none;
       }
+      /* Narrower wide screens: the capacity map takes the options' place, so the figure keeps
+         the middle of the stage instead of shrinking into the strip above the map. */
+      @media (min-width: 1200px) and (max-width: 1699px) and (orientation: landscape) {
+        .stage .gauges #capmap {
+          position: fixed;
+          top: 24px;
+          right: 32px;
+          width: min(540px, 40vw);
+        }
+        .stage:has(#capmap:not([hidden])) #rail {
+          visibility: hidden;
+        }
+      }
+      /* Calm mode: only the talk button and a way back stay in the dock. */
+      #calm-exit {
+        display: none;
+      }
+      .shell.calm #calm-exit {
+        display: inline-flex;
+      }
+      .shell.calm .dock .tools,
+      .shell.calm #type-form,
+      .shell.calm #mic-status {
+        display: none;
+      }
     </style>
     <link rel="stylesheet" href="bench/bench.css" />
     <link rel="stylesheet" href="rail.css" />
@@ -355,6 +380,7 @@
         <div class="row">
           <button id="mic" type="button" aria-pressed="false">Start talking</button>
           <span id="mic-status" class="status">Mic off</span>
+          <button id="calm-exit" type="button">Show controls</button>
           <form id="type-form">
             <label for="type-input" class="sr-only">Or type</label>
             <input
@@ -381,6 +407,7 @@
           <button id="more-detail" type="button">More detail</button>
           <button id="flag" type="button" class="flag">That's wrong</button>
           <button id="reset" type="button">Start over</button>
+          <button id="calm" type="button">Hide controls</button>
           <details class="drawer">
             <summary>Diagnostics</summary>
             <div class="drawer-body">

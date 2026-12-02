@@ -120,7 +120,7 @@ function modelGlyph({ params, active, moe }) {
  *  thin RAM gauge when part of the model spills into system RAM. Without memory figures (an
  *  "Also fits" chip) only the plates are drawn. */
 function recipeGlyph(r) {
-  const bits = num(/(\d+)\s*-?\s*bit/i.exec(`${r.title ?? ''} ${r.sub ?? ''}`)?.[1]);
+  const bits = r.bits;
   const gauge = r.memFrac != null;
   let s = '';
   if (bits) {
@@ -142,6 +142,8 @@ function recipeGlyph(r) {
   if (r.ramFrac) s += g(32.5, 3.5, Math.max(r.ramFrac, 0.06), 'is-warn');
   return glyph(s);
 }
+// The option tiles only have the version's words ("8-bit GGUF"); the view model carries no bits.
+const bitsOf = (text) => num(/(\d+)\s*-?\s*bit/i.exec(text ?? '')?.[1]);
 
 /** Context: a bubble whose area is the KV cache it adds, against the largest option shown. */
 function bubbleGlyph(gb, max) {
@@ -221,76 +223,58 @@ const KIND_LABEL = {
 const kindOf = (part) => part.glyph ?? KIND_OF_SLOT[part.slot] ?? part.icon ?? '';
 // Capacity rings in the overview share one fixed scale, so sizes compare across parts.
 const PART_GB_SCALE = 512;
-// "32.0 GB VRAM", "512 GB unified memory": a machine's memory; never its bandwidth ("1,792 GB/s").
-const CAPACITY = /^(\d[\d,]*(?:\.\d+)?)\s*GB\s+(VRAM|unified memory)\b/i;
-const linesOf = (part) => (part?.lines ?? []).filter(Boolean).map(String);
+const has = (x) => typeof x === 'number' && Number.isFinite(x);
+// Parts without numbers draw their step's icon.
+const PART_ICON = {
+  engine: 'engine',
+  usage: 'code',
+  purpose: 'chat',
+  sessions: 'chat',
+  reserve: 'shield',
+};
 
-/** A machine part's memory: GB per machine, how many full copies, unified or dedicated. */
-function machineMemory(part) {
-  const lines = linesOf(part);
-  const m = lines.map((l) => CAPACITY.exec(l)).find(Boolean);
-  if (!m) return null;
-  // "2 × M5 Ultra, each a full copy": identical machines, each with its own memory.
-  const copies = num(lines.find((l) => /^\d+\s*×.*full copy/i.test(l))) ?? 1;
-  return { gb: Number(m[1].replace(/,/g, '')), copies, unified: /unified/i.test(m[2]) };
-}
-
-function partGlyph(part, kind, parts) {
-  const lines = linesOf(part);
-  const text = [part.title, ...lines].join(' · ');
-  const line = (re) => lines.find((l) => re.test(l));
-  const machine = () => machineMemory(parts.find((p) => p.slot === 'hw'));
+/** An overview part's picture, drawn only from its numeric `value`; a missing number draws none. */
+function partGlyph(part, kind) {
+  const v = part.value ?? {};
   switch (kind) {
-    case 'model': {
-      // "Qwen3.6 35B-A3B · 36 B parameters"; the active share from the name ("-A3B").
-      const params = num(/(\d[\d,]*(?:\.\d+)?)\s*B parameters/i.exec(text)?.[1]);
-      const fromName = /A(\d+(?:\.\d+)?)B\b/.exec(part.title);
-      const fromNote = /~?(\d+(?:\.\d+)?)\s*B active/i.exec(text);
-      const active = Number((fromName ?? fromNote)?.[1]) || null;
-      const moe = Boolean(active) || /\bexperts?\b/i.test(text);
-      return modelGlyph({ params, active, moe });
-    }
+    case 'model':
+      return modelGlyph({
+        params: has(v.paramsB) ? v.paramsB : null,
+        active: has(v.activeB) ? v.activeB : null,
+        moe: has(v.activeB),
+      });
     case 'machine':
     case 'gpu': {
-      const mem = machineMemory(part);
-      const badge = mem?.unified ? 'cpu' : 'gpu';
-      return mem ? ringGlyph(mem.gb * mem.copies, PART_GB_SCALE, badge) : iconGlyph(badge);
+      const badge = v.memoryKind === 'unified' ? 'cpu' : 'gpu';
+      // Identical machines each hold their own memory: the ring counts all of them.
+      return has(v.memoryGb)
+        ? ringGlyph(v.memoryGb * (has(v.count) ? v.count : 1), PART_GB_SCALE, badge)
+        : iconGlyph(badge);
     }
-    case 'ram': {
-      const gb = gbOf(part.title) ?? gbOf(line(/^System RAM/i));
-      return gb ? ringGlyph(gb, PART_GB_SCALE, 'ram') : iconGlyph('ram');
-    }
+    case 'ram':
+      return has(v.gb) ? ringGlyph(v.gb, PART_GB_SCALE, 'ram') : iconGlyph('ram');
     case 'version': {
-      // "78.3 of 512 GB (estimate)", or "32.0 GB on the GPU + 2.0 GB in RAM (estimate)" (the GPU
-      // is full, the rest spills into the system RAM), or "Does not fit: needs about … GB".
-      const share = lines.map(ofGb).find((f) => f != null);
-      const split = lines
-        .map((l) => /^(\d[\d,.]*)\s*GB on the GPU \+ (\d[\d,.]*)\s*GB in RAM/i.exec(l))
-        .find(Boolean);
-      const cap = machine()?.gb;
-      const ramGb = gbOf(parts.find((p) => p.slot === 'ram')?.title);
-      let memFrac = share ?? undefined;
-      if (memFrac == null && split && cap) memFrac = num(split[1]) / cap;
-      if (memFrac == null && line(/^Does not fit/i)) memFrac = 1;
-      const ramFrac = split && ramGb ? num(split[2]) / ramGb : 0;
-      return recipeGlyph({ title: part.title, sub: text, memFrac, ramFrac });
+      // A version that does not fit needs more than the whole memory: the gauge is full.
+      const memFrac =
+        v.fits === false
+          ? 1
+          : has(v.gpuGb) && has(v.gpuOfGb) && v.gpuOfGb > 0
+            ? v.gpuGb / v.gpuOfGb
+            : null;
+      const ramFrac = has(v.ramGb) && has(v.ramOfGb) && v.ramOfGb > 0 ? v.ramGb / v.ramOfGb : 0;
+      return recipeGlyph({ bits: has(v.bits) ? v.bits : null, memFrac, ramFrac });
     }
-    case 'context': {
+    case 'context':
       // The bubble is the KV cache's share of the machine's memory.
-      const kv = gbOf(line(/^KV cache/i));
-      const cap = machineMemory(part)?.gb ?? machine()?.gb;
-      return kv && cap ? bubbleGlyph(kv, cap) : iconGlyph('ctx');
-    }
-    case 'usage':
-      return iconGlyph(/api|code/i.test(text) ? 'code' : 'chat');
+      return has(v.kvGb) && has(v.ofGb) && v.ofGb > 0
+        ? bubbleGlyph(v.kvGb, v.ofGb)
+        : iconGlyph('ctx');
     case 'count':
-      return countGlyph(num(part.title), /full copy/i.test(text) ? 'server' : 'gpu');
-    case 'sessions':
-      return countGlyph(num(part.title), 'chat');
-    case 'reserve':
-      return iconGlyph('shield');
+      return has(v.n)
+        ? countGlyph(v.n, v.unit === 'machine' ? 'server' : 'gpu')
+        : iconGlyph('rack');
     default:
-      return ICONS[kind] ? iconGlyph(kind) : letterGlyph(part.title);
+      return PART_ICON[kind] ? iconGlyph(PART_ICON[kind]) : letterGlyph(part.title);
   }
 }
 
@@ -528,7 +512,7 @@ export function createRail(
           ...(tipL ?? []),
         ];
       } else if (sec.type === 'recipes') {
-        glyphHtml = recipeGlyph(item);
+        glyphHtml = recipeGlyph({ ...item, bits: bitsOf(`${item.title} ${item.sub ?? ''}`) });
         main = item.title;
         sub = item.tag;
         title = item.title;
@@ -590,7 +574,7 @@ export function createRail(
         const kv = KV.exec(item.label);
         main = kv ? kv[2] : item.label;
         sub = kv ? kv[1] : '';
-        glyphHtml = /\d+\s*-?\s*bit/i.test(main) ? recipeGlyph({ title: main }) : letterGlyph(main);
+        glyphHtml = bitsOf(main) ? recipeGlyph({ bits: bitsOf(main) }) : letterGlyph(main);
         title = item.label;
         label = item.label;
         lines = [...(tipL ?? [])];
@@ -985,7 +969,7 @@ export function createRail(
       return (
         `<li class="rl ov-part${open ? ' is-open' : ''}" data-key="ov-${esc(p.slot)}">` +
         `<button type="button" class="rt rt-row rt-part${open ? ' is-current' : ''}" data-part="${esc(p.slot)}" tabindex="-1" aria-controls="${esc(id)}" aria-label="${esc(label)}"${open ? ' aria-current="true"' : ''}>` +
-        `<span class="rt-g">${partGlyph(p, kind, parts)}</span>` +
+        `<span class="rt-g">${partGlyph(p, kind)}</span>` +
         `<span class="rt-t"><span class="rt-l">${esc(p.title)}</span>${kindLabel ? `<span class="rt-s">${esc(kindLabel)}</span>` : ''}` +
         `${open ? `<span class="mk mk-cur">${DOT}on the build</span>` : ''}</span></button>` +
         `<div class="ov-desc" id="${esc(id)}" role="region" aria-label="${esc(p.title)}"><div class="ov-in">` +

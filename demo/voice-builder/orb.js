@@ -34,6 +34,15 @@ const ROWS = [
   { y: 0.7, rx: 0.27, ry: 0.5, alpha: 0.5, count: 4, speed: 1 },
   { y: 1.02, rx: 0.36, ry: 0.72, alpha: 0.58, count: 3, speed: 1.35 },
 ];
+// Palette: a muted teal-to-indigo band; colour and brightness rise with the voices, so it stays
+// calm when nobody talks and still answers sound.
+const HUE_FROM = 175;
+const HUE_SPAN = 85;
+const SAT = 36; // % at rest
+const SAT_REACT = 32; // % added at full mic/voice level
+const DIM = 0.74; // overall alpha scale at rest
+// Triangle wave folding any t into 0..1, so a drifting hue sweeps back and forth inside the band.
+const fold = (t) => 1 - Math.abs((((t % 2) + 2) % 2) - 1);
 
 // Smooth pseudo-noise in about -1..1: incommensurate sines never repeat visibly.
 const wave = (x) =>
@@ -51,7 +60,7 @@ function makeBlobs() {
         row,
         r,
         x0,
-        hue: (x0 * 300 + r * 24 + rand() * 30) % 360, // red at the left through violet at the right
+        hue: x0 + r * 0.07 + rand() * 0.08, // position in the palette band, left to right
         p1: rand() * 100,
         p2: rand() * 100,
         f1: 0.35 + rand() * 0.3,
@@ -174,21 +183,23 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
       const rx = W * row.rx * (1 + 0.14 * n2 + 0.1 * voice);
       const ry = H * row.ry * (1 + 0.55 * mic + 0.22 * voice + 0.06 * swell);
       const flicker = 1 + p.shimmer * 0.28 * Math.sin(time * 4.6 + i * 2.3);
-      const a = Math.min(0.85, row.alpha * p.glow * (1 + 0.8 * mic + 0.45 * voice) * flicker);
-      const h = (b.hue + hueTurn + 12 * n1) % 360;
+      const lively = Math.min(1, mic + voice);
+      const a = Math.min(0.75, DIM * row.alpha * p.glow * (1 + 1.1 * mic + 0.7 * voice) * flicker);
+      const h = HUE_FROM + HUE_SPAN * fold(b.hue + hueTurn / 360 + 0.04 * n1);
+      const s = SAT + SAT_REACT * lively;
       ellipse(x, y, rx, ry, [
-        [0, `hsla(${h},85%,60%,${a})`],
-        [0.45, `hsla(${h},85%,56%,${a * 0.42})`],
-        [1, `hsla(${h},85%,52%,0)`],
+        [0, `hsla(${h},${s}%,52%,${a})`],
+        [0.45, `hsla(${h},${s}%,48%,${a * 0.42})`],
+        [1, `hsla(${h},${s}%,44%,0)`],
       ]);
     }
     // Thinking: a soft glint sweeps along the water.
     if (p.shimmer > 0.01) {
       const gx = cx + W * 0.36 * Math.sin(time * 1.3);
-      const gh = (200 + time * 40) % 360;
+      const gh = HUE_FROM + HUE_SPAN * fold(time * 0.05);
       ellipse(gx, H * 0.6, W * 0.12, H * 0.32, [
-        [0, `hsla(${gh},70%,82%,${0.22 * p.shimmer})`],
-        [1, `hsla(${gh},70%,80%,0)`],
+        [0, `hsla(${gh},30%,78%,${0.16 * p.shimmer})`],
+        [1, `hsla(${gh},30%,76%,0)`],
       ]);
     }
     // Rings: received (inward) while listening, let out (outward) while speaking.
@@ -201,7 +212,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
       const fade = Math.sin(Math.PI * Math.min(1, Math.max(0, progress)));
       const a = ring.strength * fade * (ring.dir > 0 ? 0.15 : 0.26 * (0.45 + 0.55 * progress));
       if (a < 0.004) continue;
-      const color = (alpha) => `hsla(${ring.hue},80%,72%,${alpha})`;
+      const color = (alpha) => `hsla(${ring.hue},40%,70%,${alpha})`;
       ellipse(cx, cy, W * 0.56, H * 0.9, [
         [Math.max(0, at - w), color(0)],
         [Math.min(1, Math.max(0, at)), color(a)],
@@ -227,7 +238,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
         dir,
         r: dir > 0 ? 0.12 : 1,
         strength: Math.min(1, 0.35 + e.fast) * weight,
-        hue: (time * 50 + (dir > 0 ? 30 : 200)) % 360,
+        hue: HUE_FROM + HUE_SPAN * fold(time * 0.1 + (dir > 0 ? 0 : 0.5)),
       });
     }
   }

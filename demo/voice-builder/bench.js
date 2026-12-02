@@ -14,6 +14,7 @@ import {
   describeBench,
   esc,
   countText,
+  cardsOf,
   memoryOf,
   AZIMUTH,
   VIEW_TURNS,
@@ -208,9 +209,66 @@ const PART_SLOTS = [
   'purpose',
 ];
 
+/** Only finite numbers, words and yes/no answers; an unknown number stays absent. */
+function numbers(fields) {
+  const out = {};
+  for (const [k, v] of Object.entries(fields))
+    if ((typeof v === 'number' && Number.isFinite(v)) || ['string', 'boolean'].includes(typeof v))
+      out[k] = v;
+  return out;
+}
+
+/**
+ * A part's key numbers for the overview's drawing, from the same context values its lines come
+ * from: machine `{ memoryGb (per machine), memoryKind, count (identical machines) }`, ram `{ gb }`,
+ * model `{ paramsB, activeB }`, recipe `{ bits, gpuGb, gpuOfGb, ramGb, ramOfGb, fits }`, ctx
+ * `{ kvGb, ofGb }`, count `{ n, unit }`; other parts have none.
+ */
+function partValue(slot, c) {
+  const hw = c.hw;
+  if (slot === 'hw' && hw) {
+    const unified = hw.memory === 'unified';
+    // A machine's own memory: every GPU in it (even when this engine uses one), or its unified pool.
+    const cards = cardsOf(hw);
+    return numbers({
+      memoryGb: unified ? hw.capacityGb : cards.perGb * (hw.gpus ?? 1),
+      memoryKind: unified ? 'unified' : 'vram',
+      count: hw.machines ?? 1,
+    });
+  }
+  if (slot === 'ram' && hw) return numbers({ gb: hw.ramGb });
+  if (slot === 'model' && c.model)
+    return numbers({ paramsB: c.model.paramsB, activeB: c.model.activeParamsB });
+  if (slot === 'recipe') {
+    const ch = c.chosen;
+    if (!ch) return { fits: null };
+    const spill = ch.fits && ch.ramGb > 0;
+    return numbers({
+      bits: ch.bits,
+      gpuGb: ch.fits ? ch.gpuGb : undefined,
+      gpuOfGb: ch.capacityGb,
+      ramGb: spill ? ch.ramGb : undefined,
+      ramOfGb: spill ? hw?.ramGb : undefined,
+      fits: ch.fits,
+    });
+  }
+  if (slot === 'ctx') {
+    const m = memoryOf(c);
+    // The KV cache is known once a version that fits is placed.
+    return m?.loaded ? numbers({ kvGb: m.kv, ofGb: m.capacity }) : {};
+  }
+  if (slot === 'count' && hw)
+    return numbers({
+      n: hw.countUnit === 'gpu' ? hw.gpus : hw.machines,
+      unit: hw.countUnit === 'gpu' ? 'gpu' : 'machine',
+    });
+  return {};
+}
+
 /**
  * Every decided part of the build in plain words with its key numbers, for the overview list:
- * `[{ slot, title, lines }]`, the same facts the bench's captions show (estimates say so).
+ * `[{ slot, title, lines, value }]`, the same facts the bench's captions show (estimates say
+ * so); `value` holds the numbers the overview draws (see partValue).
  */
 export function partDescriptions(c) {
   const out = [];
@@ -238,7 +296,7 @@ export function partDescriptions(c) {
     if (slot === 'family') lines = [];
     else if (slot === 'model') lines = lines.slice(0, c.model ? 1 : 0);
     else if (slot === 'recipe') lines = lines.slice(c.model ? 1 : 0);
-    out.push({ slot, title: f.title, lines });
+    out.push({ slot, title: f.title, lines, value: partValue(slot, c) });
   }
   return out;
 }
