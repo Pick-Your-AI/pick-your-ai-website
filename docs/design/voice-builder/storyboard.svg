@@ -1,0 +1,103 @@
+<svg viewBox="0 0 1000 570" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+  <style>
+    svg { --fg:#1f2a24; --muted:#6b7a72; --border:#c9d3cd; --surface:#ffffff; --accent:#1e6b52; --success:#1e7a3c; --warning:#9a6a00; --error:#b3261e; --c1:#3f8f5f; --c2:#3b6fb6; --c3:#c79a2a; }
+  </style>
+  <defs>
+    <symbol id="g-model" viewBox="0 0 40 30"><rect x="9" y="2" width="22" height="26" rx="4" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><rect x="13" y="6" width="14" height="10" rx="2" fill="var(--c1)" opacity="0.5"/><path d="M14 22v3M18 22v3M22 22v3M26 22v3" stroke="var(--fg)" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="g-gpu" viewBox="0 0 40 30"><rect x="2" y="5" width="36" height="18" rx="6" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><circle cx="13" cy="14" r="5.5" fill="none" stroke="var(--fg)" stroke-width="2"/><circle cx="27" cy="14" r="5.5" fill="none" stroke="var(--fg)" stroke-width="2"/><rect x="12" y="23" width="14" height="3" rx="1" fill="var(--c3)"/></symbol>
+    <symbol id="g-cloud" viewBox="0 0 40 30"><path d="M11 25h19a7 7 0 0 0 1-14a9 9 0 0 0-17-1a7.5 7.5 0 0 0-3 15z" fill="var(--surface)" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="g-server" viewBox="0 0 40 30"><rect x="9" y="2" width="22" height="26" rx="5" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><path d="M13 10h14M13 17h14" stroke="var(--fg)" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="23" r="1.8" fill="var(--success)"/></symbol>
+    <symbol id="g-train" viewBox="0 0 40 30"><path d="M29 15a9 9 0 1 1-3-7" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linecap="round"/><path d="M27 3v6h-6" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="g-data" viewBox="0 0 40 30"><path d="M9 7v16c0 2 5 4 11 4s11-2 11-4V7" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><ellipse cx="20" cy="7" rx="11" ry="4" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><path d="M9 15c0 2 5 4 11 4s11-2 11-4" fill="none" stroke="var(--fg)" stroke-width="2"/></symbol>
+    <symbol id="g-engine" viewBox="0 0 40 30"><rect x="14" y="4" width="12" height="6" rx="2" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><rect x="4" y="9" width="32" height="18" rx="7" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/><circle cx="11" cy="19" r="2.2" fill="var(--c2)"/></symbol>
+  </defs>
+
+  <g transform="translate(0,0)">
+    <rect x="0.5" y="0.5" width="494" height="279" rx="14" fill="none" stroke="var(--border)"/>
+    <text x="14" y="22" font-size="13" fill="var(--fg)">1 · Intent</text>
+    <text x="481" y="22" font-size="11" fill="var(--muted)" text-anchor="end">detail ●●○○○</text>
+    <line x1="190" y1="34" x2="190" y2="228" stroke="var(--border)" stroke-dasharray="4 4"/>
+    <text x="14" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">DECIDED</text>
+    <text x="204" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">OPEN</text>
+    <g transform="translate(14,56)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-engine" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Run a model</text></g>
+    <g transform="translate(14,82)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--muted)" stroke-dasharray="3 3"/><use href="#g-server" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--muted)">"at home" → on-prem?</text></g>
+    <g transform="translate(204,56)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-model" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">Qwen · 1</text></g>
+    <g transform="translate(274,56)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><use href="#g-model" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">Qwen · 2</text></g>
+    <g transform="translate(344,56)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-model" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">Qwen · 3</text></g>
+    <g transform="translate(414,56)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-model" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">Qwen · 4</text></g>
+    <g transform="translate(274,124)"><rect width="206" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)"/><text x="10" y="18" font-size="11" fill="var(--fg)">Intelligence Index: (from AA)</text><text x="10" y="34" font-size="10" fill="var(--muted)">released · size · license · fits on…</text><text x="10" y="51" font-size="9" fill="var(--muted)">Source: artificialanalysis.ai, dated</text></g>
+    <g transform="translate(204,196)"><rect width="120" height="22" rx="11" fill="none" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="60" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">What's it for?</text></g>
+    <g transform="translate(332,196)"><rect width="150" height="22" rx="11" fill="none" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="75" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Laptop, desktop or server?</text></g>
+    <rect x="12" y="238" width="471" height="30" rx="15" fill="none" stroke="var(--border)"/>
+    <text x="28" y="257" font-size="12" fill="var(--fg)">"I want to run the new Qwen model at home"</text>
+    <circle cx="466" cy="253" r="9" fill="var(--accent)"/>
+  </g>
+
+  <g transform="translate(505,0)">
+    <rect x="0.5" y="0.5" width="494" height="279" rx="14" fill="none" stroke="var(--border)"/>
+    <text x="14" y="22" font-size="13" fill="var(--fg)">2 · Purpose</text>
+    <text x="481" y="22" font-size="11" fill="var(--muted)" text-anchor="end">detail ●●●○○</text>
+    <line x1="190" y1="34" x2="190" y2="228" stroke="var(--border)" stroke-dasharray="4 4"/>
+    <text x="14" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">DECIDED</text>
+    <text x="204" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">OPEN</text>
+    <g transform="translate(14,56)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-model" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Qwen · 2</text></g>
+    <g transform="translate(14,82)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-train" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Post-training</text></g>
+    <g transform="translate(14,108)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-data" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Proprietary data</text></g>
+    <text x="204" y="70" font-size="13" fill="var(--fg)">Where will it run?</text>
+    <g transform="translate(210,84)"><rect width="120" height="100" rx="16" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-cloud" x="20" y="8" width="80" height="60"/><text x="60" y="88" font-size="12" text-anchor="middle" fill="var(--fg)">Cloud</text></g>
+    <g transform="translate(346,84)"><rect width="120" height="100" rx="16" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/><use href="#g-server" x="20" y="8" width="80" height="60"/><text x="60" y="88" font-size="12" text-anchor="middle" fill="var(--fg)">On-premise</text></g>
+    <text x="204" y="210" font-size="10" fill="var(--muted)">say it or click it · on-prem pre-highlighted from "at home"</text>
+    <rect x="12" y="238" width="471" height="30" rx="15" fill="none" stroke="var(--border)"/>
+    <text x="28" y="257" font-size="12" fill="var(--fg)">"…for post-training our proprietary company data"</text>
+    <circle cx="466" cy="253" r="9" fill="var(--accent)"/>
+  </g>
+
+  <g transform="translate(0,290)">
+    <rect x="0.5" y="0.5" width="494" height="279" rx="14" fill="none" stroke="var(--border)"/>
+    <text x="14" y="22" font-size="13" fill="var(--fg)">3 · Hardware</text>
+    <text x="481" y="22" font-size="11" fill="var(--muted)" text-anchor="end">detail ●●●○○</text>
+    <line x1="190" y1="34" x2="190" y2="228" stroke="var(--border)" stroke-dasharray="4 4"/>
+    <text x="14" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">DECIDED</text>
+    <text x="204" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">OPEN</text>
+    <g transform="translate(14,56)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-model" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Qwen · 2</text></g>
+    <g transform="translate(14,82)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-train" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Post-training</text></g>
+    <g transform="translate(14,108)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-data" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Proprietary data</text></g>
+    <g transform="translate(14,134)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-server" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">On-premise</text></g>
+    <text x="204" y="66" font-size="10" fill="var(--muted)" letter-spacing="1">GPU</text>
+    <g transform="translate(204,72)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-gpu" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">GPU · A</text></g>
+    <g transform="translate(274,72)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-gpu" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">GPU · B</text></g>
+    <g transform="translate(344,72)"><rect width="64" height="60" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-gpu" x="12" y="5" width="40" height="30"/><text x="32" y="51" font-size="10" text-anchor="middle" fill="var(--fg)">GPU · C</text></g>
+    <text x="236" y="148" font-size="10" text-anchor="middle" fill="var(--success)">✓ fits</text>
+    <text x="306" y="148" font-size="10" text-anchor="middle" fill="var(--success)">✓ fits</text>
+    <text x="376" y="148" font-size="10" text-anchor="middle" fill="var(--error)">✗ too small</text>
+    <text x="204" y="174" font-size="10" fill="var(--muted)" letter-spacing="1">NEXT</text>
+    <g transform="translate(204,182)"><rect width="110" height="22" rx="11" fill="none" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="55" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Training method?</text></g>
+    <g transform="translate(320,182)"><rect width="96" height="22" rx="11" fill="none" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="48" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Quantization?</text></g>
+    <g transform="translate(422,182)"><rect width="60" height="22" rx="11" fill="none" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="30" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Engine?</text></g>
+    <rect x="12" y="238" width="471" height="30" rx="15" fill="none" stroke="var(--border)"/>
+    <text x="28" y="257" font-size="12" fill="var(--fg)">"On-premise."</text>
+    <circle cx="466" cy="253" r="9" fill="var(--accent)"/>
+  </g>
+
+  <g transform="translate(505,290)">
+    <rect x="0.5" y="0.5" width="494" height="279" rx="14" fill="none" stroke="var(--border)"/>
+    <text x="14" y="22" font-size="13" fill="var(--fg)">4 · Complete</text>
+    <text x="481" y="22" font-size="11" fill="var(--muted)" text-anchor="end">detail ●●●●○</text>
+    <line x1="190" y1="34" x2="190" y2="228" stroke="var(--border)" stroke-dasharray="4 4"/>
+    <text x="14" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">DECIDED</text>
+    <text x="204" y="46" font-size="10" fill="var(--muted)" letter-spacing="1">OPEN</text>
+    <g transform="translate(14,54)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-model" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Qwen · 2</text></g>
+    <g transform="translate(14,78)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-train" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Post-training · LoRA</text></g>
+    <g transform="translate(14,102)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-data" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Proprietary data</text></g>
+    <g transform="translate(14,126)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-server" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">On-premise</text></g>
+    <g transform="translate(14,150)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-gpu" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">GPU · B ×2</text></g>
+    <g transform="translate(14,174)"><rect width="166" height="20" rx="10" fill="var(--surface)" stroke="var(--fg)"/><use href="#g-engine" x="6" y="2" width="22" height="16"/><text x="34" y="14" font-size="11" fill="var(--fg)">Engine · 4-bit serving</text></g>
+    <g transform="translate(204,54)"><rect width="278" height="112" rx="14" fill="var(--surface)" stroke="var(--fg)"/><text x="14" y="24" font-size="13" fill="var(--fg)">Open questions: 0</text><text x="14" y="48" font-size="12" fill="var(--success)">✓ 6 pass</text><text x="14" y="68" font-size="12" fill="var(--warning)">? 1 unknown: engine backend</text><text x="14" y="88" font-size="12" fill="var(--muted)">✗ 0 fail</text></g>
+    <g transform="translate(204,180)"><rect width="70" height="22" rx="11" fill="none" stroke="var(--accent)"/><text x="35" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Share</text></g>
+    <g transform="translate(282,180)"><rect width="80" height="22" rx="11" fill="none" stroke="var(--accent)"/><text x="40" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Compare</text></g>
+    <g transform="translate(370,180)"><rect width="80" height="22" rx="11" fill="none" stroke="var(--accent)"/><text x="40" y="15" font-size="10" text-anchor="middle" fill="var(--fg)">Price it</text></g>
+    <rect x="12" y="238" width="471" height="30" rx="15" fill="none" stroke="var(--border)"/>
+    <text x="28" y="257" font-size="12" fill="var(--fg)">"Two of the B's, LoRA, and 4-bit for serving."</text>
+    <circle cx="466" cy="253" r="9" fill="var(--accent)"/>
+  </g>
+</svg>
