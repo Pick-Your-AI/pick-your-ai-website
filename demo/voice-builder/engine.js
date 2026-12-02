@@ -44,6 +44,8 @@ export const initialState = () => ({
   pending: null, // { slot, values } the assistant asked about ("Did you mean …?")
   // About the person, not the build: kept across "start over" (and by the app across reloads).
   profile: { listOptions: false }, // read options aloud (the speaker cannot see the screen)
+  // The assistant was told to be quiet: replies are shown, not spoken, until asked to talk again.
+  muted: false,
 });
 
 export const detailOf = (state) =>
@@ -324,6 +326,9 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
   questions.intent_reset = noul(P.reset);
   questions.intent_flag = noul(P.flag);
   questions.intent_repeat = noul(P.repeat);
+  questions.intent_quiet = noul(P.quiet);
+  // Asked only while quiet: otherwise "go on" is just "go ahead".
+  if (state.muted) questions.intent_resume = noul(P.resume);
   questions.intent_list = noul(P.listOptions);
   questions.intent_cannot_see = noul(P.cannotSee);
   questions.intent_can_see = noul(P.canSee);
@@ -500,6 +505,10 @@ export function resolveAnswers(state, answers, request, partial) {
     if (yes('intent_reset')) return { actions: [{ type: 'reset' }], hints, addressed };
     if (yes('intent_undo')) return { actions: [{ type: 'undo' }], hints, addressed };
     if (yes('intent_flag')) return { actions: [{ type: 'flag' }], hints, addressed };
+    // "Stop." / "Quiet please": only that; nothing else is read into the same words.
+    if (yes('intent_quiet') && !yes('intent_resume'))
+      return { actions: [{ type: 'voice', on: false }], hints, addressed };
+    if (yes('intent_resume')) actions.push({ type: 'voice', on: true });
     if (yes('intent_repeat')) actions.push({ type: 'repeat' });
     if (yes('intent_list')) {
       const named = answers.list_slot;
@@ -720,8 +729,10 @@ export function resolveAnswers(state, answers, request, partial) {
       for (let i = actions.length - 1; i >= 0; i--)
         if (actions[i].type === 'inspect') actions.splice(i, 1);
     }
-    // 6. A general detail request yields to a question about one specific option, fact or term.
-    if (!inspected && !compare && !fact && !top('intent_explain')) {
+    // 6. A general detail request yields to a question about one specific option, fact or term,
+    //    and to "go on" after being quiet (carry on talking, not "tell me more").
+    const resumed = actions.some((a) => a.type === 'voice' && a.on);
+    if (!inspected && !compare && !fact && !resumed && !top('intent_explain')) {
       if (yes('intent_more_detail')) actions.push({ type: 'detail', delta: 1 });
       else if (yes('intent_less_detail')) actions.push({ type: 'detail', delta: -1 });
     }
@@ -962,6 +973,7 @@ export function applyTurn(state, actions) {
           literacy: state.literacy,
           detailOverride: state.detailOverride,
           profile: state.profile ?? initialState().profile,
+          muted: state.muted,
         };
         events.push(a);
       } else if (a.type === 'undo') {
@@ -1049,6 +1061,9 @@ export function applyTurn(state, actions) {
         events.push(a);
       } else if (a.type === 'profile') {
         next.profile = { ...(next.profile ?? initialState().profile), ...a.profile };
+        events.push(a);
+      } else if (a.type === 'voice') {
+        next.muted = !a.on;
         events.push(a);
       } else if (a.type === 'noted') {
         next.notes = [...next.notes, a.text].slice(-CONVERSATION.maxNotes);
@@ -1159,6 +1174,7 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
       parts.push(phrases.render(CONVERSATION.social.find((s) => s.id === e.kind).say, c));
     if (e.type === 'profile')
       parts.push(say(e.profile.listOptions ? 'reply.profile.list_on' : 'reply.profile.list_off'));
+    if (e.type === 'voice') parts.push(say(e.on ? 'reply.voice.on' : 'reply.voice.off'));
     if (e.type === 'fact')
       parts.push(say('reply.fact', { label: e.label, value: e.value, of: e.of }));
     if (e.type === 'explain') {

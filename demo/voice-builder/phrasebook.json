@@ -182,6 +182,8 @@
   ],
   "reply.profile.list_on": "Okay, I'll read the options out loud from now on.",
   "reply.profile.list_off": "Okay, I'll stop reading every option.",
+  "reply.voice.off": "Okay, I'll be quiet. Say \"go on\" when you want me to talk again.",
+  "reply.voice.on": ["Okay, I'm back.", "Sure, talking again."],
   "ask.bundle": "Based on what you told me, here are three builds: {options|map:bundle.spoken_short|list}. Want one of these, or would you rather pick a model yourself?",
   "heading.bundle": "Three builds for your situation on your {hw.word}",
   "note.bundle": "Picked from what you said. Say \"the fastest one\", or pick a model yourself.",

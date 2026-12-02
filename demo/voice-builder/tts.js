@@ -36,10 +36,21 @@ export function createVoice({ onState }) {
     onState('idle');
   }
 
+  // What a stop() cut off, from the start of the sentence being spoken: "go on" resumes there.
+  let unplayed = '';
+
+  function rest() {
+    const words = speaking.split(/\s+/);
+    let from = audio.paused ? 0 : Math.max(0, playedWords() - 1);
+    while (from > 0 && !/[.!?]$/.test(words[from - 1])) from -= 1;
+    return words.slice(from).join(' ');
+  }
+
   function stop() {
     controller?.abort();
     controller = null;
     const heardSoFar = speaking && !audio.paused ? played() : '';
+    if (speaking) unplayed = rest();
     audio.pause();
     release();
     if (speaking) finish(heardSoFar);
@@ -53,6 +64,7 @@ export function createVoice({ onState }) {
 
   async function say(text) {
     stop();
+    unplayed = '';
     if (!text) return;
     controller = new AbortController();
     speaking = text;
@@ -98,5 +110,5 @@ export function createVoice({ onState }) {
     return out;
   }
 
-  return { say, stop, echoSources };
+  return { say, stop, echoSources, unplayed: () => unplayed };
 }

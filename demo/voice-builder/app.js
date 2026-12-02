@@ -39,7 +39,8 @@ let misses = 0; // consecutive addressed turns that changed nothing
 let correcting = null; // { turn } while the user demonstrates what should have happened
 let config = { stt: false, tts: false, jev: false };
 let dictionary = { keyterms: [], replacements: [] };
-let voiceOn = true;
+// A reply (or the rest of one) not spoken because the assistant was told to be quiet; "go on" says it.
+let unheard = '';
 
 // ---------- recording ----------
 const snap = (s) => ({
@@ -100,9 +101,20 @@ const voice = createVoice({
     }[s]),
 });
 
-function reply(text) {
+function syncVoiceButton() {
+  $('voice-toggle').setAttribute('aria-pressed', String(!state.muted));
+  $('voice-toggle').textContent = state.muted ? 'Voice off' : 'Voice on';
+}
+
+function reply(text, { quietTurn = false } = {}) {
   $('reply').textContent = text;
-  if (config.tts && voiceOn && text) voice.say(text).catch((error) => showError(error.message));
+  syncVoiceButton();
+  if (!config.tts || !text) return;
+  if (state.muted) {
+    if (!quietTurn) unheard = text; // "Okay, I'll be quiet" itself is not worth saying later
+    return;
+  }
+  voice.say(text).catch((error) => showError(error.message));
 }
 
 // ---------- turns ----------
@@ -111,6 +123,12 @@ function commit(input, actions, jev, before = state) {
   if (events.some((e) => e.type === 'flag')) return startCorrection('voice', input.text);
   const replayOnly = events.length > 0 && events.every((e) => e.type === 'repeat');
   state = next;
+  // "Stop.": cut the voice now and keep what was not heard yet for "go on".
+  const voiceEvent = events.find((e) => e.type === 'voice');
+  if (voiceEvent && !voiceEvent.on) {
+    voice.stop();
+    unheard = voice.unplayed() || unheard;
+  }
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile ?? {}));
   note =
     events
@@ -137,9 +155,16 @@ function commit(input, actions, jev, before = state) {
       seed: `${session}:${turnNo + 1}`,
       glossary: dictionary.glossary ?? [],
     });
+  // "Go on": what was missed (it already ends with the open question). Anything else said in the
+  // same breath gets its own, fresh reply instead.
+  if (voiceEvent?.on) {
+    if (unheard && events.every((e) => e.type === 'voice'))
+      text = `${phrases.say('reply.voice.on')} ${unheard}`;
+    unheard = '';
+  }
   if (events.length) misses = 0;
   if (!replayOnly && text) lastReply = text;
-  reply(text);
+  reply(text, { quietTurn: voiceEvent?.on === false });
   turnNo += 1;
   record({
     type: 'turn',
@@ -489,10 +514,12 @@ $('type-form').addEventListener('submit', (event) => {
 });
 
 $('voice-toggle').addEventListener('click', () => {
-  voiceOn = !voiceOn;
-  if (!voiceOn) voice.stop();
-  $('voice-toggle').setAttribute('aria-pressed', String(voiceOn));
-  $('voice-toggle').textContent = voiceOn ? 'Voice on' : 'Voice off';
+  state = { ...state, muted: !state.muted };
+  if (state.muted) {
+    voice.stop();
+    unheard = voice.unplayed() || unheard;
+  }
+  syncVoiceButton();
 });
 $('undo').addEventListener('click', () => onClick('undo'));
 $('reset').addEventListener('click', () => {
