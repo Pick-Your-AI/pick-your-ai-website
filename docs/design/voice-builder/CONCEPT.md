@@ -20,6 +20,8 @@ Inspiration: a voice-ordering demo (coffee shop) in which speech turns into smal
 
 ![Storyboard: four frames of a spoken session](storyboard.svg)
 
+Animated version of the local-hardware scenario (§11, DATA_SOURCES.md §6–6b): open [storyboard.html](storyboard.html) in a browser. It plays a transcript and updates the screen as the words arrive; Prev / Play / Next and stage buttons control it, model cards show their facts on hover or focus, and `storyboard.html#stage=3` opens a given stage directly.
+
 Example session:
 
 1. _"I want to run the new Qwen model at home."_ Qwen model cards appear on the right. Hovering a card slides in a tooltip of facts (Artificial Analysis Intelligence Index, release date, size, license). "At home" is recorded as a dashed, unconfirmed on-prem hint.

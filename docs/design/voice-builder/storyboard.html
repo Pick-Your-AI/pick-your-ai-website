@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice builder storyboard (mock)</title>
+    <style>
+      :root {
+        --bg: #f6f8f7;
+        --fg: #1f2a24;
+        --muted: #66756d;
+        --border: #c9d3cd;
+        --surface: #ffffff;
+        --accent: #1e6b52;
+        --ok: #1e7a3c;
+        --warn: #8a5d00;
+        --bad: #b3261e;
+        --fill: #3f8f5f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121815;
+          --fg: #e6ece8;
+          --muted: #9aa8a0;
+          --border: #34413a;
+          --surface: #1b231f;
+          --accent: #5fc49a;
+          --ok: #6fd08e;
+          --warn: #e0b052;
+          --bad: #ff8a80;
+          --fill: #5fc49a;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, sans-serif;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        font-family: system-ui, sans-serif;
+      }
+      .item {
+        transition:
+          transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+          opacity 0.4s ease;
+      }
+      .fill {
+        transform-box: fill-box;
+        transform-origin: left center;
+        transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        fill: var(--fill);
+      }
+      .bg {
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.5;
+      }
+      .card {
+        fill: var(--surface);
+        stroke: var(--fg);
+        stroke-width: 1.5;
+      }
+      .card.hl,
+      [tabindex]:focus .card,
+      [tabindex]:hover .card {
+        stroke: var(--accent);
+        stroke-width: 2.5;
+      }
+      [tabindex] {
+        outline: none;
+        cursor: pointer;
+      }
+      .pill {
+        fill: var(--surface);
+        stroke: var(--fg);
+        stroke-width: 1.5;
+      }
+      .dashed {
+        stroke: var(--muted);
+        stroke-dasharray: 4 4;
+      }
+      .chip {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.5;
+        stroke-dasharray: 4 4;
+      }
+      .track {
+        fill: var(--border);
+      }
+      .ic {
+        color: var(--fg);
+      }
+      .t {
+        fill: var(--fg);
+      }
+      .m {
+        fill: var(--muted);
+      }
+      .a {
+        fill: var(--accent);
+      }
+      .ok {
+        fill: var(--ok);
+      }
+      .warn {
+        fill: var(--warn);
+      }
+      .bad {
+        fill: var(--bad);
+      }
+      .b {
+        font-weight: 600;
+      }
+      .tag {
+        letter-spacing: 1.2px;
+        font-size: 10px;
+      }
+      .reserve {
+        stroke: var(--warn);
+        stroke-width: 2;
+        stroke-dasharray: 3 2;
+      }
+      #mic.live {
+        animation: pulse 1s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      button {
+        font: inherit;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1.5px solid var(--accent);
+        background: var(--surface);
+        color: var(--fg);
+        cursor: pointer;
+      }
+      button[aria-current='step'] {
+        background: var(--accent);
+        color: var(--surface);
+      }
+      p.note {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .item,
+        .fill {
+          transition: none;
+        }
+        #mic.live {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg id="stage" viewBox="0 0 1000 600" role="img" aria-labelledby="svg-title">
+        <title id="svg-title">Mock of the voice builder reacting to a spoken transcript</title>
+        <defs>
+          <symbol
+            id="i-model"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          >
+            <rect x="5" y="2" width="14" height="20" rx="3" />
+            <rect x="8" y="5" width="8" height="6" rx="1.5" />
+            <path d="M8 18v2M11 18v2M14 18v2M17 18v2" />
+          </symbol>
+          <symbol
+            id="i-gpu"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <rect x="1.5" y="6" width="21" height="11" rx="3" />
+            <circle cx="8" cy="11.5" r="3" />
+            <circle cx="16" cy="11.5" r="3" />
+            <path d="M7 17v2h8v-2" />
+          </symbol>
+          <symbol
+            id="i-cpu"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          >
+            <rect x="6" y="6" width="12" height="12" rx="2" />
+            <path
+              d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"
+            />
+          </symbol>
+          <symbol
+            id="i-ram"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <rect x="2" y="7" width="20" height="9" rx="2" />
+            <path d="M5 10h3v3H5zM10.5 10h3v3h-3zM16 10h3v3h-3zM5 16v2M9 16v2M15 16v2M19 16v2" />
+          </symbol>
+          <symbol
+            id="i-server"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          >
+            <rect x="6" y="2" width="12" height="20" rx="3" />
+            <path d="M9 7h6M9 11h6" />
+            <circle cx="10" cy="17" r="1" />
+          </symbol>
+          <symbol
+            id="i-rack"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <rect x="3" y="2" width="18" height="20" rx="2" />
+            <path d="M3 7.5h18M3 12h18M3 16.5h18" />
+          </symbol>
+          <symbol
+            id="i-cloud"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          >
+            <path d="M7 19h10a4.5 4.5 0 0 0 .5-9a6 6 0 0 0-11.3-1A5 5 0 0 0 7 19z" />
+          </symbol>
+          <symbol
+            id="i-shield"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          >
+            <path d="M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5z" />
+          </symbol>
+          <symbol
+            id="i-code"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 7l-5 5l5 5M16 7l5 5l-5 5M14 4l-4 16" />
+          </symbol>
+          <symbol
+            id="i-ctx"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          >
+            <rect x="4" y="2" width="16" height="20" rx="2" />
+            <path d="M8 7h8M8 11h8M8 15h5" />
+          </symbol>
+          <symbol
+            id="i-engine"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <rect x="2" y="8" width="20" height="12" rx="4" />
+            <rect x="8" y="4" width="8" height="4" rx="1" />
+            <circle cx="7" cy="14" r="1.5" />
+          </symbol>
+          <symbol
+            id="i-chat"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          >
+            <path d="M4 4h16v12H9l-5 4z" />
+          </symbol>
+        </defs>
+
+        <text x="24" y="34" font-size="16" class="t b">Pick Your AI · voice builder</text>
+        <text x="236" y="34" font-size="12" class="m">mock</text>
+        <text id="detail" x="976" y="34" font-size="12" class="m" text-anchor="end"></text>
+        <text x="24" y="66" class="m tag">DECIDED</text>
+        <text x="356" y="66" class="m tag">OPEN</text>
+        <line x1="340" y1="50" x2="340" y2="526" stroke="var(--border)" stroke-dasharray="4 4" />
+
+        <g id="items"></g>
+        <g id="tip" class="item" style="opacity: 0; pointer-events: none"></g>
+
+        <rect x="20" y="540" width="960" height="44" rx="22" class="bg" />
+        <text id="tx" x="44" y="567" font-size="14" class="t"></text>
+        <circle id="mic" cx="952" cy="562" r="11" class="a" />
+      </svg>
+
+      <div class="controls">
+        <button id="prev" type="button">◀ Prev</button>
+        <button id="play" type="button">Pause</button>
+        <button id="next" type="button">Next ▶</button>
+        <span id="dots" style="display: flex; gap: 6px"></span>
+      </div>
+      <p class="note">
+        Mock for discussion, not product data. Model facts and file sizes from the Hugging Face API
+        (checked 2026-12-01); fit, memory and speed figures are formula estimates (see
+        DATA_SOURCES.md) and would show as "estimate, not verified". Intelligence Index values are
+        pending an Artificial Analysis snapshot. Hover or focus a model card for its facts.
+      </p>
+    </main>
+
+    <script>
+      const NS = 'http://www.w3.org/2000/svg';
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        );
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // ---------- data ----------
+      const MODELS = [
+        {
+          key: 'q24t',
+          l1: 'Qwen3.8',
+          l2: '2.4T-A95B',
+          meta: '2.45 T params · Aug 2026',
+          tip: [
+            'Qwen/Qwen3.8-2.4T-A95B',
+            'Created 2026-08-08 · 2,446 B parameters',
+            'Mixture of experts, ~95 B active (from name)',
+            'Smallest file: 397 GB (1-bit GGUF)',
+            'Licence: other',
+            'Intelligence Index: pending AA snapshot',
+          ],
+          fit: ['bad', "✗ Doesn't fit"],
+        },
+        {
+          key: 'q35b',
+          l1: 'Qwen-AgentWorld',
+          l2: '35B-A3B',
+          meta: '34.7 B params · Jun 2026',
+          tip: [
+            'Qwen/Qwen-AgentWorld-35B-A3B',
+            'Created 2026-06-22 · 34.7 B parameters',
+            '256 experts, 8 active per token',
+            '4-bit file: 22.1 GB · 74 quantized versions',
+            'Licence: Apache-2.0',
+            'Intelligence Index: pending AA snapshot',
+          ],
+          fit: ['ok', '✓ Fits on GPU · est.'],
+        },
+        {
+          key: 'qcoder',
+          l1: 'Qwen3-Coder',
+          l2: 'Next',
+          meta: '79.7 B params · Jan 2026',
+          tip: [
+            'Qwen/Qwen3-Coder-Next',
+            'Created 2026-01-30 · 79.7 B parameters',
+            '4-bit file: 48.4 GB',
+            'Licence: Apache-2.0',
+            'Intelligence Index: pending AA snapshot',
+          ],
+          fit: ['warn', '◐ RAM offload · est.'],
+        },
+        {
+          key: 'qnext',
+          l1: 'Qwen3-Next',
+          l2: '80B-A3B',
+          meta: '81.3 B params · Sep 2025',
+          tip: [
+            'Qwen/Qwen3-Next-80B-A3B-Instruct',
+            'Created 2025-09-09 · 81.3 B parameters',
+            '4-bit file: 48.4 GB',
+            'Licence: Apache-2.0',
+            'Intelligence Index: pending AA snapshot',
+          ],
+          fit: ['warn', '◐ RAM offload · est.'],
+        },
+      ];
+
+      const STAGES = [
+        { text: 'I want to run the new Qwen model at home.', at: 'Qwen model', detail: 2 },
+        { text: 'I have an RTX 5090 and 64 gigs of RAM.', at: 'RAM', detail: 2 },
+        {
+          text: 'Okay, the 35B one then, and I still want to use my computer while it runs.',
+          at: 'while it runs',
+          detail: 3,
+        },
+        { text: 'The 4-bit one is good.', at: '4-bit', detail: 3 },
+        { text: "32K context is fine, and I'll call it from my code.", at: 'my code', detail: 4 },
+      ];
+
+      // ---------- drawing helpers ----------
+      const icon = (id, x, y, s) =>
+        `<use href="#i-${id}" x="${x}" y="${y}" width="${s}" height="${s}" class="ic"/>`;
+      const txt = (x, y, s, cls, size = 12, anchor = 'start') =>
+        `<text x="${x}" y="${y}" font-size="${size}" class="${cls}" text-anchor="${anchor}">${esc(s)}</text>`;
+      const bar = (x, y, w, f, cls = 'fill') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="10" rx="5" class="track"/><rect x="${x}" y="${y}" width="${w}" height="10" rx="5" class="${cls}" data-f="${Math.min(1, f)}" style="transform:scaleX(0)"/>`;
+
+      const pill = (label, ic, dashed = false) =>
+        `<rect width="300" height="30" rx="15" class="pill ${dashed ? 'dashed' : ''}"/>${icon(ic, 10, 5, 20)}${txt(38, 20, label, dashed ? 'm' : 't')}`;
+
+      const modelCard = (m, status, hl) =>
+        `<g tabindex="0" role="button" aria-label="${esc(m.tip.join('. '))}" data-tip="${m.key}">` +
+        `<rect width="148" height="150" rx="16" class="card ${hl ? 'hl' : ''}"/>${icon('model', 50, 10, 48)}` +
+        txt(74, 78, m.l1, 't b', 12, 'middle') +
+        txt(74, 94, m.l2, 't b', 12, 'middle') +
+        txt(74, 114, m.meta, 'm', 10, 'middle') +
+        (status ? txt(74, 138, status[1], status[0], 11, 'middle') : '') +
+        `</g>`;
+
+      const smallCard = (ic, l1, l2, w = 118) =>
+        `<rect width="${w}" height="96" rx="14" class="card"/>${icon(ic, w / 2 - 16, 10, 32)}${txt(w / 2, 62, l1, 't b', 11, 'middle')}${txt(w / 2, 80, l2, 'm', 10, 'middle')}`;
+
+      const chip = (label, w) =>
+        `<rect width="${w}" height="30" rx="15" class="chip"/>${txt(w / 2, 20, label, 't', 12, 'middle')}`;
+
+      const recipe = (r) =>
+        `<rect width="200" height="236" rx="16" class="card ${r.hl ? 'hl' : ''}"/>` +
+        txt(16, 26, r.tag, 'a tag b') +
+        txt(16, 50, r.title, 't b', 14) +
+        txt(16, 68, r.sub, 'm', 11) +
+        txt(16, 96, `GPU ${r.gpu.toFixed(1)} / 32 GB`, 't', 11) +
+        bar(16, 104, 168, r.gpu / 32) +
+        `<line x1="${16 + (168 * 28) / 32}" y1="100" x2="${16 + (168 * 28) / 32}" y2="118" class="reserve"/>` +
+        txt(16, 140, r.ram ? `RAM +${r.ram} GB of 64` : 'RAM: model not in RAM', 't', 11) +
+        bar(16, 148, 168, r.ram / 64) +
+        txt(16, 184, `Speed: ${r.speed}`, 't', 11) +
+        txt(16, 214, '? Likely fits · estimate', 'warn', 11);
+
+      function pcCase(gpuUsed) {
+        let s = `<rect width="130" height="170" rx="16" class="card"/>`;
+        s += `<rect x="12" y="12" width="106" height="146" rx="8" class="bg"/>`;
+        s += `<g transform="translate(22,22)">${icon('cpu', 0, 0, 34)}</g>`;
+        s += `<rect x="70" y="20" width="9" height="42" rx="2" class="bg" stroke="var(--fg)"/><rect x="84" y="20" width="9" height="42" rx="2" class="bg" stroke="var(--fg)"/>`;
+        s += `<rect x="18" y="92" width="94" height="34" rx="8" class="card"/><circle cx="44" cy="109" r="11" fill="none" stroke="var(--fg)" stroke-width="1.5"/><circle cx="86" cy="109" r="11" fill="none" stroke="var(--fg)" stroke-width="1.5"/>`;
+        s += `<rect x="18" y="134" width="94" height="8" rx="4" class="track"/><rect x="18" y="134" width="94" height="8" rx="4" class="fill" data-f="${gpuUsed / 32}" style="transform:scaleX(0)"/>`;
+        s += txt(150, 30, 'RTX 5090 · 32 GB VRAM', 't', 12);
+        s += txt(150, 52, '64 GB DDR5', 't', 12);
+        s += txt(150, 74, '16-core CPU', 't', 12);
+        s += txt(
+          150,
+          138,
+          gpuUsed ? `GPU in use: ${gpuUsed.toFixed(1)} GB (est.)` : 'GPU: idle',
+          'm',
+          11,
+        );
+        return s;
+      }
+
+      // ---------- stage → items ----------
+      function itemsFor(s) {
+        const it = [];
+        const add = (key, x, y, html) => it.push({ key, x, y, html });
+
+        // left column
+        const left = [];
+        left.push(['run', 'Run a model at home', 'cpu']);
+        left.push([
+          'onprem',
+          s >= 1 ? 'On-premise · your PC' : '"at home" → on-premise?',
+          'server',
+          s < 1,
+        ]);
+        if (s >= 2)
+          left.push(
+            ['model', 'Qwen-AgentWorld-35B-A3B', 'model'],
+            ['reserve', 'Keep 4 GB of GPU free for me', 'shield'],
+          );
+        if (s >= 3) left.push(['recipe', '4-bit (Q4_K_M) · llama.cpp · GPU only', 'engine']);
+        if (s >= 4)
+          left.push(['ctx', 'Context 32K', 'ctx'], ['api', 'Use: API from my code', 'code']);
+        left.forEach(([k, l, ic, d], i) => add('L-' + k, 24, 76 + i * 38, pill(l, ic, d)));
+        if (s >= 1) add('pc', 24, 352, pcCase(s >= 3 ? 23.8 : 0));
+
+        // right column
+        if (s <= 1) {
+          MODELS.forEach((m, i) =>
+            add(
+              'M-' + m.key,
+              356 + i * 156,
+              80,
+              modelCard(m, s === 1 ? m.fit : null, s === 0 && i === 0),
+            ),
+          );
+        }
+        if (s === 0) {
+          add('chip-why', 356, 384, chip('What will you use it for?', 220));
+          add('chip-hw', 588, 384, chip('What hardware do you have?', 230));
+        }
+        if (s === 1) {
+          add(
+            'miss-head',
+            356,
+            250,
+            txt(
+              0,
+              0,
+              'Qwen3.8-2.4T-A95B needs at least 397 GB (smallest file). Your PC has 96 GB.',
+              't b',
+              13,
+            ),
+          );
+          add(
+            'miss-sub',
+            356,
+            270,
+            txt(0, 0, 'File sizes are a lower bound: enough to prove a miss. Ways out:', 'm', 11),
+          );
+          const outs = [
+            ['model', 'Different model', '35B-A3B fits'],
+            ['gpu', 'More GPUs', '≥ 13 × RTX 5090'],
+            ['ram', 'Huge-RAM server', '≥ 512 GB, slow'],
+            ['rack', 'Server rack', '≥ 16 × 96 GB GPUs'],
+            ['cloud', 'Hosted API', 'if a provider serves it'],
+          ];
+          outs.forEach(([ic, a, b], i) =>
+            add('out-' + ic, 356 + i * 124, 284, smallCard(ic, a, b)),
+          );
+        }
+        if (s === 2) {
+          add(
+            'r-head',
+            356,
+            90,
+            txt(0, 0, 'Qwen-AgentWorld-35B-A3B on your PC, 4 GB of GPU kept free', 't b', 13),
+          );
+          add(
+            'r-legend',
+            356,
+            364,
+            txt(
+              0,
+              0,
+              'Dashed line = your 4 GB reserve. All figures: formula estimate, 32K context.',
+              'm',
+              11,
+            ),
+          );
+          const rs = [
+            {
+              tag: 'BEST QUALITY',
+              title: '6-bit · Q6_K',
+              sub: 'llama.cpp · 3 GB in RAM',
+              gpu: 28.0,
+              ram: 3,
+              speed: 'slower (offload)',
+            },
+            {
+              tag: 'FASTEST',
+              title: '4-bit · Q4_K_M',
+              sub: 'llama.cpp · GPU only',
+              gpu: 23.8,
+              ram: 0,
+              speed: 'fast',
+              hl: true,
+            },
+            {
+              tag: 'MOST HEADROOM',
+              title: '3-bit · UD-Q3_K_XL',
+              sub: 'llama.cpp · GPU only',
+              gpu: 18.5,
+              ram: 0,
+              speed: 'fast, more quality loss',
+            },
+          ];
+          rs.forEach((r, i) => add('rc-' + i, 356 + i * 208, 104, recipe(r)));
+        }
+        if (s === 3) {
+          add('ctx-head', 356, 92, txt(0, 0, 'How much context (conversation memory)?', 't b', 13));
+          const cs = [
+            ['32K', '+0.7 GB · total 23.8 GB', 'ok', '✓ within budget'],
+            ['128K', '+2.7 GB · total 25.8 GB', 'ok', '✓ within budget'],
+            ['262K', '+5.4 GB · total 28.5 GB', 'warn', '⚠ eats your 4 GB reserve'],
+          ];
+          cs.forEach(([a, b, c, d], i) =>
+            add(
+              'ctx-' + a,
+              356 + i * 206,
+              104,
+              `<rect width="196" height="100" rx="14" class="card"/>${txt(16, 36, a, 't b', 22)}${txt(16, 60, b, 'm', 11)}${txt(16, 84, d, c, 11)}`,
+            ),
+          );
+          add('use-head', 356, 250, txt(0, 0, 'How will you use it?', 't b', 13));
+          add('use-chat', 356, 262, smallCard('chat', 'Chat app', 'type and talk', 196));
+          add('use-api', 562, 262, smallCard('code', 'API from my code', 'OpenAI-compatible', 196));
+        }
+        if (s === 4) {
+          add(
+            'done',
+            356,
+            90,
+            `<rect width="616" height="196" rx="16" class="card"/>` +
+              txt(24, 38, 'Open questions: 0', 't b', 18) +
+              txt(24, 70, '? Likely fits: estimate, not verified', 'warn', 13) +
+              txt(24, 96, 'GPU: 23.8 of 28 GB usable · 4 GB kept free for you', 't', 13) +
+              txt(24, 120, 'RAM: model not in RAM; left for your apps', 't', 13) +
+              txt(24, 144, 'Serve with llama.cpp (llama-server, OpenAI-compatible API)', 't', 13) +
+              txt(24, 172, 'Becomes "verified" once a measurement for this setup exists.', 'm', 11),
+          );
+          add('n-share', 356, 306, chip('Share', 100));
+          add('n-mac', 468, 306, chip('Compare with MacBook Pro M5 Max', 270));
+          add('n-price', 750, 306, chip('Price it', 110));
+        }
+        return it;
+      }
+
+      // ---------- keyed renderer ----------
+      const layer = document.getElementById('items');
+      const nodes = new Map();
+      const tipG = document.getElementById('tip');
+
+      function grow(g) {
+        g.querySelectorAll('.fill[data-f]').forEach(
+          (r) => (r.style.transform = `scaleX(${r.dataset.f})`),
+        );
+      }
+      function place(g, x, y) {
+        g.style.transform = `translate(${x}px, ${y}px)`;
+      }
+      function render(items) {
+        const seen = new Set();
+        for (const it of items) {
+          seen.add(it.key);
+          let n = nodes.get(it.key);
+          if (!n) {
+            const g = document.createElementNS(NS, 'g');
+            g.classList.add('item');
+            g.style.opacity = 0;
+            place(g, it.x, it.y + 12);
+            g.innerHTML = it.html;
+            layer.appendChild(g);
+            n = { g, html: it.html };
+            nodes.set(it.key, n);
+            wireTips(g);
+            g.getBoundingClientRect(); // commit the start state so the transition runs
+            g.style.opacity = 1;
+            place(g, it.x, it.y);
+            grow(g);
+          } else {
+            if (n.html !== it.html) {
+              n.g.innerHTML = it.html;
+              n.html = it.html;
+              wireTips(n.g);
+              n.g.getBoundingClientRect();
+              grow(n.g);
+            }
+            n.g.style.opacity = 1;
+            place(n.g, it.x, it.y);
+          }
+        }
+        for (const [k, n] of nodes) {
+          if (seen.has(k)) continue;
+          nodes.delete(k);
+          n.g.style.opacity = 0;
+          setTimeout(() => n.g.remove(), reduce ? 0 : 450);
+        }
+      }
+
+      // ---------- tooltips ----------
+      function showTip(key, x, y) {
+        const m = MODELS.find((mm) => mm.key === key);
+        if (!m) return;
+        const h = 20 + m.tip.length * 18;
+        tipG.innerHTML =
+          `<rect width="320" height="${h}" rx="12" class="card hl"/>` +
+          m.tip
+            .map((l, i) => txt(14, 24 + i * 18, l, i === 0 ? 't b' : 'm', i === 0 ? 12 : 11))
+            .join('');
+        place(tipG, x, y);
+        tipG.style.opacity = 1;
+      }
+      function hideTip() {
+        tipG.style.opacity = 0;
+      }
+      function wireTips(g) {
+        g.querySelectorAll('[data-tip]').forEach((el) => {
+          const key = el.dataset.tip;
+          const at = () => {
+            const n = nodes.get('M-' + key);
+            const t = n.g.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/);
+            const x = Math.min(650, +t[1]);
+            showTip(key, x, +t[2] + 158);
+          };
+          el.addEventListener('mouseenter', at);
+          el.addEventListener('focus', at);
+          el.addEventListener('mouseleave', hideTip);
+          el.addEventListener('blur', hideTip);
+        });
+      }
+
+      // ---------- playback ----------
+      const tx = document.getElementById('tx');
+      const mic = document.getElementById('mic');
+      const detailEl = document.getElementById('detail');
+      const playBtn = document.getElementById('play');
+      const dots = document.getElementById('dots');
+      let cur = -1;
+      let full = false;
+      let run = 0;
+      let playing = false;
+
+      STAGES.forEach((_, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = i + 1;
+        b.setAttribute('aria-label', `Stage ${i + 1}: ${STAGES[i].text}`);
+        b.addEventListener('click', () => goTo(i));
+        dots.appendChild(b);
+      });
+
+      function apply(s) {
+        cur = s;
+        const d = STAGES[s].detail;
+        detailEl.textContent = 'detail ' + '●'.repeat(d) + '○'.repeat(5 - d);
+        render(itemsFor(s));
+        if (s === 0) setTimeout(() => cur === 0 && showTip('q24t', 356, 238), reduce ? 0 : 500);
+        else hideTip();
+        [...dots.children].forEach((b, i) =>
+          i === s ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'),
+        );
+      }
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      async function typeStage(s, id) {
+        const { text, at } = STAGES[s];
+        const applyAt = text.indexOf(at) + at.length;
+        full = false;
+        mic.classList.add('live');
+        if (reduce) {
+          tx.textContent = text;
+          apply(s);
+        } else {
+          let applied = false;
+          for (let i = 1; i <= text.length; i++) {
+            if (id !== run) return;
+            tx.textContent = text.slice(0, i);
+            if (!applied && i >= applyAt) {
+              apply(s);
+              applied = true;
+            }
+            await sleep(32);
+          }
+        }
+        mic.classList.remove('live');
+        full = true;
+      }
+
+      async function play(from) {
+        const id = ++run;
+        playing = true;
+        playBtn.textContent = 'Pause';
+        for (let s = from; s < STAGES.length; s++) {
+          await typeStage(s, id);
+          if (id !== run) return;
+          await sleep(3000);
+          if (id !== run) return;
+        }
+        stop();
+      }
+
+      function stop() {
+        run++;
+        playing = false;
+        mic.classList.remove('live');
+        playBtn.textContent = 'Play';
+      }
+
+      function goTo(s) {
+        stop();
+        s = Math.max(0, Math.min(STAGES.length - 1, s));
+        tx.textContent = STAGES[s].text;
+        full = true;
+        apply(s);
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (playing) {
+          stop();
+          if (!full && cur >= 0) goTo(cur);
+        } else {
+          play(cur >= STAGES.length - 1 ? 0 : full ? cur + 1 : Math.max(cur, 0));
+        }
+      });
+      document.getElementById('prev').addEventListener('click', () => goTo(cur - 1));
+      document.getElementById('next').addEventListener('click', () => goTo(cur + 1));
+
+      const linked = /stage=(\d)/.exec(location.hash);
+      if (linked) goTo(+linked[1] - 1);
+      else play(0);
+    </script>
+  </body>
+</html>
