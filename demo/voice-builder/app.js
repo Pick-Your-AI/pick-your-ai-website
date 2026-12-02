@@ -197,8 +197,10 @@ function hear(raw, kind) {
   };
 }
 
-// Partial transcripts may apply very confident answers early; the final turn records them together.
-let pending = null; // { before, actions } accumulated from partials of the current utterance
+// Partial transcripts only preview: confident readings highlight options while you speak. Only
+// the final transcript changes the build, read once by the full rules (asking is not choosing).
+// A partial reading that returns after its utterance has ended is dropped.
+let utterance = 0;
 let partialBusy = false;
 let partialNext = null;
 let finalQueue = Promise.resolve();
@@ -209,6 +211,7 @@ async function runPartial(text) {
     return;
   }
   partialBusy = true;
+  const current = utterance;
   try {
     const { actions, hints, addressed, data, request, routed } = await interpret(
       state,
@@ -220,13 +223,15 @@ async function runPartial(text) {
         glossary: dictionary.glossary ?? [],
       },
     );
+    if (current !== utterance) return;
     showJev(data, text, true, request, routed);
-    if (addressed && actions.length) {
-      pending ??= { before: state, actions: [] };
-      pending.actions.push(...actions);
-      state = applyTurn(state, actions).state;
-    }
-    state = { ...state, hints: { ...state.hints, ...hints } };
+    if (!addressed) return;
+    const preview = Object.fromEntries(
+      actions
+        .filter((a) => a.type === 'set' && a.value !== undefined)
+        .map((a) => [a.slot, a.value]),
+    );
+    state = { ...state, hints: { ...state.hints, ...hints, ...preview } };
     render();
   } catch (error) {
     showError(error.message);
@@ -234,7 +239,7 @@ async function runPartial(text) {
     partialBusy = false;
     const next = partialNext;
     partialNext = null;
-    if (next && next === transcript.partial) runPartial(next);
+    if (next && next === transcript.partial && current === utterance) runPartial(next);
   }
 }
 
@@ -272,6 +277,7 @@ function onPartial(raw) {
 
 function onFinal(raw, kind) {
   transcript.partial = '';
+  utterance += 1;
   if (!raw.trim()) return;
   const heard = hear(raw, kind);
   segmentSources = null;
@@ -296,8 +302,6 @@ function onFinal(raw, kind) {
       return showError(
         'Jev is disabled: add TYPESAFE_API_KEY to .env and restart the demo server.',
       );
-    const carried = pending;
-    pending = null;
     try {
       const { actions, hints, addressed, data, request, routed } = await interpret(
         state,
@@ -316,15 +320,15 @@ function onFinal(raw, kind) {
         tokens: request.tokens,
         routed,
       };
-      const before = carried?.before ?? state;
-      if (!addressed && !carried) {
+      if (!addressed) {
         // Side talk, greetings, filler: stay silent rather than "Sorry, I didn't catch that".
+        state = { ...state, hints: {} };
+        render();
         showHeard(`Not for me: "${heard.text}"`);
         record({ type: 'ignored', reason: 'not addressed', input, jev, before: snap(state) });
         return;
       }
-      if (carried) state = before; // re-apply partial actions inside this turn so it is recorded whole
-      commit(input, [...(carried?.actions ?? []), ...actions], jev, before);
+      commit(input, actions, jev);
       state = { ...state, hints };
       render();
     } catch (error) {

@@ -60,31 +60,39 @@ Adding a model or machine is a `catalog.json` edit; adding a decision is a `sche
 
 Recorded sessions showed three causes of "Sorry, I didn't catch that": the assistant hearing its own voice, mishearings of names ("coin", "Quinn" for Qwen; "recoder" for Coder), and speech that was not meant for it.
 
-- **Echo**: while the assistant is talking (and for 0.5 s after), a leading run of its own words, matched near the current playback position, is cut from the transcript. Words the user says before the echo are kept. Nothing is cut when it was not talking, so answers that repeat its question ("MacBook Pro") survive.
+- **Echo**: while the assistant is talking (and for 0.5 s after), a leading run of its own words, matched near the current playback position, is cut from the transcript. Words the user says before the echo are kept, and after their own words a match needs three or more words, so quoting the assistant ("Why llama.cpp?") is not echo. Nothing is cut when it was not talking, so answers that repeat its question ("MacBook Pro") survive.
 - **Dictionary**: "heard → meant" corrections apply to whole words, also when glued to a version number ("Quen3Coder" → "Qwen3Coder"). Its terms and the catalog fields named in `schema.json` (`hearing.keyterms`) are sent to ElevenLabs as recognizer hints. The page has a form to add corrections.
 - **Noise**: ElevenLabs background-audio filtering, a minimum speech duration, and optional push-to-talk (hold Space).
+- **Partial transcripts only preview**: while you speak, confident readings highlight options; only the final transcript changes the build, read once with all rules. Readings that return after the utterance ended are dropped. (Early-applying partials chose a model while "What Qwen models are there?" was still being said.)
+- **One action, one effect**: identical actions in a turn apply once, and each step is acknowledged once.
 
 ## 3. Resolution rules (learned from failures, kept generic)
 
 Each rule came from a turn that went wrong. None of them names a phrase.
 
-| #   | Rule                                                                                                                            | Failure that produced it                                                          |
-| --- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 0   | The **speech act** (decide / ask / compare / navigate / social / other) gates navigation                                        | "I have an RTX 5090" was read as "tell me about the RTX 5090"                     |
-| 1   | Comparing outranks inspecting one option or revisiting a step                                                                   | "Compare the 4-bit and the 8-bit" opened one card                                 |
-| 2   | Inspect vs revisit on the same step: keep the more probable                                                                     | "Show me the models again" opened one model                                       |
-| 3   | Asking about or comparing an option is not choosing it                                                                          | "Tell me more about the 4-bit one" chose it                                       |
-| 4   | Revisiting or removing a step while naming another of its options is a replacement                                              | "What about the RTX 5090 instead?" removed the hardware                           |
-| 5   | Prefer the non-destructive reading: removals apply last and never to a step set in the same turn                                | "Different model." set the new model and removed it again                         |
-| 6   | A general "more detail" yields to a question about one option or term                                                           | "What's quantization?" raised the detail level                                    |
-| 7   | An option's side effect never overrides an explicit answer in the same turn                                                     | "The 35B one then" + "a different model" switched to another model                |
-| 8   | Static steps can be answered early; aliases resolve after the turn's other answers                                              | "The newest model that fits" with the hardware in the same sentence               |
-| 9   | Views close when the build changes                                                                                              | The model list stayed open after choosing new hardware                            |
-| 10  | Compare targets come from first- and last-named option; nothing named → "which kind of options?" over the slots' `plural` names | "Compare the two machines" did nothing                                            |
-| 11  | A topic slot (`mentionSelects`) opens when mentioned, even in a question                                                        | "What Qwen models are there?" did not open the list                               |
-| 12  | The step whose question is on screen accepts a lower threshold                                                                  | A bare "Best quality." was not applied                                            |
-| 13  | Speech not clearly meant for the assistant is ignored silently; chatting back needs confident addressing                        | Side talk ("Yo, want to see a demo?") and filler got "Sorry, I didn't catch that" |
-| 14  | A preference fills its step when the step appears; choosing the step directly replaces a contradicting preference               | "I want full precision" said before versions were shown was lost                  |
+| #   | Rule                                                                                                                                                                 | Failure that produced it                                                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 0   | The **speech act** (decide / ask / compare / navigate / social / other) gates navigation                                                                             | "I have an RTX 5090" was read as "tell me about the RTX 5090"                     |
+| 1   | Comparing outranks inspecting one option or revisiting a step                                                                                                        | "Compare the 4-bit and the 8-bit" opened one card                                 |
+| 2   | Inspect vs revisit on the same step: keep the more probable                                                                                                          | "Show me the models again" opened one model                                       |
+| 3   | Asking about or comparing an option is not choosing it                                                                                                               | "Tell me more about the 4-bit one" chose it                                       |
+| 4   | Revisiting or removing a step while naming another of its options is a replacement                                                                                   | "What about the RTX 5090 instead?" removed the hardware                           |
+| 5   | Prefer the non-destructive reading: removals apply last and never to a step set in the same turn                                                                     | "Different model." set the new model and removed it again                         |
+| 6   | A general "more detail" yields to a question about one option or term                                                                                                | "What's quantization?" raised the detail level                                    |
+| 7   | An option's side effect never overrides an explicit answer in the same turn                                                                                          | "The 35B one then" + "a different model" switched to another model                |
+| 8   | Static steps can be answered early; aliases resolve after the turn's other answers                                                                                   | "The newest model that fits" with the hardware in the same sentence               |
+| 9   | Views close when the build changes                                                                                                                                   | The model list stayed open after choosing new hardware                            |
+| 10  | Compare targets come from first- and last-named option; nothing named → "which kind of options?" over the slots' `plural` names                                      | "Compare the two machines" did nothing                                            |
+| 11  | A topic slot (`mentionSelects`) opens when mentioned, even in a question                                                                                             | "What Qwen models are there?" did not open the list                               |
+| 12  | The step whose question is on screen accepts a lower threshold                                                                                                       | A bare "Best quality." was not applied                                            |
+| 13  | Speech not clearly meant for the assistant is ignored silently; chatting back needs confident addressing                                                             | Side talk ("Yo, want to see a demo?") and filler got "Sorry, I didn't catch that" |
+| 14  | A preference fills its step when the step appears; choosing the step directly replaces a contradicting preference                                                    | "I want full precision" said before versions were shown was lost                  |
+| 15  | A step that does not apply yet needs stronger evidence than one on screen                                                                                            | "Most headroom" (for the version) also set the maximum context                    |
+| 16  | Corroboration: a reading below threshold counts when, while deciding, another question names the same option                                                         | "Qwen Next on a MacBook Pro" set the Mac but dropped the model                    |
+| 17  | Unsure, not silent: two close readings of a step, one reading of the step on screen, or an on-screen option the words sound like → "Did you mean …?"; a yes confirms | "Chatter up" (= "chat app") got an off-topic reply                                |
+| 18  | A question about one fact of the build is answered from that fact; missing facts are said to be missing                                                              | "How many tokens per second?" got "I help you pick a model…"                      |
+| 19  | No removal while asking or comparing                                                                                                                                 | "What engine?" removed the model                                                  |
+| 20  | Small talk never rides along with a choice, a fact or a clarifying question                                                                                          | "Chat up." set the app and also said "Hello!"                                     |
 
 Jev sees only the latest utterance, plus what is on screen and already decided. Giving it earlier turns made it re-apply old answers.
 
@@ -95,6 +103,8 @@ Jev sees only the latest utterance, plus what is on screen and already decided. 
 - **Explanations**: "what is quantization?" picks a glossary entry from `dictionary.json`; plain or technical by the detail level.
 - **Leeway**: off-topic remarks aimed at the assistant get a friendly reply without steering; from the second one in a row (`conversation.leeway`), the reply steers back with the open question.
 - **Notes**: a requirement no slot covers ("it has to work offline on a plane") is kept and shown as "Noted, not used in the build yet", instead of being dropped.
+- **Facts**: "how many tokens per second?", "what engine?" pick one fact row of the decided steps (from `schema.json` `facts`) and read it out. Unknown values say so ("not measured yet") instead of guessing.
+- **Did you mean …?**: when a reading is unsure, the assistant asks instead of ignoring or guessing, shows that step, and accepts "yes" or a name as the answer.
 
 ## 5. Scale: many options, bounded requests
 

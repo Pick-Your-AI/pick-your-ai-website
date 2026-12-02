@@ -36,6 +36,7 @@ const FILLER = new Set([
   'it',
 ]);
 const GARBLE = 2; // unrecognizable words tolerated inside an echoed run
+const ECHO_AFTER_SPEECH = 3; // matched words needed for an echo that follows the speaker's words
 
 // Normalized form used for echo matching: lower case, number words as digits, plural "s" dropped
 // (the recognizer often hears "model" for "models").
@@ -84,8 +85,12 @@ export function stripEcho(text, sources) {
           garbled += 1;
         }
       }
-      // One matching word is echo only when it is where playback started ("Okay" at the top).
-      if ((end - start >= 2 || k0 === from) && (!span || end > span.end)) span = { start, end };
+      // One matching word is echo only at the very start and where playback started ("Okay").
+      // After the speaker's own words, a short match is them quoting the assistant ("Why
+      // llama.cpp?"), so it takes a longer run.
+      const run = end - start;
+      const echo = start === 0 ? run >= 2 || k0 === from : run >= ECHO_AFTER_SPEECH;
+      if (echo && (!span || end > span.end)) span = { start, end };
       break;
     }
   }

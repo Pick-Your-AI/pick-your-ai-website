@@ -61,6 +61,8 @@
 
   "fact.aa_pending": "pending AA snapshot",
   "fact.not_said": "not said yet",
+  "fact.unmeasured": "not measured yet",
+  "fact.unmeasured_spoken": "not measured yet; I only have an estimate of whether it's fast or slow",
 
   "status.fit.gpu": "✓ Fits on GPU · est.",
   "status.fit.unified": "✓ Fits in memory · est.",
@@ -184,6 +186,8 @@
   "reply.compare_row": "{label}: {pairs|list}.",
   "reply.compare_pair": "{value} for {name}",
   "reply.revisit": "Here is the {label}.",
+  "reply.fact": ["{label} for {of}: {value}.", "{label}: {value}, for {of}."],
+  "reply.clarify": ["Did you mean {options|list:or}?", "Sorry, was that {options|list:or}?"],
   "reply.still_open": [
     "Still open: {topics|list}.",
     "What's left: {topics|list}.",

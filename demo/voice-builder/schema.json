@@ -4,7 +4,8 @@
     "maxOptionsPerQuestion": 40,
     "maxCompared": 3,
     "requestTokens": 48000,
-    "routeThreshold": 0.3
+    "routeThreshold": 0.3,
+    "soundsLikeMaxWords": 5
   },
   "hearing": {
     "keyterms": [
@@ -87,6 +88,11 @@
     "social": "Is the speaker chatting with the assistant itself? Which kind?",
     "explain": "Which term or concept does the speaker ask to have explained, if any?",
     "uncaptured": "Does the speaker state a requirement, preference, or fact about their situation that none of these topics covers: {topics}?",
+    "fact": "Which single fact about the current build does the speaker ask about, if any?",
+    "factOption": "{label} of {of}",
+    "soundsLike": "speaker_said comes from a speech recognizer and may contain mishearings. Read it aloud: which of these options does it sound most like, if any?",
+    "noneOfThese": "None of these",
+    "confirm": "Does the speaker say yes, agree, or confirm?",
     "route": "Does the speaker say anything about {label} ({examples})?",
     "literacy": {
       "instructions": "How much AI and hardware expertise do the words in speaker_said show?",
@@ -1092,7 +1098,12 @@
         {
           "label": "Speed",
           "value": "{item.fit|phrase:speed} · estimate",
-          "spoken": "{item.fit|phrase:speed}"
+          "spoken": "{item.fit|phrase:speed}, as an estimate"
+        },
+        {
+          "label": "Tokens per second",
+          "value": "{@fact.unmeasured}",
+          "spoken": "{@fact.unmeasured_spoken}"
         },
         {
           "label": "Engine",
