@@ -1,0 +1,1906 @@
+{
+  "about": "Every decision of the local-hardware scenario as data. Conditions use the research contract rule-expression format (see expressions.js); text fields are phrase templates (see template.js, phrasebook.json). The engine (engine.js) and runtime (domain.js) are generic.",
+  "budget": {
+    "maxOptionsPerQuestion": 40,
+    "maxCompared": 3,
+    "requestTokens": 48000,
+    "routeThreshold": 0.3
+  },
+  "hearing": {
+    "keyterms": [
+      { "slot": "model", "fields": ["item.l1", "item.l2"] },
+      { "slot": "hw", "fields": ["item.short"] }
+    ]
+  },
+  "conversation": {
+    "leeway": 2,
+    "confidentlyAddressed": 0.8,
+    "maxNotes": 5,
+    "social": [
+      {
+        "id": "greeting",
+        "describe": "Greeting the assistant (hi, hello, hey there)",
+        "say": "{@social.greeting}"
+      },
+      {
+        "id": "thanks",
+        "describe": "Thanking the assistant",
+        "say": "{@social.thanks}"
+      },
+      {
+        "id": "how_are_you",
+        "describe": "Asking how the assistant is doing",
+        "say": "{@social.how_are_you}"
+      },
+      {
+        "id": "capabilities",
+        "describe": "Asking what the assistant can do or how this works",
+        "say": "{@social.capabilities}"
+      },
+      {
+        "id": "identity",
+        "describe": "Asking who or what the assistant is",
+        "say": "{@social.identity}"
+      },
+      {
+        "id": "praise",
+        "describe": "Saying something nice about the assistant or the demo",
+        "say": "{@social.praise}"
+      },
+      {
+        "id": "frustration",
+        "describe": "Expressing frustration or annoyance with the assistant",
+        "say": "{@social.frustration}"
+      }
+    ]
+  },
+  "prompts": {
+    "scope": " Judge only speaker_said; options_on_screen and already_decided explain references such as \"that one\".",
+    "decides": " Count it only when the speaker decides on it; asking about an option or comparing options is not deciding.",
+    "none": "Not mentioned or not chosen",
+    "noneShort": "None",
+    "the": "The {label}",
+    "addressed": "Is the speaker talking to the assistant, rather than to another person or to themselves? Questions and remarks aimed at the assistant count, even off-topic ones, as do short answers to its question and commands like \"go back\". Remarks to other people (such as showing someone the demo), thinking aloud, and filler or exclamations do not.",
+    "undo": "Does the speaker ask to go back or undo the last change?",
+    "reset": "Does the speaker ask to start over or clear everything?",
+    "flag": "Does the speaker say the app got it wrong, misunderstood them, or did the wrong thing?",
+    "repeat": "Does the speaker ask the assistant to repeat what it just said?",
+    "moreDetail": "Does the speaker ask for more detail or more technical information in general?",
+    "lessDetail": "Does the speaker ask for simpler explanations or less detail?",
+    "act": {
+      "instructions": "What is the speaker mainly doing?",
+      "criteria": {
+        "decide": "Stating a choice, a preference, a requirement, or a fact about their situation",
+        "ask": "Asking for information or an explanation about an option",
+        "compare": "Asking to compare options",
+        "navigate": "Asking to go back, see a step again, or change something without naming the new choice",
+        "social": "Greeting, thanking, or chatting with the assistant itself",
+        "other": "Something else, unrelated to choosing a model or hardware"
+      }
+    },
+    "focus": "Which part of the build does the speaker want to see again, revisit or change, without naming the new choice?",
+    "clear": "Which earlier decision does the speaker want to remove without replacing it?",
+    "inspect": "Which option does the speaker want to hear more about, or ask a question about?",
+    "compareFirst": "If the speaker wants to compare options, which option do they name first?",
+    "compareLast": "If the speaker wants to compare options, which option do they name last?",
+    "compareSlot": "Which kind of options does the speaker want to compare?",
+    "social": "Is the speaker chatting with the assistant itself? Which kind?",
+    "explain": "Which term or concept does the speaker ask to have explained, if any?",
+    "uncaptured": "Does the speaker state a requirement, preference, or fact about their situation that none of these topics covers: {topics}?",
+    "route": "Does the speaker say anything about {label} ({examples})?",
+    "literacy": {
+      "instructions": "How much AI and hardware expertise do the words in speaker_said show?",
+      "criteria": [
+        "Newcomer: everyday words only, no technical terms",
+        "Casual user: knows product or model names",
+        "Builder: uses terms like VRAM, fine-tuning, API, or parameters",
+        "Practitioner: talks about quantization, context length, or inference engines",
+        "Expert: talks about KV cache precision, tensor parallelism, kernels, or offload splits"
+      ]
+    }
+  },
+  "slots": [
+    {
+      "id": "family",
+      "label": "model family",
+      "topic": "which model",
+      "plural": "Model families",
+      "icon": "model",
+      "kind": "choice",
+      "static": true,
+      "mentionSelects": true,
+      "relevant": {
+        "op": "not",
+        "arg": {
+          "op": "exists",
+          "value": {
+            "ref": {
+              "scope": "answer",
+              "slot": "model"
+            }
+          }
+        }
+      },
+      "required": true,
+      "question": "{@ask.family}",
+      "jev": "Which AI model family does the speaker want to run, if any?",
+      "options": {
+        "from": "families",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.name}",
+          "spoken": "{item.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "unsupported": {
+        "describe": "A different named AI model or model family, not one listed",
+        "say": "{@unsupported.family}"
+      },
+      "pill": {
+        "label": "{option.label}",
+        "icon": "model"
+      },
+      "render": [
+        {
+          "type": "heading",
+          "text": "{@heading.family}"
+        },
+        {
+          "type": "chips",
+          "from": "options",
+          "item": {
+            "label": "{option.label}",
+            "w": 140
+          }
+        },
+        {
+          "type": "text",
+          "text": "{@hint.family}"
+        }
+      ]
+    },
+    {
+      "id": "hosting",
+      "label": "hosting",
+      "topic": "where to run it",
+      "plural": "Places to run it",
+      "icon": "server",
+      "kind": "choice",
+      "static": true,
+      "ack": false,
+      "relevant": true,
+      "required": false,
+      "question": "{@ask.hosting}",
+      "jev": "Where does the speaker want to run the model?",
+      "options": {
+        "list": [
+          {
+            "value": "on_premise",
+            "label": "On-premise",
+            "spoken": "on your own machine",
+            "describe": "At home, on their own computer or laptop, on-premise, or locally"
+          },
+          {
+            "value": "cloud",
+            "label": "Cloud",
+            "spoken": "the cloud",
+            "describe": "In the cloud, on a hosted service, or on a rented server",
+            "disabled": "{@disabled.cloud}"
+          }
+        ]
+      },
+      "pill": {
+        "when": {
+          "op": "not",
+          "arg": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/hw"
+              }
+            }
+          }
+        },
+        "label": "{option.label}",
+        "icon": "server"
+      },
+      "render": []
+    },
+    {
+      "id": "model",
+      "label": "model",
+      "topic": "the model",
+      "plural": "Models",
+      "icon": "model",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "answer",
+                "slot": "family"
+              }
+            }
+          },
+          {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "answer",
+                "slot": "model"
+              }
+            }
+          }
+        ]
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/hw"
+              }
+            }
+          },
+          "text": "{@ask.model.fit}"
+        },
+        {
+          "text": "{@ask.model}"
+        }
+      ],
+      "jev": "Which model does the speaker pick or refer to, if any?",
+      "options": {
+        "from": "models",
+        "orderBy": "-created",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.name}",
+          "spoken": "{item.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "aliases": [
+        {
+          "value": "newest",
+          "describe": "The new, newest or latest model, without naming one or asking for one that fits",
+          "resolve": {
+            "index": 0
+          }
+        },
+        {
+          "value": "newest_fitting",
+          "describe": "The newest or best model that fits their hardware, without naming one",
+          "resolve": {
+            "first": {
+              "op": "in",
+              "left": { "ref": { "scope": "item", "pointer": "/fit" } },
+              "right": { "literal": ["gpu", "unified", "offload"] }
+            }
+          }
+        }
+      ],
+      "pill": {
+        "label": "{model.short}",
+        "icon": "model"
+      },
+      "facts": [
+        {
+          "label": "Repository",
+          "value": "{item.repo}"
+        },
+        {
+          "label": "Released",
+          "value": "{item.created|shortMonth}",
+          "spoken": "{item.created|month}"
+        },
+        {
+          "label": "Parameters",
+          "value": "{item.params}",
+          "spoken": "{item.paramsSpoken}"
+        },
+        {
+          "label": "Note",
+          "each": "item.notes",
+          "value": "{each}"
+        },
+        {
+          "label": "Smallest file",
+          "value": "{item.smallestGb|gb} GB",
+          "spoken": "{item.smallestGb|gb} gigabytes"
+        },
+        {
+          "label": "Licence",
+          "value": "{item.licence}"
+        },
+        {
+          "label": "Intelligence Index",
+          "value": "{@fact.aa_pending}"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "item",
+                "pointer": "/fit"
+              }
+            }
+          },
+          "label": "On your {hw.word}",
+          "value": "{item.fit|phrase:status.fit}",
+          "spoken": "{item.fit|phrase:spoken.fit}"
+        }
+      ],
+      "say": [
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "item",
+                "pointer": "/fit"
+              }
+            }
+          },
+          "text": "{@inspect.model} {@inspect.model_fit}"
+        },
+        {
+          "text": "{@inspect.model}"
+        }
+      ],
+      "render": [
+        {
+          "type": "heading",
+          "text": [
+            {
+              "when": {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "context",
+                    "pointer": "/hw"
+                  }
+                }
+              },
+              "text": "{@heading.model.fit} {revisiting}"
+            },
+            {
+              "text": "{@heading.model} {revisiting}"
+            }
+          ]
+        },
+        {
+          "type": "models",
+          "from": "options",
+          "item": {
+            "tip": true,
+            "l1": "{item.l1}",
+            "l2": "{item.l2}",
+            "meta": [
+              {
+                "when": {
+                  "op": "gte",
+                  "left": {
+                    "ref": {
+                      "scope": "context",
+                      "pointer": "/detail"
+                    }
+                  },
+                  "right": {
+                    "literal": 3
+                  }
+                },
+                "text": "{item.params} params · {item.created|shortMonth}"
+              },
+              {
+                "text": "{item.created|shortMonth}"
+              }
+            ],
+            "status": {
+              "when": {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/fit"
+                  }
+                }
+              },
+              "tone": "{item.fit|phrase:tone.fit}",
+              "text": "{item.fit|phrase:status.fit}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "hw",
+      "label": "hardware",
+      "topic": "your hardware",
+      "plural": "Computers or hardware",
+      "icon": "gpu",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": true,
+      "question": "{@ask.hw}",
+      "jev": "Which computer does the speaker say they have or want to use?",
+      "options": {
+        "from": "hardware",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.spoken}",
+          "describe": "{item.describe}",
+          "sub": "{item.sub}",
+          "icon": "{item.icon}"
+        }
+      },
+      "unsupported": {
+        "describe": "A different computer or graphics card",
+        "say": "{@unsupported.hw}"
+      },
+      "onSet": [
+        {
+          "slot": "hosting",
+          "value": "on_premise"
+        }
+      ],
+      "pill": {
+        "label": "{hw.label}",
+        "icon": "{hw.icon}"
+      },
+      "facts": [
+        {
+          "label": "GPU memory",
+          "value": [
+            {
+              "when": {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/memory"
+                  }
+                },
+                "right": {
+                  "literal": "unified"
+                }
+              },
+              "text": "{item.unifiedGb} GB unified (shared with CPU)"
+            },
+            {
+              "text": "{item.vramGb} GB VRAM"
+            }
+          ],
+          "spoken": [
+            {
+              "when": {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/memory"
+                  }
+                },
+                "right": {
+                  "literal": "unified"
+                }
+              },
+              "text": "{item.unifiedGb} gigabytes, shared with the CPU"
+            },
+            {
+              "text": "{item.vramGb} gigabytes"
+            }
+          ]
+        },
+        {
+          "label": "Bandwidth",
+          "value": "{item.bandwidth}",
+          "spoken": "{item.bandwidthSpoken}"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": {
+              "ref": {
+                "scope": "item",
+                "pointer": "/ramConfigurable"
+              }
+            },
+            "right": {
+              "literal": true
+            }
+          },
+          "label": "System RAM",
+          "value": [
+            {
+              "when": {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "answer",
+                    "slot": "ram"
+                  }
+                }
+              },
+              "text": "{values.ram} GB"
+            },
+            {
+              "text": "{@fact.not_said}"
+            }
+          ]
+        },
+        {
+          "label": "CPU",
+          "value": "{item.cpu}"
+        },
+        {
+          "label": "Backend",
+          "value": "{item.backend}"
+        }
+      ],
+      "say": [
+        {
+          "when": {
+            "op": "eq",
+            "left": {
+              "ref": {
+                "scope": "item",
+                "pointer": "/memory"
+              }
+            },
+            "right": {
+              "literal": "unified"
+            }
+          },
+          "text": "{@inspect.hw.unified}"
+        },
+        {
+          "text": "{@inspect.hw.dedicated}"
+        }
+      ],
+      "render": [
+        {
+          "type": "heading",
+          "text": "{@heading.hw} {revisiting}"
+        },
+        {
+          "type": "cards",
+          "w": 196,
+          "from": "options",
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.label}",
+            "l2": "{item.sub}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ram",
+      "label": "system RAM",
+      "topic": "how much RAM you have",
+      "plural": "RAM amounts",
+      "icon": "ram",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "eq",
+        "left": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/hw/ramConfigurable"
+          }
+        },
+        "right": {
+          "literal": true
+        }
+      },
+      "required": true,
+      "question": "{@ask.ram}",
+      "jev": "How much system memory (RAM) does the speaker say their computer has?",
+      "options": {
+        "from": "ram",
+        "item": {
+          "value": "{item.gb}",
+          "label": "{item.gb} GB RAM",
+          "spoken": "{item.gb} gigabytes of RAM",
+          "describe": "{item.gb} GB of RAM"
+        }
+      },
+      "unsupported": {
+        "describe": "Another amount of RAM",
+        "say": "{@unsupported.ram}"
+      },
+      "pill": {
+        "label": "{option.label}",
+        "icon": "ram"
+      },
+      "render": [
+        {
+          "type": "heading",
+          "text": "{@ask.ram}"
+        },
+        {
+          "type": "chips",
+          "from": "options",
+          "item": {
+            "label": "{item.gb} GB",
+            "w": 90
+          }
+        }
+      ]
+    },
+    {
+      "id": "reserve",
+      "label": "keep memory free for other apps",
+      "topic": "keeping memory free",
+      "icon": "shield",
+      "kind": "boolean",
+      "static": true,
+      "relevant": {
+        "op": "exists",
+        "value": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/hw"
+          }
+        }
+      },
+      "required": false,
+      "jev": "Does the speaker want to keep using their computer for other things while the model runs, or leave memory free for other apps?",
+      "spoken": "{@spoken.reserve}",
+      "pill": {
+        "label": "{@pill.reserve}",
+        "icon": "shield"
+      },
+      "render": []
+    },
+    {
+      "id": "wayOut",
+      "label": "way out",
+      "topic": "what to do instead",
+      "plural": "Ways out (other models or bigger hardware)",
+      "icon": "rack",
+      "kind": "choice",
+      "relevant": {
+        "op": "eq",
+        "left": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/fit"
+          }
+        },
+        "right": {
+          "literal": "none"
+        }
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/waysOut/alternative"
+              }
+            }
+          },
+          "text": "{@ask.wayout.alt}"
+        },
+        {
+          "text": "{@ask.wayout}"
+        }
+      ],
+      "jev": "Which way out does the speaker pick for a model that does not fit?",
+      "options": {
+        "list": [
+          {
+            "value": "different_model",
+            "label": "Different model",
+            "icon": "model",
+            "spoken": "a different model",
+            "describe": "A different, smaller model that fits",
+            "transient": true,
+            "sub": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": {
+                    "ref": {
+                      "scope": "context",
+                      "pointer": "/waysOut/alternative"
+                    }
+                  }
+                },
+                "text": "{waysOut.alternative.l2} fits"
+              },
+              {
+                "text": "none fits here"
+              }
+            ],
+            "effect": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": {
+                    "ref": {
+                      "scope": "context",
+                      "pointer": "/waysOut/alternative"
+                    }
+                  }
+                },
+                "slot": "model",
+                "value": "{waysOut.alternative.id}"
+              }
+            ]
+          },
+          {
+            "value": "more_gpus",
+            "label": "More GPUs",
+            "icon": "gpu",
+            "spoken": "more GPUs",
+            "describe": "Buy more graphics cards",
+            "sub": "≥ {waysOut.scaleOutGpus} × {waysOut.scaleOutGpuName}",
+            "note": "{@later.more_gpus}"
+          },
+          {
+            "value": "ram_server",
+            "label": "Huge-RAM server",
+            "icon": "ram",
+            "spoken": "a huge-RAM server",
+            "describe": "A server with lots of RAM",
+            "sub": "≥ {waysOut.ramServerGb} GB RAM, slow",
+            "note": "{@later.ram_server}"
+          },
+          {
+            "value": "server_rack",
+            "label": "Server rack",
+            "icon": "rack",
+            "spoken": "a server rack",
+            "describe": "A server rack or datacenter GPUs",
+            "sub": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": {
+                    "ref": {
+                      "scope": "context",
+                      "pointer": "/waysOut/rackGpus"
+                    }
+                  }
+                },
+                "text": "≥ {waysOut.rackGpus} × {waysOut.rackGpuName}"
+              },
+              {
+                "text": "datacenter GPUs"
+              }
+            ],
+            "note": "{@later.server_rack}"
+          },
+          {
+            "value": "hosted_api",
+            "label": "Hosted API",
+            "icon": "cloud",
+            "spoken": "a hosted API",
+            "describe": "Use a hosted API or the cloud",
+            "sub": "if a provider serves it",
+            "note": "{@later.hosted_api}"
+          }
+        ]
+      },
+      "pill": {
+        "label": "Plan: {option.label}",
+        "icon": "rack"
+      },
+      "render": [
+        {
+          "type": "embed",
+          "slot": "model"
+        },
+        {
+          "type": "heading",
+          "text": "{@heading.wayout}"
+        },
+        {
+          "type": "text",
+          "text": "{@note.lower_bound}"
+        },
+        {
+          "type": "cards",
+          "from": "options",
+          "item": {
+            "icon": "{option.icon}",
+            "l1": "{option.label}",
+            "l2": "{option.sub}"
+          }
+        },
+        {
+          "type": "text",
+          "cls": "warn",
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "answer",
+                "slot": "wayOut"
+              }
+            }
+          },
+          "text": "{selected.note}"
+        }
+      ]
+    },
+    {
+      "id": "precision",
+      "label": "precision preference",
+      "topic": "your precision preference",
+      "plural": "Precision preferences",
+      "icon": "engine",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": false,
+      "question": "{@ask.precision}",
+      "jev": "Which precision, quantization or quality trade-off does the speaker ask for in general, if any?",
+      "options": [
+        {
+          "list": [
+            {
+              "value": "full",
+              "label": "Full precision",
+              "spoken": "full precision",
+              "describe": "Full precision: unquantized, 16-bit, BF16 or F16",
+              "match": {
+                "bits": 16
+              }
+            },
+            {
+              "value": "best",
+              "label": "Best quality",
+              "spoken": "the best quality that fits",
+              "describe": "The best quality or highest precision that fits",
+              "match": {
+                "tag": "best"
+              }
+            },
+            {
+              "value": "fastest",
+              "label": "Fastest",
+              "spoken": "the fastest version",
+              "describe": "The fastest version",
+              "match": {
+                "tag": "fastest"
+              }
+            },
+            {
+              "value": "headroom",
+              "label": "Most headroom",
+              "spoken": "the most headroom",
+              "describe": "The most headroom: the smallest version that fits, leaving the most memory free",
+              "match": {
+                "tag": "headroom"
+              }
+            }
+          ]
+        },
+        {
+          "from": "bitWidths",
+          "item": {
+            "value": "bits_{item.bits}",
+            "label": "{item.bits}-bit",
+            "spoken": "{item.bits}-bit",
+            "describe": "{item.bits}-bit quantization",
+            "match": {
+              "bits": "{item.bits}"
+            }
+          }
+        }
+      ],
+      "pill": {
+        "when": {
+          "op": "not",
+          "arg": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "answer",
+                "slot": "recipe"
+              }
+            }
+          }
+        },
+        "label": "{@pill.precision}",
+        "icon": "engine"
+      },
+      "render": []
+    },
+    {
+      "id": "recipe",
+      "label": "version (quantization)",
+      "topic": "which version",
+      "plural": "Model versions (quantizations such as 4-bit or 8-bit)",
+      "icon": "engine",
+      "kind": "choice",
+      "relevant": {
+        "op": "all",
+        "args": [
+          {
+            "op": "eq",
+            "left": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/ready"
+              }
+            },
+            "right": {
+              "literal": true
+            }
+          },
+          {
+            "op": "ne",
+            "left": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/fit"
+              }
+            },
+            "right": {
+              "literal": "none"
+            }
+          }
+        ]
+      },
+      "required": true,
+      "question": "{@ask.recipe}",
+      "jev": "Which version of the model (quantization option) does the speaker pick?",
+      "derive": {
+        "preference": "precision",
+        "match": "match"
+      },
+      "options": {
+        "from": "placements",
+        "item": {
+          "value": "{item.q}",
+          "label": "{@recipe.name}",
+          "spoken": "{@recipe.spoken}",
+          "describe": [
+            {
+              "when": {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/tag"
+                  }
+                }
+              },
+              "text": "{item.tag|phrase:tag.describe}: {@recipe.describe}"
+            },
+            {
+              "text": "{@recipe.describe}"
+            }
+          ],
+          "disabled": [
+            {
+              "when": {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/fits"
+                  }
+                },
+                "right": {
+                  "literal": false
+                }
+              },
+              "text": "{@recipe.too_big}"
+            }
+          ]
+        }
+      },
+      "pill": {
+        "label": "{@recipe.name} · {engine.name} · {item.fit|phrase:placement}",
+        "icon": "engine"
+      },
+      "facts": [
+        {
+          "label": "Quantization",
+          "value": "{item.q}"
+        },
+        {
+          "label": "File size",
+          "value": "{item.gb|gb} GB",
+          "spoken": "{item.gb|gb} gigabytes"
+        },
+        {
+          "label": "{hw.memory|phrase:word.memory_label}",
+          "value": "{item.gpuGb|gb} of {item.capacityGb} GB",
+          "spoken": "about {item.gpuGb|gb} gigabytes"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/hw/ramConfigurable"
+              }
+            },
+            "right": {
+              "literal": true
+            }
+          },
+          "label": "System RAM",
+          "value": [
+            {
+              "when": {
+                "op": "gt",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/ramGb"
+                  }
+                },
+                "right": {
+                  "literal": 0
+                }
+              },
+              "text": "{item.ramGb|gb} GB offloaded"
+            },
+            {
+              "text": "none"
+            }
+          ],
+          "spoken": [
+            {
+              "when": {
+                "op": "gt",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/ramGb"
+                  }
+                },
+                "right": {
+                  "literal": 0
+                }
+              },
+              "text": "{item.ramGb|gb} gigabytes offloaded"
+            },
+            {
+              "text": "none"
+            }
+          ]
+        },
+        {
+          "label": "KV cache",
+          "value": "{item.kvGb|gb} GB at {contextLabel}"
+        },
+        {
+          "label": "Speed",
+          "value": "{item.fit|phrase:speed} · estimate",
+          "spoken": "{item.fit|phrase:speed}"
+        },
+        {
+          "label": "Engine",
+          "value": "{engine.name} ({hw.backend})"
+        },
+        {
+          "label": "Source",
+          "value": "{item.repo}"
+        }
+      ],
+      "say": "{@inspect.recipe}",
+      "render": [
+        {
+          "type": "heading",
+          "text": "{@heading.recipe} {revisiting}"
+        },
+        {
+          "type": "recipes",
+          "from": "options",
+          "where": {
+            "op": "all",
+            "args": [
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/tag"
+                  }
+                }
+              },
+              {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/fits"
+                  }
+                },
+                "right": {
+                  "literal": true
+                }
+              }
+            ]
+          },
+          "item": {
+            "tag": "{item.tag|phrase:tag.label}",
+            "title": "{@recipe.name}",
+            "sub": [
+              {
+                "when": {
+                  "op": "eq",
+                  "left": {
+                    "ref": {
+                      "scope": "item",
+                      "pointer": "/fit"
+                    }
+                  },
+                  "right": {
+                    "literal": "offload"
+                  }
+                },
+                "text": "{engine.name} · {item.ramGb|fixed1} GB in RAM"
+              },
+              {
+                "text": "{engine.name} · {item.fit|phrase:placement}"
+              }
+            ],
+            "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB",
+            "memFrac": "{item.memFrac}",
+            "reserveFrac": [
+              {
+                "when": {
+                  "op": "any",
+                  "args": [
+                    {
+                      "op": "eq",
+                      "left": {
+                        "ref": {
+                          "scope": "context",
+                          "pointer": "/hw/memory"
+                        }
+                      },
+                      "right": {
+                        "literal": "unified"
+                      }
+                    },
+                    {
+                      "op": "eq",
+                      "left": {
+                        "ref": {
+                          "scope": "context",
+                          "pointer": "/opts/reserve"
+                        }
+                      },
+                      "right": {
+                        "literal": true
+                      }
+                    }
+                  ]
+                },
+                "text": "{item.poolFrac}"
+              }
+            ],
+            "ramLabel": [
+              {
+                "when": {
+                  "op": "all",
+                  "args": [
+                    {
+                      "op": "eq",
+                      "left": {
+                        "ref": {
+                          "scope": "context",
+                          "pointer": "/hw/ramConfigurable"
+                        }
+                      },
+                      "right": {
+                        "literal": true
+                      }
+                    },
+                    {
+                      "op": "gt",
+                      "left": {
+                        "ref": {
+                          "scope": "item",
+                          "pointer": "/ramGb"
+                        }
+                      },
+                      "right": {
+                        "literal": 0
+                      }
+                    }
+                  ]
+                },
+                "text": "RAM +{item.ramGb|fixed1} GB of {hw.ramGb}"
+              },
+              {
+                "when": {
+                  "op": "eq",
+                  "left": {
+                    "ref": {
+                      "scope": "context",
+                      "pointer": "/hw/ramConfigurable"
+                    }
+                  },
+                  "right": {
+                    "literal": true
+                  }
+                },
+                "text": "RAM: model not in RAM"
+              }
+            ],
+            "ramFrac": "{item.ramFrac}",
+            "speed": "{item.fit|phrase:speed} · est.",
+            "status": {
+              "tone": "warn",
+              "text": "{@status.likely}"
+            }
+          }
+        },
+        {
+          "type": "chips",
+          "items": [
+            {
+              "key": "reserve",
+              "label": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": {
+                      "ref": {
+                        "scope": "context",
+                        "pointer": "/opts/reserve"
+                      }
+                    },
+                    "right": {
+                      "literal": true
+                    }
+                  },
+                  "text": "{@chip.reserve_on}"
+                },
+                {
+                  "text": "{@chip.reserve_off}"
+                }
+              ],
+              "action": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": {
+                      "ref": {
+                        "scope": "context",
+                        "pointer": "/opts/reserve"
+                      }
+                    },
+                    "right": {
+                      "literal": true
+                    }
+                  },
+                  "text": "clear:reserve"
+                },
+                {
+                  "text": "set:reserve:true"
+                }
+              ],
+              "solid": "{opts.reserve}",
+              "w": 240
+            }
+          ],
+          "from": "options",
+          "where": {
+            "op": "all",
+            "args": [
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": {
+                    "ref": {
+                      "scope": "item",
+                      "pointer": "/tag"
+                    }
+                  }
+                }
+              },
+              {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "item",
+                    "pointer": "/fits"
+                  }
+                },
+                "right": {
+                  "literal": true
+                }
+              }
+            ]
+          },
+          "limit": 2,
+          "item": {
+            "label": "{@chip.also_fits}",
+            "w": 180
+          }
+        },
+        {
+          "type": "text",
+          "text": [
+            {
+              "when": {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "context",
+                    "pointer": "/hw/memory"
+                  }
+                },
+                "right": {
+                  "literal": "unified"
+                }
+              },
+              "text": "{@note.estimates} {@note.unified_share}"
+            },
+            {
+              "text": "{@note.estimates}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ctx",
+      "label": "context length",
+      "topic": "the context length",
+      "plural": "Context lengths (conversation memory sizes)",
+      "icon": "ctx",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "exists",
+        "value": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/chosen"
+          }
+        }
+      },
+      "required": true,
+      "question": "{@ask.ctx}",
+      "jev": "How much context (conversation memory) does the speaker want?",
+      "options": {
+        "from": "contexts",
+        "item": {
+          "value": "{item.tokens}",
+          "label": "Context {item.label}",
+          "spoken": "{item.thousands} thousand tokens of context",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": {
+        "label": "{option.label}",
+        "icon": "ctx"
+      },
+      "facts": [
+        {
+          "label": "Context",
+          "value": "{item.label}",
+          "spoken": "{item.thousands} thousand tokens"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "item",
+                "pointer": "/kvGb"
+              }
+            }
+          },
+          "label": "KV cache",
+          "value": "+{item.kvGb|fixed1} GB",
+          "spoken": "{item.kvGb|gb} gigabytes"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "item",
+                "pointer": "/totalGb"
+              }
+            }
+          },
+          "label": "Total",
+          "value": "{item.totalGb|fixed1} GB",
+          "spoken": "{item.totalGb|gb} gigabytes"
+        }
+      ],
+      "render": [
+        {
+          "type": "heading",
+          "text": "{@heading.ctx}"
+        },
+        {
+          "type": "options",
+          "from": "options",
+          "item": {
+            "big": "{item.label}",
+            "l2": "+{item.kvGb|fixed1} GB · total {item.totalGb|fixed1} GB",
+            "status": {
+              "tone": "{item.fit|phrase:tone.fit}",
+              "text": "{item.fit|phrase:status.ctx}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "usage",
+      "label": "how you will use it",
+      "topic": "how you'll use it",
+      "plural": "Ways to use it (chat app or API)",
+      "icon": "code",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "exists",
+        "value": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/chosen"
+          }
+        }
+      },
+      "required": true,
+      "question": "{@ask.usage}",
+      "jev": "How will the speaker use the model?",
+      "options": {
+        "list": [
+          {
+            "value": "chat",
+            "label": "Chat app",
+            "sub": "type and talk",
+            "icon": "chat",
+            "spoken": "a chat app",
+            "describe": "Chatting with it in an app or a web chat UI"
+          },
+          {
+            "value": "api",
+            "label": "API from my code",
+            "sub": "OpenAI-compatible",
+            "icon": "code",
+            "spoken": "the API from your code",
+            "describe": "Calling it from their own code, scripts, an API, or an app they build"
+          }
+        ]
+      },
+      "pill": {
+        "label": "Use: {option.label}",
+        "icon": "{option.icon}"
+      },
+      "render": [
+        {
+          "type": "heading",
+          "text": "{@heading.usage}"
+        },
+        {
+          "type": "cards",
+          "w": 196,
+          "from": "options",
+          "item": {
+            "icon": "{option.icon}",
+            "l1": "{option.label}",
+            "l2": "{option.sub}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "purpose",
+      "label": "what it is for",
+      "topic": "what it is for",
+      "plural": "Purposes",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": false,
+      "question": "{@ask.purpose}",
+      "jev": "What kind of work or subject does the speaker want to use the model for, such as coding or writing, if they say? How they access it (a chat app or calling it from code) is not a purpose.",
+      "options": {
+        "list": [
+          {
+            "value": "coding",
+            "label": "Coding",
+            "spoken": "for coding",
+            "describe": "Coding, programming, or code assistance"
+          },
+          {
+            "value": "chat",
+            "label": "General chat",
+            "spoken": "as a general assistant",
+            "describe": "A general chat assistant for everyday questions"
+          },
+          {
+            "value": "agents",
+            "label": "Agents and tools",
+            "spoken": "for agents and tool use",
+            "describe": "Agents, tool use, or automating tasks"
+          },
+          {
+            "value": "documents",
+            "label": "Documents",
+            "spoken": "for working with documents",
+            "describe": "Searching, summarising or answering questions over documents"
+          },
+          {
+            "value": "writing",
+            "label": "Writing",
+            "spoken": "for writing",
+            "describe": "Writing, editing, or creative work"
+          },
+          {
+            "value": "post_training",
+            "label": "Fine-tuning",
+            "spoken": "for fine-tuning",
+            "describe": "Fine-tuning or post-training a model on their own data"
+          }
+        ]
+      },
+      "pill": {
+        "label": "For: {option.label}",
+        "icon": "chat"
+      },
+      "render": []
+    }
+  ],
+  "views": {
+    "machine": {
+      "when": {
+        "op": "exists",
+        "value": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/hw"
+          }
+        }
+      },
+      "drawing": "{hw.drawing}",
+      "lines": [
+        {
+          "text": "{hw.short} · {hw.sub}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "context",
+                    "pointer": "/hw/ramConfigurable"
+                  }
+                },
+                "right": {
+                  "literal": true
+                }
+              },
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "answer",
+                    "slot": "ram"
+                  }
+                }
+              }
+            ]
+          },
+          "text": "{hw.ramGb} GB RAM"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": {
+                  "ref": {
+                    "scope": "context",
+                    "pointer": "/hw/ramConfigurable"
+                  }
+                },
+                "right": {
+                  "literal": true
+                }
+              },
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": {
+                    "ref": {
+                      "scope": "answer",
+                      "slot": "ram"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "text": "RAM: {@fact.not_said}"
+        },
+        {
+          "text": "{hw.cpu}"
+        }
+      ],
+      "memFrac": [
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/chosen"
+              }
+            }
+          },
+          "text": "{chosen.memFrac}"
+        }
+      ],
+      "memLabel": [
+        {
+          "when": {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/chosen"
+              }
+            }
+          },
+          "text": "{hw.memory|phrase:word.memory_short} in use: {chosen.gpuGb|fixed1} GB (est.)"
+        },
+        {
+          "text": "{hw.memory|phrase:word.memory_short}: idle"
+        }
+      ]
+    },
+    "complete": {
+      "when": {
+        "op": "exists",
+        "value": {
+          "ref": {
+            "scope": "context",
+            "pointer": "/chosen"
+          }
+        }
+      },
+      "say": "{@reply.complete}",
+      "sections": [
+        {
+          "type": "summary",
+          "lines": [
+            {
+              "cls": "t b",
+              "size": 18,
+              "text": "{@summary.open_zero}"
+            },
+            {
+              "cls": "warn",
+              "text": "{@status.likely_long}"
+            },
+            {
+              "cls": "t",
+              "text": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": {
+                      "ref": {
+                        "scope": "context",
+                        "pointer": "/opts/reserve"
+                      }
+                    },
+                    "right": {
+                      "literal": true
+                    }
+                  },
+                  "text": "{@summary.memory} · {@summary.kept_free}"
+                },
+                {
+                  "text": "{@summary.memory}"
+                }
+              ]
+            },
+            {
+              "cls": "t",
+              "text": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": {
+                      "ref": {
+                        "scope": "context",
+                        "pointer": "/hw/memory"
+                      }
+                    },
+                    "right": {
+                      "literal": "unified"
+                    }
+                  },
+                  "text": "{@summary.unified}"
+                },
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": {
+                      "ref": {
+                        "scope": "context",
+                        "pointer": "/chosen/fit"
+                      }
+                    },
+                    "right": {
+                      "literal": "offload"
+                    }
+                  },
+                  "text": "{@summary.offload}"
+                },
+                {
+                  "text": "{@summary.no_offload}"
+                }
+              ]
+            },
+            {
+              "cls": "t",
+              "text": "{values.usage|phrase:summary.run}"
+            },
+            {
+              "cls": "m",
+              "size": 11,
+              "text": "{@summary.verified_when}"
+            }
+          ]
+        },
+        {
+          "type": "chips",
+          "each": "otherHardware",
+          "item": {
+            "label": "Compare with {each.label}",
+            "action": "set:hw:{each.id}",
+            "w": 270
+          },
+          "items": [
+            {
+              "key": "reset",
+              "label": "{@chip.start_over}",
+              "action": "reset",
+              "w": 120
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "consequences": [
+    {
+      "when": {
+        "op": "all",
+        "args": [
+          {
+            "op": "eq",
+            "left": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/ready"
+              }
+            },
+            "right": {
+              "literal": true
+            }
+          },
+          {
+            "op": "any",
+            "args": [
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "changed",
+                    "slot": "model"
+                  }
+                }
+              },
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "changed",
+                    "slot": "hw"
+                  }
+                }
+              },
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "changed",
+                    "slot": "ram"
+                  }
+                }
+              },
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "changed",
+                    "slot": "reserve"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "say": "{fit|phrase:consequence.fit}"
+    },
+    {
+      "when": {
+        "op": "all",
+        "args": [
+          {
+            "op": "exists",
+            "value": {
+              "ref": {
+                "scope": "context",
+                "pointer": "/chosen"
+              }
+            }
+          },
+          {
+            "op": "any",
+            "args": [
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "changed",
+                    "slot": "recipe"
+                  }
+                }
+              },
+              {
+                "op": "exists",
+                "value": {
+                  "ref": {
+                    "scope": "changed",
+                    "slot": "ctx"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "say": "{chosen.offloaded|phrase:consequence.uses}"
+    }
+  ]
+}
