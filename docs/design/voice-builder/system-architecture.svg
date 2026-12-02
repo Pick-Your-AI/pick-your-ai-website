@@ -1,0 +1,235 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <title id="t">Voice builder: system architecture</title>
+  <desc id="d">The browser runs the whole conversation engine as static ES modules. A local Node server serves the page, keeps the API keys and proxies three calls: an ElevenLabs single-use speech-to-text token, TypeSafe Jev interpretation and ElevenLabs text to speech. The only direct link from the browser to the internet is the ElevenLabs realtime speech-to-text WebSocket, opened with the single-use token. Phones reach the server over the tailnet through Tailscale serve. Session recordings, the dictionary and the keys live on the local disk; the catalog is curated offline from Hugging Face, vendor spec pages and engine documentation.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#1f2328"/>
+    </marker>
+    <marker id="chainhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#4a7fc1"/>
+    </marker>
+    <style>
+      .zone { stroke-width: 1.5; }
+      .z-browser { fill: #eef4fb; stroke: #4a7fc1; }
+      .z-server { fill: #eef8f0; stroke: #3d8a4f; }
+      .z-disk { fill: #fdf8e6; stroke: #a8871d; }
+      .z-ext { fill: #fdf1ea; stroke: #c0571c; }
+      .z-off { fill: #f3f3f3; stroke: #8c959f; stroke-dasharray: 6 4; }
+      .z-dev { fill: #f4f0fb; stroke: #7a5bb5; }
+      .ztitle { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; fill: #1f2328; }
+      .zsub { font-size: 11px; fill: #57606a; }
+      .box { fill: #ffffff; stroke: #57606a; stroke-width: 1; }
+      .ext { fill: #ffffff; stroke: #c0571c; stroke-width: 1.5; }
+      .store { fill: #fffbe6; stroke: #a8871d; stroke-width: 1; }
+      .h { font-size: 13px; font-weight: 600; fill: #1f2328; }
+      .hs { font-size: 12px; font-weight: 600; fill: #1f2328; }
+      .s { font-size: 11px; font-weight: 400; fill: #57606a; }
+      .flow { fill: none; stroke: #1f2328; stroke-width: 1.5; }
+      .chain { fill: none; stroke: #4a7fc1; stroke-width: 1.5; }
+      .badge circle { fill: #1f2328; }
+      .badge text { font-size: 11px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .legend { font-size: 12px; fill: #1f2328; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="860" fill="#ffffff"/>
+  <text x="20" y="28" font-size="18" font-weight="700" fill="#1f2328">Voice builder · system architecture (local demo)</text>
+
+  <!-- ============ BROWSER ============ -->
+  <rect class="zone z-browser" x="20" y="60" width="440" height="604" rx="12"/>
+  <text class="ztitle" x="40" y="86">BROWSER · phone or desktop</text>
+  <text class="zsub" x="262" y="86">static ES modules, no build step</text>
+
+  <rect class="box" x="40" y="96" width="400" height="44" rx="8"/>
+  <text class="h" x="52" y="114">Microphone → <tspan class="mono">mic-worklet.js</tspan></text>
+  <text class="s" x="52" y="130">AudioWorklet · 16 kHz PCM16 · echo cancel, noise suppression</text>
+
+  <rect class="box" x="40" y="150" width="400" height="44" rx="8"/>
+  <text class="h mono" x="52" y="168">stt.js</text>
+  <text class="s" x="52" y="184">realtime speech-to-text client · keyterms · push-to-talk gate</text>
+
+  <rect class="box" x="40" y="204" width="400" height="44" rx="8"/>
+  <text class="h mono" x="52" y="222">hearing.js</text>
+  <text class="s" x="52" y="238">clean-up · drops its own voice (echo) · heard → meant dictionary</text>
+
+  <rect class="box" x="40" y="258" width="400" height="44" rx="8"/>
+  <text class="h mono" x="52" y="276">app.js</text>
+  <text class="s" x="52" y="292">turn loop · partial previews · recording · drives view and voice</text>
+
+  <rect class="box" x="40" y="312" width="400" height="58" rx="8"/>
+  <text class="h mono" x="52" y="330">engine.js</text>
+  <text class="s" x="52" y="346">interpret: builds the Jev questions, resolves answers → actions</text>
+  <text class="s" x="52" y="361">applyTurn · derive · narrate (templates) · viewModel</text>
+
+  <rect class="box" x="40" y="380" width="400" height="58" rx="8"/>
+  <text class="h mono" x="52" y="398">domain.js · providers.js · estimator.js</text>
+  <text class="s" x="52" y="414">steps from schema · options from catalog · fit/memory/speed est.</text>
+  <text class="s" x="52" y="429"><tspan class="mono">expressions.js</tspan> (contract rule format) · <tspan class="mono">template.js</tspan></text>
+
+  <rect class="store" x="40" y="448" width="124" height="40" rx="6"/>
+  <text class="hs mono" x="50" y="465">schema.json</text>
+  <text class="s" x="50" y="480">steps, rules, layout</text>
+  <rect class="store" x="178" y="448" width="124" height="40" rx="6"/>
+  <text class="hs mono" x="188" y="465">phrasebook.json</text>
+  <text class="s" x="188" y="480">all wording</text>
+  <rect class="store" x="316" y="448" width="124" height="40" rx="6"/>
+  <text class="hs mono" x="326" y="465">catalog.json</text>
+  <text class="s" x="326" y="480">curated offline (9)</text>
+
+  <rect class="box" x="40" y="498" width="400" height="44" rx="8"/>
+  <text class="h" x="52" y="516"><tspan class="mono">view.js · metrics.js</tspan> → SVG stage</text>
+  <text class="s" x="52" y="532">decided pills, open question, cards and tips · morph in place</text>
+
+  <rect class="box" x="40" y="552" width="400" height="44" rx="8"/>
+  <text class="h" x="52" y="570"><tspan class="mono">tts.js</tspan> → speaker</text>
+  <text class="s" x="52" y="586">plays each reply · barge-in · "go on" resumes what was cut off</text>
+
+  <rect class="store" x="40" y="606" width="400" height="40" rx="6"/>
+  <text class="h" x="52" y="624">localStorage</text>
+  <text class="s" x="52" y="639">listener profile (read the options aloud), kept across reloads</text>
+
+  <!-- in-browser order of one turn -->
+  <path class="chain" d="M27 104 V440" marker-end="url(#chainhead)"/>
+  <text class="s" transform="translate(37 272) rotate(-90)" text-anchor="middle" font-size="10" fill="#4a7fc1">one spoken turn</text>
+
+  <!-- ============ TAILSCALE ============ -->
+  <rect class="ext" x="510" y="62" width="290" height="38" rx="8"/>
+  <text class="h" x="522" y="79">Tailscale serve</text>
+  <text class="s" x="522" y="94">HTTPS :5180 on the tailnet → 127.0.0.1:5180</text>
+
+  <!-- ============ SERVER ============ -->
+  <rect class="zone z-server" x="490" y="128" width="330" height="412" rx="12"/>
+  <text class="ztitle" x="506" y="150">LOCAL SERVER · <tspan class="mono">server.mjs</tspan></text>
+
+  <rect class="box" x="510" y="162" width="290" height="34" rx="6"/>
+  <text class="h" x="522" y="184"><tspan class="mono">GET /</tspan> <tspan class="s">static files of the demo</tspan></text>
+  <rect class="box" x="510" y="204" width="290" height="34" rx="6"/>
+  <text class="h mono" x="522" y="226">GET /api/config, /api/dictionary</text>
+  <rect class="box" x="510" y="246" width="290" height="34" rx="6"/>
+  <text class="h" x="522" y="268"><tspan class="mono">POST /api/stt-token</tspan> <tspan class="s">single-use token</tspan></text>
+  <rect class="box" x="510" y="288" width="290" height="34" rx="6"/>
+  <text class="h" x="522" y="310"><tspan class="mono">POST /api/decide</tspan> <tspan class="s">Jev proxy</tspan></text>
+  <rect class="box" x="510" y="330" width="290" height="34" rx="6"/>
+  <text class="h" x="522" y="352"><tspan class="mono">POST /api/trace</tspan> <tspan class="s">→ sessions/*.jsonl</tspan></text>
+  <rect class="box" x="510" y="372" width="290" height="34" rx="6"/>
+  <text class="h" x="522" y="394"><tspan class="mono">POST /api/dictionary</tspan> <tspan class="s">→ dictionary.json</tspan></text>
+  <rect class="box" x="510" y="414" width="290" height="34" rx="6"/>
+  <text class="h" x="522" y="436"><tspan class="mono">POST /api/tts</tspan> <tspan class="s">streams mp3 back</tspan></text>
+
+  <text class="s" x="510" y="472">Node, listens on 127.0.0.1:5180 only. Every POST: same-</text>
+  <text class="s" x="510" y="487">origin check (Origin vs Host / X-Forwarded-Host). Keys</text>
+  <text class="s" x="510" y="502">come from .env and never reach the browser. Not part of</text>
+  <text class="s" x="510" y="517">the production site: nothing here ends up in dist/.</text>
+
+  <!-- ============ DISK ============ -->
+  <rect class="zone z-disk" x="490" y="560" width="330" height="180" rx="12"/>
+  <text class="ztitle" x="506" y="582">LOCAL DISK</text>
+  <rect class="store" x="510" y="596" width="290" height="38" rx="6"/>
+  <text class="hs mono" x="522" y="613">.env</text>
+  <text class="s" x="522" y="627">ElevenLabs and TypeSafe keys · gitignored</text>
+  <rect class="store" x="510" y="642" width="290" height="38" rx="6"/>
+  <text class="hs mono" x="522" y="659">dictionary.json</text>
+  <text class="s" x="522" y="673">recognizer keyterms, misheard words · in git</text>
+  <rect class="store" x="510" y="688" width="290" height="38" rx="6"/>
+  <text class="hs mono" x="522" y="705">sessions/*.jsonl · review-labels</text>
+  <text class="s" x="522" y="719">one line per turn (speech transcripts) · gitignored</text>
+
+  <!-- ============ DEV ============ -->
+  <rect class="zone z-dev" x="490" y="760" width="330" height="80" rx="12"/>
+  <text class="ztitle" x="506" y="782">DEV TOOLING</text>
+  <rect class="box" x="510" y="792" width="290" height="38" rx="6"/>
+  <text class="hs" x="522" y="809"><tspan class="mono">eval.mjs</tspan> <tspan class="s">npm run demo:voice:eval</tspan></text>
+  <text class="s" x="522" y="823">(8) replays sessions → engine → Jev directly</text>
+
+  <!-- ============ EXTERNAL ============ -->
+  <rect class="zone z-ext" x="858" y="60" width="402" height="480" rx="12"/>
+  <text class="ztitle" x="874" y="86">EXTERNAL SERVICES · internet</text>
+
+  <rect class="ext" x="874" y="100" width="370" height="44" rx="8"/>
+  <text class="h" x="886" y="118">ElevenLabs · realtime speech to text</text>
+  <text class="s mono" x="886" y="134">wss …/speech-to-text/realtime · scribe_v2_realtime</text>
+
+  <rect class="ext" x="874" y="156" width="370" height="44" rx="8"/>
+  <text class="h" x="886" y="174">ElevenLabs · single-use token</text>
+  <text class="s mono" x="886" y="190">POST …/v1/single-use-token/realtime_scribe</text>
+
+  <rect class="ext" x="874" y="212" width="370" height="44" rx="8"/>
+  <text class="h" x="886" y="230">TypeSafe · Jev</text>
+  <text class="s mono" x="886" y="246">POST api.typesafe.ai/v1/systemone · jev-latest</text>
+
+  <rect class="ext" x="874" y="268" width="370" height="44" rx="8"/>
+  <text class="h" x="886" y="286">ElevenLabs · text to speech</text>
+  <text class="s mono" x="886" y="302">…/text-to-speech/{voice}/stream · flash v2.5</text>
+
+  <text class="hs" x="874" y="342">What leaves the machine</text>
+  <text class="s" x="874" y="360">• ElevenLabs STT: microphone audio and keyterms</text>
+  <text class="s" x="874" y="378">• Jev: the utterance, options on screen, decided steps</text>
+  <text class="s" x="874" y="396">• ElevenLabs TTS: the reply text</text>
+  <text class="s" x="874" y="414">• API keys: sent by the server only, never by the browser</text>
+  <text class="s" x="874" y="444">The browser talks to the internet directly only for the</text>
+  <text class="s" x="874" y="462">speech-to-text WebSocket, opened with a single-use token.</text>
+
+  <!-- ============ OFFLINE ============ -->
+  <rect class="zone z-off" x="858" y="560" width="402" height="280" rx="12"/>
+  <text class="ztitle" x="874" y="582">OFFLINE DATA SOURCES</text>
+  <text class="zsub" x="1062" y="582">not called at runtime</text>
+  <rect class="box" x="874" y="596" width="370" height="38" rx="6"/>
+  <text class="hs" x="886" y="613">Hugging Face API</text>
+  <text class="s" x="886" y="627">model info with file sizes, config.json, model cards</text>
+  <rect class="box" x="874" y="642" width="370" height="38" rx="6"/>
+  <text class="hs" x="886" y="659">Vendor spec pages</text>
+  <text class="s" x="886" y="673">NVIDIA, Apple, AMD: memory and bandwidth</text>
+  <rect class="box" x="874" y="688" width="370" height="38" rx="6"/>
+  <text class="hs" x="886" y="705">Engine documentation</text>
+  <text class="s" x="886" y="719">llama.cpp, Ollama, vLLM, MLX, LM Studio: formats, backends</text>
+  <text class="s" x="874" y="756">(9) Curated into catalog.json; every entry lists its sources</text>
+  <text class="s" x="874" y="774">and the date it was checked (see DATA_SOURCES.md).</text>
+
+  <!-- ============ LEGEND ============ -->
+  <text class="ztitle" x="20" y="694">FLOWS</text>
+  <g class="legend">
+    <text x="20" y="716">1  page load: phone via Tailscale (HTTPS), or 127.0.0.1 on the PC</text>
+    <text x="20" y="734">2  STT token: browser → server → ElevenLabs (key stays on server)</text>
+    <text x="20" y="752">3  audio in, partial and final transcripts out (WebSocket)</text>
+    <text x="20" y="770">4  interpretation: Jev questions built in the browser, via server</text>
+    <text x="20" y="788">5  reply speech: text in, streamed mp3 out</text>
+    <text x="20" y="806">6  recording: every turn and correction as one JSON line</text>
+    <text x="20" y="824">7  dictionary: "heard → meant" saved from the page</text>
+    <text x="20" y="842">8  replay eval (Node, own key) · 9  catalog curated offline</text>
+  </g>
+
+  <!-- ============ FLOWS ============ -->
+  <!-- 1: phone → Tailscale → server -->
+  <path class="flow" d="M460 81 H508" marker-end="url(#arrow)"/>
+  <path class="flow" d="M760 100 V160" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="484" cy="81" r="9"/><text x="484" y="85">1</text></g>
+
+  <!-- 3: stt.js ⇄ ElevenLabs realtime STT (over the top) -->
+  <path class="flow" d="M442 164 H456 V48 H866 V122 H872" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="660" cy="48" r="9"/><text x="660" y="52">3</text></g>
+
+  <!-- 2: stt.js → /api/stt-token → token API -->
+  <path class="flow" d="M440 180 H464 V263 H508" marker-end="url(#arrow)"/>
+  <path class="flow" d="M800 263 H830 V178 H872" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="464" cy="222" r="9"/><text x="464" y="226">2</text></g>
+
+  <!-- 4: app.js → /api/decide → Jev -->
+  <path class="flow" d="M440 272 H482 V305 H508" marker-end="url(#arrow)"/>
+  <path class="flow" d="M800 305 H840 V234 H872" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="840" cy="282" r="9"/><text x="840" y="286">4</text></g>
+
+  <!-- 6: app.js → /api/trace -->
+  <path class="flow" d="M440 284 H476 V347 H508" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="495" cy="347" r="8"/><text x="495" y="351">6</text></g>
+
+  <!-- 7: app.js → /api/dictionary -->
+  <path class="flow" d="M440 296 H470 V389 H508" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="493" cy="389" r="8"/><text x="493" y="393">7</text></g>
+
+  <!-- 5: tts.js → /api/tts → TTS -->
+  <path class="flow" d="M440 574 H488 V431 H508" marker-end="url(#arrow)"/>
+  <path class="flow" d="M800 431 H850 V290 H872" marker-end="url(#arrow)"/>
+  <g class="badge"><circle cx="488" cy="505" r="9"/><text x="488" y="509">5</text></g>
+  <g class="badge"><circle cx="850" cy="372" r="9"/><text x="850" y="376">5</text></g>
+</svg>

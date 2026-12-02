@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 330" width="1280" height="330" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <title id="t">Voice builder: one spoken turn</title>
+  <desc id="d">Eight steps from speech to answer: speak, hear (ElevenLabs realtime speech to text), clean (hearing layer), ask (engine builds the Jev questions), interpret (TypeSafe Jev), resolve (thresholds and conflict rules turn answers into actions), apply (state update, side effects, derived version) and answer (templated narration shown on the stage and spoken by ElevenLabs). The dictionary feeds hearing and cleaning, the schema and catalog feed asking, resolving and applying, and the phrasebook feeds the answer. Partial transcripts only highlight options; final transcripts change the build.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#1f2328"/>
+    </marker>
+    <style>
+      .step { fill: #ffffff; stroke: #57606a; stroke-width: 1; }
+      .step-ext { fill: #ffffff; stroke: #c0571c; stroke-width: 1.5; }
+      .store { fill: #fffbe6; stroke: #a8871d; stroke-width: 1; }
+      .n { font-size: 11px; font-weight: 700; fill: #57606a; letter-spacing: 0.06em; }
+      .h { font-size: 13px; font-weight: 700; fill: #1f2328; }
+      .s { font-size: 11px; fill: #57606a; }
+      .hs { font-size: 12px; font-weight: 600; fill: #1f2328; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
+      .flow { fill: none; stroke: #1f2328; stroke-width: 1.5; }
+      .feed { fill: none; stroke: #a8871d; stroke-width: 1.2; }
+    </style>
+  </defs>
+  <rect width="1280" height="330" fill="#ffffff"/>
+  <text x="17" y="28" font-size="18" font-weight="700" fill="#1f2328">One spoken turn</text>
+  <text x="170" y="28" font-size="12" fill="#57606a">orange outline = external service · grey = runs in the browser</text>
+
+  <!-- steps: x = 17 + i * 158, width 140 -->
+  <g>
+    <rect class="step" x="17" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="29" y="64">1 · SPEAK</text>
+    <text class="s" x="29" y="84">microphone →</text>
+    <text class="s mono" x="29" y="99">mic-worklet.js</text>
+    <text class="s" x="29" y="114">16 kHz PCM16 audio</text>
+  </g>
+  <g>
+    <rect class="step-ext" x="175" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="187" y="64">2 · HEAR</text>
+    <text class="s" x="187" y="84">ElevenLabs realtime</text>
+    <text class="s" x="187" y="99">STT: partials while</text>
+    <text class="s" x="187" y="114">talking, final after</text>
+    <text class="s" x="187" y="129">0.7 s of silence</text>
+  </g>
+  <g>
+    <rect class="step" x="333" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="345" y="64">3 · CLEAN</text>
+    <text class="s mono" x="345" y="84">hearing.js</text>
+    <text class="s" x="345" y="99">drops its own voice</text>
+    <text class="s" x="345" y="114">(echo) and filler,</text>
+    <text class="s" x="345" y="129">fixes misheard words</text>
+  </g>
+  <g>
+    <rect class="step" x="491" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="503" y="64">4 · ASK</text>
+    <text class="s mono" x="503" y="84">jevRequest</text>
+    <text class="s" x="503" y="99">~30 questions about</text>
+    <text class="s" x="503" y="114">what was said and</text>
+    <text class="s" x="503" y="129">what is on screen</text>
+  </g>
+  <g>
+    <rect class="step-ext" x="649" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="661" y="64">5 · INTERPRET</text>
+    <text class="s" x="661" y="84">TypeSafe Jev via</text>
+    <text class="s mono" x="661" y="99">/api/decide</text>
+    <text class="s" x="661" y="114">a probability for</text>
+    <text class="s" x="661" y="129">every option</text>
+  </g>
+  <g>
+    <rect class="step" x="807" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="819" y="64">6 · RESOLVE</text>
+    <text class="s" x="819" y="84">thresholds and</text>
+    <text class="s" x="819" y="99">conflict rules →</text>
+    <text class="s" x="819" y="114">actions: set, inspect,</text>
+    <text class="s" x="819" y="129">compare, clarify …</text>
+  </g>
+  <g>
+    <rect class="step" x="965" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="977" y="64">7 · APPLY</text>
+    <text class="s mono" x="977" y="84">applyTurn</text>
+    <text class="s" x="977" y="99">set, side effects,</text>
+    <text class="s" x="977" y="114">derive the version,</text>
+    <text class="s" x="977" y="129">undo history</text>
+  </g>
+  <g>
+    <rect class="step-ext" x="1123" y="46" width="140" height="104" rx="8"/>
+    <text class="n" x="1135" y="64">8 · ANSWER</text>
+    <text class="s mono" x="1135" y="84">narrate</text>
+    <text class="s" x="1135" y="99">from templates →</text>
+    <text class="s" x="1135" y="114">stage + ElevenLabs</text>
+    <text class="s" x="1135" y="129">text to speech</text>
+  </g>
+
+  <!-- step arrows -->
+  <path class="flow" d="M157 98 H173" marker-end="url(#arrow)"/>
+  <path class="flow" d="M315 98 H331" marker-end="url(#arrow)"/>
+  <path class="flow" d="M473 98 H489" marker-end="url(#arrow)"/>
+  <path class="flow" d="M631 98 H647" marker-end="url(#arrow)"/>
+  <path class="flow" d="M789 98 H805" marker-end="url(#arrow)"/>
+  <path class="flow" d="M947 98 H963" marker-end="url(#arrow)"/>
+  <path class="flow" d="M1105 98 H1121" marker-end="url(#arrow)"/>
+
+  <!-- data the steps read -->
+  <rect class="store" x="175" y="196" width="298" height="40" rx="6"/>
+  <text class="hs mono" x="187" y="213">dictionary.json</text>
+  <text class="s" x="187" y="228">keyterms bias the recognizer · heard → meant</text>
+  <path class="feed" d="M245 196 V152" marker-end="url(#arrow)"/>
+  <path class="feed" d="M403 196 V152" marker-end="url(#arrow)"/>
+
+  <rect class="store" x="491" y="196" width="614" height="40" rx="6"/>
+  <text class="hs mono" x="503" y="213">schema.json + catalog.json</text>
+  <text class="s" x="503" y="228">via domain.js / providers.js: steps, options, rules, side effects, fit and speed estimates</text>
+  <path class="feed" d="M561 196 V152" marker-end="url(#arrow)"/>
+  <path class="feed" d="M877 196 V152" marker-end="url(#arrow)"/>
+  <path class="feed" d="M1035 196 V152" marker-end="url(#arrow)"/>
+
+  <rect class="store" x="1123" y="196" width="140" height="40" rx="6"/>
+  <text class="hs mono" x="1135" y="213">phrasebook.json</text>
+  <text class="s" x="1135" y="228">all wording</text>
+  <path class="feed" d="M1193 196 V152" marker-end="url(#arrow)"/>
+
+  <!-- notes -->
+  <text class="s" x="17" y="268">Partial transcripts run steps 3–6 as a preview: matching options are highlighted, nothing is changed. A final transcript runs all eight.</text>
+  <text class="s" x="17" y="286">Requests over the token budget are routed first (one small Jev call picks the relevant steps), then asked with only those steps.</text>
+  <text class="s" x="17" y="304">Every turn is recorded (POST /api/trace); eval.mjs replays recordings through steps 3–8 and scores them against review labels.</text>
+  <text class="s" x="17" y="322">Clicks on the stage skip steps 1–6: a card is already an action.</text>
+</svg>

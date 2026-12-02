@@ -1,6 +1,6 @@
 # Agentic picker: data model and architecture (working proposal)
 
-Status: proposal derived from the local voice demo (`demo/voice-builder`). Companion to [INTERACTION_MODEL.md](INTERACTION_MODEL.md) (how talk becomes decisions), [DATA_SOURCES.md](DATA_SOURCES.md) (where facts and estimates come from) and [CONTRACT_PROPOSAL_DRAFT.md](CONTRACT_PROPOSAL_DRAFT.md). Contract terms below are the canonical ones from `contracts/v1`; nothing here changes the contract.
+Status: proposal derived from the local voice demo (`demo/voice-builder`). Companion to [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) (systems, services and data flows), [INTERACTION_MODEL.md](INTERACTION_MODEL.md) (how talk becomes decisions), [DATA_SOURCES.md](DATA_SOURCES.md) (where facts and estimates come from) and [CONTRACT_PROPOSAL_DRAFT.md](CONTRACT_PROPOSAL_DRAFT.md). Contract terms below are the canonical ones from `contracts/v1`; nothing here changes the contract.
 
 ## 1. What the demo covers now
 
