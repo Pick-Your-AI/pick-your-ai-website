@@ -23,9 +23,9 @@ const hit = (action, label, inner, tip) =>
 
 function pill(p) {
   const inner =
-    `<rect width="300" height="30" rx="15" class="pill ${p.dashed ? 'dashed' : ''}"/>` +
-    icon(p.icon, 10, 5, 20) +
-    txt(38, 20, p.label, p.dashed ? 'm' : 't');
+    `<rect width="300" height="28" rx="14" class="pill ${p.dashed ? 'dashed' : ''}"/>` +
+    icon(p.icon, 10, 4, 20) +
+    txt(38, 19, p.label, p.dashed ? 'm' : 't');
   return p.action ? hit(p.action, `${p.label}. ${p.actionLabel ?? 'Remove'}`, inner) : inner;
 }
 
@@ -81,7 +81,7 @@ function optionCard(o) {
 
 function machine(m) {
   let s = `<rect width="130" height="170" rx="16" class="card"/>`;
-  if (m.kind === 'mac') {
+  if (m.drawing === 'laptop') {
     s += `<rect x="14" y="30" width="102" height="66" rx="8" class="bg" stroke="var(--fg)"/>`;
     s += `<path d="M6 104h118l-8 14H14z" class="bg" stroke="var(--fg)" stroke-linejoin="round"/>`;
     s += `<g transform="translate(48,46)">${icon('cpu', 0, 0, 34)}</g>`;
@@ -116,8 +116,8 @@ export function layout(vm) {
   const items = [];
   const add = (key, x, y, html) => items.push({ key, x, y, html });
 
-  vm.left.forEach((p, i) => add(`L-${p.key}`, 24, 76 + i * 38, pill(p)));
-  if (vm.machine) add(`machine-${vm.machine.kind}`, 24, 352, machine(vm.machine));
+  vm.left.forEach((p, i) => add(`L-${p.key}`, 24, 76 + i * 34, pill(p)));
+  if (vm.machine) add(`machine-${vm.machine.drawing}`, 24, 352, machine(vm.machine));
 
   let y = RIGHT_TOP;
   for (const sec of vm.sections) {

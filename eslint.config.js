@@ -42,6 +42,11 @@ export default tseslint.config(
   },
   {
     // Browser modules of the local voice builder demo (demo/voice-builder/server.mjs stays Node).
+    // ES2025 for JSON module imports (`with { type: 'json' }`) of the demo's data files.
+    files: ['demo/**/*.{js,mjs}'],
+    languageOptions: { ecmaVersion: 2025 },
+  },
+  {
     files: ['demo/**/*.js'],
     languageOptions: { globals: { ...globals.browser } },
   },

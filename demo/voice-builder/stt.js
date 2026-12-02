@@ -2,7 +2,17 @@
 // local server so the API key never reaches the browser.
 // Protocol: wss://api.elevenlabs.io/v1/speech-to-text/realtime, input_audio_chunk messages in,
 // partial_transcript / committed_transcript out. VAD commits a segment after a short silence.
+//
+// Noise handling, in order:
+//   browser: echo cancellation, noise suppression, auto gain (getUserMedia constraints)
+//   ElevenLabs: filter_background_audio (VAD tuned to ignore nearby conversations and ambient noise),
+//               min_speech_duration_ms (ignore short blips), keyterms (bias toward our vocabulary)
+//   push to talk: setGate(false) sends silence, so nothing reaches the recognizer unless the key is held
 const SAMPLE_RATE = 16000;
+const VAD = {
+  vad_silence_threshold_secs: '0.7',
+  min_speech_duration_ms: '250',
+};
 
 function toBase64(buffer) {
   const bytes = new Uint8Array(buffer);
@@ -33,9 +43,11 @@ export async function startStt({ onPartial, onCommitted, onStatus, onError }) {
     token: token.token,
     audio_format: 'pcm_16000',
     commit_strategy: 'vad',
-    vad_silence_threshold_secs: '0.7',
     language_code: 'en',
+    filter_background_audio: 'true',
+    ...VAD,
   });
+  for (const term of keyterms) params.append('keyterms', term); // repeated query parameter
   const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${params}`);
 
   const ctx = new AudioContext();
@@ -48,8 +60,11 @@ export async function startStt({ onPartial, onCommitted, onStatus, onError }) {
 
   let ready = false;
   let stopped = false;
+  let open = !gated;
   worklet.port.onmessage = (event) => {
     if (!ready || ws.readyState !== WebSocket.OPEN) return;
+    // While the push-to-talk gate is closed, send silence so VAD still commits the last segment.
+    const pcm = open ? event.data : new ArrayBuffer(event.data.byteLength);
     ws.send(
       JSON.stringify({
         message_type: 'input_audio_chunk',
@@ -65,7 +80,7 @@ export async function startStt({ onPartial, onCommitted, onStatus, onError }) {
     const msg = JSON.parse(event.data);
     if (msg.message_type === 'session_started') {
       ready = true;
-      onStatus('listening');
+      onStatus(open ? 'listening' : 'gated');
     } else if (msg.message_type === 'partial_transcript') {
       onPartial(msg.text ?? '');
     } else if (msg.message_type === 'committed_transcript') {
@@ -85,6 +100,10 @@ export async function startStt({ onPartial, onCommitted, onStatus, onError }) {
   };
 
   return {
+    setGate(next) {
+      open = next;
+      if (ready) onStatus(open ? 'listening' : 'gated');
+    },
     stop() {
       stopped = true;
       ready = false;

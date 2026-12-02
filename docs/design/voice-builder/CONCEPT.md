@@ -236,17 +236,16 @@ Browsers expose only coarse hints (CPU thread count, rounded/capped device memor
 
 1. Put `ELEVENLABS_API_KEY` and `TYPESAFE_API_KEY` in the repository's `.env` (gitignored; variable names are listed in `.env.example`).
 2. `npm run demo:voice`, then open http://127.0.0.1:5180 in Chrome or Edge and allow the microphone.
-3. Press **Start talking**, or type into the box. Every card and every decided pill is also clickable. The assistant answers out loud (ElevenLabs text to speech); talking over it stops the voice.
-4. Navigate by voice: "go back", "actually make it the Mac", "show me the models again", "tell me more about the 4-bit one", "compare the 4-bit and the 8-bit", "simpler" / "more detail", "start over".
-5. When it gets something wrong, press **That's wrong** (or say so), show what should have happened, and save. `npm run demo:voice:eval` replays all recorded turns against the current code.
+3. Press **Start talking**, or type into the box. Every card and every decided pill is also clickable. The assistant answers out loud (ElevenLabs text to speech); talking over it stops the voice. In a noisy room, tick **Push to talk** and hold Space while speaking.
+4. Say as much as you like at once ("I've got a 5090 desktop with 64 GB and want the Qwen coder in full precision with 128K context"): every stated fact or preference is filled in and the reply says what is still open. Navigate by voice: "go back", "actually make it the Mac", "show me the models again", "tell me more about the 4-bit one", "compare the 4-bit and the 8-bit", "what is quantization?", "simpler" / "more detail", "start over".
+5. When it mishears a word, add it under **Dictionary** ("heard" → "meant"). When it gets something wrong, press **That's wrong** (or say so), show what should have happened, and save. `npm run demo:voice:eval` replays all recorded turns against the current data and code.
 
 How it works:
 
-- `server.mjs` (Node, no dependencies) serves the page on 127.0.0.1 and keeps both keys server-side: `/api/stt-token` mints a single-use ElevenLabs realtime token; `/api/tts` streams ElevenLabs speech (voice and model from `ELEVENLABS_VOICE_ID` / `ELEVENLABS_TTS_MODEL`); `/api/decide` forwards Jev questions to `POST https://api.typesafe.ai/v1/systemone`; `/api/trace` appends turns to `demo/voice-builder/sessions/` (gitignored). Cross-origin POSTs are refused.
-- `mic-worklet.js` + `stt.js`: microphone → 16 kHz PCM16 → ElevenLabs realtime speech to text (VAD commits a segment after 0.7 s of silence). Model from `ELEVENLABS_STT_MODEL`.
-- `slots.js` (what can be decided) + `engine.js` (generic questions, resolution rules, screen planning, narration) + `eval.mjs` (replay): see [INTERACTION_MODEL.md](INTERACTION_MODEL.md).
-- `estimator.js`: the formula of DATA_SOURCES.md §5; `data.js`: Hugging Face facts and file sizes.
-- The "Last Jev answers" panel shows every typed answer with its probability and the round-trip time.
+- `server.mjs` (Node, no dependencies) serves the page on 127.0.0.1 and keeps both keys server-side: `/api/stt-token` mints a single-use ElevenLabs realtime token; `/api/tts` streams ElevenLabs speech (voice and model from `ELEVENLABS_VOICE_ID` / `ELEVENLABS_TTS_MODEL`); `/api/decide` forwards Jev questions to `POST https://api.typesafe.ai/v1/systemone`; `/api/trace` appends turns to `demo/voice-builder/sessions/` (gitignored, one file per conversation, never served); `/api/dictionary` reads and extends `dictionary.json`. Cross-origin POSTs are refused.
+- `mic-worklet.js` + `stt.js`: microphone → 16 kHz PCM16 → ElevenLabs realtime speech to text with background-audio filtering, a minimum speech length and recognizer hints from the dictionary. Model from `ELEVENLABS_STT_MODEL`. `hearing.js` removes the assistant's own voice and applies the dictionary.
+- Domain as data: `catalog.json` (models, hardware, assumptions), `schema.json` (decisions, conditions, layout, prompts), `phrasebook.json` (every sentence, with variants), `dictionary.json` (hints, corrections, glossary). Generic code: `domain.js`, `engine.js`, `template.js`, `expressions.js`; numbers from `providers.js` + `estimator.js` (the formula of DATA_SOURCES.md §5). See [INTERACTION_MODEL.md](INTERACTION_MODEL.md).
+- The "Last Jev answers" panel shows every typed answer with its probability, the round-trip time and the request size.
 
 ## 12. Future idea: a spec sheet for everything
 

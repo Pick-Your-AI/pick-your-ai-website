@@ -1,24 +1,27 @@
-// Voice builder demo: live mic → ElevenLabs realtime STT → Jev → slot engine → SVG view + spoken reply.
-// Speech and clicks produce the same engine actions. Every turn is recorded (what was said, what Jev
-// answered, what the UI did) so wrong turns can be corrected by demonstration and replayed by eval.mjs.
+// Voice builder demo: live mic → ElevenLabs realtime STT → hearing (echo + dictionary) → Jev → slot
+// engine → SVG view + spoken reply. Speech and clicks produce the same engine actions. Every turn is
+// recorded (raw and cleaned transcript, Jev answers, what the UI did) so wrong turns can be corrected
+// by demonstration and replayed by eval.mjs.
+import { SLOT, hearingTerms, phrases } from './domain.js';
 import {
   applyTurn,
   context,
   initialState,
-  jevRequest,
+  interpret,
   narrate,
   parseAction,
-  resolveAnswers,
   viewModel,
   visibleOptions,
 } from './engine.js';
-import { SLOT } from './slots.js';
+import { clean, keyterms } from './hearing.js';
 import { startStt } from './stt.js';
 import { createVoice } from './tts.js';
 import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
-const session = new Date().toISOString().replace(/[:.]/g, '-');
+// One recording file per conversation: a new id on page load and after every "start over".
+const newSession = () => new Date().toISOString().replace(/[:.]/g, '-');
+let session = newSession();
 
 let state = initialState();
 let vm = viewModel(state);
@@ -26,8 +29,10 @@ let note = null;
 let turnNo = 0;
 let lastTurn = null; // { turn, before }
 let lastReply = '';
+let misses = 0; // consecutive addressed turns that changed nothing
 let correcting = null; // { turn } while the user demonstrates what should have happened
 let config = { stt: false, tts: false, jev: false };
+let dictionary = { keyterms: [], replacements: [] };
 let voiceOn = true;
 
 // ---------- recording ----------
@@ -67,6 +72,10 @@ function render() {
 
 function showError(message) {
   $('error').textContent = message;
+}
+
+function showHeard(message) {
+  $('heard').textContent = message;
 }
 
 // ---------- voice ----------
@@ -113,6 +122,12 @@ function commit(input, actions, jev, before = state) {
     correcting: correcting?.turn ?? null,
   });
   lastTurn = { turn: turnNo, before };
+  if (events.some((e) => e.type === 'reset')) {
+    session = newSession();
+    turnNo = 0;
+    lastTurn = null;
+    showSession();
+  }
 }
 
 function onClick(action) {
@@ -134,8 +149,9 @@ async function decide(body) {
   return data;
 }
 
-function showJev(data, text, partial) {
-  $('jev-status').textContent = `Jev ${data.model ?? ''} · ${data.ms ?? '?'} ms`;
+function showJev(data, text, partial, request, routed) {
+  $('jev-status').textContent =
+    `Jev ${data.model ?? ''} · ${data.ms ?? '?'} ms · ~${request.tokens} tokens${routed ? ` · routed to ${routed.join(', ')}` : ''}`;
   const lines = Object.entries(data.answers ?? {})
     .filter(([, a]) =>
       a.type === 'choice' ? a.choice !== 'none' : a.type === 'noul' ? a.noul >= 0.3 : true,
@@ -204,26 +220,25 @@ function lexicalHints(text) {
   }
 }
 
-const transcript = { committed: '', partial: '' };
-
-function onPartial(text) {
-  if (!text.trim()) return;
-  const echo = voice.isEcho(text);
-  if (echo === true) return;
-  if (echo === false) voice.stop(); // barge-in: clearly the user talking (too short to tell: keep talking)
-  transcript.partial = text;
-  view.setTranscript(transcript.committed, text);
-  lexicalHints(text);
-  if (config.jev && text.trim().split(/\s+/).length >= 3) runPartial(text);
+function onPartial(raw) {
+  if (!raw.trim()) return;
+  const heard = hear(raw, 'speech');
+  if (!heard.text) return; // only our own voice (or filler) so far: no barge-in
+  if (heard.text.split(/\s+/).length >= 2) voice.stop(); // barge-in: the user is talking
+  transcript.partial = heard.text;
+  view.setTranscript(transcript.committed, heard.text);
+  lexicalHints(heard.text);
+  if (config.jev && heard.text.split(/\s+/).length >= 3) runPartial(heard.text);
 }
 
-function onFinal(text, kind) {
-  const said = text.trim();
+function onFinal(raw, kind) {
   transcript.partial = '';
   if (!said || (kind === 'speech' && voice.isEcho(said)))
     return view.setTranscript(transcript.committed, '');
-  transcript.committed = said;
-  view.setTranscript(said, '');
+  }
+  transcript.committed = heard.text;
+  view.setTranscript(heard.text, '');
+  showHeard(heard.echo || heard.replaced.length ? `Heard "${raw}" → "${heard.text}"` : '');
   finalQueue = finalQueue.then(async () => {
     if (!config.jev)
       return showError(
@@ -237,13 +252,14 @@ function onFinal(text, kind) {
       showJev(data, said, false);
       const { actions, hints } = resolveAnswers(state, data.answers ?? {}, request, false);
       const before = carried?.before ?? state;
+      if (!addressed && !carried) {
+        // Side talk, greetings, filler: stay silent rather than "Sorry, I didn't catch that".
+        showHeard(`Not for me: "${heard.text}"`);
+        record({ type: 'ignored', reason: 'not addressed', input, jev, before: snap(state) });
+        return;
+      }
       if (carried) state = before; // re-apply partial actions inside this turn so it is recorded whole
-      commit(
-        { kind, text: said },
-        [...(carried?.actions ?? []), ...actions],
-        { model: data.model, ms: data.ms, answers: data.answers },
-        before,
-      );
+      commit(input, [...(carried?.actions ?? []), ...actions], jev, before);
       state = { ...state, hints };
       render();
     } catch (error) {
@@ -255,7 +271,7 @@ function onFinal(text, kind) {
 // ---------- corrections ----------
 function startCorrection(via, said) {
   if (!lastTurn) {
-    reply('There is nothing to correct yet.');
+    reply(phrases.say('reply.nothing_to_correct'));
     return;
   }
   correcting = { turn: lastTurn.turn };
@@ -265,9 +281,7 @@ function startCorrection(via, said) {
   render();
   $('correction').hidden = false;
   $('correction-turn').textContent = String(lastTurn.turn);
-  reply(
-    'Sorry about that. I put things back. Show me what should have happened, by voice or by clicking, then press Save correction.',
-  );
+  reply(phrases.say('reply.flag'));
 }
 
 function endCorrection(save) {
@@ -279,7 +293,7 @@ function endCorrection(save) {
       expected: snap(state),
       note: $('correction-note').value.trim() || null,
     });
-    reply('Thanks, I saved the correction.');
+    reply(phrases.say('reply.correction_saved'));
   }
   correcting = null;
   $('correction-note').value = '';
@@ -289,6 +303,7 @@ function endCorrection(save) {
 // ---------- controls ----------
 let stt = null;
 const micBtn = $('mic');
+const pushToTalk = () => $('ptt').checked;
 
 function setMicStatus(status) {
   $('mic-status').textContent =
@@ -313,6 +328,8 @@ micBtn.addEventListener('click', async () => {
       onCommitted: (t) => onFinal(t, 'speech'),
       onStatus: setMicStatus,
       onError: showError,
+      keyterms: keyterms(dictionary, derivedTerms()),
+      gated: pushToTalk(),
     });
   } catch (error) {
     showError(error.message);

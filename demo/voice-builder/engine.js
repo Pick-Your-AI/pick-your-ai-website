@@ -1,23 +1,31 @@
-// Generic conversation engine over the slot schema (slots.js). Pure functions, no DOM, so the
-// browser app and the offline evaluator (eval.mjs) run exactly the same logic.
+// Generic conversation engine over the declarative schema (schema.json via domain.js). Pure
+// functions, no DOM, so the browser app and the offline evaluator (eval.mjs) run the same logic.
+// No user-facing words live here: every sentence comes from phrasebook.json.
 //
 //   state ──viewModel──▶ screen        (which open questions fit on screen, re-planned every turn)
-//   state ──jevRequest─▶ Jev questions (one per slot + navigation intents, generated from the schema)
+//   state ──jevRequest─▶ Jev questions (one per slot + conversation intents, generated from the schema)
 //   answers ──resolveAnswers──▶ actions ──applyTurn──▶ state' + events ──narrate──▶ spoken reply
 import {
-  COMPLETE_SAY,
+  BUDGET,
+  CONVERSATION,
+  PROMPTS,
   SLOT,
   SLOTS,
-  complete,
-  consequence,
+  completeSay,
+  completeView,
+  consequences,
   machineView,
   makeContext,
-} from './slots.js';
+  phrases,
+  prompt,
+} from './domain.js';
 import { RIGHT_BOTTOM, RIGHT_TOP, sectionHeight } from './metrics.js';
 
+// take: apply a slot answer; asked: same, for the step whose question is on screen (the speaker is
+// most likely answering it, e.g. a bare "Best quality."); hint: highlight only; yes: yes/no intents.
 export const THRESHOLDS = {
-  final: { take: 0.6, hint: 0.35, yes: 0.7, member: 0.15 },
-  partial: { take: 0.8, hint: 0.5, yes: 0.85 },
+  final: { take: 0.6, asked: 0.45, hint: 0.35, yes: 0.7, member: 0.15 },
+  partial: { take: 0.8, asked: 0.7, hint: 0.5, yes: 0.85 },
 };
 
 export const initialState = () => ({
@@ -29,6 +37,8 @@ export const initialState = () => ({
   hints: {}, // tentative highlights: slot id → value
   literacy: 1, // smoothed Jev score 0..4
   detailOverride: null, // set when the user asks for more or less detail
+  offTopic: 0, // consecutive off-topic turns (conversation leeway)
+  notes: [], // things the speaker said that no slot captures
 });
 
 export const detailOf = (state) =>
@@ -39,9 +49,10 @@ const keyOf = (slotId, value) => `${slotId}_${String(value)}`.replace(/[^A-Za-z0
 
 export function optionsOf(slot, c) {
   if (slot.kind === 'boolean') {
+    const spoken = slot.spoken?.(c) ?? slot.label;
     return [
-      { value: true, label: 'yes', spoken: slot.spoken?.(c) ?? slot.label },
-      { value: false, label: 'no', spoken: `not ${slot.spoken?.(c) ?? slot.label}` },
+      { value: true, label: 'yes', spoken },
+      { value: false, label: 'no', spoken },
     ];
   }
   return slot.options(c);
@@ -163,7 +174,7 @@ export function viewModel(state) {
     push(secs);
     displayed.push(id);
   }
-  if (!open.length && !state.focus && !state.inspect && !state.compare) push(complete(c));
+  if (!open.length && !state.focus && !state.inspect && !state.compare) push(completeView(c));
 
   return {
     detail: detailOf(state),
@@ -217,17 +228,24 @@ export function jevRequest(state, text, vm) {
   const visible = visibleOptions(state, vm);
   const questions = {};
   const keys = {}; // question → { criterion key → value }
+  const P = PROMPTS;
 
   for (const slot of SLOTS) {
     const name = `slot_${slot.id}`;
+    if (only && !only.has(slot.id)) continue;
     // Static slots (options independent of other answers) are asked every turn, so the speaker can
     // answer them in any order; the value waits until the slot becomes relevant.
     if (!slot.relevant(c) && !slot.static) continue;
     if (slot.kind === 'boolean') {
-      questions[name] = noul(`${slot.jev}${SCOPE}`);
+      questions[name] = noul(`${slot.jev}${P.scope}`);
       continue;
     }
-    const options = slot.options(c).filter((o) => o.describe);
+    const options = candidates(
+      slot,
+      slot.options(c).filter((o) => o.describe),
+      text,
+      state,
+    );
     if (!options.length) continue;
     const criteria = {};
     keys[name] = {};
@@ -236,10 +254,10 @@ export function jevRequest(state, text, vm) {
       criteria[k] = o.describe;
       keys[name][k] = { value: o.value };
     }
-    for (const a of slot.aliases?.(c) ?? []) {
+    for (const a of slot.aliases(c)) {
       const k = keyOf(slot.id, a.value);
       criteria[k] = a.describe;
-      keys[name][k] = { value: a.resolve };
+      keys[name][k] = { alias: a.value };
     }
     if (slot.unsupported) {
       criteria.other = slot.unsupported.describe;
@@ -252,56 +270,44 @@ export function jevRequest(state, text, vm) {
   const decided = SLOTS.filter(
     (s) => c.values[s.id] != null && c.values[s.id] !== false && s.relevant(c),
   );
-  questions.intent_undo = noul('Does the speaker ask to go back or undo the last change?');
-  questions.intent_reset = noul('Does the speaker ask to start over or clear everything?');
-  questions.intent_flag = noul(
-    'Does the speaker say the app got it wrong, misunderstood them, or did the wrong thing?',
-  );
-  questions.intent_repeat = noul('Does the speaker ask the assistant to repeat what it just said?');
-  questions.intent_more_detail = noul(
-    'Does the speaker ask for more detail or more technical information in general?',
-  );
-  questions.intent_less_detail = noul(
-    'Does the speaker ask for simpler explanations or less detail?',
-  );
+  const the = (s) => prompt(P.the, s);
+  // Speech not meant for the assistant (side talk, filler) is ignored silently.
+  questions.intent_addressed = noul(P.addressed);
+  questions.intent_undo = noul(P.undo);
+  questions.intent_reset = noul(P.reset);
+  questions.intent_flag = noul(P.flag);
+  questions.intent_repeat = noul(P.repeat);
+  questions.intent_more_detail = noul(P.moreDetail);
+  questions.intent_less_detail = noul(P.lessDetail);
   // The speech act gates every navigation intent: mentioning an option while stating a choice
   // ("I have an RTX 5090") is deciding, not asking about it.
-  questions.intent_act = choice(`What is the speaker mainly doing?${SCOPE}`, {
-    decide: 'Stating a choice, a preference, or a fact about their situation',
-    ask: 'Asking for information or an explanation about an option',
-    compare: 'Asking to compare options',
-    navigate:
-      'Asking to go back, see a step again, or change something without naming the new choice',
-    other: 'Something else',
-  });
-  questions.intent_focus = choice(
-    `Which part of the build does the speaker want to see again, revisit or change, without naming the new choice?${SCOPE}`,
-    {
-      ...Object.fromEntries(
-        SLOTS.filter((s) => s.relevant(c) && s.render(c, renderHelpers(state, false)).length).map(
-          (s) => [s.id, `The ${s.label}`],
-        ),
+  questions.intent_act = choice(`${P.act.instructions}${P.scope}`, P.act.criteria);
+  questions.intent_focus = choice(`${P.focus}${P.scope}`, {
+    ...Object.fromEntries(
+      SLOTS.filter((s) => s.relevant(c) && s.render(c, renderHelpers(state, false)).length).map(
+        (s) => [s.id, the(s)],
       ),
-      none: 'None',
-    },
-  );
+    ),
+    none: P.noneShort,
+  });
   if (decided.length) {
-    questions.intent_clear = choice(
-      `Which earlier decision does the speaker want to remove without replacing it?${SCOPE}`,
-      {
-        ...Object.fromEntries(decided.map((s) => [s.id, `The ${s.label}`])),
-        none: 'None',
-      },
-    );
+    questions.intent_clear = choice(`${P.clear}${P.scope}`, {
+      ...Object.fromEntries(decided.map((s) => [s.id, the(s)])),
+      none: P.noneShort,
+    });
   }
   if (visible.length) {
-    questions.intent_inspect = choice(
-      `Which option does the speaker want to hear more about, or ask a question about?${SCOPE}`,
-      {
-        ...Object.fromEntries(visible.map((o) => [o.key, o.text])),
-        none: 'None',
-      },
-    );
+    questions.intent_inspect = choice(`${P.inspect}${P.scope}`, {
+      ...Object.fromEntries(visible.map((o) => [o.key, o.text])),
+      none: P.noneShort,
+    });
+  }
+  const comparable = SLOTS.filter((s) => s.facts && s.relevant(c) && optionsOf(s, c).length >= 2);
+  if (comparable.length) {
+    questions.compare_slot = choice(P.compareSlot, {
+      ...Object.fromEntries(comparable.map((s) => [s.id, s.plural])),
+      none: P.noneShort,
+    });
   }
   if (visible.length >= 2) {
     // Two relative questions (first- and last-named option) instead of a yes/no per option:
@@ -348,7 +354,7 @@ function sectionLabels(sec) {
   if (sec.type === 'options') return sec.items.map((o) => `${o.big}: ${o.status[1]}`);
   if (sec.type === 'chips') return sec.items.map((x) => x.label);
   if (sec.type === 'summary') return sec.lines.map((l) => l[1]);
-  if (sec.type === 'table') return [`Comparing ${sec.cols.join(' and ')}`];
+  if (sec.type === 'table') return [sec.cols.join(' / ')];
   return [];
 }
 
@@ -360,11 +366,14 @@ export function resolveAnswers(state, answers, request, partial) {
   const yes = (name) => (answers[name]?.noul ?? 0) >= T.yes;
   const actions = [];
   const hints = {};
+  // An unaddressed utterance changes nothing; the app stays silent instead of "Sorry, I didn't catch that".
+  const addressed = (answers.intent_addressed?.noul ?? 1) >= 0.5;
+  if (!addressed) return { actions, hints, addressed };
 
   if (!partial) {
-    if (yes('intent_reset')) return { actions: [{ type: 'reset' }], hints };
-    if (yes('intent_undo')) return { actions: [{ type: 'undo' }], hints };
-    if (yes('intent_flag')) return { actions: [{ type: 'flag' }], hints };
+    if (yes('intent_reset')) return { actions: [{ type: 'reset' }], hints, addressed };
+    if (yes('intent_undo')) return { actions: [{ type: 'undo' }], hints, addressed };
+    if (yes('intent_flag')) return { actions: [{ type: 'flag' }], hints, addressed };
     if (yes('intent_repeat')) actions.push({ type: 'repeat' });
   }
 
@@ -383,9 +392,13 @@ export function resolveAnswers(state, answers, request, partial) {
     const prob = p(a);
     const mapped = request.keys[name]?.[a.choice];
     if (!mapped) continue;
-    if (prob >= T.take) {
+    if (prob >= (slot.id === request.asked ? T.asked : T.take)) {
       if (mapped.unsupported) {
         if (!partial) actions.push({ type: 'unsupported', slot: slot.id });
+      } else if (mapped.alias) {
+        // Resolved when the turn is applied, after the other answers ("the newest one that fits").
+        actions.push({ type: 'set', slot: slot.id, alias: mapped.alias });
+        setSlots.add(slot.id);
       } else if (String(mapped.value) !== String(state.values[slot.id])) {
         actions.push({ type: 'set', slot: slot.id, value: mapped.value });
         setSlots.add(slot.id);
@@ -431,6 +444,18 @@ export function resolveAnswers(state, answers, request, partial) {
             values: values.map((v) => findOption(slot, c, v)?.value ?? v),
           };
       }
+      // "Compare the two machines": nothing named, so compare the options of the step meant.
+      // Asked only to place a confident "compare" act, so a lower threshold (hint) applies.
+      const meant =
+        !first && p(answers.compare_slot) >= T.hint ? { value: answers.compare_slot.choice } : null;
+      if (meant) {
+        const c = context(state);
+        const values = optionsOf(SLOT(meant.value), c)
+          .filter((o) => !o.disabled)
+          .slice(0, BUDGET.maxCompared)
+          .map((o) => o.value);
+        if (values.length >= 2) compare = { slot: meant.value, values };
+      }
     }
     // 0. Navigation only counts when the speech act is navigation (see intent_act above).
     // 1. Comparing names two or more options, so it outranks inspecting one or revisiting a step.
@@ -452,6 +477,25 @@ export function resolveAnswers(state, answers, request, partial) {
     }
     // 4. Revisiting a step while naming the new value is just choosing it.
     if (focus && setSlots.has(focus.value)) focus = null;
+    // 4b. Revisiting or removing a decided step while naming another of its options is a
+    //     replacement ("what about the 5090 instead?"), unless the speaker is asking or comparing.
+    const target = top('intent_focus') ?? top('intent_clear');
+    const namedAnswer = top('intent_inspect') ?? top('compare_first');
+    const named = namedAnswer && request.visible.find((o) => o.key === namedAnswer.value);
+    if (
+      act !== 'ask' &&
+      act !== 'compare' &&
+      target &&
+      named &&
+      named.slot === target.value &&
+      state.values[named.slot] != null &&
+      String(state.values[named.slot]) !== String(named.value) &&
+      !setSlots.has(named.slot)
+    ) {
+      actions.push({ type: 'set', slot: named.slot, value: named.value });
+      setSlots.add(named.slot);
+      focus = inspected = null;
+    }
     // 5. Prefer the non-destructive reading: no clear when the same turn navigates or sets that step.
     const cleared = top('intent_clear');
     if (cleared && !setSlots.has(cleared.value) && !focus && !inspected && !compare)
@@ -459,15 +503,15 @@ export function resolveAnswers(state, answers, request, partial) {
     if (focus) actions.push({ type: 'focus', slot: focus.value });
     if (inspected) actions.push({ type: 'inspect', slot: inspected.slot, value: inspected.value });
     if (compare) actions.push({ type: 'compare', ...compare });
-    // 6. A general detail request yields to a question about one specific option.
-    if (!inspected && !compare) {
+    // 6. A general detail request yields to a question about one specific option or term.
+    if (!inspected && !compare && !top('intent_explain')) {
       if (yes('intent_more_detail')) actions.push({ type: 'detail', delta: 1 });
       else if (yes('intent_less_detail')) actions.push({ type: 'detail', delta: -1 });
     }
     if (answers.literacy?.type === 'score')
       actions.push({ type: 'literacy', score: answers.literacy.score });
   }
-  return { actions, hints };
+  return { actions, hints, addressed };
 }
 
 /** Click actions: "set:slot:value", "clear:slot", "close", "reset", "undo". */
@@ -492,6 +536,7 @@ function invalidate(next, events) {
     for (const slot of SLOTS) {
       const v = next.values[slot.id];
       if (v == null) continue;
+      const opt = slot.kind === 'boolean' ? null : findOption(slot, c, v);
       const valid =
         (slot.relevant(c) || slot.static) && (slot.kind === 'boolean' || findOption(slot, c, v));
       if (!valid) {
@@ -511,7 +556,11 @@ export function applyTurn(state, actions) {
   const before = JSON.stringify(state.values);
   let navigated = false;
   const explicit = new Set(); // slots the speaker set directly this turn
+  const touched = new Set(); // slots set this turn, directly or by a side effect
+  const deferredClears = [];
+  const deferredAliases = []; // "the newest one that fits": resolved once this turn's other answers apply
 
+  const drain = () => {
   while (queue.length) {
     const a = queue.shift();
     const c = context(next);
@@ -581,15 +630,20 @@ export function applyTurn(state, actions) {
       next.inspect = next.compare = next.focus = null;
       navigated = true;
     } else if (a.type === 'unsupported') {
-      events.push({ type: 'note', text: SLOT(a.slot).unsupported.say });
     } else if (a.type === 'literacy') {
       next.literacy = 0.5 * next.literacy + 0.5 * a.score;
     } else if (a.type === 'detail') {
       next.detailOverride = Math.max(1, Math.min(5, detailOf(next) + a.delta));
       events.push(a);
     } else {
-      events.push(a); // flag, repeat: handled by the app
     }
+  }
+  drain();
+  // Prefer the non-destructive reading: never remove a step that this same turn set.
+  for (const a of deferredClears) {
+    if (touched.has(a.slot) || next.values[a.slot] == null) continue;
+    delete next.values[a.slot];
+    events.push(a);
   }
 
   invalidate(next, events);
@@ -609,15 +663,22 @@ const speakify = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function narrate(prev, next, events) {
+/**
+ * The spoken reply for a turn, composed from phrase templates. `seed` makes the wording
+ * reproducible (the app passes session id + turn number).
+ */
+export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
+  if (seed != null) phrases.reseed(String(seed));
   const pc = context(prev);
   const c = context(next);
+  const say = (key, scope = {}) => phrases.say(key, { ...c, ...scope }, { detail: c.detail });
   const parts = [];
   // Acknowledge what was decided, except steps that another answer in this turn made moot.
   const sets = events.filter(
     (e) =>
       e.type === 'set' &&
-      e.slot !== 'hosting' &&
+      SLOT(e.slot).ack &&
+      !covered.has(e.slot) &&
       !(SLOT(e.slot).relevant(pc) && !SLOT(e.slot).relevant(c)),
   );
   if (sets.length) {
@@ -625,10 +686,9 @@ export function narrate(prev, next, events) {
     parts.push(`Okay: ${said.join(', ')}.`);
   }
   for (const e of events) {
-    if (e.type === 'note') parts.push(e.text);
-    if (e.type === 'undo') parts.push('Okay, I undid that.');
-    if (e.type === 'reset') parts.push("Okay, let's start over.");
-    if (e.type === 'clear') parts.push(`Okay, I removed the ${SLOT(e.slot).label}.`);
+    if (e.type === 'undo') parts.push(say('reply.undo'));
+    if (e.type === 'reset') parts.push(say('reply.reset'));
+    if (e.type === 'clear') parts.push(say('reply.clear', { label: SLOT(e.slot).label }));
     if (e.type === 'detail')
       parts.push(e.delta > 0 ? "Sure, I'll show more detail." : "Sure, I'll keep it simpler.");
   }
@@ -638,6 +698,9 @@ export function narrate(prev, next, events) {
   const inspect = events.find((e) => e.type === 'inspect');
   const compare = events.find((e) => e.type === 'compare');
   const focus = events.find((e) => e.type === 'focus');
+  const offtopic = events.find((e) => e.type === 'offtopic');
+  const open = frontier(c);
+  const question = open.length ? open[0].question(c) : '';
   if (inspect) {
     const slot = SLOT(inspect.slot);
     parts.push(
@@ -656,9 +719,12 @@ export function narrate(prev, next, events) {
       .filter(([, ...vals]) => vals.every(Boolean) && new Set(vals).size > 1)
       .slice(0, 3);
     parts.push(
-      `Comparing ${table.names.join(' and ')}.`,
-      ...diffs.map(
-        ([k, ...vals]) => `${k}: ${vals.map((v, i) => `${v} for ${table.names[i]}`).join(', ')}.`,
+      say('reply.compare', { names: table.names }),
+      ...diffs.map(([label, ...vals]) =>
+        say('reply.compare_row', {
+          label,
+          pairs: vals.map((value, i) => say('reply.compare_pair', { value, name: table.names[i] })),
+        }),
       ),
     );
   } else if (focus) {
@@ -668,6 +734,6 @@ export function narrate(prev, next, events) {
     if (open.length) parts.push(open[0].question(c));
     else if (c.chosen) parts.push(COMPLETE_SAY(c));
   }
-  if (!sets.length && !events.length) parts.unshift("Sorry, I didn't catch a choice there.");
-  return speakify(parts.join(' '));
+  if (!sets.length && !events.length) parts.unshift(say('reply.miss'));
+  return speakify(parts.filter(Boolean).join(' '));
 }

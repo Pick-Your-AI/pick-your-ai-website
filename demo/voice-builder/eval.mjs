@@ -1,11 +1,15 @@
-// Replays recorded voice turns through the current engine and Jev, and scores the outcome against
-// what should have happened: the user's correction for turns flagged "That's wrong", otherwise what
-// the UI did (the user let it stand). Run after changing slots.js or engine.js:
-//   npm run demo:voice:eval [-- --session <id>] [--corrected-only]
+// Replays recorded voice turns through the current hearing layer, engine and Jev, and scores the
+// outcome against what should have happened: a correction for turns flagged "That's wrong" (or
+// labelled in review), otherwise what the UI did (ignored utterances should change nothing).
+// Run after changing schema.json, phrasebook.json, catalog.json, engine.js, hearing.js or
+// dictionary.json:
+//   npm run demo:voice:eval [-- --session <id>] [--corrected-only] [--replies]
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyTurn, initialState, jevRequest, resolveAnswers, viewModel } from './engine.js';
+import { SLOT, makeContext } from './domain.js';
+import { applyTurn, initialState, interpret, narrate, viewModel } from './engine.js';
+import { clean } from './hearing.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 try {
@@ -16,10 +20,12 @@ try {
 const KEY = process.env.TYPESAFE_API_KEY;
 const MODEL = process.env.JEV_MODEL || 'jev-latest';
 const SESSIONS = join(here, 'sessions');
+const dictionary = JSON.parse(await readFile(join(here, 'dictionary.json'), 'utf8'));
 
 const args = process.argv.slice(2);
 const sessionFilter = args.includes('--session') ? args[args.indexOf('--session') + 1] : null;
 const correctedOnly = args.includes('--corrected-only');
+const showReplies = args.includes('--replies');
 
 if (!KEY) {
   console.error('TYPESAFE_API_KEY is empty in .env');
@@ -50,16 +56,21 @@ function buildCases(records) {
   );
   const cases = [];
   let flaggedWithoutCorrection = 0;
-  for (const t of records.filter((r) => r.type === 'turn' && r.input.kind !== 'click')) {
-    const correction = corrections.get(id(t));
-    if (flags.has(id(t)) && !correction) {
+  const lastReply = new Map(); // session → previous spoken reply (echo source for old recordings)
+  for (const t of records) {
+    const previous = lastReply.get(t.session);
+    if (t.type === 'turn' && t.reply) lastReply.set(t.session, t.reply);
+    if (!((t.type === 'turn' && t.input.kind !== 'click') || t.type === 'ignored')) continue;
+    const correction = t.type === 'turn' ? corrections.get(id(t)) : null;
+    if (t.type === 'turn' && flags.has(id(t)) && !correction) {
       flaggedWithoutCorrection += 1;
       continue;
     }
     if (correctedOnly && !correction) continue;
     cases.push({
-      id: id(t),
-      said: t.input.text,
+      id: t.type === 'turn' ? id(t) : `${t.session}#ignored@${t.at}`,
+      raw: t.input.raw ?? t.input.text,
+      echoSources,
       before: t.before,
       expected: correction ? correction.expected : t.after,
       source: correction ? 'correction' : 'accepted',
@@ -82,12 +93,24 @@ async function ask(body) {
 
 const NAV = ['focus', 'inspect', 'compare'];
 
-function diff(got, expected) {
+// A difference counts only for a step that applies in at least one of the two builds: a stored
+// answer to a step that is hidden in both (e.g. the model family once a model is chosen) changes
+// nothing the user sees.
+function diff(got, expected, known) {
   const out = [];
+  const gc = makeContext(got.values);
+  const ec = makeContext(expected.values);
   const slots = new Set([...Object.keys(got.values), ...Object.keys(expected.values)]);
   for (const s of slots) {
+    const slot = SLOT(s);
+    if (slot && !slot.relevant(gc) && !slot.relevant(ec)) continue;
     if (String(got.values[s]) !== String(expected.values[s]))
-      out.push({ field: s, got: got.values[s] ?? null, expected: expected.values[s] ?? null });
+      out.push({
+        field: s,
+        got: got.values[s] ?? null,
+        expected: expected.values[s] ?? null,
+        isNew: Boolean(known && !known.has(s)),
+      });
   }
   for (const n of NAV) {
     if (JSON.stringify(got[n] ?? null) !== JSON.stringify(expected[n] ?? null))
@@ -130,6 +153,7 @@ await Promise.all(
 );
 results.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
 
+const failing = (r) => r.diffs.filter((d) => !d.isNew);
 const byField = new Map();
 for (const r of results) {
   const ok = !r.error && !r.diffs.length;
@@ -137,23 +161,26 @@ for (const r of results) {
   if (r.error) console.log(`      error: ${r.error}`);
   for (const d of r.diffs) {
     console.log(
-      `      ${d.field}: got ${JSON.stringify(d.got)}, expected ${JSON.stringify(d.expected)}`,
+      `      ${d.isNew ? 'new ' : ''}${d.field}: got ${JSON.stringify(d.got)}, expected ${JSON.stringify(d.expected)}`,
     );
-    byField.set(d.field, (byField.get(d.field) ?? 0) + 1);
+    if (!d.isNew) byField.set(d.field, (byField.get(d.field) ?? 0) + 1);
   }
+  if (showReplies && r.reply) console.log(`      reply: ${r.reply}`);
   if (!ok && r.note) console.log(`      note: ${r.note}`);
 }
-const passed = results.filter((r) => !r.error && !r.diffs.length).length;
+const passed = results.filter((r) => !r.error && !failing(r).length).length;
 console.log(
   `\n${passed}/${results.length} turns match (${Math.round((passed / results.length) * 100)}%).`,
 );
-for (const source of ['correction', 'accepted']) {
+for (const source of [...new Set(results.map((r) => r.source))]) {
   const group = results.filter((r) => r.source === source);
   if (group.length)
     console.log(
-      `  ${source}: ${group.filter((r) => !r.error && !r.diffs.length).length}/${group.length}`,
+      `  ${source}: ${group.filter((r) => !r.error && !failing(r).length).length}/${group.length}`,
     );
 }
+const tokens = results.map((r) => r.tokens).filter(Boolean);
+if (tokens.length) console.log(`  Jev request size: up to ~${Math.max(...tokens)} tokens`);
 if (byField.size)
   console.log(`  mismatches by field: ${[...byField].map(([f, n]) => `${f} ${n}`).join(', ')}`);
 if (flaggedWithoutCorrection)

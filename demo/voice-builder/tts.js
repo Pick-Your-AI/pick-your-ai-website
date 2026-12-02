@@ -1,15 +1,9 @@
 // Talk back: ElevenLabs text to speech through the local server (/api/tts), one utterance at a time.
-// stop() cuts the voice immediately (barge-in). isEcho() tells whether the microphone is probably
-// hearing the assistant's own voice, so it is not treated as the user talking.
-const words = (s) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-const trigrams = (w) => w.slice(2).map((_, i) => `${w[i]} ${w[i + 1]} ${w[i + 2]}`);
-
-const ECHO_TAIL_MS = 2500; // the mic transcript of our own voice can arrive after playback ends
+// stop() cuts the voice immediately (barge-in). echoSources() says what the microphone may be hearing
+// from the speakers right now, anchored at the current playback position, for hearing.js to drop.
+// Ask it once when a speech segment starts: if nothing is playing then, the segment is not echo.
+const ECHO_TAIL_MS = 500; // a segment that starts this soon after playback ended may still be echo
+const LATENCY_WORDS = 8; // the recognizer reports words some time after they were played
 
 export function createVoice({ onState }) {
   const audio = new Audio();
@@ -23,8 +17,8 @@ export function createVoice({ onState }) {
     url = null;
   }
 
-  function finish() {
-    if (speaking) recent = { text: speaking, until: performance.now() + ECHO_TAIL_MS };
+  function finish(text) {
+    if (text) recent = { text, until: performance.now() + ECHO_TAIL_MS };
     speaking = '';
     onState('idle');
   }
@@ -32,14 +26,16 @@ export function createVoice({ onState }) {
   function stop() {
     controller?.abort();
     controller = null;
+    const heardSoFar = speaking && !audio.paused ? played() : '';
     audio.pause();
     release();
-    if (speaking) finish();
+    if (speaking) finish(heardSoFar);
   }
 
   audio.addEventListener('ended', () => {
+    const text = speaking;
     release();
-    finish();
+    finish(text);
   });
 
   async function say(text) {
@@ -82,5 +78,5 @@ export function createVoice({ onState }) {
     return h.filter((t) => spoken.has(t)).length / h.length >= 0.6;
   }
 
-  return { say, stop, isEcho };
+  return { say, stop, echoSources };
 }

@@ -391,6 +391,7 @@
       <div class="controls">
         <button id="mic" type="button" aria-pressed="false">Start talking</button>
         <span id="mic-status" class="status">Mic off</span>
+        <label class="status"><input id="ptt" type="checkbox" /> Push to talk (hold Space)</label>
         <form id="type-form" class="controls" style="margin: 0">
           <label for="type-input" class="status">or type</label>
           <input
@@ -429,8 +430,21 @@
         </div>
       </div>
       <p id="error" role="alert"></p>
+      <p id="heard" class="status" aria-live="polite"></p>
       <p id="jev-status" class="status"></p>
       <p id="session" class="status"></p>
+      <details>
+        <summary class="status">Dictionary (misheard words and recognizer hints)</summary>
+        <ul id="dictionary-list" class="status"></ul>
+        <form id="dictionary-form" class="controls">
+          <label for="dictionary-heard" class="status">Heard</label>
+          <input id="dictionary-heard" type="text" autocomplete="off" placeholder="coin" />
+          <label for="dictionary-meant" class="status">Meant</label>
+          <input id="dictionary-meant" type="text" autocomplete="off" placeholder="Qwen" required />
+          <button type="submit">Add</button>
+        </form>
+        <p id="dictionary-terms" class="status"></p>
+      </details>
       <details>
         <summary class="status">Last Jev answers</summary>
         <pre id="jev-log"></pre>

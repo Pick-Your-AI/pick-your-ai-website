@@ -3,7 +3,7 @@
 // single-use ElevenLabs realtime token and sends Jev questions through /api/decide.
 // Run: npm run demo:voice   (keys in the repository's gitignored .env)
 import { createServer } from 'node:http';
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +27,14 @@ const MAX_BODY_BYTES = 1_000_000;
 const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'SAz9YHcvj6GT2YYXdXww';
 const TTS_MODEL = process.env.ELEVENLABS_TTS_MODEL || 'eleven_flash_v2_5';
 const SESSIONS_DIR = join(here, 'sessions');
+const DICTIONARY_FILE = join(here, 'dictionary.json');
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  // catalog.json, schema.json, phrasebook.json are imported as JSON modules by the browser.
+  '.json': 'application/json; charset=utf-8',
 };
 
 function send(res, status, body, type = 'application/json; charset=utf-8') {
@@ -138,7 +141,8 @@ async function serveStatic(pathname, res) {
   const relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
   const file = normalize(join(here, relative));
   const type = CONTENT_TYPES[extname(file)];
-  if (!file.startsWith(here + sep) || !type)
+  // Recordings stay private to the machine: never served, even though eval reports are .json.
+  if (!file.startsWith(here + sep) || file.startsWith(SESSIONS_DIR) || !type)
     return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
   try {
     send(res, 200, await readFile(file), type);
@@ -166,6 +170,7 @@ createServer(async (req, res) => {
       if (pathname === '/api/decide') return await decide(req, res);
       if (pathname === '/api/tts') return await speak(req, res);
       if (pathname === '/api/trace') return await saveTrace(req, res);
+      if (pathname === '/api/dictionary') return await addToDictionary(req, res);
       return send(res, 404, { error: 'Unknown endpoint' });
     }
     if (req.method === 'GET') return await serveStatic(pathname, res);
