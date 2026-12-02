@@ -3,7 +3,8 @@
 // single-use ElevenLabs realtime token and sends Jev questions through /api/decide.
 // Run: npm run demo:voice   (keys in the repository's gitignored .env)
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +23,10 @@ const TYPESAFE_API_KEY = process.env.TYPESAFE_API_KEY || '';
 const STT_MODEL = process.env.ELEVENLABS_STT_MODEL || 'scribe_v2_realtime';
 const JEV_MODEL = process.env.JEV_MODEL || 'jev-latest';
 const MAX_BODY_BYTES = 1_000_000;
+// "River" (ElevenLabs premade voice: relaxed, neutral, informative). Override in .env.
+const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'SAz9YHcvj6GT2YYXdXww';
+const TTS_MODEL = process.env.ELEVENLABS_TTS_MODEL || 'eleven_flash_v2_5';
+const SESSIONS_DIR = join(here, 'sessions');
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -94,6 +99,41 @@ async function decide(req, res) {
   send(res, 200, { ...body, ms });
 }
 
+async function speak(req, res) {
+  if (!ELEVENLABS_API_KEY) return send(res, 503, { error: 'ELEVENLABS_API_KEY is empty in .env' });
+  const { text } = await readJson(req);
+  if (typeof text !== 'string' || !text.trim() || text.length > 1000) {
+    throw httpError(400, 'Expected { text } with 1 to 1000 characters');
+  }
+  const upstream = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}/stream?output_format=mp3_44100_64`,
+    {
+      method: 'POST',
+      headers: { 'xi-api-key': ELEVENLABS_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ text, model_id: TTS_MODEL }),
+    },
+  );
+  if (!upstream.ok) {
+    const detail = (await upstream.text()).slice(0, 500);
+    return send(res, 502, {
+      error: `ElevenLabs text to speech failed (${upstream.status})`,
+      detail,
+    });
+  }
+  res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
+  Readable.fromWeb(upstream.body).pipe(res);
+}
+
+// One JSON line per turn or correction, in a gitignored folder (sessions/<session>.jsonl).
+async function saveTrace(req, res) {
+  const record = await readJson(req);
+  if (!/^[\w-]{1,64}$/.test(record.session ?? '')) throw httpError(400, 'Invalid session id');
+  await mkdir(SESSIONS_DIR, { recursive: true });
+  const line = JSON.stringify({ ...record, savedAt: new Date().toISOString() });
+  await appendFile(join(SESSIONS_DIR, `${record.session}.jsonl`), `${line}\n`);
+  send(res, 200, { ok: true });
+}
+
 async function serveStatic(pathname, res) {
   const relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
   const file = normalize(join(here, relative));
@@ -113,8 +153,10 @@ createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/config') {
       return send(res, 200, {
         stt: Boolean(ELEVENLABS_API_KEY),
+        tts: Boolean(ELEVENLABS_API_KEY),
         jev: Boolean(TYPESAFE_API_KEY),
         sttModel: STT_MODEL,
+        ttsModel: TTS_MODEL,
         jevModel: JEV_MODEL,
       });
     }
@@ -122,6 +164,8 @@ createServer(async (req, res) => {
       if (!isSameOrigin(req)) return send(res, 403, { error: 'Cross-origin request refused' });
       if (pathname === '/api/stt-token') return await createSttToken(res);
       if (pathname === '/api/decide') return await decide(req, res);
+      if (pathname === '/api/tts') return await speak(req, res);
+      if (pathname === '/api/trace') return await saveTrace(req, res);
       return send(res, 404, { error: 'Unknown endpoint' });
     }
     if (req.method === 'GET') return await serveStatic(pathname, res);

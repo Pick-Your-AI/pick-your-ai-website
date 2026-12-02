@@ -12,6 +12,7 @@ export const MODELS = [
     params: '2,446 B',
     licence: 'other',
     notes: ['Mixture of experts, ~95 B active (from name)'],
+    spoken: 'Qwen 3.8, the 2.4 trillion parameter model',
     describe:
       'Qwen3.8 2.4T-A95B: the newest and by far the largest Qwen model, 2.4 trillion parameters',
     kv: null,
@@ -33,6 +34,7 @@ export const MODELS = [
     params: '34.7 B',
     licence: 'Apache-2.0',
     notes: ['256 experts, 8 active per token', '74 quantized versions on Hugging Face'],
+    spoken: 'Qwen AgentWorld 35B',
     describe:
       'Qwen-AgentWorld 35B-A3B: the 35B one, 35 billion parameters, mixture of experts with 3 billion active',
     // 10 of 40 layers use full attention; the rest are linear attention with a small fixed state.
@@ -53,6 +55,7 @@ export const MODELS = [
     params: '79.7 B',
     licence: 'Apache-2.0',
     notes: ['Coding model'],
+    spoken: 'Qwen 3 Coder Next',
     describe: 'Qwen3-Coder-Next: the coding model, 80 billion parameters',
     // 48 layers, full attention every 4th layer.
     kv: { layers: 12, kvHeads: 2, headDim: 256 },
@@ -72,6 +75,7 @@ export const MODELS = [
     params: '81.3 B',
     licence: 'Apache-2.0',
     notes: ['General chat model'],
+    spoken: 'Qwen 3 Next 80B',
     describe:
       'Qwen3-Next 80B-A3B Instruct: the general chat model, 80 billion parameters, 3 billion active',
     kv: { layers: 12, kvHeads: 2, headDim: 256 },
@@ -89,6 +93,7 @@ export const HARDWARE = {
     key: 'desktop5090',
     kind: 'desktop',
     label: 'Desktop · RTX 5090',
+    spoken: 'an RTX 5090 desktop',
     describe: 'A desktop PC with an NVIDIA GeForce RTX 5090 graphics card',
     vramGb: 32,
     cpu: '16-core CPU (demo default)',
@@ -99,6 +104,7 @@ export const HARDWARE = {
     key: 'm5max',
     kind: 'mac',
     label: 'MacBook Pro · M5 Max',
+    spoken: 'a MacBook Pro with the M5 Max',
     describe: 'A MacBook Pro with an Apple M5 Max chip (40-core GPU, 128 GB unified memory)',
     unifiedGb: 128,
     cpu: '18-core CPU',

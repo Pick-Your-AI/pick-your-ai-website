@@ -1,5 +1,7 @@
 // SVG renderer for the voice builder. Takes a view model and lays it out as keyed items, so
 // existing items glide to new positions, new items fade in, and removed items fade out.
+import { RIGHT_TOP, TABLE_ROW, sectionHeight, summaryHeight, tableHeight } from './metrics.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const RIGHT_X = 356;
 
@@ -34,7 +36,7 @@ function modelCard(m) {
     txt(74, 94, m.l2, 't b', 12, 'middle') +
     txt(74, 114, m.meta, 'm', 10, 'middle') +
     (m.status ? txt(74, 138, m.status[1], m.status[0], 11, 'middle') : '');
-  return hit(m.action, `${m.l1} ${m.l2}. ${m.status ? m.status[1] : ''}`, inner, m.key);
+  return hit(m.action, `${m.l1} ${m.l2}. ${m.status ? m.status[1] : ''}`, inner, m.tip);
 }
 
 function smallCard(c, w) {
@@ -97,7 +99,19 @@ function machine(m) {
   return s;
 }
 
-/** View model → keyed items with positions. */
+function table(sec) {
+  const colW = Math.min(220, Math.floor(456 / sec.cols.length));
+  let s = `<rect width="616" height="${tableHeight(sec.rows)}" rx="16" class="card"/>`;
+  sec.cols.forEach((col, i) => (s += txt(160 + i * colW, 28, col, 't b', 12)));
+  sec.rows.forEach(([label, ...vals], r) => {
+    const y = 52 + r * TABLE_ROW;
+    s += txt(16, y, label, 'm', 11);
+    vals.forEach((v, i) => (s += txt(160 + i * colW, y, v, 't', 11)));
+  });
+  return s;
+}
+
+/** View model → keyed items with positions. Heights come from metrics.js, shared with the planner. */
 export function layout(vm) {
   const items = [];
   const add = (key, x, y, html) => items.push({ key, x, y, html });
@@ -105,46 +119,43 @@ export function layout(vm) {
   vm.left.forEach((p, i) => add(`L-${p.key}`, 24, 76 + i * 38, pill(p)));
   if (vm.machine) add(`machine-${vm.machine.kind}`, 24, 352, machine(vm.machine));
 
-  let y = 80;
+  let y = RIGHT_TOP;
   for (const sec of vm.sections) {
-    if (sec.type === 'heading') {
-      add(sec.key, RIGHT_X, y + 14, txt(0, 0, sec.text, 't b', 13));
-      y += 26;
-    } else if (sec.type === 'text') {
+    if (sec.type === 'heading') add(sec.key, RIGHT_X, y + 14, txt(0, 0, sec.text, 't b', 13));
+    else if (sec.type === 'text')
       add(sec.key, RIGHT_X, y + 12, txt(0, 0, sec.text, sec.cls ?? 'm', 11));
-      y += 22;
-    } else if (sec.type === 'models') {
+    else if (sec.type === 'models')
       sec.items.forEach((m, i) => add(`M-${m.key}`, RIGHT_X + i * 156, y, modelCard(m)));
-      y += 162;
-    } else if (sec.type === 'cards') {
+    else if (sec.type === 'cards') {
       const w = sec.w ?? 118;
       sec.items.forEach((c, i) => add(c.key, RIGHT_X + i * (w + 6), y, smallCard(c, w)));
-      y += 106;
     } else if (sec.type === 'chips') {
       let x = RIGHT_X;
       for (const c of sec.items) {
         add(c.key, x, y, chip(c));
         x += c.w + 10;
       }
-      y += 42;
-    } else if (sec.type === 'recipes') {
+    } else if (sec.type === 'recipes')
       sec.items.forEach((r, i) => add(r.key, RIGHT_X + i * 208, y, recipeCard(r)));
-      y += 246;
-    } else if (sec.type === 'options') {
+    else if (sec.type === 'options')
       sec.items.forEach((o, i) => add(o.key, RIGHT_X + i * 206, y, optionCard(o)));
-      y += 110;
-    } else if (sec.type === 'summary') {
+    else if (sec.type === 'summary') {
       let ly = 34;
       let body = '';
       for (const [cls, text, size = 13] of sec.lines) {
         body += txt(24, ly, text, cls, size);
         ly += size + 12;
       }
-      add(sec.key, RIGHT_X, y, `<rect width="616" height="${ly}" rx="16" class="card"/>${body}`);
-      y += ly + 12;
-    }
+      add(
+        sec.key,
+        RIGHT_X,
+        y,
+        `<rect width="616" height="${summaryHeight(sec.lines)}" rx="16" class="card"/>${body}`,
+      );
+    } else if (sec.type === 'table') add(sec.key, RIGHT_X, y, table(sec));
+    y += sectionHeight(sec);
   }
-  if (vm.note) add('note', RIGHT_X, 512, txt(0, 0, vm.note, 'warn', 12));
+  if (vm.note) add('note', RIGHT_X, 528, txt(0, 0, vm.note, 'warn', 12));
   return items;
 }
 
@@ -163,9 +174,10 @@ export function createView(svg, { onAction, tipLines }) {
       .querySelectorAll('.fill[data-f]')
       .forEach((r) => (r.style.transform = `scaleX(${r.dataset.f})`));
 
-  function showTip(key) {
-    const node = nodes.get(`M-${key}`);
-    const lines = tipLines(key);
+  function showTip(el) {
+    const g = el.closest('.item');
+    const node = [...nodes.values()].find((n) => n.g === g);
+    const lines = tipLines(el.dataset.tip);
     if (!node || !lines) return;
     const h = 20 + lines.length * 18;
     tipG.innerHTML =
@@ -189,7 +201,7 @@ export function createView(svg, { onAction, tipLines }) {
   for (const type of ['mouseover', 'focusin']) {
     svg.addEventListener(type, (e) => {
       const el = e.target.closest('[data-tip]');
-      if (el) showTip(el.dataset.tip);
+      if (el) showTip(el);
     });
   }
   for (const type of ['mouseout', 'focusout']) {

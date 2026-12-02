@@ -236,13 +236,15 @@ Browsers expose only coarse hints (CPU thread count, rounded/capped device memor
 
 1. Put `ELEVENLABS_API_KEY` and `TYPESAFE_API_KEY` in the repository's `.env` (gitignored; variable names are listed in `.env.example`).
 2. `npm run demo:voice`, then open http://127.0.0.1:5180 in Chrome or Edge and allow the microphone.
-3. Press **Start talking**, or type into the box. Every card and every decided pill is also clickable.
+3. Press **Start talking**, or type into the box. Every card and every decided pill is also clickable. The assistant answers out loud (ElevenLabs text to speech); talking over it stops the voice.
+4. Navigate by voice: "go back", "actually make it the Mac", "show me the models again", "tell me more about the 4-bit one", "compare the 4-bit and the 8-bit", "simpler" / "more detail", "start over".
+5. When it gets something wrong, press **That's wrong** (or say so), show what should have happened, and save. `npm run demo:voice:eval` replays all recorded turns against the current code.
 
 How it works:
 
-- `server.mjs` (Node, no dependencies) serves the page on 127.0.0.1 and keeps both keys server-side: `/api/stt-token` mints a single-use ElevenLabs realtime token; `/api/decide` forwards Jev questions to `POST https://api.typesafe.ai/v1/systemone`. Cross-origin POSTs are refused.
+- `server.mjs` (Node, no dependencies) serves the page on 127.0.0.1 and keeps both keys server-side: `/api/stt-token` mints a single-use ElevenLabs realtime token; `/api/tts` streams ElevenLabs speech (voice and model from `ELEVENLABS_VOICE_ID` / `ELEVENLABS_TTS_MODEL`); `/api/decide` forwards Jev questions to `POST https://api.typesafe.ai/v1/systemone`; `/api/trace` appends turns to `demo/voice-builder/sessions/` (gitignored). Cross-origin POSTs are refused.
 - `mic-worklet.js` + `stt.js`: microphone → 16 kHz PCM16 → ElevenLabs realtime speech to text (VAD commits a segment after 0.7 s of silence). Model from `ELEVENLABS_STT_MODEL`.
-- `app.js`: partial transcripts give instant keyword highlights and a Jev call that applies only high-confidence answers (≥ 80%); committed segments apply answers at ≥ 60%, and 35–60% become highlights ("did you mean"). Jev gets only the latest utterance plus what is on screen and already decided. The literacy Score drives the detail level.
+- `slots.js` (what can be decided) + `engine.js` (generic questions, resolution rules, screen planning, narration) + `eval.mjs` (replay): see [INTERACTION_MODEL.md](INTERACTION_MODEL.md).
 - `estimator.js`: the formula of DATA_SOURCES.md §5; `data.js`: Hugging Face facts and file sizes.
 - The "Last Jev answers" panel shows every typed answer with its probability and the round-trip time.
 

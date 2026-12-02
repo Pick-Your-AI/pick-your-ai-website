@@ -196,6 +196,23 @@
         white-space: pre-wrap;
         color: var(--muted);
       }
+      .reply {
+        min-height: 1.4em;
+        margin: 10px 4px 0;
+        font-size: 15px;
+      }
+      .flag {
+        border-color: var(--warn);
+      }
+      .correction {
+        border: 1.5px dashed var(--warn);
+        border-radius: 14px;
+        padding: 4px 14px 12px;
+        margin-top: 10px;
+      }
+      #correction-note {
+        min-width: 320px;
+      }
       p.note {
         color: var(--muted);
         font-size: 13px;
@@ -370,6 +387,7 @@
         <circle id="mic-dot" cx="952" cy="562" r="11" />
       </svg>
 
+      <p id="reply" class="reply" aria-live="polite"></p>
       <div class="controls">
         <button id="mic" type="button" aria-pressed="false">Start talking</button>
         <span id="mic-status" class="status">Mic off</span>
@@ -383,10 +401,36 @@
           />
           <button type="submit">Send</button>
         </form>
+      </div>
+      <div class="controls">
+        <button id="voice-toggle" type="button" aria-pressed="true">Voice on</button>
+        <span id="voice-status" class="status"></span>
+        <button id="undo" type="button">Undo</button>
+        <button id="less-detail" type="button">Simpler</button>
+        <button id="more-detail" type="button">More detail</button>
+        <button id="flag" type="button" class="flag">That's wrong</button>
         <button id="reset" type="button">Start over</button>
+      </div>
+      <div id="correction" class="correction" hidden>
+        <p>
+          Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
+          before that turn. Say or click what should have happened, then save.
+        </p>
+        <div class="controls">
+          <label for="correction-note" class="status">Note (optional)</label>
+          <input
+            id="correction-note"
+            type="text"
+            autocomplete="off"
+            placeholder="e.g. 'the 4-bit one' meant the fastest card"
+          />
+          <button id="correction-save" type="button">Save correction</button>
+          <button id="correction-cancel" type="button">Cancel</button>
+        </div>
       </div>
       <p id="error" role="alert"></p>
       <p id="jev-status" class="status"></p>
+      <p id="session" class="status"></p>
       <details>
         <summary class="status">Last Jev answers</summary>
         <pre id="jev-log"></pre>

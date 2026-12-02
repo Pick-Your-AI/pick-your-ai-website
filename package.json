@@ -26,7 +26,8 @@
     "test:visual": "playwright test --config playwright.visual.config.ts",
     "test:lighthouse": "node --test scripts/lighthouse-budget.test.mjs && node scripts/lighthouse.mjs",
     "fonts:subset": "node scripts/subset-fonts.mjs",
-    "demo:voice": "node demo/voice-builder/server.mjs"
+    "demo:voice": "node demo/voice-builder/server.mjs",
+    "demo:voice:eval": "node demo/voice-builder/eval.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",
