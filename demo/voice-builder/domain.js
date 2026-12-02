@@ -216,8 +216,8 @@ function buildSlot(spec) {
     jev: spec.jev,
     // An alias resolves to an option by position ({ index }) or to the first option whose item
     // satisfies a condition ({ first }); unresolvable aliases resolve to undefined.
-    aliases: (c) =>
-      (spec.aliases ?? []).map((a) => {
+    aliases: (c) => [
+      ...(spec.aliases ?? []).map((a) => {
         const options = slot.options(c);
         const hit =
           a.resolve.first !== undefined
@@ -225,6 +225,17 @@ function buildSlot(spec) {
             : options[a.resolve.index];
         return { value: a.value, describe: a.describe, resolve: hit?.value };
       }),
+      // "Use the suggested one": every step with suggestions understands it.
+      ...(spec.recommend
+        ? [
+            {
+              value: 'suggested',
+              describe: PROMPTS.suggestedAlias,
+              resolve: slot.options(c).find((o) => o.recommended && !o.disabled)?.value,
+            },
+          ]
+        : []),
+    ],
     derive: spec.derive ?? null,
     relevant: (c) => holds(spec.relevant, envOf(c)),
     required: (c) => holds(spec.required, envOf(c)),

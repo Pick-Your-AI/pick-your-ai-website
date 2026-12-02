@@ -507,8 +507,11 @@ export function resolveAnswers(state, answers, request, partial) {
       const slot = named?.type === 'choice' && p(named) >= T.take ? named.choice : null;
       actions.push(slot ? { type: 'list', slot } : { type: 'list' });
     }
-    if (yes('intent_cannot_see')) actions.push({ type: 'profile', profile: { listOptions: true } });
-    else if (yes('intent_can_see'))
+    // Only a change of the profile is an action ("Stop." when nothing is being read out is not).
+    const listing = Boolean(state.profile?.listOptions);
+    if (yes('intent_cannot_see') && !listing)
+      actions.push({ type: 'profile', profile: { listOptions: true } });
+    else if (yes('intent_can_see') && listing)
       actions.push({ type: 'profile', profile: { listOptions: false } });
   }
 
@@ -1265,7 +1268,10 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   // A suggestion when a step opens, or on request ("I don't know which one", "which computer
   // should I get?"): for the step named, else the current one; failing that, what it needs.
   const advised = events.some((e) => e.type === 'set' && SLOT(e.slot)?.requestsSuggestion);
-  const named = events.find((e) => e.type === 'suggest')?.slot;
+  // A suggestion for a step this turn just decided ("I want the fastest") is moot.
+  const decidedNow = (slot) =>
+    events.some((x) => (x.type === 'set' || x.type === 'derived') && x.slot === slot);
+  const named = events.find((e) => e.type === 'suggest' && !decidedNow(e.slot))?.slot;
   const suggestFor = named ? SLOT(named) : asking && target?.kind === 'choice' ? target : null;
   if (suggestFor) {
     const suggested = optionsOf(suggestFor, c).find((o) => o.recommended && !o.disabled);

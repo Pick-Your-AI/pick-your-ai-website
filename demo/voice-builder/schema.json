@@ -61,6 +61,7 @@
     "decides": " Count it only when the speaker decides on it or states it; asking about an option or comparing options is not deciding, and a value implied by another choice (for example a machine's built-in memory) is not stated.",
     "none": "Not mentioned or not chosen",
     "noneShort": "None",
+    "suggestedAlias": "The option the assistant suggested or recommended (\"the suggested one\", \"your suggestion\")",
     "the": "The {label}",
     "addressed": "Is the speaker talking to the assistant, rather than to another person or to themselves? Questions and remarks aimed at the assistant count, even off-topic ones, as do short answers to its question and commands like \"go back\". Remarks to other people (such as showing someone the demo), thinking aloud, and filler or exclamations do not.",
     "undo": "Does the speaker ask to go back or undo the last change?",
