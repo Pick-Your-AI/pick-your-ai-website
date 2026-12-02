@@ -105,34 +105,39 @@ function slotScope(slot, c, extra = {}) {
 function renderItems(slot, sec, c, r, scope) {
   const items = [];
   let hidden = [];
+  let more = [];
   (sec.items ?? []).forEach((spec, i) => {
     const item = resolve(spec, scope, envOf(c, scope));
     if (item) items.push({ key: `${slot.id}-${spec.key ?? i}`, ...item });
   });
   if (sec.from === 'options') {
-    let options = scope.options;
-    if (sec.where) options = options.filter((o) => holds(sec.where, envOf(c, { item: o.item })));
-    if (sec.limit && options.length > sec.limit) {
-      // Highlighted or chosen options always stay on screen; the rest are named in a note.
-      const keep = options.filter((o) => r.hl(slot.id, o.value));
-      const rest = options.filter((o) => !keep.includes(o));
-      const shown = new Set([...keep, ...rest.slice(0, Math.max(0, sec.limit - keep.length))]);
-      hidden = options.filter((o) => !shown.has(o));
-      options = options.filter((o) => shown.has(o));
-    }
-    for (const o of options) {
+    // One option as a drawn item: its fields from the section's spec, its action and highlight.
+    const optionItem = (o) => {
       const s = { ...scope, item: o.item, option: o };
       const fields = resolve(sec.item, s, envOf(c, s));
       const hl = r.hl(slot.id, o.value);
-      items.push({
+      return {
         key: `${slot.id}-${o.value}`,
         action: r.act(slot.id, o.value),
         hl,
         solid: hl,
         ...fields,
         tip: sec.item.tip ? `${slot.id}:${o.value}` : undefined,
-      });
+      };
+    };
+    let options = scope.options;
+    if (sec.where) options = options.filter((o) => holds(sec.where, envOf(c, { item: o.item })));
+    if (sec.limit && options.length > sec.limit) {
+      // Highlighted or chosen options always stay on screen; the rest are named in a note (and
+      // handed along as `more`, for a view that can unfold them).
+      const keep = options.filter((o) => r.hl(slot.id, o.value));
+      const rest = options.filter((o) => !keep.includes(o));
+      const shown = new Set([...keep, ...rest.slice(0, Math.max(0, sec.limit - keep.length))]);
+      hidden = options.filter((o) => !shown.has(o));
+      options = options.filter((o) => shown.has(o));
     }
+    items.push(...options.map(optionItem));
+    more = hidden.map(optionItem);
   }
   if (sec.each) {
     get(c, sec.each)
@@ -143,9 +148,9 @@ function renderItems(slot, sec, c, r, scope) {
       });
   }
   // Status is drawn as [tone, text].
-  for (const it of items)
+  for (const it of [...items, ...more])
     if (it.status && !Array.isArray(it.status)) it.status = [it.status.tone, it.status.text];
-  return { items, hidden };
+  return { items, hidden, more };
 }
 
 export function renderSections(slot, specs, c, r, scope) {
@@ -164,8 +169,8 @@ export function renderSections(slot, specs, c, r, scope) {
         .filter((l) => l[1]);
       out.push({ type: 'summary', key, lines });
     } else {
-      const { items, hidden } = renderItems(slot, sec, c, r, scope);
-      out.push({ type: sec.type, key, w: sec.w, items });
+      const { items, hidden, more } = renderItems(slot, sec, c, r, scope);
+      out.push({ type: sec.type, key, w: sec.w, items, ...(more.length ? { more } : {}) });
       if (hidden.length && sec.more) {
         const s = { ...scope, count: hidden.length, hidden: hidden.map((o) => o.label) };
         out.push({ type: 'text', key: `${key}-more`, text: resolve(sec.more, s, envOf(c, s)) });

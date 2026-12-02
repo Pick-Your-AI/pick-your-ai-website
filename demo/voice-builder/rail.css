@@ -835,38 +835,42 @@
   .rg-q {
     font-size: 14px;
   }
+  /* Tiles wrap into a grid, as many columns as fit, with no sideways scrolling; the rail
+     scrolls up and down when a step has more options than room. */
   .rg-tiles,
-  .rg-orbs,
-  .rg-acts {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 8px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    padding: 6px 16px;
-    scroll-padding-inline: 16px;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  .rg-orbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 10px 8px;
+    padding: 4px 12px;
+  }
+  .rt-nw {
+    white-space: nowrap;
+  }
+  .rg-tiles.rg-sols {
+    display: flex;
+    flex-direction: column;
   }
   .rg-acts {
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: 8px;
+    padding: 4px 16px;
   }
   .is-focused .rg-acts {
     margin: 0 0 4px;
   }
-  .rl,
   .ra {
     flex: none;
-    scroll-snap-align: start;
   }
-  .rt-row {
+  .rt-row,
+  .rt-orb {
     flex-direction: column;
     gap: 6px;
-    width: 104px;
+    width: 100%;
     min-height: 0;
-    padding: 8px 6px 10px;
-    border-radius: 24px;
+    padding: 6px 2px 8px;
+    border-radius: 20px;
     text-align: center;
   }
   /* Labels wrap inside their own column (up to three lines, then an ellipsis; the button's
@@ -884,24 +888,34 @@
     line-height: 1.2;
   }
   .rt-row .rt-l {
-    font-size: 13px;
+    font-size: 12.5px;
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
   .rt-row .rt-s {
-    font-size: 11.5px;
+    font-size: 11px;
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
-  /* top-left, clear of the status shape on the glyph's top-right */
-  .rt-i,
-  .rl:has(.rt-orb) .rt-i {
+  /* Details are a long-press away; the i button stays for screen readers and shows only while
+     it has keyboard focus. */
+  .rt-i:not(.is-inline) {
     top: 2px;
     right: auto;
     left: 2px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border-width: 0;
+    transform: none;
+  }
+  .rt-i:not(.is-inline):focus-visible {
     width: 24px;
     height: 24px;
-    transform: none;
+    overflow: visible;
+    clip-path: none;
+    border-width: 1px;
   }
   .rail .enter {
     transform: translateY(12px);
@@ -911,9 +925,8 @@
     margin: 0 16px -8px;
   }
   .rg-tiles.ov-list {
+    display: flex;
     flex-direction: column;
-    overflow-x: visible;
-    mask-image: none;
   }
   .ov-list .rt-row {
     flex-direction: row;

@@ -413,10 +413,43 @@ export function createBench(root, { onAction = () => {} } = {}) {
     setTimeout(() => g.classList.remove('entering'), delay);
   }
 
-  function leave(g) {
-    if (still.matches) return g.remove();
+  // A removed part lifts a little out of its place, shrinking slightly toward its base, and fades
+  // (back to front, a quick stagger when several go at once); reduced motion only fades it,
+  // briefly. It runs on animation frames (like the glide it hands over to), and the part is
+  // wrapped so that a glide of the bench to a new fit, which waits for the lift-out, cannot carry
+  // it along meanwhile.
+  const LEAVE_MS = 420;
+  const LEAVE_STILL_MS = 160;
+  let leavingUntil = 0;
+  const leavers = new Set();
+  let leaveFrame = 0;
+  function leave(g, delay = 0) {
+    const ms = still.matches ? LEAVE_STILL_MS : LEAVE_MS;
+    const w = document.createElementNS(NS, 'g');
+    w.classList.add('bench-leave');
+    w.base = worldM;
+    g.replaceWith(w);
+    w.append(g);
+    hold(w);
+    g.classList.remove('entering');
     g.classList.add('leaving');
-    setTimeout(() => g.remove(), 360);
+    const start = performance.now() + delay;
+    leavers.add({ g, w, start, ms });
+    leavingUntil = Math.max(leavingUntil, start + ms);
+    if (!leaveFrame) leaveFrame = requestAnimationFrame(stepLeavers);
+  }
+  function stepLeavers() {
+    const now = performance.now(); // the same clock as `start` (a slowed page clock included)
+    for (const l of leavers) {
+      const u = Math.max(0, Math.min(1, (now - l.start) / l.ms));
+      const e = u * u * u; // ease-in: it lets go slowly, then is gone
+      if (!still.matches) l.g.style.transform = `translateY(${-14 * e}px) scale(${1 - 0.05 * e})`;
+      l.g.style.opacity = String(1 - u * u);
+      if (u < 1) continue;
+      l.w.remove();
+      leavers.delete(l);
+    }
+    leaveFrame = leavers.size ? requestAnimationFrame(stepLeavers) : 0;
   }
 
   const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
@@ -447,7 +480,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const start = performance.now() + delay;
     // The transform attribute is also the CSS transform: the part's own transition must not lag it.
     g.style.transition = 'none';
-    const step = (now) => {
+    const step = () => {
+      const now = performance.now();
       const u = Math.min(1, Math.max(0, (now - start) / duration));
       const e = ease(u);
       const q = (a, b, cc) => (1 - e) * (1 - e) * a + 2 * (1 - e) * e * cc + e * e * b;
@@ -471,7 +505,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
         g.style.transition = '';
       }
     };
-    step(performance.now());
+    step();
     requestAnimationFrame(frameAt);
     return duration + delay;
   }
@@ -716,19 +750,23 @@ export function createBench(root, { onAction = () => {} } = {}) {
       bays,
       extra: grown,
     } = buildBench(c, { purposeLabel: purposeLabel(c), region, azimuth });
-    // The bench grew or shrank (cards or machines added or taken away): glide to the new fit.
-    if (grown !== extra) {
-      extra = grown;
-      if (!instant) glide(before0, projectionFor(region, extra, azimuth));
-    }
+    // The bench grew or shrank (cards or machines added or taken away): glide to the new fit,
+    // once the parts that left have lifted out.
+    const refit = grown !== extra && !instant;
+    extra = grown;
     const keys = new Set(parts.map((p) => p.key));
+    const gone = [];
     for (const [key, g] of nodes) {
       if (keys.has(key)) continue;
       nodes.delete(key);
       sources.delete(key);
       if (shuttle && g.contains(shuttle.el)) layer.append(shuttle.el);
-      leave(g);
+      gone.push(g);
     }
+    // Back to front (paint order), 40 ms apart.
+    gone.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    gone.forEach((g, i) => leave(g, instant ? 0 : i * 40));
+    if (refit) glide(before0, projectionFor(region, extra, azimuth));
     let before = null;
     let entering = 0;
     let flown = 0;
@@ -773,25 +811,59 @@ export function createBench(root, { onAction = () => {} } = {}) {
   // ---------- layout: the frame follows the playground, the bench makes room for the rail ----------
   let shift = 0;
   const matrix = (m) => `matrix(${m.map((n) => Math.round(n * 1000) / 1000).join(' ')})`;
-  /** Glide the whole drawing from the old fit to the new one (both seen from the same side). */
+  /** a ∘ b for SVG matrices [a b c d e f]. */
+  const mul = (a, b) => [
+    a[0] * b[0] + a[2] * b[1],
+    a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3],
+    a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4],
+    a[1] * b[4] + a[3] * b[5] + a[5],
+  ];
+  const invert = (m) => {
+    const d = m[0] * m[3] - m[1] * m[2];
+    return [
+      m[3] / d,
+      -m[1] / d,
+      -m[2] / d,
+      m[0] / d,
+      (m[2] * m[5] - m[3] * m[4]) / d,
+      (m[1] * m[4] - m[0] * m[5]) / d,
+    ];
+  };
+  let worldM = [1, 0, 0, 1, 0, 0]; // the glide's current mapping of the drawing
+  /** Keep a lifting part where it was drawn, whatever the bench's glide does meanwhile. */
+  function hold(w) {
+    w.setAttribute('transform', matrix(mul(invert(worldM), w.base)));
+  }
+  function setWorld(m) {
+    worldM = m ?? [1, 0, 0, 1, 0, 0];
+    if (m) world.setAttribute('transform', matrix(m));
+    else world.removeAttribute('transform');
+    for (const w of layer.querySelectorAll(':scope > .bench-leave')) hold(w);
+  }
+  /**
+   * Glide the whole drawing from the old fit to the new one (both seen from the same side). It
+   * waits, holding the old fit, until parts that are leaving have lifted out.
+   */
   function glide(oldP, newP) {
     if (still.matches) return;
     const s = newP.scale / oldP.scale;
     const tx = newP.origin[0] - s * oldP.origin[0];
     const ty = newP.origin[1] - s * oldP.origin[1];
-    const start = performance.now();
+    const start = Math.max(performance.now(), leavingUntil);
     cancelAnimationFrame(shift);
     world.style.opacity = '';
-    const step = (now) => {
-      const u = Math.min(1, (now - start) / 600);
+    const step = () => {
+      const now = performance.now();
+      const u = Math.max(0, Math.min(1, (now - start) / 600));
       const e = 1 - ease(u);
       // At e = 1 the new drawing is mapped back onto the old one; it eases to identity.
       const k = 1 + (1 / s - 1) * e;
-      world.setAttribute('transform', matrix([k, 0, 0, k, (-tx / s) * e, (-ty / s) * e]));
+      setWorld(u < 1 ? [k, 0, 0, k, (-tx / s) * e, (-ty / s) * e] : null);
       if (u < 1) shift = requestAnimationFrame(step);
-      else world.removeAttribute('transform');
     };
-    shift = requestAnimationFrame(step);
+    step();
   }
 
   /** The drawing's outline box in frame units (without any glide or camera). */
@@ -817,17 +889,18 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const back = mapBox(newBox, oldBox);
     const start = performance.now();
     cancelAnimationFrame(shift);
-    const step = (now) => {
+    const step = () => {
+      const now = performance.now();
       const u = Math.min(1, (now - start) / 700);
       const e = ease(u);
       ghost.setAttribute('transform', matrix(lerpM(IDENTITY, out, e)));
       ghost.style.opacity = String(Math.max(0, 1 - e * 1.6));
-      world.setAttribute('transform', matrix(lerpM(back, IDENTITY, e)));
+      setWorld(lerpM(back, IDENTITY, e));
       world.style.opacity = String(Math.min(1, e * 1.4));
       if (u < 1) shift = requestAnimationFrame(step);
       else {
         ghost.remove();
-        world.removeAttribute('transform');
+        setWorld(null);
         world.style.opacity = '';
       }
     };
@@ -977,7 +1050,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     if (!animate || still.matches) return setCamera(to);
     const from = cam;
     const start = performance.now();
-    const step = (now) => {
+    const step = () => {
+      const now = performance.now();
       const u = Math.min(1, (now - start) / 650);
       setCamera(u < 1 ? lerpM(from, to, ease(u)) : to);
       if (u < 1) camFrame = requestAnimationFrame(step);

@@ -522,18 +522,20 @@
   opacity: 0;
   transition: none;
 }
+/* A removed part: bench.js lifts it (a little up, slightly smaller toward its base, as if pulled
+   out of its socket) and fades it, frame by frame. */
 .bench-part.leaving {
-  transform: translateY(-16px);
-  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
   pointer-events: none;
-  transition:
-    transform 0.32s ease-in,
-    opacity 0.28s ease-in;
+  transition: none;
+}
+.bench-leave {
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .bench-part,
   .bench-part.entering,
-  .bench-part.leaving,
   .bench-bay .bay-edge,
   .bench-bay .bay-mark {
     transition: none;

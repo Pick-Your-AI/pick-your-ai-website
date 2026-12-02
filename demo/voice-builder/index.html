@@ -114,17 +114,21 @@
         flex-direction: column;
         min-height: 100dvh;
       }
+      /* Leftover height goes to the stage (figure and options). The voice wash and the dock stay
+         pinned to the bottom of the screen; on phones the page scrolls behind them when the
+         options and the speedometer need more room. Hiding the controls folds the dock away. */
       .stage {
         position: relative;
+        flex: 1 0 auto;
         padding: 12px 12px 0;
       }
-      /* Leftover height goes to the voice wash, so the dock always sits at the bottom and hiding
-         the controls folds the dock away instead of leaving a gap under it. */
-      #orb {
-        flex: 1 0 auto;
+      .bottom {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        flex: 0 0 auto;
       }
       #rail {
-        max-height: 46vh;
         margin-top: 8px;
       }
       .notes {
@@ -561,196 +565,200 @@
           <ul id="notes"></ul>
         </section>
       </div>
-      <section id="orb" aria-label="Conversation"></section>
-      <div class="dock">
-        <p id="error" role="alert"></p>
-        <div id="correction" class="correction" hidden>
-          <p>
-            Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
-            before that turn. Say or click what should have happened, then save. If a word was
-            misheard, add it to the dictionary in the drawer.
-          </p>
-          <div class="row">
-            <label for="correction-note" class="status">Note (optional)</label>
-            <input
-              id="correction-note"
-              type="text"
-              autocomplete="off"
-              placeholder="e.g. 'the 4-bit one' meant the fastest card"
-            />
-            <button id="correction-save" type="button">Save correction</button>
-            <button id="correction-cancel" type="button">Cancel</button>
+      <div class="bottom">
+        <section id="orb" aria-label="Conversation"></section>
+        <div class="dock">
+          <p id="error" role="alert"></p>
+          <div id="correction" class="correction" hidden>
+            <p>
+              Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
+              before that turn. Say or click what should have happened, then save. If a word was
+              misheard, add it to the dictionary in the drawer.
+            </p>
+            <div class="row">
+              <label for="correction-note" class="status">Note (optional)</label>
+              <input
+                id="correction-note"
+                type="text"
+                autocomplete="off"
+                placeholder="e.g. 'the 4-bit one' meant the fastest card"
+              />
+              <button id="correction-save" type="button">Save correction</button>
+              <button id="correction-cancel" type="button">Cancel</button>
+            </div>
           </div>
-        </div>
-        <div class="row">
-          <button id="mic" type="button" aria-pressed="false" data-icon="mic">
-            <span class="mic-long">Start talking</span><span class="mic-short">Talk</span>
-          </button>
-          <span id="mic-status" class="status">Mic off</span>
-          <button
-            id="calm-exit"
-            class="ib"
-            type="button"
-            aria-label="Show controls"
-            data-tip="Show controls"
-            data-icon="controls-show"
-          ></button>
-          <form id="type-form">
-            <label for="type-input" class="sr-only">Or type</label>
-            <input
-              id="type-input"
-              type="text"
-              autocomplete="off"
-              placeholder="Or type: I want to run the new Qwen model at home"
-            />
+          <div class="row">
+            <button id="mic" type="button" aria-pressed="false" data-icon="mic">
+              <span class="mic-long">Start talking</span><span class="mic-short">Talk</span>
+            </button>
+            <span id="mic-status" class="status">Mic off</span>
             <button
-              type="submit"
-              class="ib"
-              aria-label="Send"
-              data-tip="Send"
-              data-icon="send"
-            ></button>
-          </form>
-        </div>
-        <div class="row tools">
-          <button
-            id="voice-toggle"
-            class="ib"
-            type="button"
-            aria-pressed="true"
-            aria-label="Voice"
-            data-tip="Voice on"
-            data-icon="voice-on"
-          ></button>
-          <span id="voice-status" class="sr-only"></span>
-          <label class="ib ptt" data-tip="Push to talk (Space)" data-icon="ptt"
-            ><input id="ptt" type="checkbox" aria-label="Push to talk (Space)"
-          /></label>
-          <span class="sep" aria-hidden="true"></span>
-          <span class="history" role="group" aria-label="History">
-            <button
-              id="undo"
+              id="calm-exit"
               class="ib"
               type="button"
-              aria-keyshortcuts="ArrowLeft Control+Z"
-              aria-label="Undo"
-              data-tip="Undo (←, Ctrl+Z)"
-              data-icon="undo"
+              aria-label="Show controls"
+              data-tip="Show controls"
+              data-icon="controls-show"
             ></button>
-            <span id="history-pos" class="status" aria-live="polite"></span>
-            <button
-              id="redo"
-              class="ib"
-              type="button"
-              aria-keyshortcuts="ArrowRight Control+Shift+Z"
-              aria-label="Redo"
-              data-tip="Redo (→, Ctrl+Shift+Z)"
-              data-icon="redo"
-            ></button>
-          </span>
-          <span class="sep" aria-hidden="true"></span>
-          <button
-            id="less-detail"
-            class="ib"
-            type="button"
-            aria-label="Simpler"
-            data-tip="Simpler"
-            data-icon="simpler"
-          ></button>
-          <button
-            id="more-detail"
-            class="ib"
-            type="button"
-            aria-label="More detail"
-            data-tip="More detail"
-            data-icon="more"
-          ></button>
-          <span class="sep" aria-hidden="true"></span>
-          <button
-            id="flag"
-            class="ib flag"
-            type="button"
-            aria-label="That's wrong"
-            data-tip="That's wrong"
-            data-icon="flag"
-          ></button>
-          <span class="sep" aria-hidden="true"></span>
-          <button
-            id="reset"
-            class="ib"
-            type="button"
-            aria-label="Start over"
-            data-tip="Start over"
-            data-icon="reset"
-          ></button>
-          <span class="view">
-            <button
-              id="calm"
-              class="ib"
-              type="button"
-              aria-label="Hide controls"
-              data-tip="Hide controls"
-              data-icon="controls-hide"
-            ></button>
-            <button
-              id="theme"
-              class="ib"
-              type="button"
-              aria-pressed="false"
-              aria-label="Light theme"
-              data-tip="Light theme"
-              data-icon="moon"
-            ></button>
-            <details class="drawer">
-              <summary
+            <form id="type-form">
+              <label for="type-input" class="sr-only">Or type</label>
+              <input
+                id="type-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Or type: I want to run the new Qwen model at home"
+              />
+              <button
+                type="submit"
                 class="ib"
-                aria-label="Diagnostics"
-                data-tip="Diagnostics"
-                data-icon="diagnostics"
-              ></summary>
-              <div class="drawer-body">
-                <p id="heard" class="status" aria-live="polite"></p>
-                <p id="jev-status" class="status"></p>
-                <p id="latency" class="status"></p>
-                <p id="session" class="status"></p>
-                <p id="coverage" class="status"></p>
-                <details>
-                  <summary class="status">Dictionary (misheard words and recognizer hints)</summary>
-                  <ul id="dictionary-list" class="status"></ul>
-                  <form id="dictionary-form" class="row">
-                    <label for="dictionary-heard" class="status">Heard</label>
-                    <input
-                      id="dictionary-heard"
-                      type="text"
-                      autocomplete="off"
-                      placeholder="coin"
-                    />
-                    <label for="dictionary-meant" class="status">Meant</label>
-                    <input
-                      id="dictionary-meant"
-                      type="text"
-                      autocomplete="off"
-                      placeholder="Qwen"
-                      required
-                    />
-                    <button type="submit">Add</button>
-                  </form>
-                  <p id="dictionary-terms" class="status"></p>
-                </details>
-                <details>
-                  <summary class="status">Last Jev answers</summary>
-                  <pre id="jev-log"></pre>
-                </details>
-                <p class="note">
-                  Local demo. Model facts and file sizes from the Hugging Face API (checked
-                  2026-12-01). Fit, memory and speed are formula estimates (file size + KV cache + 1
-                  GB engine overhead; 8 GB RAM for the OS; Mac GPU share 75% is an assumption) and
-                  stay "estimate, not verified". Speech: ElevenLabs Scribe realtime. Decisions:
-                  TypeSafe Jev.
-                </p>
-              </div>
-            </details>
-          </span>
+                aria-label="Send"
+                data-tip="Send"
+                data-icon="send"
+              ></button>
+            </form>
+          </div>
+          <div class="row tools">
+            <button
+              id="voice-toggle"
+              class="ib"
+              type="button"
+              aria-pressed="true"
+              aria-label="Voice"
+              data-tip="Voice on"
+              data-icon="voice-on"
+            ></button>
+            <span id="voice-status" class="sr-only"></span>
+            <label class="ib ptt" data-tip="Push to talk (Space)" data-icon="ptt"
+              ><input id="ptt" type="checkbox" aria-label="Push to talk (Space)"
+            /></label>
+            <span class="sep" aria-hidden="true"></span>
+            <span class="history" role="group" aria-label="History">
+              <button
+                id="undo"
+                class="ib"
+                type="button"
+                aria-keyshortcuts="ArrowLeft Control+Z"
+                aria-label="Undo"
+                data-tip="Undo (←, Ctrl+Z)"
+                data-icon="undo"
+              ></button>
+              <span id="history-pos" class="status" aria-live="polite"></span>
+              <button
+                id="redo"
+                class="ib"
+                type="button"
+                aria-keyshortcuts="ArrowRight Control+Shift+Z"
+                aria-label="Redo"
+                data-tip="Redo (→, Ctrl+Shift+Z)"
+                data-icon="redo"
+              ></button>
+            </span>
+            <span class="sep" aria-hidden="true"></span>
+            <button
+              id="less-detail"
+              class="ib"
+              type="button"
+              aria-label="Simpler"
+              data-tip="Simpler"
+              data-icon="simpler"
+            ></button>
+            <button
+              id="more-detail"
+              class="ib"
+              type="button"
+              aria-label="More detail"
+              data-tip="More detail"
+              data-icon="more"
+            ></button>
+            <span class="sep" aria-hidden="true"></span>
+            <button
+              id="flag"
+              class="ib flag"
+              type="button"
+              aria-label="That's wrong"
+              data-tip="That's wrong"
+              data-icon="flag"
+            ></button>
+            <span class="sep" aria-hidden="true"></span>
+            <button
+              id="reset"
+              class="ib"
+              type="button"
+              aria-label="Start over"
+              data-tip="Start over"
+              data-icon="reset"
+            ></button>
+            <span class="view">
+              <button
+                id="calm"
+                class="ib"
+                type="button"
+                aria-label="Hide controls"
+                data-tip="Hide controls"
+                data-icon="controls-hide"
+              ></button>
+              <button
+                id="theme"
+                class="ib"
+                type="button"
+                aria-pressed="false"
+                aria-label="Light theme"
+                data-tip="Light theme"
+                data-icon="moon"
+              ></button>
+              <details class="drawer">
+                <summary
+                  class="ib"
+                  aria-label="Diagnostics"
+                  data-tip="Diagnostics"
+                  data-icon="diagnostics"
+                ></summary>
+                <div class="drawer-body">
+                  <p id="heard" class="status" aria-live="polite"></p>
+                  <p id="jev-status" class="status"></p>
+                  <p id="latency" class="status"></p>
+                  <p id="session" class="status"></p>
+                  <p id="coverage" class="status"></p>
+                  <details>
+                    <summary class="status">
+                      Dictionary (misheard words and recognizer hints)
+                    </summary>
+                    <ul id="dictionary-list" class="status"></ul>
+                    <form id="dictionary-form" class="row">
+                      <label for="dictionary-heard" class="status">Heard</label>
+                      <input
+                        id="dictionary-heard"
+                        type="text"
+                        autocomplete="off"
+                        placeholder="coin"
+                      />
+                      <label for="dictionary-meant" class="status">Meant</label>
+                      <input
+                        id="dictionary-meant"
+                        type="text"
+                        autocomplete="off"
+                        placeholder="Qwen"
+                        required
+                      />
+                      <button type="submit">Add</button>
+                    </form>
+                    <p id="dictionary-terms" class="status"></p>
+                  </details>
+                  <details>
+                    <summary class="status">Last Jev answers</summary>
+                    <pre id="jev-log"></pre>
+                  </details>
+                  <p class="note">
+                    Local demo. Model facts and file sizes from the Hugging Face API (checked
+                    2026-12-01). Fit, memory and speed are formula estimates (file size + KV cache +
+                    1 GB engine overhead; 8 GB RAM for the OS; Mac GPU share 75% is an assumption)
+                    and stay "estimate, not verified". Speech: ElevenLabs Scribe realtime.
+                    Decisions: TypeSafe Jev.
+                  </p>
+                </div>
+              </details>
+            </span>
+          </div>
         </div>
       </div>
     </main>

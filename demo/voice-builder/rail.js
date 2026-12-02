@@ -411,7 +411,20 @@ export function createRail(
 
   const BOLT =
     '<svg class="mk-ic" viewBox="0 0 12 12"><path d="M7 1L2.5 7H6l-1 4 4.5-6H6z"/></svg>';
-  function tileHtml({ key, item, kind, glyphHtml, main, sub, meter, label, current, hint, info }) {
+  function tileHtml({
+    key,
+    item,
+    kind,
+    glyphHtml,
+    main,
+    mainHtml = esc(main),
+    sub,
+    meter,
+    label,
+    current,
+    hint,
+    info,
+  }) {
     const cls = ['rt', `rt-${kind}`, current && 'is-current', hint && 'is-hint']
       .filter(Boolean)
       .join(' ');
@@ -420,7 +433,7 @@ export function createRail(
       `<li class="rl" data-key="${esc(key)}">` +
       `<button type="button" class="${cls}" data-action="${esc(item.action)}"${info ? ` data-detail="${esc(key)}" aria-keyshortcuts="I"` : ''} tabindex="-1" aria-label="${esc(label + state)}"${current ? ' aria-current="true"' : ''}>` +
       `<span class="rt-g">${glyphHtml}${statusBadge(item.status)}</span>` +
-      `<span class="rt-t">${main ? `<span class="rt-l" title="${esc(main)}">${esc(main)}</span>` : ''}${sub ? `<span class="rt-s" title="${esc(sub)}">${esc(sub)}</span>` : ''}` +
+      `<span class="rt-t">${main ? `<span class="rt-l" title="${esc(main)}">${mainHtml}</span>` : ''}${sub ? `<span class="rt-s" title="${esc(sub)}">${esc(sub)}</span>` : ''}` +
       (meter
         ? `<span class="rt-meter" aria-hidden="true">${BOLT}<span class="rt-bar"><span class="rt-fill" style="transform:scaleX(${clamp(meter).toFixed(3)})"></span></span></span>`
         : '') +
@@ -449,7 +462,9 @@ export function createRail(
     const anyNamed = decided && sec.items.some((it) => it.hl && named(it));
     const isCurrent = (it) => decided && it.hl && (anyNamed ? named(it) : true);
 
-    const items = sec.items;
+    // Options the view model holds back (`more`) unfold in place behind a "+N" tile.
+    const unfold = Boolean(sec.more?.length) && unfolded.has(sec.key);
+    const items = unfold ? [...sec.items, ...sec.more] : sec.items;
     const maxGb = Math.max(0, ...items.map((it) => gbOf(it.l2 ?? it.label) ?? 0));
     let kind = 'row';
     // Chips become round orbs when every label is a short name ("Qwen models", "32 GB").
@@ -461,6 +476,7 @@ export function createRail(
       const tipL = tipOf(item);
       let glyphHtml;
       let main;
+      let mainHtml;
       let sub = '';
       let meter = null;
       let label;
@@ -469,8 +485,10 @@ export function createRail(
       if (sec.type === 'models') {
         const f = modelFacts(tipL, item);
         glyphHtml = modelGlyph(f);
-        main = item.l2;
-        sub = item.l1;
+        // One name, series then size ("Qwen3.6 35B-A3B"): the series alone tells no model apart.
+        main = `${item.l1} ${item.l2}`;
+        // The size stays in one piece when the name wraps ("Qwen3.6" over "35B-A3B").
+        mainHtml = `${esc(item.l1)} <span class="rt-nw">${esc(item.l2)}</span>`;
         title = `${item.l1} ${item.l2}`;
         label = [
           `${item.tag ? `${item.tag}: ` : ''}${title}`,
@@ -562,6 +580,7 @@ export function createRail(
         kind,
         glyphHtml,
         main,
+        mainHtml,
         sub,
         meter,
         label,
@@ -570,6 +589,14 @@ export function createRail(
         info,
       });
     });
+    if (sec.more?.length && !unfold) {
+      const n = sec.more.length;
+      out.push(
+        `<li class="rl rl-more" data-key="${esc(sec.key)}-more">` +
+          `<button type="button" class="rt rt-${kind} rt-more" data-more="${esc(sec.key)}" tabindex="-1" aria-label="Show ${n} more" aria-expanded="false">` +
+          `<span class="rt-g">${glyph(`<text class="g-letter g-more" x="24" y="24">+${n}</text>`)}</span></button></li>`,
+      );
+    }
     return `<ul class="rg-tiles rg-${kind}s" role="list" data-key="tiles-${esc(sec.key)}" aria-label="${esc(group.headingText || 'Options')}">${out.join('')}</ul>`;
   }
 
@@ -750,9 +777,11 @@ export function createRail(
         s += headHtml(k, sec.text, tools);
         // On a revisited step the worded controls sit right under the question.
         if (focused) s += bar;
-      } else if (sec.type === 'text')
-        s += `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`;
-      else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
+      } else if (sec.type === 'text') {
+        // "1 more: …" stands in for options the "+N" tile unfolds; with the tile it goes.
+        if (!sections.some((o) => o.more?.length && sec.key === `${o.key}-more`))
+          s += `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`;
+      } else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
       else if (sec.type === 'table') s += tableHtml({ ...sec, key: k });
       else if (sec.type === 'datasheet') s += sheetButtons(sec, k);
       else if (sec.type === 'chips') {
@@ -874,10 +903,10 @@ export function createRail(
       tiles[0];
     pick.tabIndex = 0;
   }
-  function moveTo(tile) {
+  function moveTo(tile, focusOptions) {
     const list = tile.closest('.rg-tiles');
     for (const t of list.querySelectorAll(':scope > .rl > .rt')) t.tabIndex = t === tile ? 0 : -1;
-    tile.focus();
+    tile.focus(focusOptions);
     tile.scrollIntoView({
       block: 'nearest',
       inline: 'nearest',
@@ -959,6 +988,8 @@ export function createRail(
   let lastVm = null;
   /** { parts, selected } while the overview is shown; null shows the open questions. */
   let overview = null;
+  /** Sections whose held-back options are unfolded (their "+N" tile was used), by section key. */
+  const unfolded = new Set();
 
   function overviewHtml() {
     const { parts, selected } = overview;
@@ -1066,6 +1097,20 @@ export function createRail(
       e.preventDefault();
       hide();
       exportSheet(sheet.dataset.export);
+      return;
+    }
+    const more = e.target.closest('[data-more]');
+    if (more) {
+      e.preventDefault();
+      hide();
+      const list = more.closest('.rg-tiles');
+      const before = new Set([...list.querySelectorAll('.rt[data-action]')]);
+      unfolded.add(more.dataset.more);
+      render();
+      // Focus goes to the first option that just appeared, where the "+N" tile was.
+      const first = [...list.querySelectorAll('.rt[data-action]')].find((t) => !before.has(t));
+      // From a tap the details stay closed; from the keyboard (no pointer: detail 0) they open.
+      if (first) moveTo(first, { focusVisible: e.detail === 0 });
       return;
     }
     const ov = e.target.closest('[data-ov]');
@@ -1284,6 +1329,9 @@ export function createRail(
 
   function update(vm) {
     lastVm = vm;
+    // A section that left the screen folds its extra options away again.
+    const keys = new Set(vm.sections.map((s) => s.key));
+    for (const k of unfolded) if (!keys.has(k)) unfolded.delete(k);
     // Nothing decided any more (start over): there is no build to look at.
     if (overview && !vm.left.length) leaveOverview({ notify: true });
     else render();

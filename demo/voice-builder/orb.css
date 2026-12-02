@@ -138,8 +138,8 @@
 }
 @media (max-width: 560px) {
   .orb {
-    min-height: 132px;
-    padding: 26px 10px 22px;
+    min-height: 96px;
+    padding: 14px 10px 12px;
   }
   .orb-canvas {
     mask-image:
