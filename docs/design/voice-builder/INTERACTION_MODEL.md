@@ -115,6 +115,8 @@ Jev sees only the latest utterance, plus what is on screen and already decided. 
 - **Data sheet.** A finished build, or any listed combination, exports a one-page data sheet (A4, Letter or square; SVG or print to PDF): isometric and plan views, a specifications table where every row is marked estimate or sourced, a block diagram with memory drawn to scale, key features, sources and assumptions.
 - **History.** Every turn (spoken, typed or clicked) leaves a frame. ‹ Undo / Redo › (also ← / → when nothing else has focus, Ctrl+Z / Ctrl+Shift+Z) step through the frames and put the build, the screen and that turn's reply text back exactly, without asking Jev or speaking again. Taking a new turn from an earlier frame drops the frames after it, like undo in an editor. Spoken "go back" stays a normal turn with a spoken reply.
 - **Several GPUs or machines.** The `count` step (offered up to what the machine allows, and reachable from a "+" bay on the figure) draws extra cards in the same machine or identical machines side by side, each with its memory fill; the RTX PRO server has its own drawing.
+- **Overview.** Once anything is decided, an Overview button at the top of the rail lists one tile per part of the build. Selecting a tile opens its description (with the same facts as the hover captions, estimates marked) and glides the figure to that part; the rest of the bench stays in view, dimmed.
+- **Room for panels.** When a panel such as the capacity map opens over the stage, the figure moves and turns (within the angles where every part keeps its drawing order) into the largest free area, and goes back when the panel closes.
 
 ## 5. Scale: many options, bounded requests
 
