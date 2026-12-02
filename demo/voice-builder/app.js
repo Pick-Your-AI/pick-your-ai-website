@@ -33,7 +33,21 @@ let state = {
   profile: { ...initialState().profile, ...JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') },
 };
 let vm = viewModel(state);
+// A warning or note from the last turn ("Server builds are not in this demo yet") is shown for a
+// few seconds, fading in and out (rail.css uses --note-life), then the options are back on their own.
 let note = null;
+const NOTE_MS = 7000;
+let noteTimer = null;
+document.documentElement.style.setProperty('--note-life', `${NOTE_MS}ms`);
+function showNote(text) {
+  note = text;
+  clearTimeout(noteTimer);
+  if (text)
+    noteTimer = setTimeout(() => {
+      note = null;
+      render();
+    }, NOTE_MS);
+}
 let turnNo = 0;
 let lastTurn = null; // { turn, before }
 let lastReply = '';
@@ -213,11 +227,12 @@ function commit(input, actions, jev, before = state) {
     unheard = voice.unplayed() || unheard;
   }
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile ?? {}));
-  note =
+  showNote(
     events
       .filter((e) => e.type === 'note')
       .map((e) => e.text)
-      .join(' ') || null;
+      .join(' ') || null,
+  );
   render();
   // A confirmed mishearing ("chatter up" → "Chat app"): pre-fill the dictionary form, the user decides.
   const learned = events.find((e) => e.type === 'learn');
@@ -503,7 +518,7 @@ function startCorrection(via, said) {
   correcting = { turn: lastTurn.turn };
   record({ type: 'flag', turn: lastTurn.turn, via, said: said ?? null });
   state = { ...lastTurn.before, literacy: state.literacy, hints: {} };
-  note = null;
+  showNote(null);
   render();
   $('correction').hidden = false;
   $('correction-turn').textContent = String(lastTurn.turn);

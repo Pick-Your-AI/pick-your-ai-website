@@ -578,7 +578,7 @@ export function createRail(root, { onAction, tipLines }) {
       if (n) g.key = `${g.key}~${n}`;
     }
     const note = vm.note
-      ? `<p class="rail-note is-warn" data-key="note"><span aria-hidden="true">⚠ </span>${esc(vm.note)}</p>`
+      ? `<p class="rail-note is-warn" role="status" data-key="note-${esc(vm.note)}"><span aria-hidden="true">⚠ </span>${esc(vm.note)}</p>`
       : '';
     return note + groups.map((g) => groupHtml(g, vm)).join('');
   }

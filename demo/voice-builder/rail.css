@@ -66,8 +66,22 @@
   font-size: 12px;
   line-height: 1.4;
 }
+/* A turn's warning is temporary: it fades in, stays, and fades out as app.js removes it. */
 .rail-note {
   margin: 0;
+  animation: rail-note-life var(--note-life, 7s) ease forwards;
+}
+@keyframes rail-note-life {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .is-warn {
   color: var(--r-warn);

@@ -1013,7 +1013,8 @@
             "spoken": "more GPUs",
             "describe": "Buy more graphics cards",
             "sub": "≥ {waysOut.scaleOutGpus} × {waysOut.scaleOutGpuName}",
-            "note": "{@later.more_gpus}"
+            "note": "{@later.more_gpus}",
+            "transient": true
           },
           {
             "value": "ram_server",
@@ -1022,7 +1023,8 @@
             "spoken": "a huge-RAM server",
             "describe": "A server with lots of RAM",
             "sub": "≥ {waysOut.ramServerGb} GB RAM, slow",
-            "note": "{@later.ram_server}"
+            "note": "{@later.ram_server}",
+            "transient": true
           },
           {
             "value": "server_rack",
@@ -1047,7 +1049,8 @@
                 "text": "datacenter GPUs"
               }
             ],
-            "note": "{@later.server_rack}"
+            "note": "{@later.server_rack}",
+            "transient": true
           },
           {
             "value": "hosted_api",
@@ -1056,7 +1059,8 @@
             "spoken": "a hosted API",
             "describe": "Use a hosted API or the cloud",
             "sub": "if a provider serves it",
-            "note": "{@later.hosted_api}"
+            "note": "{@later.hosted_api}",
+            "transient": true
           }
         ]
       },
