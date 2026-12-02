@@ -106,19 +106,20 @@ Tailnet access is optional: `tailscale serve --bg --https=5180 http://127.0.0.1:
 
 Every spoken or typed turn records a `timing` line next to the turn, and the page shows the last turn under the Jev line ("Last turn: … ms from end of speech to voice · …"). The end of speech is the last microphone chunk above −40 dBFS (`stt.js`); the last partial transcript is not used for it, because it arrives 0.7–1.2 s after the words.
 
-Measured on 2026-12-02 (local PC, home connection). Speech to text: five sentences synthesised as 16 kHz PCM and streamed in real time with the demo's settings. The rest: five typed turns in the live page.
+Measured on 2026-12-02 (local PC, home connection, Chrome). Speech to text: five sentences synthesised as 16 kHz PCM and streamed in real time with the demo's settings. The rest: typed turns in the live page, before and after streamed playback.
 
 | Stage                                   | Measured        | Notes                                                                                |
 | --------------------------------------- | --------------- | ------------------------------------------------------------------------------------ |
 | End of speech → final transcript        | 1,093–1,357 ms  | 0.7 s of this is the silence the recognizer waits for (`vad_silence_threshold_secs`) |
 | End of speech → last partial transcript | 736–1,158 ms    | why partials only preview                                                            |
-| Jev, browser round trip                 | 245–276 ms      | 240–271 ms of it at TypeSafe; p50 159 ms, p90 242 ms over 100 earlier recorded turns |
-| Local work (engine, narration, render)  | 23–37 ms        |                                                                                      |
-| Text to speech, request → playing       | 326–697 ms      | first byte after 163–275 ms; the rest is waiting for the whole mp3 before playing    |
-| **Typed: send → voice**                 | **607–995 ms**  |                                                                                      |
-| **Spoken: end of speech → voice** (sum) | **≈ 1.7–2.4 s** | final transcript + Jev + local + text to speech                                      |
+| Jev, browser round trip                 | 245–283 ms      | mostly at TypeSafe; p50 159 ms, p90 242 ms over 100 earlier recorded turns           |
+| Local work (engine, narration, render)  | 23–41 ms        |                                                                                      |
+| Text to speech, streamed (Chrome)       | 240–303 ms      | plays from the first bytes (first byte after 224–278 ms)                             |
+| Text to speech, whole file (Safari)     | 326–697 ms      | waits for the whole mp3; measured before streaming was added                         |
+| **Typed: send → voice, streamed**       | **554–573 ms**  | was 607–995 ms with whole-file playback                                              |
+| **Spoken: end of speech → voice** (sum) | **≈ 1.6–2.0 s** | final transcript + Jev + local + streamed speech                                     |
 
-Where the time goes, and what would shorten it: the recognizer's silence wait (a shorter `vad_silence_threshold_secs` answers sooner but cuts people off mid-pause), and playing the speech while it streams instead of after the whole mp3 has arrived (about 0.15–0.4 s per reply).
+Playback streams through MediaSource where it takes mp3 (Chrome, Edge, Firefox). Safari and iOS, or a stream that fails or stays silent for 2.5 s before the sound starts, fall back to downloading the whole mp3 (a copy of the stream is kept for that). The largest remaining wait is the recognizer's silence wait: a shorter `vad_silence_threshold_secs` answers sooner but cuts people off mid-pause.
 
 ## 10. Known limits
 

@@ -75,6 +75,7 @@ function timeTurn(t, calls, turn) {
       Object.assign(out, {
         ttsFirstByte: v.firstByte,
         ttsDownloaded: v.downloaded,
+        ttsStreamed: v.streamed,
         voice: v.playing,
       });
     out.total = (v ? v.at : t.done) - (t.heardLast ?? t.final);
@@ -83,7 +84,8 @@ function timeTurn(t, calls, turn) {
       out.finalTranscript != null && `final transcript ${out.finalTranscript}`,
       `Jev ${out.jev} (${out.jevUpstream} at TypeSafe${out.jevCalls > 1 ? `, ${out.jevCalls} calls` : ''})`,
       `local ${out.local}`,
-      v && `voice ${out.voice} (mp3 ready ${out.ttsDownloaded})`,
+      v &&
+        `voice ${out.voice} (${v.streamed ? `streamed, first byte ${out.ttsFirstByte}` : `mp3 ready ${out.ttsDownloaded}`})`,
     ].filter(Boolean);
     $('latency').textContent =
       `Last turn: ${out.total} ms from ${t.heardLast != null ? 'end of speech' : 'sending'} to ${v ? 'voice' : 'reply'} · ${parts.join(' · ')} (ms)`;
