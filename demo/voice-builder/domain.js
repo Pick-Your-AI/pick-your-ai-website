@@ -1,0 +1,291 @@
+// Runtime for schema.json: turns the declarative slots into the objects the generic engine uses.
+// Nothing here knows about models or hardware; that lives in catalog.json (facts), schema.json
+// (decisions, conditions, layout) and phrasebook.json (words). providers.js computes the numbers.
+import phrasebook from './phrasebook.json' with { type: 'json' };
+import schema from './schema.json' with { type: 'json' };
+import { holds } from './expressions.js';
+import { COLLECTIONS, deriveContext } from './providers.js';
+import { createPhrasebook, get } from './template.js';
+
+export const phrases = createPhrasebook(phrasebook);
+export const PROMPTS = schema.prompts;
+export const CONVERSATION = schema.conversation;
+export const BUDGET = schema.budget;
+
+export const makeContext = (values, detail = 2) => deriveContext(values, detail);
+
+const envOf = (c, scope = {}, changed) => ({
+  answers: c.values,
+  context: c,
+  item: scope.item,
+  changed,
+});
+
+/**
+ * Resolve a field spec: a template string, a literal, a list of { when, text } alternatives (first
+ * that holds wins), or an object whose fields are resolved in turn ({ when } gates the whole object).
+ * A template that is exactly one placeholder keeps the value's type ("{item.gb}" stays a number).
+ */
+export function resolve(spec, scope, env) {
+  if (typeof spec === 'string') {
+    const single = /^\{([^{}|@]+)\}$/.exec(spec);
+    return single
+      ? get(scope, single[1].trim())
+      : phrases.render(spec, scope, { detail: scope.detail });
+  }
+  if (Array.isArray(spec)) {
+    const hit = spec.find((alt) => alt.when === undefined || holds(alt.when, env));
+    return hit ? resolve(hit.text, scope, env) : undefined;
+  }
+  if (spec && typeof spec === 'object') {
+    if ('when' in spec && !holds(spec.when, env)) return undefined;
+    const keys = Object.keys(spec).filter((k) => k !== 'when');
+    if (keys.length === 1 && keys[0] === 'text') return resolve(spec.text, scope, env);
+    return Object.fromEntries(keys.map((k) => [k, resolve(spec[k], scope, env)]));
+  }
+  return spec;
+}
+
+const OPTION_LITERALS = new Set(['transient', 'effect']);
+
+function buildOptions(spec, c) {
+  const sources = Array.isArray(spec.options) ? spec.options : spec.options ? [spec.options] : [];
+  const out = [];
+  for (const source of sources) {
+    let items = source.list ?? COLLECTIONS[source.from](c);
+    if (source.orderBy) {
+      const desc = source.orderBy.startsWith('-');
+      const key = source.orderBy.replace(/^-/, '');
+      items = [...items].sort(
+        (a, b) => String(a[key]).localeCompare(String(b[key])) * (desc ? -1 : 1),
+      );
+    }
+    for (const item of items) {
+      const fields = source.item ?? item;
+      const scope = { ...c, item };
+      const env = envOf(c, scope);
+      const option = { item };
+      for (const [k, v] of Object.entries(fields))
+        option[k] = OPTION_LITERALS.has(k) ? v : resolve(v, scope, env);
+      if (option.disabled === undefined) delete option.disabled;
+      out.push(option);
+    }
+  }
+  return out;
+}
+
+function slotScope(slot, c, extra = {}) {
+  const options = slot.kind === 'choice' ? slot.options(c) : [];
+  const selected = options.find((o) => String(o.value) === String(c.values[slot.id]));
+  return {
+    ...c,
+    options,
+    optionsSpoken: options.map((o) => o.spoken),
+    optionLabels: options.map((o) => o.label),
+    selected,
+    option: selected,
+    item: selected?.item,
+    ...extra,
+  };
+}
+
+function renderItems(slot, sec, c, r, scope) {
+  const items = [];
+  (sec.items ?? []).forEach((spec, i) => {
+    const item = resolve(spec, scope, envOf(c, scope));
+    if (item) items.push({ key: `${slot.id}-${spec.key ?? i}`, ...item });
+  });
+  if (sec.from === 'options') {
+    let options = scope.options;
+    if (sec.where) options = options.filter((o) => holds(sec.where, envOf(c, { item: o.item })));
+    if (sec.limit) options = options.slice(0, sec.limit);
+    for (const o of options) {
+      const s = { ...scope, item: o.item, option: o };
+      const fields = resolve(sec.item, s, envOf(c, s));
+      const hl = r.hl(slot.id, o.value);
+      items.push({
+        key: `${slot.id}-${o.value}`,
+        action: r.act(slot.id, o.value),
+        hl,
+        solid: hl,
+        ...fields,
+        tip: sec.item.tip ? `${slot.id}:${o.value}` : undefined,
+      });
+    }
+  }
+  if (sec.each) {
+    get(c, sec.each).forEach((each, i) => {
+      const s = { ...scope, each };
+      items.push({ key: `${slot.id}-${sec.each}-${i}`, ...resolve(sec.item, s, envOf(c, s)) });
+    });
+  }
+  // Status is drawn as [tone, text].
+  for (const it of items)
+    if (it.status && !Array.isArray(it.status)) it.status = [it.status.tone, it.status.text];
+  return items;
+}
+
+export function renderSections(slot, specs, c, r, scope) {
+  const out = [];
+  specs.forEach((sec, i) => {
+    if (sec.when !== undefined && !holds(sec.when, envOf(c, scope))) return;
+    const key = `${slot.id}-${sec.type}-${i}`;
+    if (sec.type === 'embed') out.push(...SLOT(sec.slot).render(c, { ...r, focused: false }));
+    else if (sec.type === 'heading' || sec.type === 'text') {
+      const text = resolve(sec.text, scope, envOf(c, scope));
+      if (text) out.push({ type: sec.type, key, text, cls: sec.cls });
+    } else if (sec.type === 'summary') {
+      const lines = sec.lines
+        .filter((l) => l.when === undefined || holds(l.when, envOf(c, scope)))
+        .map((l) => [l.cls, resolve(l.text, scope, envOf(c, scope)), l.size])
+        .filter((l) => l[1]);
+      out.push({ type: 'summary', key, lines });
+    } else {
+      out.push({ type: sec.type, key, w: sec.w, items: renderItems(slot, sec, c, r, scope) });
+    }
+  });
+  return out;
+}
+
+function facts(spec, c, value, slot) {
+  const option = slot.options(c).find((o) => String(o.value) === String(value));
+  const scope = { ...c, item: option?.item, option };
+  const rows = [];
+  for (const row of spec) {
+    if (row.when !== undefined && !holds(row.when, envOf(c, scope))) continue;
+    const each = row.each ? (get(scope, row.each) ?? []) : [undefined];
+    for (const e of each) {
+      const s = { ...scope, each: e };
+      const env = envOf(c, s);
+      const value = resolve(row.value, s, env);
+      if (value == null || value === '') continue;
+      rows.push([
+        resolve(row.label, s, env),
+        value,
+        row.spoken ? resolve(row.spoken, s, env) : undefined,
+      ]);
+    }
+  }
+  return rows;
+}
+
+function buildSlot(spec) {
+  const slot = {
+    id: spec.id,
+    label: spec.label,
+    topic: spec.topic ?? spec.label,
+    plural: spec.plural ?? spec.label,
+    icon: spec.icon,
+    kind: spec.kind,
+    static: Boolean(spec.static),
+    mentionSelects: Boolean(spec.mentionSelects),
+    ack: spec.ack !== false,
+    jev: spec.jev,
+    // An alias resolves to an option by position ({ index }) or to the first option whose item
+    // satisfies a condition ({ first }); unresolvable aliases resolve to undefined.
+    aliases: (c) =>
+      (spec.aliases ?? []).map((a) => {
+        const options = slot.options(c);
+        const hit =
+          a.resolve.first !== undefined
+            ? options.find((o) => !o.disabled && holds(a.resolve.first, envOf(c, { item: o.item })))
+            : options[a.resolve.index];
+        return { value: a.value, describe: a.describe, resolve: hit?.value };
+      }),
+    derive: spec.derive ?? null,
+    relevant: (c) => holds(spec.relevant, envOf(c)),
+    required: (c) => holds(spec.required, envOf(c)),
+    options: (c) => buildOptions(spec, c),
+    question: (c) => resolve(spec.question, slotScope(slot, c), envOf(c, slotScope(slot, c))),
+    onSet: () => (spec.onSet ?? []).map((x) => ({ type: 'set', slot: x.slot, value: x.value })),
+    pill: (c) => {
+      if (!spec.pill) return null;
+      const scope = slotScope(slot, c);
+      return resolve(spec.pill, scope, envOf(c, scope)) ?? null;
+    },
+    render: (c, r) => {
+      const scope = slotScope(slot, c, {
+        revisiting: r.focused ? phrases.say('word.revisiting') : '',
+      });
+      return renderSections(slot, spec.render ?? [], c, r, scope);
+    },
+  };
+  if (spec.unsupported)
+    slot.unsupported = {
+      describe: spec.unsupported.describe,
+      say: (c) => resolve(spec.unsupported.say, slotScope(slot, c), envOf(c)),
+    };
+  if (spec.spoken) slot.spoken = (c) => resolve(spec.spoken, c, envOf(c));
+  if (spec.facts) slot.facts = (c, value) => facts(spec.facts, c, value, slot);
+  if (spec.say)
+    slot.say = (c, value) => {
+      const option = slot.options(c).find((o) => String(o.value) === String(value));
+      const scope = { ...c, item: option?.item, option };
+      return resolve(spec.say, scope, envOf(c, scope));
+    };
+  /** Resolve an option's side effects ({ when, slot, value }) into actions. */
+  slot.effects = (c, option) =>
+    (option.effect ?? [])
+      .filter((e) => e.when === undefined || holds(e.when, envOf(c, { item: option.item })))
+      .map((e) => ({
+        type: 'set',
+        slot: e.slot,
+        value: resolve(e.value, { ...c, item: option.item }, envOf(c)),
+      }));
+  return slot;
+}
+
+export const SLOTS = schema.slots.map(buildSlot);
+export const SLOT = (id) => SLOTS.find((s) => s.id === id);
+
+/** Left-column machine picture. */
+export function machineView(c) {
+  const spec = schema.views.machine;
+  if (!holds(spec.when, envOf(c))) return null;
+  const env = envOf(c);
+  return {
+    drawing: resolve(spec.drawing, c, env),
+    lines: spec.lines
+      .filter((l) => l.when === undefined || holds(l.when, env))
+      .map((l) => resolve(l.text, c, env)),
+    memFrac: resolve(spec.memFrac, c, env) ?? 0,
+    memLabel: resolve(spec.memLabel, c, env),
+  };
+}
+
+const COMPLETE = { id: 'complete' };
+
+/** Right column when every open question is answered. */
+export function completeView(c) {
+  const spec = schema.views.complete;
+  if (!holds(spec.when, envOf(c))) return [];
+  const scope = { ...c, item: c.chosen };
+  return renderSections(COMPLETE, spec.sections, c, { hl: () => false, act: () => '' }, scope);
+}
+
+export function completeSay(c) {
+  const spec = schema.views.complete;
+  return holds(spec.when, envOf(c)) ? resolve(spec.say, { ...c, item: c.chosen }, envOf(c)) : '';
+}
+
+/** What changed in the build, said out loud after a turn. */
+export function consequences(c, changed) {
+  return schema.consequences
+    .filter((x) => holds(x.when, envOf(c, {}, changed)))
+    .map((x) => resolve(x.say, c, envOf(c, {}, changed)))
+    .filter(Boolean);
+}
+
+/** A prompt template from schema.json, filled in. */
+export const prompt = (template, scope = {}) => phrases.render(template, scope);
+
+/** Words the speech recognizer should expect, taken from option fields named in schema.hearing. */
+export function hearingTerms() {
+  const c = makeContext({});
+  return (schema.hearing?.keyterms ?? []).flatMap(({ slot, fields }) =>
+    SLOT(slot)
+      .options(c)
+      .flatMap((o) => fields.map((f) => get(o, f)))
+      .filter(Boolean),
+  );
+}

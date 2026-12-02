@@ -388,6 +388,12 @@
       </svg>
 
       <p id="reply" class="reply" aria-live="polite"></p>
+      <section id="notes-box" class="status" hidden aria-labelledby="notes-title">
+        <h2 id="notes-title" style="font-size: 14px; margin: 0">
+          Noted, not used in the build yet
+        </h2>
+        <ul id="notes"></ul>
+      </section>
       <div class="controls">
         <button id="mic" type="button" aria-pressed="false">Start talking</button>
         <span id="mic-status" class="status">Mic off</span>
@@ -415,7 +421,8 @@
       <div id="correction" class="correction" hidden>
         <p>
           Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
-          before that turn. Say or click what should have happened, then save.
+          before that turn. Say or click what should have happened, then save. If a word was
+          misheard, add it to the dictionary below.
         </p>
         <div class="controls">
           <label for="correction-note" class="status">Note (optional)</label>

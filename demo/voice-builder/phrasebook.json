@@ -1,0 +1,230 @@
+{
+  "speech.replace": [
+    ["(\\d+(?:\\.\\d+)?)\\s?GB\\b", "$1 gigabytes"],
+    ["·", ","]
+  ],
+  "ui.pick": "Pick {label}",
+  "ui.close": "Close",
+  "word.and": "and",
+  "word.or": "or",
+  "word.revisiting": "(revisiting)",
+  "word.memory_label.unified": "Memory",
+  "word.memory_label.dedicated": "GPU memory",
+  "word.memory_short.unified": "Memory",
+  "word.memory_short.dedicated": "GPU",
+
+  "ask.family": "What would you like to run? You can say: {options.0.item.example}.",
+  "ask.hosting": "Where do you want to run it?",
+  "ask.model": [
+    "Here are the {family.name}, newest first. Which one?",
+    "These are the {family.name}, newest first. Which one would you like?"
+  ],
+  "ask.model.fit": ["Which model would you like?", "Which of these models would you like?"],
+  "ask.hw": [
+    "What hardware do you have: {optionsSpoken|list:or}?",
+    "Which computer will run it: {optionsSpoken|list:or}?"
+  ],
+  "ask.ram": [
+    "How much RAM does your {hw.word} have?",
+    "How much system RAM is in your {hw.word}?"
+  ],
+  "ask.wayout": "Do you want a different model, or plan bigger hardware?",
+  "ask.wayout.alt": "Do you want a different model, like {waysOut.alternative.spoken}, or plan bigger hardware?",
+  "ask.precision": "Any preference between quality and memory headroom?",
+  "ask.recipe": [
+    "Here are the versions that fit: {options|where:tag|map:recipe.tagged|list}. Which one?",
+    "Versions that fit: {options|where:tag|map:recipe.tagged|list}. Which would you like?"
+  ],
+  "ask.ctx": "How much context, or conversation memory, do you need? {options.0.item.thousands} thousand tokens is plenty for chat.",
+  "ask.usage": [
+    "How will you use it: {optionsSpoken|list:or}?",
+    "Will you use it in {optionsSpoken|list:or}?"
+  ],
+  "ask.purpose": "What will you mainly use it for?",
+
+  "unsupported.family": "Only {optionsSpoken|list} are in this demo.",
+  "unsupported.hw": "Only {optionsSpoken|list} are in this demo.",
+  "unsupported.ram": "This demo covers {optionLabels|list:or}.",
+  "disabled.cloud": "Cloud hosting is not in this demo yet; local machines only.",
+
+  "heading.family": "What would you like to run?",
+  "hint.family": "Try saying: \"I want to run {options.0.item.example} at home.\"",
+  "heading.model": "{family.name}, newest first",
+  "heading.model.fit": "{family.name}, newest first · fit on your {hw.word}",
+  "heading.hw": "What hardware do you have?",
+  "heading.wayout": "{model.name} needs at least {waysOut.smallestGb|gb} GB (smallest file). Your {hw.word} has {waysOut.capacityGb} GB.",
+  "heading.recipe": "{model.short} on your {hw.word} {opts.reserve|phrase:heading.reserve}",
+  "heading.reserve.true": ", {assumptions.reserveGb} GB kept free",
+  "heading.reserve.false": "",
+  "heading.ctx": "How much context (conversation memory)?",
+  "heading.usage": "How will you use it?",
+
+  "fact.aa_pending": "pending AA snapshot",
+  "fact.not_said": "not said yet",
+
+  "status.fit.gpu": "✓ Fits on GPU · est.",
+  "status.fit.unified": "✓ Fits in memory · est.",
+  "status.fit.offload": "◐ RAM offload · est.",
+  "status.fit.none": "✗ Doesn't fit",
+  "status.fit.depends_ram": "? depends on your RAM",
+  "spoken.fit.gpu": "fits on the GPU, estimated",
+  "spoken.fit.unified": "fits in memory, estimated",
+  "spoken.fit.offload": "needs RAM offload, estimated",
+  "spoken.fit.none": "doesn't fit",
+  "spoken.fit.depends_ram": "depends on your RAM",
+  "tone.fit.gpu": "ok",
+  "tone.fit.unified": "ok",
+  "tone.fit.offload": "warn",
+  "tone.fit.none": "bad",
+  "tone.fit.depends_ram": "m",
+  "status.ctx.gpu": "✓ within budget",
+  "status.ctx.unified": "✓ within budget",
+  "status.ctx.offload": "◐ spills {item.ramGb|fixed1} GB to RAM",
+  "status.ctx.none": "✗ too big",
+  "status.likely": "? Likely fits · estimate",
+  "status.likely_long": "? Likely fits: estimate, not verified",
+
+  "placement.gpu": "GPU only",
+  "placement.unified": "unified memory",
+  "placement.offload": "RAM offload",
+  "placement.none": "does not fit",
+  "speed.gpu": "Fast",
+  "speed.unified": "Good",
+  "speed.offload": "Slower",
+  "speed.none": "n/a",
+
+  "tag.label.best": "BEST QUALITY",
+  "tag.label.fastest": "FASTEST",
+  "tag.label.headroom": "MOST HEADROOM",
+  "tag.describe.best": "best quality",
+  "tag.describe.fastest": "fastest",
+  "tag.describe.headroom": "most headroom",
+  "tag.purpose.best": "best quality",
+  "tag.purpose.fastest": "speed",
+  "tag.purpose.headroom": "the most headroom",
+
+  "recipe.name": [
+    { "text": "{item.bits}-bit", "maxDetail": 2 },
+    { "text": "{item.bits}-bit · {item.q}", "minDetail": 3, "maxDetail": 3 },
+    { "text": "{item.q} ({item.gb|gb} GB)", "minDetail": 4 }
+  ],
+  "recipe.name_word.true": "full-precision",
+  "recipe.name_word.false": "{item.bits}-bit",
+  "recipe.spoken": "the {item.full|phrase:recipe.name_word} version",
+  "recipe.precision.true": "full-precision (16-bit, BF16, F16 or unquantized)",
+  "recipe.precision.false": "{item.bits}-bit",
+  "recipe.describe": "the {item.full|phrase:recipe.precision} one ({item.q}), {item.fit|phrase:placement}",
+  "recipe.too_big": "The {item.full|phrase:recipe.name_word} version needs about {item.totalGb|gb} gigabytes, more than your {hw.word} can hold {hw.ramConfigurable|phrase:recipe.too_big_where}.",
+  "recipe.too_big_where.true": "in GPU memory plus RAM",
+  "recipe.too_big_where.false": "",
+  "recipe.tagged": "{item.bits}-bit for {item.tag|phrase:tag.purpose}",
+
+  "inspect.model": "{item.spoken} was released in {item.created|month}, has {item.paramsSpoken} parameters, and its smallest file is {item.smallestGb|gb} gigabytes.",
+  "inspect.model_fit": "On your {hw.word}, it {item.fit|phrase:spoken.fit}.",
+  "inspect.hw.unified": "The {item.short} has {item.unifiedGb} gigabytes of unified memory shared by the CPU and GPU, with {item.bandwidthSpoken} of bandwidth.",
+  "inspect.hw.dedicated": "The {item.short} has {item.vramGb} gigabytes of video memory. Anything bigger has to spill into system RAM, which is slower.",
+  "inspect.recipe": "The {item.full|phrase:recipe.name_word} version is a {item.gb|gb} gigabyte file. It needs about {item.gpuGb|gb} gigabytes {item.fit|phrase:inspect.recipe_where}. These are estimates.",
+  "inspect.recipe_where.gpu": "of GPU memory, with nothing in system RAM",
+  "inspect.recipe_where.unified": "of unified memory",
+  "inspect.recipe_where.offload": ", plus {item.ramGb|gb} gigabytes in system RAM, which is slower",
+  "inspect.recipe_where.none": ", more than fits",
+
+  "spoken.reserve": "keeping {assumptions.reserveGb} gigabytes free for your other apps",
+  "pill.reserve": "Keep {assumptions.reserveGb} GB free for me",
+  "pill.precision": "Prefer: {option.label}",
+
+  "later.more_gpus": "Multi-GPU builds are not in this demo yet. Pick a different model to continue.",
+  "later.ram_server": "Server builds are not in this demo yet. Pick a different model to continue.",
+  "later.server_rack": "Rack builds are not in this demo yet. Pick a different model to continue.",
+  "later.hosted_api": "Hosted builds are not in this demo yet. Pick a different model to continue.",
+  "note.lower_bound": "File sizes are a lower bound: enough to prove a miss. Ways out:",
+  "note.estimates": "Estimates at {contextLabel} context: file + KV cache + {assumptions.engineOverheadGb} GB overhead.",
+  "note.unified_share": "Line = {assumptions.unifiedGpuShare|pct} GPU share (assumption).",
+
+  "chip.reserve_on": "Keeping {assumptions.reserveGb} GB free · undo",
+  "chip.reserve_off": "Keep {assumptions.reserveGb} GB free for my apps",
+  "chip.also_fits": "Also fits: {@recipe.name}",
+  "chip.start_over": "Start over",
+
+  "summary.open_zero": "Open questions: 0",
+  "summary.memory": "{hw.memory|phrase:word.memory_short}: {chosen.gpuGb|fixed1} of {chosen.poolGb|fixed1} GB usable",
+  "summary.kept_free": "{assumptions.reserveGb} GB kept free for you",
+  "summary.unified": "Unified memory: model and apps share one pool",
+  "summary.offload": "RAM: {chosen.ramGb|fixed1} GB spills to RAM, slower",
+  "summary.no_offload": "RAM: no RAM offload",
+  "summary.run.chat": "Run with {engine.name} ({hw.backend}): {engine.server} includes a web chat UI",
+  "summary.run.api": "Serve with {engine.name} ({hw.backend}): {engine.server} gives an OpenAI-compatible API",
+  "summary.verified_when": "Becomes \"verified\" once a measurement for this setup exists.",
+
+  "consequence.fit.none": "That model needs at least {waysOut.smallestGb|gb} gigabytes, and your {hw.word} has {waysOut.capacityGb}, so it doesn't fit.",
+  "consequence.fit.gpu": ["It fits on your GPU.", "That fits on your GPU."],
+  "consequence.fit.unified": [
+    "It fits in your {hw.word}'s memory.",
+    "That fits in your {hw.word}'s memory."
+  ],
+  "consequence.fit.offload": "It fits, but part of it spills into system RAM, which is slower.",
+  "consequence.uses.true": "That uses about {chosen.gpuGb|gb} gigabytes plus {chosen.ramGb|gb} gigabytes of RAM.",
+  "consequence.uses.false": "That uses about {chosen.gpuGb|gb} gigabytes.",
+
+  "reply.ack": [
+    "Okay: {items|list}.",
+    "Got it: {items|list}.",
+    "Sure: {items|list}.",
+    "Noted: {items|list}."
+  ],
+  "reply.undo": ["Okay, I undid that.", "Done, that's undone."],
+  "reply.nothing_to_undo": "There is nothing to undo.",
+  "reply.reset": ["Okay, let's start over.", "Sure, starting fresh."],
+  "reply.clear": ["Okay, I removed the {label}.", "Done, the {label} is gone."],
+  "reply.detail.more": ["Sure, I'll show more detail.", "Okay, more detail from here on."],
+  "reply.detail.less": ["Sure, I'll keep it simpler.", "Okay, I'll keep it simple."],
+  "reply.miss": ["Sorry, I didn't catch a choice there.", "Sorry, I missed that."],
+  "reply.miss_short": ["Sorry, could you say that again?", "Say that once more?"],
+  "reply.compare": "Comparing {names|list}.",
+  "reply.compare_row": "{label}: {pairs|list}.",
+  "reply.compare_pair": "{value} for {name}",
+  "reply.revisit": "Here is the {label}.",
+  "reply.still_open": [
+    "Still open: {topics|list}.",
+    "What's left: {topics|list}.",
+    "Still to decide: {topics|list}."
+  ],
+  "reply.derived": [
+    "Since you asked for {because}, I picked {spoken}.",
+    "You wanted {because}, so I picked {spoken}."
+  ],
+  "reply.derive_missing": "There is no {because} version of {model.name} here.",
+  "reply.noted": [
+    "I noted that, but I can't use it for this build yet.",
+    "Noted, though this demo can't use that yet."
+  ],
+  "reply.complete": "That's everything. {model.spoken}, {@recipe.spoken}, should fit on your {hw.word}, as an estimate. {values.usage|phrase:reply.run}",
+  "reply.run.chat": "{engine.server} includes a web chat.",
+  "reply.run.api": "{engine.server} gives you an OpenAI-compatible API.",
+  "reply.explain": "{text}",
+  "reply.steer": [
+    "Back to your setup: {question}",
+    "Let's get back to it. {question}",
+    "Anyway, {question}"
+  ],
+  "reply.flag": "Sorry about that. I put things back. Show me what should have happened, by voice or by clicking, then press Save correction.",
+  "reply.nothing_to_correct": "There is nothing to correct yet.",
+  "reply.correction_saved": "Thanks, I saved that correction.",
+
+  "offtopic.1": [
+    "Happy to chat for a moment, though I'm really here for AI setups.",
+    "Fair enough! I'm mostly good at AI setups, though."
+  ],
+  "offtopic.2": [
+    "I'd better stay on topic: I only know about models and hardware.",
+    "That's outside what I know; I only cover models and hardware."
+  ],
+
+  "social.greeting": ["Hi!", "Hello!", "Hey there!"],
+  "social.thanks": ["You're welcome.", "Happy to help."],
+  "social.how_are_you": ["Doing well, thanks for asking.", "All good here, thanks."],
+  "social.capabilities": "I help you pick a model, a version that fits your hardware, and how to run it. Talk to me or tap the cards, in any order.",
+  "social.identity": "I'm the Pick Your AI assistant. I turn what you say into a build you can check.",
+  "social.praise": ["Thanks!", "Glad you like it."],
+  "social.frustration": "Sorry about that. Say \"that's wrong\" and show me what you meant, so it gets fixed."
+}

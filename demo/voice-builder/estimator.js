@@ -4,6 +4,13 @@
 // fit: 'gpu' | 'unified' | 'offload' | 'none'
 import catalog from './catalog.json' with { type: 'json' };
 
+const A = catalog.assumptions;
+const RANK = { gpu: 2, unified: 2, offload: 1, none: 0 };
+
+export const capacityGb = (hw) => (hw.memory === 'unified' ? hw.unifiedGb : hw.vramGb);
+export const totalMemoryGb = (hw) =>
+  hw.memory === 'unified' ? hw.unifiedGb : hw.vramGb + (hw.ramGb ?? 0);
+
 export function kvCacheGb(model, contextTokens) {
   if (!model.kv) return 0;
   const { layers, kvHeads, headDim } = model.kv;
@@ -76,9 +83,11 @@ export function waysOut(model, hw, opts, models) {
   const fourBit = model.artifacts.filter((a) => a.bits === 4).sort((a, b) => b.gb - a.gb)[0];
   return {
     smallestGb,
-    capacityGb: machineCapacityGb(hw),
-    alternative,
-    gpus5090: Math.ceil(smallestGb / 32),
+    capacityGb: totalMemoryGb(hw),
+    alternative:
+      models.filter((m) => m !== model).find((m) => modelFit(m, hw, opts) !== 'none') ?? null,
+    scaleOutGpus: Math.ceil(smallestGb / A.scaleOutGpu.gb),
+    scaleOutGpuName: A.scaleOutGpu.name,
     ramServerGb: 2 ** Math.ceil(Math.log2(smallestGb)),
     rackGpus: fourBit ? Math.ceil(fourBit.gb / A.rackGpu.gb) : null,
     rackGpuName: A.rackGpu.name,

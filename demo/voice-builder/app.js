@@ -68,6 +68,12 @@ const view = createView($('stage'), {
 function render() {
   vm = viewModel(state);
   view.update({ ...vm, note });
+  $('notes').replaceChildren(
+    ...(state.notes ?? []).map((n) =>
+      Object.assign(document.createElement('li'), { textContent: n }),
+    ),
+  );
+  $('notes-box').hidden = !state.notes?.length;
 }
 
 function showError(message) {
@@ -105,8 +111,18 @@ function commit(input, actions, jev, before = state) {
       .map((e) => e.text)
       .join(' ') || null;
   render();
-  const text = replayOnly ? lastReply : narrate(before, state, events);
-  if (!replayOnly) lastReply = text;
+  let text;
+  if (replayOnly) text = lastReply;
+  else if (!events.length && input.kind === 'click')
+    text = ''; // e.g. "Close": nothing to say
+  else if (!events.length && ++misses >= 2) text = phrases.say('reply.miss_short');
+  else
+    text = narrate(before, state, events, {
+      seed: `${session}:${turnNo + 1}`,
+      glossary: dictionary.glossary ?? [],
+    });
+  if (events.length) misses = 0;
+  if (!replayOnly && text) lastReply = text;
   reply(text);
   turnNo += 1;
   record({
@@ -165,6 +181,22 @@ function showJev(data, text, partial, request, routed) {
   $('jev-log').textContent = `${partial ? 'partial' : 'final'}: "${text}"\n${lines.join('\n')}`;
 }
 
+// ---------- hearing ----------
+// Echo sources are taken once, when a speech segment starts: if the assistant was not talking then
+// (or had stopped more than half a second earlier), nothing in the segment is treated as echo.
+let segmentSources = null;
+const transcript = { committed: '', partial: '' };
+
+function hear(raw, kind) {
+  if (kind !== 'speech') return { ...clean(raw, { dictionary }), raw, echoSources: [] };
+  segmentSources ??= voice.echoSources();
+  return {
+    ...clean(raw, { echoSources: segmentSources, dictionary }),
+    raw,
+    echoSources: segmentSources,
+  };
+}
+
 // Partial transcripts may apply very confident answers early; the final turn records them together.
 let pending = null; // { before, actions } accumulated from partials of the current utterance
 let partialBusy = false;
@@ -178,11 +210,18 @@ async function runPartial(text) {
   }
   partialBusy = true;
   try {
-    const request = jevRequest(state, text, vm);
-    const data = await decide(request.body);
-    showJev(data, text, true);
-    const { actions, hints } = resolveAnswers(state, data.answers ?? {}, request, true);
-    if (actions.length) {
+    const { actions, hints, addressed, data, request, routed } = await interpret(
+      state,
+      text,
+      vm,
+      decide,
+      {
+        partial: true,
+        glossary: dictionary.glossary ?? [],
+      },
+    );
+    showJev(data, text, true, request, routed);
+    if (addressed && actions.length) {
       pending ??= { before: state, actions: [] };
       pending.actions.push(...actions);
       state = applyTurn(state, actions).state;
@@ -233,7 +272,20 @@ function onPartial(raw) {
 
 function onFinal(raw, kind) {
   transcript.partial = '';
-  if (!said || (kind === 'speech' && voice.isEcho(said)))
+  if (!raw.trim()) return;
+  const heard = hear(raw, kind);
+  segmentSources = null;
+  const input = {
+    kind,
+    text: heard.text,
+    raw,
+    echo: heard.echo || null,
+    replaced: heard.replaced,
+    echoSources: heard.echoSources,
+  };
+  if (!heard.text) {
+    showHeard(`Ignored (my own voice): "${raw}"`);
+    record({ type: 'ignored', reason: 'echo', input, before: snap(state) });
     return view.setTranscript(transcript.committed, '');
   }
   transcript.committed = heard.text;
@@ -247,10 +299,23 @@ function onFinal(raw, kind) {
     const carried = pending;
     pending = null;
     try {
-      const request = jevRequest(state, said, vm);
-      const data = await decide(request.body);
-      showJev(data, said, false);
-      const { actions, hints } = resolveAnswers(state, data.answers ?? {}, request, false);
+      const { actions, hints, addressed, data, request, routed } = await interpret(
+        state,
+        heard.text,
+        vm,
+        decide,
+        {
+          glossary: dictionary.glossary ?? [],
+        },
+      );
+      showJev(data, heard.text, false, request, routed);
+      const jev = {
+        model: data.model,
+        ms: data.ms,
+        answers: data.answers,
+        tokens: request.tokens,
+        routed,
+      };
       const before = carried?.before ?? state;
       if (!addressed && !carried) {
         // Side talk, greetings, filler: stay silent rather than "Sorry, I didn't catch that".
@@ -300,6 +365,42 @@ function endCorrection(save) {
   $('correction').hidden = true;
 }
 
+// ---------- dictionary ----------
+const derivedTerms = () => hearingTerms();
+
+function renderDictionary() {
+  const list = $('dictionary-list');
+  list.replaceChildren(
+    ...dictionary.replacements.map((r) => {
+      const li = document.createElement('li');
+      li.textContent = `${r.heard.join(', ')} → ${r.meant}`;
+      return li;
+    }),
+  );
+  $('dictionary-terms').textContent =
+    `Recognizer hints (${keyterms(dictionary, derivedTerms()).length}/50): ${keyterms(dictionary, derivedTerms()).join(', ')}`;
+}
+
+$('dictionary-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const heard = $('dictionary-heard').value;
+  const meant = $('dictionary-meant').value;
+  const res = await fetch('/api/dictionary', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ heard, meant }),
+  });
+  const data = await res.json();
+  if (!res.ok) return showError(data.error);
+  dictionary = data;
+  $('dictionary-heard').value = '';
+  $('dictionary-meant').value = '';
+  renderDictionary();
+  showHeard(
+    `Dictionary updated. Corrections apply now; recognizer hints apply the next time you press Start talking.`,
+  );
+});
+
 // ---------- controls ----------
 let stt = null;
 const micBtn = $('mic');
@@ -307,7 +408,12 @@ const pushToTalk = () => $('ptt').checked;
 
 function setMicStatus(status) {
   $('mic-status').textContent =
-    { listening: 'Listening', connecting: 'Connecting…', stopped: 'Mic off' }[status] ?? status;
+    {
+      listening: 'Listening',
+      gated: 'Hold Space to talk',
+      connecting: 'Connecting…',
+      stopped: 'Mic off',
+    }[status] ?? status;
   $('mic-dot').classList.toggle('live', status === 'listening');
   if (status === 'stopped') {
     stt = null;
@@ -337,6 +443,22 @@ micBtn.addEventListener('click', async () => {
   }
 });
 
+// Push to talk: hold Space (outside text fields) to open the microphone.
+const typing = (e) =>
+  e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+$('ptt').addEventListener('change', () => stt?.setGate(!pushToTalk()));
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat || typing(e) || !pushToTalk() || !stt) return;
+  e.preventDefault();
+  voice.stop();
+  stt.setGate(true);
+});
+document.addEventListener('keyup', (e) => {
+  if (e.code !== 'Space' || typing(e) || !pushToTalk() || !stt) return;
+  e.preventDefault();
+  stt.setGate(false);
+});
+
 $('type-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const input = $('type-input');
@@ -364,7 +486,11 @@ $('flag').addEventListener('click', () => startCorrection('button'));
 $('correction-save').addEventListener('click', () => endCorrection(true));
 $('correction-cancel').addEventListener('click', () => endCorrection(false));
 
-config = await fetch('/api/config').then((r) => r.json());
+[config, dictionary] = await Promise.all([
+  fetch('/api/config').then((r) => r.json()),
+  fetch('/api/dictionary').then((r) => r.json()),
+]);
+renderDictionary();
 if (!config.stt) {
   micBtn.disabled = true;
   $('mic-status').textContent = 'Mic disabled: add ELEVENLABS_API_KEY to .env and restart';
@@ -372,5 +498,9 @@ if (!config.stt) {
 $('jev-status').textContent = config.jev
   ? `Jev ready (${config.jevModel})`
   : 'Jev disabled: add TYPESAFE_API_KEY to .env and restart (clicks still work)';
-$('session').textContent = `Recording this session to demo/voice-builder/sessions/${session}.jsonl`;
+function showSession() {
+  $('session').textContent =
+    `Recording this conversation to demo/voice-builder/sessions/${session}.jsonl`;
+}
+showSession();
 render();

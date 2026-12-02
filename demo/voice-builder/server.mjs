@@ -127,6 +127,32 @@ async function speak(req, res) {
   Readable.fromWeb(upstream.body).pipe(res);
 }
 
+// The dictionary: recognizer hints (keyterms) and "heard → meant" corrections. Tracked in git so the
+// team shares it; the page adds entries through POST /api/dictionary.
+async function readDictionary() {
+  return JSON.parse(await readFile(DICTIONARY_FILE, 'utf8'));
+}
+
+async function addToDictionary(req, res) {
+  const { heard, meant } = await readJson(req);
+  const trim = (s) => (typeof s === 'string' ? s.trim() : '');
+  const h = trim(heard).toLowerCase();
+  const m = trim(meant);
+  if (!m || m.length > 40 || h.length > 40)
+    throw httpError(400, 'Expected { meant, heard? } of at most 40 characters');
+  const dictionary = await readDictionary();
+  if (h && h !== m.toLowerCase()) {
+    const entry = dictionary.replacements.find((r) => r.meant.toLowerCase() === m.toLowerCase());
+    if (entry) {
+      if (!entry.heard.includes(h)) entry.heard.push(h);
+    } else dictionary.replacements.push({ heard: [h], meant: m });
+  }
+  if (m.length <= 20 && !dictionary.keyterms.some((k) => k.toLowerCase() === m.toLowerCase()))
+    dictionary.keyterms.push(m);
+  await writeFile(DICTIONARY_FILE, `${JSON.stringify(dictionary, null, 2)}\n`);
+  send(res, 200, dictionary);
+}
+
 // One JSON line per turn or correction, in a gitignored folder (sessions/<session>.jsonl).
 async function saveTrace(req, res) {
   const record = await readJson(req);
@@ -154,6 +180,8 @@ async function serveStatic(pathname, res) {
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   try {
+    if (req.method === 'GET' && pathname === '/api/dictionary')
+      return send(res, 200, await readDictionary());
     if (req.method === 'GET' && pathname === '/api/config') {
       return send(res, 200, {
         stt: Boolean(ELEVENLABS_API_KEY),

@@ -23,24 +23,32 @@ flowchart LR
 
 ### What is data and what is code
 
-| Field                            | Meaning                                                                                                                                                                                 |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `relevant(c)`                    | Part of the build right now (RAM only for a desktop; ways out only when the model does not fit)                                                                                         |
-| `required(c)`                    | An open question while relevant and unset                                                                                                                                               |
-| `static`                         | Options do not depend on other answers, so it can be answered in any order and waits until relevant ("I'll call it from my code" before a model is chosen)                              |
-| `options(c)`                     | Choices with a screen label, a spoken form and a description for Jev; may be `disabled` (with the reason said aloud), `transient` with an `effect` ("a different model" sets the model) |
-| `aliases`, `unsupported`         | Extra ways to answer ("the newest one") and out-of-scope answers with an honest reply                                                                                                   |
-| `render`, `pill`, `facts`, `say` | How the slot appears on the right, on the left, in "tell me more" and comparisons, and aloud                                                                                            |
+| File                           | Kind | Holds                                                                                                             |
+| ------------------------------ | ---- | ----------------------------------------------------------------------------------------------------------------- |
+| `catalog.json`                 | data | Models, file sizes, hardware, RAM sizes, context sizes, estimator assumptions                                     |
+| `schema.json`                  | data | Every decision (slot), its options (as queries over the catalog), conditions, layout, facts, Jev prompts, budgets |
+| `phrasebook.json`              | data | Every user-facing sentence and label, with variants                                                               |
+| `dictionary.json`              | data | Recognizer hints, "heard → meant" corrections, glossary for "what is …?"                                          |
+| `expressions.js`               | code | Condition evaluator in the research contract's rule-expression format                                             |
+| `template.js`                  | code | Phrase templates: placeholders, formatters, composition, seeded variants                                          |
+| `providers.js`, `estimator.js` | code | Derived numbers only (fit, memory, tags): the one place that knows the catalog's shape; produces no text          |
+| `domain.js`                    | code | Turns `schema.json` into slot objects for the engine                                                              |
+| `engine.js`                    | code | Generic: open questions, Jev questions, resolution rules, screen planning, narration order                        |
 
 Adding a model or machine is a `catalog.json` edit; adding a decision is a `schema.json` entry plus phrases; changing wording is a `phrasebook.json` edit. The engine does not change.
 
 ### Slots (`schema.json`)
 
-- **Open questions** = relevant, required, unset slots, in schema order.
-- **Screen planner**: shows the view state first (inspect / compare / revisit), then as many open questions as fit; heights come from `metrics.js`. Nothing about the order of screens is hard-coded.
-- **Invalidation**: after every change, values that stopped being valid are dropped (switching to a Mac drops nothing it does not have to; RAM waits in case you switch back).
-- **Jev questions** are generated each turn: one per slot (from its options' descriptions) plus navigation intents (speech act, undo, reset, "that's wrong", repeat, more/less detail, revisit, remove, tell me more, compare first/last) and the literacy score. About 20–30 questions per call; measured round trip 100–200 ms.
-- **Narration** is built from what changed, the consequence (fits / does not fit / spills to RAM) and the next open question, using the slots' spoken forms. Every word comes from data or templates; nothing is generated.
+| Field                                         | Meaning                                                                                                                                                                             |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `relevant`, `required`                        | Conditions (contract rule expressions over decided answers and the derived context): RAM only when the hardware has configurable RAM; ways out only when nothing fits               |
+| `static`                                      | Options do not depend on other answers, so it can be answered in any order and waits until relevant                                                                                 |
+| `options`                                     | A `list`, or `from` a collection (`models`, `hardware`, `placements`, …) with `orderBy`; every field is a template; `disabled` (with the reason said aloud), `transient` + `effect` |
+| `aliases`                                     | Extra answers resolved to an option by position (`index`) or by condition (`first`, e.g. "the newest model that fits")                                                              |
+| `derive`                                      | Fill this step from a stated preference: take the first enabled option whose fields `match` the preference option ("full precision" → the 16-bit version)                           |
+| `unsupported`                                 | Out-of-scope answers with an honest reply                                                                                                                                           |
+| `render`, `pill`, `facts`, `say`              | How the slot appears on the right, on the left, in "tell me more" and comparisons, and aloud                                                                                        |
+| `label`, `topic`, `plural`, `jev`, `question` | Names used in prompts ("the hardware"), in "still open: …", in "which kind of options?", and the Jev / spoken questions                                                             |
 
 ### Templates (`phrasebook.json`, `template.js`)
 
@@ -49,6 +57,34 @@ Adding a model or machine is a `catalog.json` edit; adding a decision is a `sche
 - A phrase may have several variants, optionally per detail level. Variants are picked with a seeded random generator (seed = conversation id + turn): the wording varies, a replay with the same seed says the same words, and the same variant is not used twice in a row. Decisions are never random.
 
 ## 2. Hearing (before Jev)
+
+Recorded sessions showed three causes of "Sorry, I didn't catch that": the assistant hearing its own voice, mishearings of names ("coin", "Quinn" for Qwen; "recoder" for Coder), and speech that was not meant for it.
+
+- **Echo**: while the assistant is talking (and for 0.5 s after), a leading run of its own words, matched near the current playback position, is cut from the transcript. Words the user says before the echo are kept. Nothing is cut when it was not talking, so answers that repeat its question ("MacBook Pro") survive.
+- **Dictionary**: "heard → meant" corrections apply to whole words, also when glued to a version number ("Quen3Coder" → "Qwen3Coder"). Its terms and the catalog fields named in `schema.json` (`hearing.keyterms`) are sent to ElevenLabs as recognizer hints. The page has a form to add corrections.
+- **Noise**: ElevenLabs background-audio filtering, a minimum speech duration, and optional push-to-talk (hold Space).
+
+## 3. Resolution rules (learned from failures, kept generic)
+
+Each rule came from a turn that went wrong. None of them names a phrase.
+
+| #   | Rule                                                                                                                            | Failure that produced it                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 0   | The **speech act** (decide / ask / compare / navigate / social / other) gates navigation                                        | "I have an RTX 5090" was read as "tell me about the RTX 5090"                     |
+| 1   | Comparing outranks inspecting one option or revisiting a step                                                                   | "Compare the 4-bit and the 8-bit" opened one card                                 |
+| 2   | Inspect vs revisit on the same step: keep the more probable                                                                     | "Show me the models again" opened one model                                       |
+| 3   | Asking about or comparing an option is not choosing it                                                                          | "Tell me more about the 4-bit one" chose it                                       |
+| 4   | Revisiting or removing a step while naming another of its options is a replacement                                              | "What about the RTX 5090 instead?" removed the hardware                           |
+| 5   | Prefer the non-destructive reading: removals apply last and never to a step set in the same turn                                | "Different model." set the new model and removed it again                         |
+| 6   | A general "more detail" yields to a question about one option or term                                                           | "What's quantization?" raised the detail level                                    |
+| 7   | An option's side effect never overrides an explicit answer in the same turn                                                     | "The 35B one then" + "a different model" switched to another model                |
+| 8   | Static steps can be answered early; aliases resolve after the turn's other answers                                              | "The newest model that fits" with the hardware in the same sentence               |
+| 9   | Views close when the build changes                                                                                              | The model list stayed open after choosing new hardware                            |
+| 10  | Compare targets come from first- and last-named option; nothing named → "which kind of options?" over the slots' `plural` names | "Compare the two machines" did nothing                                            |
+| 11  | A topic slot (`mentionSelects`) opens when mentioned, even in a question                                                        | "What Qwen models are there?" did not open the list                               |
+| 12  | The step whose question is on screen accepts a lower threshold                                                                  | A bare "Best quality." was not applied                                            |
+| 13  | Speech not clearly meant for the assistant is ignored silently; chatting back needs confident addressing                        | Side talk ("Yo, want to see a demo?") and filler got "Sorry, I didn't catch that" |
+| 14  | A preference fills its step when the step appears; choosing the step directly replaces a contradicting preference               | "I want full precision" said before versions were shown was lost                  |
 
 Jev sees only the latest utterance, plus what is on screen and already decided. Giving it earlier turns made it re-apply old answers.
 
@@ -94,13 +130,13 @@ How to use the loop: talk to the demo, press **That's wrong** whenever it misrea
 
 ## 7. Mapping to the product
 
-| Demo                         | Product                                                          |
-| ---------------------------- | ---------------------------------------------------------------- |
-| Slot                         | Contract component kind or selection setting                     |
+| Demo                         | Product                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| Slot                         | Contract component kind or selection setting                            |
 | `relevant` / `required`      | Dependency graph activation and required kinds (same expression format) |
-| `facts`                      | Spec sheet rows with provenance (CONCEPT.md §12)                 |
-| Fit status                   | Evaluator result on a `ResourceEstimate` (pass / fail / unknown) |
-| Recorded turns + corrections | A regression set for the decision layer                          |
+| `facts`                      | Spec sheet rows with provenance (CONCEPT.md §12)                        |
+| Fit status                   | Evaluator result on a `ResourceEstimate` (pass / fail / unknown)        |
+| Recorded turns + corrections | A regression set for the decision layer                                 |
 
 ## 8. Known limits
 

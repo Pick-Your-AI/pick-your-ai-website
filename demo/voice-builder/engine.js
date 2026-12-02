@@ -126,12 +126,12 @@ export function viewModel(state) {
         items: [
           {
             key: 'i-pick',
-            label: `Pick ${opt?.label ?? 'it'}`,
+            label: phrases.say('ui.pick', { label: opt?.label ?? String(state.inspect.value) }),
             action: `set:${slot.id}:${state.inspect.value}`,
             w: 220,
             solid: true,
           },
-          { key: 'i-close', label: 'Close', action: 'close', w: 90 },
+          { key: 'i-close', label: phrases.say('ui.close'), action: 'close', w: 90 },
         ],
       },
     ]);
@@ -151,11 +151,11 @@ export function viewModel(state) {
         items: [
           ...state.compare.values.map((v, i) => ({
             key: `cmp-pick-${v}`,
-            label: `Pick ${table.cols[i]}`,
+            label: phrases.say('ui.pick', { label: table.cols[i] }),
             action: `set:${slot.id}:${v}`,
             w: 170,
           })),
-          { key: 'cmp-close', label: 'Close', action: 'close', w: 90 },
+          { key: 'cmp-close', label: phrases.say('ui.close'), action: 'close', w: 90 },
         ],
       },
     ]);
@@ -218,12 +218,38 @@ export function visibleOptions(state, vm) {
 // ---------- Jev questions ----------
 const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
 const noul = (instructions) => ({ type: 'noul', instructions });
-const SCOPE =
-  ' Judge only speaker_said; options_on_screen and already_decided explain references such as "that one".';
-const DECIDES =
-  ' Count it only when the speaker decides on it; asking about an option or comparing options is not deciding.';
+const estimateTokens = (body) => Math.ceil(JSON.stringify(body).length / 4);
+const wordsOf = (s) =>
+  (
+    String(s)
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).filter((w) => w.length > 1);
 
-export function jevRequest(state, text, vm) {
+/**
+ * Large option sets are cut to the candidates the utterance plausibly refers to, so one question
+ * stays far inside Jev's per-question budget: word overlap with label and description, plus the
+ * decided value and current highlight, which are always kept.
+ */
+function candidates(slot, options, text, state) {
+  if (options.length <= BUDGET.maxOptionsPerQuestion) return options;
+  const said = new Set(wordsOf(text));
+  const keep = new Set(
+    [state.values[slot.id], state.hints[slot.id]].filter((v) => v != null).map(String),
+  );
+  const score = (o) =>
+    (keep.has(String(o.value)) ? 1000 : 0) +
+    wordsOf(`${o.label} ${o.describe}`).filter((w) => said.has(w)).length;
+  return options
+    .map((o, i) => ({ o, i, s: score(o) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, BUDGET.maxOptionsPerQuestion)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.o);
+}
+
+/** One Jev request for an utterance. `only` limits slot questions (second pass of routing). */
+export function jevRequest(state, text, vm, { glossary = [], only = null } = {}) {
   const c = context(state);
   const visible = visibleOptions(state, vm);
   const questions = {};
@@ -263,8 +289,11 @@ export function jevRequest(state, text, vm) {
       criteria.other = slot.unsupported.describe;
       keys[name].other = { unsupported: true };
     }
-    criteria.none = 'Not mentioned or not chosen';
-    questions[name] = choice(`${slot.jev}${DECIDES}${SCOPE}`, criteria);
+    criteria.none = P.none;
+    questions[name] = choice(
+      `${slot.jev}${slot.mentionSelects ? '' : P.decides}${P.scope}`,
+      criteria,
+    );
   }
 
   const decided = SLOTS.filter(
@@ -312,27 +341,27 @@ export function jevRequest(state, text, vm) {
   if (visible.length >= 2) {
     // Two relative questions (first- and last-named option) instead of a yes/no per option:
     // relative choices are more reliable than independent absolute judgments.
-    const criteria = { ...Object.fromEntries(visible.map((o) => [o.key, o.text])), none: 'None' };
-    questions.compare_first = choice(
-      `If the speaker wants to compare options, which option do they name first?${SCOPE}`,
-      criteria,
-    );
-    questions.compare_last = choice(
-      `If the speaker wants to compare options, which option do they name last?${SCOPE}`,
-      criteria,
-    );
+    const criteria = {
+      ...Object.fromEntries(visible.map((o) => [o.key, o.text])),
+      none: P.noneShort,
+    };
+    questions.compare_first = choice(`${P.compareFirst}${P.scope}`, criteria);
+    questions.compare_last = choice(`${P.compareLast}${P.scope}`, criteria);
   }
-  questions.literacy = {
-    type: 'score',
-    instructions: 'How much AI and hardware expertise do the words in speaker_said show?',
-    criteria: [
-      'Newcomer: everyday words only, no technical terms',
-      'Casual user: knows product or model names',
-      'Builder: uses terms like VRAM, fine-tuning, API, or parameters',
-      'Practitioner: talks about quantization, context length, or inference engines',
-      'Expert: talks about KV cache precision, tensor parallelism, kernels, or offload splits',
-    ],
-  };
+  questions.intent_social = choice(P.social, {
+    ...Object.fromEntries(CONVERSATION.social.map((s) => [s.id, s.describe])),
+    none: P.noneShort,
+  });
+  if (glossary.length) {
+    questions.intent_explain = choice(P.explain, {
+      ...Object.fromEntries(glossary.map((g) => [g.term, g.describe])),
+      none: P.noneShort,
+    });
+  }
+  questions.intent_uncaptured = noul(
+    prompt(P.uncaptured, { topics: SLOTS.map((s) => s.label).join(', ') }),
+  );
+  questions.literacy = { type: 'score', ...P.literacy };
 
   const body = {
     state: {
@@ -342,7 +371,30 @@ export function jevRequest(state, text, vm) {
     },
     questions,
   };
-  return { body, keys, visible };
+  // The step whose question is on screen first (a revisited step, else the first open question).
+  return {
+    body,
+    keys,
+    visible,
+    text,
+    asked: vm.displayed[0] ?? null,
+    tokens: estimateTokens(body),
+  };
+}
+
+/** First pass when one request would be too large: which slots does the utterance touch at all? */
+export function routeRequest(state, text) {
+  const c = context(state);
+  const questions = {};
+  for (const slot of SLOTS) {
+    if (!slot.relevant(c) && !slot.static) continue;
+    const examples = optionsOf(slot, c)
+      .slice(0, 3)
+      .map((o) => o.label)
+      .join(', ');
+    questions[`route_${slot.id}`] = noul(prompt(PROMPTS.route, { label: slot.label, examples }));
+  }
+  return { state: { speaker_said: text }, questions };
 }
 
 function sectionLabels(sec) {
@@ -508,10 +560,59 @@ export function resolveAnswers(state, answers, request, partial) {
       if (yes('intent_more_detail')) actions.push({ type: 'detail', delta: 1 });
       else if (yes('intent_less_detail')) actions.push({ type: 'detail', delta: -1 });
     }
+    // 7. Conversation: a glossary question outranks small talk. Small talk counts when it is the
+    //    speech act, or when nothing in the build was chosen or navigated ("What can you do?").
+    //    Chatting back is only worth it when the speaker clearly talks to the assistant; a remark
+    //    to someone else in the room must not get an answer.
+    const addressedP = answers.intent_addressed?.noul ?? 1;
+    const actP = p(answers.intent_act);
+    const chatty =
+      addressedP >= CONVERSATION.confidentlyAddressed ||
+      (act === 'social' && actP >= CONVERSATION.confidentlyAddressed && addressedP >= 0.5);
+    const explain = top('intent_explain');
+    const social = top('intent_social');
+    const building = actions.some((a) =>
+      ['set', 'unsupported', 'clear', 'focus', 'inspect', 'compare'].includes(a.type),
+    );
+    if (explain && !inspected && !compare) actions.push({ type: 'explain', term: explain.value });
+    else if (chatty && social && (act === 'social' || !building))
+      actions.push({ type: 'social', kind: social.value });
+    // 8. Something said about the situation that no step captures is kept as a note.
+    if (act === 'decide' && yes('intent_uncaptured'))
+      actions.push({ type: 'noted', text: request.text });
+    // 9. Clearly addressed, but neither a choice, a command, nor recognised small talk: off topic.
+    const substantive = actions.some((a) => !['repeat', 'noted'].includes(a.type));
+    if (chatty && !substantive && (act === 'other' || act === 'social'))
+      actions.push({ type: 'offtopic' });
+    // 10. Nothing to act on and only probably addressed: stay silent instead of "Sorry, I missed that".
+    if (!actions.length && !chatty) return { actions, hints, addressed: false };
     if (answers.literacy?.type === 'score')
       actions.push({ type: 'literacy', score: answers.literacy.score });
   }
   return { actions, hints, addressed };
+}
+
+/**
+ * Interpret one utterance with Jev. `ask(body)` posts a request and returns Jev's JSON. When the
+ * full request would exceed the token budget, a first pass asks which slots the utterance touches
+ * and the second pass only asks those (plus the step on screen).
+ */
+export async function interpret(state, text, vm, ask, { partial = false, glossary = [] } = {}) {
+  let request = jevRequest(state, text, vm, { glossary });
+  let routed = null;
+  if (request.tokens > BUDGET.requestTokens) {
+    const first = await ask(routeRequest(state, text));
+    routed = new Set(
+      SLOTS.filter(
+        (s) => (first.answers?.[`route_${s.id}`]?.noul ?? 0) >= BUDGET.routeThreshold,
+      ).map((s) => s.id),
+    );
+    if (request.asked) routed.add(request.asked);
+    request = jevRequest(state, text, vm, { glossary, only: routed });
+  }
+  const data = await ask(request.body);
+  const resolved = resolveAnswers(state, data.answers ?? {}, request, partial);
+  return { ...resolved, data, request, routed: routed ? [...routed] : null };
 }
 
 /** Click actions: "set:slot:value", "clear:slot", "close", "reset", "undo". */
@@ -538,7 +639,7 @@ function invalidate(next, events) {
       if (v == null) continue;
       const opt = slot.kind === 'boolean' ? null : findOption(slot, c, v);
       const valid =
-        (slot.relevant(c) || slot.static) && (slot.kind === 'boolean' || findOption(slot, c, v));
+        (slot.relevant(c) || slot.static) && (slot.kind === 'boolean' || (opt && !opt.disabled));
       if (!valid) {
         delete next.values[slot.id];
         events.push({ type: 'dropped', slot: slot.id, value: v });
@@ -549,8 +650,64 @@ function invalidate(next, events) {
   }
 }
 
+const matches = (option, match) =>
+  Object.entries(match ?? {}).every(([k, v]) => String(option.item?.[k]) === String(v));
+
+/**
+ * Stated preferences fill later steps ("full precision" before any version is on screen): a slot
+ * with `derive` takes the first enabled option matching the preference option's `match` fields.
+ * The speaker hears why when the preference was just stated or the step just became relevant.
+ */
+function derive(prev, next, events, explicit) {
+  const setNow = new Set(events.filter((e) => e.type === 'set').map((e) => e.slot));
+  for (const slot of SLOTS) {
+    if (!slot.derive) continue;
+    const c = context(next);
+    const prefSlot = SLOT(slot.derive.preference);
+    const pref = next.values[prefSlot.id];
+    if (pref == null || !slot.relevant(c)) continue;
+    const prefOption = findOption(prefSlot, c, pref);
+    const match = prefOption?.[slot.derive.match];
+    const current = next.values[slot.id];
+    // Choosing the step directly replaces a preference it contradicts.
+    if (explicit.has(slot.id)) {
+      const chosen = findOption(slot, c, current);
+      if (chosen && !matches(chosen, match)) delete next.values[prefSlot.id];
+      continue;
+    }
+    const prefChanged = setNow.has(prefSlot.id);
+    if (current != null && !prefChanged) continue;
+    const notify = prefChanged || !slot.relevant(context(prev));
+    const candidates = slot.options(c).filter((o) => matches(o, match));
+    const pick = candidates.find((o) => !o.disabled);
+    if (pick) {
+      if (String(pick.value) === String(current)) continue;
+      next.values[slot.id] = pick.value;
+      events.push({
+        type: 'derived',
+        slot: slot.id,
+        value: pick.value,
+        because: prefOption.spoken,
+      });
+    } else if (notify) {
+      if (candidates.length) events.push({ type: 'note', text: candidates[0].disabled });
+      else
+        events.push({
+          type: 'note',
+          text: phrases.say('reply.derive_missing', { ...c, because: prefOption.spoken }),
+        });
+    }
+  }
+}
+
 export function applyTurn(state, actions) {
-  let next = { ...state, values: { ...state.values }, past: state.past, hints: {} };
+  let next = {
+    ...state,
+    values: { ...state.values },
+    past: state.past,
+    hints: {},
+    notes: state.notes ?? [],
+  };
   const events = [];
   const queue = [...actions];
   const before = JSON.stringify(state.values);
@@ -561,82 +718,103 @@ export function applyTurn(state, actions) {
   const deferredAliases = []; // "the newest one that fits": resolved once this turn's other answers apply
 
   const drain = () => {
-  while (queue.length) {
-    const a = queue.shift();
-    const c = context(next);
-    if (a.type === 'reset') {
-      next = { ...initialState(), literacy: state.literacy, detailOverride: state.detailOverride };
-      events.push(a);
-    } else if (a.type === 'undo') {
-      if (next.past.length) {
-        next.values = { ...next.past.at(-1) };
-        next.past = next.past.slice(0, -1);
+    while (queue.length) {
+      const a = queue.shift();
+      const c = context(next);
+      if (a.type === 'reset') {
+        next = {
+          ...initialState(),
+          literacy: state.literacy,
+          detailOverride: state.detailOverride,
+        };
         events.push(a);
-      } else events.push({ type: 'note', text: 'There is nothing to undo.' });
-      next.focus = next.inspect = next.compare = null;
-      navigated = true;
-    } else if (a.type === 'set') {
-      const slot = SLOT(a.slot);
-      // An option's side effect never overrides what the speaker said explicitly in the same turn.
-      if (a.fromEffect && explicit.has(a.slot)) continue;
-      // A step that depends on other answers can only be set once it applies.
-      if (!slot.static && !slot.relevant(c)) {
-        events.push({ type: 'invalid', slot: a.slot, value: a.value });
-        continue;
-      }
-      const opt = findOption(slot, c, a.value);
-      if (!opt) {
-        events.push({ type: 'invalid', slot: a.slot, value: a.value });
-        continue;
-      }
-      if (opt.disabled) {
-        events.push({ type: 'note', text: opt.disabled });
-        continue;
-      }
-      if (!a.fromEffect) explicit.add(a.slot);
-      if (opt.effect) queue.push(...opt.effect(c).map((x) => ({ ...x, fromEffect: true })));
-      if (opt.note) events.push({ type: 'note', text: opt.note });
-      if (!opt.transient) {
-        next.values[a.slot] = opt.value;
-        events.push({ type: 'set', slot: a.slot, value: opt.value });
-        queue.push(
-          ...(slot.onSet?.(c, opt.value) ?? [])
-            .filter((x) => next.values[x.slot] == null)
-            .map((x) => ({ ...x, fromEffect: true })),
-        );
-      }
-      if (next.focus === a.slot) next.focus = null;
-    } else if (a.type === 'clear') {
-      if (next.values[a.slot] != null) {
-        delete next.values[a.slot];
+      } else if (a.type === 'undo') {
+        if (next.past.length) {
+          next.values = { ...next.past.at(-1) };
+          next.past = next.past.slice(0, -1);
+          events.push(a);
+        } else events.push({ type: 'note', text: phrases.say('reply.nothing_to_undo') });
+        next.focus = next.inspect = next.compare = null;
+        navigated = true;
+      } else if (a.type === 'set') {
+        const slot = SLOT(a.slot);
+        // An option's side effect never overrides what the speaker said explicitly in the same turn.
+        if (a.fromEffect && explicit.has(a.slot)) continue;
+        if (a.alias !== undefined) {
+          deferredAliases.push(a);
+          continue;
+        }
+        // A step that depends on other answers can only be set once it applies.
+        if (!slot.static && !slot.relevant(c)) {
+          events.push({ type: 'invalid', slot: a.slot, value: a.value });
+          continue;
+        }
+        const opt = findOption(slot, c, a.value);
+        if (!opt) {
+          events.push({ type: 'invalid', slot: a.slot, value: a.value });
+          continue;
+        }
+        if (opt.disabled) {
+          events.push({ type: 'note', text: opt.disabled });
+          continue;
+        }
+        if (!a.fromEffect) explicit.add(a.slot);
+        if (slot.kind === 'choice')
+          queue.push(...slot.effects(c, opt).map((x) => ({ ...x, fromEffect: true })));
+        if (opt.note) events.push({ type: 'note', text: opt.note });
+        if (!opt.transient) {
+          next.values[a.slot] = opt.value;
+          touched.add(a.slot);
+          events.push({ type: 'set', slot: a.slot, value: opt.value });
+          queue.push(
+            ...slot
+              .onSet(c, opt.value)
+              .filter((x) => next.values[x.slot] == null)
+              .map((x) => ({ ...x, fromEffect: true })),
+          );
+        }
+        if (next.focus === a.slot) next.focus = null;
+      } else if (a.type === 'clear') {
+        deferredClears.push(a); // applied after every set and side effect of this turn
+      } else if (a.type === 'focus') {
+        next.focus = a.slot;
+        next.inspect = next.compare = null;
         events.push(a);
+        navigated = true;
+      } else if (a.type === 'inspect') {
+        next.inspect = { slot: a.slot, value: a.value };
+        next.compare = null;
+        events.push(a);
+        navigated = true;
+      } else if (a.type === 'compare') {
+        next.compare = { slot: a.slot, values: a.values };
+        next.inspect = null;
+        events.push(a);
+        navigated = true;
+      } else if (a.type === 'close') {
+        next.inspect = next.compare = next.focus = null;
+        navigated = true;
+      } else if (a.type === 'unsupported') {
+        events.push({ type: 'note', text: SLOT(a.slot).unsupported.say(c) });
+      } else if (a.type === 'literacy') {
+        next.literacy = 0.5 * next.literacy + 0.5 * a.score;
+      } else if (a.type === 'detail') {
+        next.detailOverride = Math.max(1, Math.min(5, detailOf(next) + a.delta));
+        events.push(a);
+      } else if (a.type === 'noted') {
+        next.notes = [...next.notes, a.text].slice(-CONVERSATION.maxNotes);
+        events.push(a);
+      } else {
+        events.push(a); // flag, repeat: handled by the app; social, explain, offtopic: narration
       }
-    } else if (a.type === 'focus') {
-      next.focus = a.slot;
-      next.inspect = next.compare = null;
-      events.push(a);
-      navigated = true;
-    } else if (a.type === 'inspect') {
-      next.inspect = { slot: a.slot, value: a.value };
-      next.compare = null;
-      events.push(a);
-      navigated = true;
-    } else if (a.type === 'compare') {
-      next.compare = { slot: a.slot, values: a.values };
-      next.inspect = null;
-      events.push(a);
-      navigated = true;
-    } else if (a.type === 'close') {
-      next.inspect = next.compare = next.focus = null;
-      navigated = true;
-    } else if (a.type === 'unsupported') {
-    } else if (a.type === 'literacy') {
-      next.literacy = 0.5 * next.literacy + 0.5 * a.score;
-    } else if (a.type === 'detail') {
-      next.detailOverride = Math.max(1, Math.min(5, detailOf(next) + a.delta));
-      events.push(a);
-    } else {
     }
+  };
+  drain();
+  for (const a of deferredAliases) {
+    const value = SLOT(a.slot)
+      .aliases(context(next))
+      .find((x) => x.value === a.alias)?.resolve;
+    if (value != null) queue.push({ type: 'set', slot: a.slot, value });
   }
   drain();
   // Prefer the non-destructive reading: never remove a step that this same turn set.
@@ -647,6 +825,14 @@ export function applyTurn(state, actions) {
   }
 
   invalidate(next, events);
+  derive(state, next, events, explicit);
+  invalidate(next, events);
+  // Leeway: count consecutive off-topic turns; anything on topic resets the count.
+  const onTopic = events.some(
+    (e) => !['offtopic', 'repeat', 'dropped', 'invalid'].includes(e.type),
+  );
+  if (events.some((e) => e.type === 'offtopic')) next.offTopic = (state.offTopic ?? 0) + 1;
+  else if (onTopic) next.offTopic = 0;
   const changed = JSON.stringify(next.values) !== before;
   if (changed && !events.some((e) => e.type === 'undo' || e.type === 'reset'))
     next.past = [...state.past, JSON.parse(before)].slice(-20);
@@ -656,12 +842,12 @@ export function applyTurn(state, actions) {
 }
 
 // ---------- narration ----------
-const speakify = (s) =>
-  s
-    .replace(/(\d+(?:\.\d+)?)\s?GB\b/g, '$1 gigabytes')
-    .replace(/·/g, ',')
-    .replace(/\s+/g, ' ')
-    .trim();
+function speakify(s) {
+  let out = s;
+  for (const [pattern, replacement] of phrases.speech)
+    out = out.replace(new RegExp(pattern, 'g'), replacement);
+  return out.replace(/\s+/g, ' ').trim();
+}
 
 /**
  * The spoken reply for a turn, composed from phrase templates. `seed` makes the wording
@@ -673,7 +859,12 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   const c = context(next);
   const say = (key, scope = {}) => phrases.say(key, { ...c, ...scope }, { detail: c.detail });
   const parts = [];
-  // Acknowledge what was decided, except steps that another answer in this turn made moot.
+  // Acknowledge what was decided, except steps that another answer in this turn made moot, and a
+  // preference whose step was chosen in the same turn (the chosen version already says it).
+  const setNow = new Set(events.filter((e) => e.type === 'set').map((e) => e.slot));
+  const covered = new Set(
+    SLOTS.filter((s) => s.derive && setNow.has(s.id)).map((s) => s.derive.preference),
+  );
   const sets = events.filter(
     (e) =>
       e.type === 'set' &&
@@ -681,19 +872,41 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
       !covered.has(e.slot) &&
       !(SLOT(e.slot).relevant(pc) && !SLOT(e.slot).relevant(c)),
   );
-  if (sets.length) {
-    const said = sets.map((e) => findOption(SLOT(e.slot), c, e.value)?.spoken ?? String(e.value));
-    parts.push(`Okay: ${said.join(', ')}.`);
-  }
+  if (sets.length)
+    parts.push(
+      say('reply.ack', {
+        items: sets.map((e) => findOption(SLOT(e.slot), c, e.value)?.spoken ?? String(e.value)),
+      }),
+    );
+  // Order: what the speaker did, what it caused, what could not be done, then the next question.
+  const say1 = (type, fn) => events.filter((e) => e.type === type).forEach(fn);
   for (const e of events) {
     if (e.type === 'undo') parts.push(say('reply.undo'));
     if (e.type === 'reset') parts.push(say('reply.reset'));
     if (e.type === 'clear') parts.push(say('reply.clear', { label: SLOT(e.slot).label }));
     if (e.type === 'detail')
-      parts.push(e.delta > 0 ? "Sure, I'll show more detail." : "Sure, I'll keep it simpler.");
+      parts.push(say(e.delta > 0 ? 'reply.detail.more' : 'reply.detail.less'));
+    if (e.type === 'social')
+      parts.push(phrases.render(CONVERSATION.social.find((s) => s.id === e.kind).say, c));
+    if (e.type === 'explain') {
+      const g = glossary.find((x) => x.term === e.term);
+      if (g) parts.push(say('reply.explain', { text: c.detail >= 3 ? g.technical : g.simple }));
+    }
   }
-  const cons = consequence(pc, c);
-  if (cons) parts.push(cons);
+  say1('derived', (e) =>
+    parts.push(
+      say('reply.derived', {
+        because: e.because,
+        spoken: findOption(SLOT(e.slot), c, e.value)?.spoken,
+      }),
+    ),
+  );
+  const changedSlots = new Set(
+    SLOTS.filter((s) => String(pc.values[s.id]) !== String(c.values[s.id])).map((s) => s.id),
+  );
+  parts.push(...consequences(c, changedSlots));
+  parts.push(...new Set(events.filter((e) => e.type === 'note').map((e) => e.text)));
+  say1('noted', () => parts.push(say('reply.noted')));
 
   const inspect = events.find((e) => e.type === 'inspect');
   const compare = events.find((e) => e.type === 'compare');
@@ -728,11 +941,23 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
       ),
     );
   } else if (focus) {
-    parts.push(SLOT(focus.slot).question?.(c) ?? `Here is the ${SLOT(focus.slot).label}.`);
+    parts.push(
+      SLOT(focus.slot).question?.(c) || say('reply.revisit', { label: SLOT(focus.slot).label }),
+    );
+  } else if (offtopic) {
+    // Leeway: the first off-topic turns get a friendly reply only; after that, steer back.
+    if (next.offTopic < CONVERSATION.leeway) parts.push(say('offtopic.1'));
+    else if (next.offTopic === CONVERSATION.leeway) parts.push(say('offtopic.2'), question);
+    else if (question) parts.push(say('reply.steer', { question }));
+    else parts.push(say('offtopic.2'));
   } else {
-    const open = frontier(c);
-    if (open.length) parts.push(open[0].question(c));
-    else if (c.chosen) parts.push(COMPLETE_SAY(c));
+    // After several facts at once, say what is still missing before asking the next question.
+    const filled = sets.length + events.filter((e) => e.type === 'derived').length;
+    if (filled >= 2 && open.length >= 2)
+      parts.push(say('reply.still_open', { topics: open.map((s) => s.topic) }));
+    if (question) parts.push(question);
+    // The finished build is summarised when it changed, not after every remark.
+    else if (c.chosen && changedSlots.size) parts.push(completeSay(c));
   }
   if (!sets.length && !events.length) parts.unshift(say('reply.miss'));
   return speakify(parts.filter(Boolean).join(' '));

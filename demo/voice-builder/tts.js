@@ -12,6 +12,19 @@ export function createVoice({ onState }) {
   let recent = { text: '', until: 0 };
   let url = null;
 
+  function playedWords() {
+    const words = speaking.split(/\s+/);
+    const progress =
+      audio.duration > 0 && Number.isFinite(audio.duration)
+        ? audio.currentTime / audio.duration
+        : 1;
+    return Math.ceil(progress * words.length);
+  }
+
+  function played() {
+    return speaking.split(/\s+/).slice(0, playedWords()).join(' ');
+  }
+
   function release() {
     if (url) URL.revokeObjectURL(url);
     url = null;
@@ -66,16 +79,23 @@ export function createVoice({ onState }) {
     }
   }
 
-  // Echo = the transcript repeats long runs of what we are saying. Shared words alone are not echo:
-  // people answer "What hardware?" with the option's own words ("an RTX 5090").
-  // Returns null when too short to tell.
-  function isEcho(heard) {
-    const source = speaking || (performance.now() < recent.until ? recent.text : '');
-    if (!source) return false;
-    const h = trigrams(words(heard));
-    if (h.length < 2) return null;
-    const spoken = new Set(trigrams(words(source)));
-    return h.filter((t) => spoken.has(t)).length / h.length >= 0.6;
+  function echoSources() {
+    const out = [];
+    if (speaking && !audio.paused)
+      out.push({
+        text: speaking,
+        from: Math.max(0, playedWords() - LATENCY_WORDS),
+        window: LATENCY_WORDS + 4,
+      });
+    if (performance.now() < recent.until && recent.text) {
+      const n = recent.text.split(/\s+/).length;
+      out.push({
+        text: recent.text,
+        from: Math.max(0, n - LATENCY_WORDS - 4),
+        window: LATENCY_WORDS + 4,
+      });
+    }
+    return out;
   }
 
   return { say, stop, echoSources };

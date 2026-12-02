@@ -22,7 +22,14 @@ function toBase64(buffer) {
   return btoa(binary);
 }
 
-export async function startStt({ onPartial, onCommitted, onStatus, onError }) {
+export async function startStt({
+  onPartial,
+  onCommitted,
+  onStatus,
+  onError,
+  keyterms = [],
+  gated = false,
+}) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,
@@ -68,7 +75,7 @@ export async function startStt({ onPartial, onCommitted, onStatus, onError }) {
     ws.send(
       JSON.stringify({
         message_type: 'input_audio_chunk',
-        audio_base_64: toBase64(event.data),
+        audio_base_64: toBase64(pcm),
         commit: false,
         sample_rate: SAMPLE_RATE,
       }),

@@ -67,14 +67,33 @@ function buildCases(records) {
       continue;
     }
     if (correctedOnly && !correction) continue;
+    // Recordings made before the hearing layer have no raw text or echo sources: assume the previous
+    // reply may have been playing from its start.
+    const echoSources =
+      t.input.echoSources ??
+      (t.input.kind === 'speech' && previous ? [{ text: previous, from: 0, window: 3 }] : []);
     cases.push({
       id: t.type === 'turn' ? id(t) : `${t.session}#ignored@${t.at}`,
       raw: t.input.raw ?? t.input.text,
       echoSources,
       before: t.before,
-      expected: correction ? correction.expected : t.after,
-      source: correction ? 'correction' : 'accepted',
+      expected: correction ? correction.expected : t.type === 'turn' ? t.after : t.before,
+      source: correction
+        ? `correction${correction.by ? ` (${correction.by})` : ''}`
+        : t.type === 'turn'
+          ? 'accepted'
+          : `ignored (${t.reason})`,
       note: correction?.note ?? null,
+      // Steps that existed when an accepted turn was recorded. Answers to steps added since then
+      // cannot be judged against that baseline; they are reported as "new", not as failures.
+      known:
+        !correction && t.jev?.answers
+          ? new Set(
+              Object.keys(t.jev.answers)
+                .filter((k) => k.startsWith('slot_'))
+                .map((k) => k.slice(5)),
+            )
+          : null,
     });
   }
   return { cases, flaggedWithoutCorrection };
@@ -121,11 +140,45 @@ function diff(got, expected, known) {
 
 async function run(c) {
   const state = { ...initialState(), ...c.before, hints: {} };
-  const request = jevRequest(state, c.said, viewModel(state));
-  const data = await ask(request.body);
-  const { actions } = resolveAnswers(state, data.answers ?? {}, request, false);
-  const { state: next } = applyTurn(state, actions);
-  return { ...c, actions, diffs: diff(next, c.expected) };
+  const heard = clean(c.raw, { echoSources: c.echoSources, dictionary });
+  if (!heard.text)
+    return {
+      ...c,
+      heard: '',
+      outcome: 'ignored: echo',
+      actions: [],
+      diffs: diff(state, c.expected),
+    };
+  const { actions, addressed, request } = await interpret(
+    state,
+    heard.text,
+    viewModel(state),
+    ask,
+    {
+      glossary: dictionary.glossary ?? [],
+    },
+  );
+  const tokens = request.tokens;
+  if (!addressed)
+    return {
+      ...c,
+      heard: heard.text,
+      outcome: 'ignored: not addressed',
+      actions,
+      tokens,
+      diffs: diff(state, c.expected),
+    };
+  const { state: next, events } = applyTurn(state, actions);
+  const reply = narrate(state, next, events, { seed: c.id, glossary: dictionary.glossary ?? [] });
+  return {
+    ...c,
+    heard: heard.text,
+    outcome: 'applied',
+    actions,
+    tokens,
+    reply,
+    diffs: diff(next, c.expected, c.known),
+  };
 }
 
 const records = await loadRecords();
@@ -156,8 +209,10 @@ results.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
 const failing = (r) => r.diffs.filter((d) => !d.isNew);
 const byField = new Map();
 for (const r of results) {
-  const ok = !r.error && !r.diffs.length;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(34)} [${r.source}] "${r.said}"`);
+  const ok = !r.error && !failing(r).length;
+  console.log(
+    `${ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(34)} [${r.source}] "${r.raw}"${r.heard !== undefined && r.heard !== r.raw ? ` → "${r.heard}"` : ''} (${r.outcome ?? 'error'})`,
+  );
   if (r.error) console.log(`      error: ${r.error}`);
   for (const d of r.diffs) {
     console.log(
