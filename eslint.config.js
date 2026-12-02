@@ -40,4 +40,13 @@ export default tseslint.config(
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node } },
   },
+  {
+    // Browser modules of the local voice builder demo (demo/voice-builder/server.mjs stays Node).
+    files: ['demo/**/*.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    files: ['demo/**/mic-worklet.js'],
+    languageOptions: { globals: { ...globals.audioWorklet } },
+  },
 );

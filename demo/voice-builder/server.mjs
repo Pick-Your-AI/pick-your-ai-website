@@ -1,0 +1,138 @@
+// Local-only server for the voice builder demo.
+// Serves the page and keeps API keys on this machine: the browser asks this server for a
+// single-use ElevenLabs realtime token and sends Jev questions through /api/decide.
+// Run: npm run demo:voice   (keys in the repository's gitignored .env)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '../..');
+try {
+  process.loadEnvFile(join(repoRoot, '.env'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.VOICE_DEMO_PORT || 5180);
+const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY || '';
+const TYPESAFE_API_KEY = process.env.TYPESAFE_API_KEY || '';
+const STT_MODEL = process.env.ELEVENLABS_STT_MODEL || 'scribe_v2_realtime';
+const JEV_MODEL = process.env.JEV_MODEL || 'jev-latest';
+const MAX_BODY_BYTES = 1_000_000;
+
+const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+};
+
+function send(res, status, body, type = 'application/json; charset=utf-8') {
+  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+
+function httpError(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw httpError(413, 'Request body too large');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw httpError(400, 'Request body is not valid JSON');
+  }
+}
+
+// Browsers send Origin on POST; refuse other sites driving this local proxy.
+function isSameOrigin(req) {
+  const origin = req.headers.origin;
+  return !origin || origin === `http://${req.headers.host}`;
+}
+
+async function createSttToken(res) {
+  if (!ELEVENLABS_API_KEY) return send(res, 503, { error: 'ELEVENLABS_API_KEY is empty in .env' });
+  const upstream = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', {
+    method: 'POST',
+    headers: { 'xi-api-key': ELEVENLABS_API_KEY },
+  });
+  const body = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    return send(res, 502, {
+      error: `ElevenLabs token request failed (${upstream.status})`,
+      detail: body,
+    });
+  }
+  send(res, 200, { token: body.token, model: STT_MODEL });
+}
+
+async function decide(req, res) {
+  if (!TYPESAFE_API_KEY) return send(res, 503, { error: 'TYPESAFE_API_KEY is empty in .env' });
+  const { state, questions } = await readJson(req);
+  if (state === undefined || !questions || typeof questions !== 'object') {
+    throw httpError(400, 'Expected { state, questions }');
+  }
+  const started = performance.now();
+  const upstream = await fetch('https://api.typesafe.ai/v1/systemone', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TYPESAFE_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: JEV_MODEL, state, questions }),
+  });
+  const body = await upstream.json().catch(() => ({}));
+  const ms = Math.round(performance.now() - started);
+  if (!upstream.ok)
+    return send(res, 502, { error: `Jev request failed (${upstream.status})`, detail: body, ms });
+  send(res, 200, { ...body, ms });
+}
+
+async function serveStatic(pathname, res) {
+  const relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
+  const file = normalize(join(here, relative));
+  const type = CONTENT_TYPES[extname(file)];
+  if (!file.startsWith(here + sep) || !type)
+    return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
+  try {
+    send(res, 200, await readFile(file), type);
+  } catch {
+    send(res, 404, 'Not found', 'text/plain; charset=utf-8');
+  }
+}
+
+createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, 'http://localhost');
+  try {
+    if (req.method === 'GET' && pathname === '/api/config') {
+      return send(res, 200, {
+        stt: Boolean(ELEVENLABS_API_KEY),
+        jev: Boolean(TYPESAFE_API_KEY),
+        sttModel: STT_MODEL,
+        jevModel: JEV_MODEL,
+      });
+    }
+    if (req.method === 'POST' && pathname.startsWith('/api/')) {
+      if (!isSameOrigin(req)) return send(res, 403, { error: 'Cross-origin request refused' });
+      if (pathname === '/api/stt-token') return await createSttToken(res);
+      if (pathname === '/api/decide') return await decide(req, res);
+      return send(res, 404, { error: 'Unknown endpoint' });
+    }
+    if (req.method === 'GET') return await serveStatic(pathname, res);
+    send(res, 405, { error: 'Method not allowed' });
+  } catch (error) {
+    send(res, error.status || 500, { error: error.message });
+  }
+}).listen(PORT, HOST, () => {
+  console.log(`Voice builder demo: http://${HOST}:${PORT}`);
+  if (!ELEVENLABS_API_KEY)
+    console.warn('  ELEVENLABS_API_KEY is empty in .env: live microphone disabled');
+  if (!TYPESAFE_API_KEY)
+    console.warn('  TYPESAFE_API_KEY is empty in .env: Jev decisions disabled');
+});
