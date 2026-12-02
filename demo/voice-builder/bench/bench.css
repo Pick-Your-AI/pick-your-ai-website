@@ -435,6 +435,54 @@
   fill: var(--anatomy-lit-top);
 }
 
+/* Focus (bench.focusPart): the part brought close stays bright, the rest steps back. */
+.bench-svg[data-focus]
+  .bench-parts
+  > .bench-part:not([data-focus-on]):not(.entering):not(.leaving) {
+  opacity: 0.5;
+}
+/* While zoomed, the drawing fades out toward the free region's edges (set by bench.js in px)
+   instead of being cut off by the frame or running under the rail. */
+.bench-svg[data-zoomed] {
+  --fade: 56px;
+  -webkit-mask-image:
+    linear-gradient(
+      to right,
+      transparent var(--fx0, 0px),
+      #000 calc(var(--fx0, 0px) + var(--fade)),
+      #000 calc(var(--fx1, 100%) - var(--fade)),
+      transparent var(--fx1, 100%)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent var(--fy0, 0px),
+      #000 calc(var(--fy0, 0px) + var(--fade)),
+      #000 calc(var(--fy1, 100%) - var(--fade)),
+      transparent var(--fy1, 100%)
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent var(--fx0, 0px),
+      #000 calc(var(--fx0, 0px) + var(--fade)),
+      #000 calc(var(--fx1, 100%) - var(--fade)),
+      transparent var(--fx1, 100%)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent var(--fy0, 0px),
+      #000 calc(var(--fy0, 0px) + var(--fade)),
+      #000 calc(var(--fy1, 100%) - var(--fade)),
+      transparent var(--fy1, 100%)
+    );
+  mask-composite: intersect;
+}
+/* The still copy of the bench seen from its old side, fading out while the bench turns. */
+.bench-ghost {
+  pointer-events: none;
+}
+
 /* Motion: parts drop in on a calm spring, leave by lifting out and fading. */
 .bench-part {
   transition:

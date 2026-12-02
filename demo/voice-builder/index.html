@@ -228,8 +228,13 @@
         #bench {
           position: absolute;
           inset: 0;
-          /* the bench centres itself in what the rail leaves (bench.css .bench-probe) */
+          /* The speedometer has its own column at the left; the bench fills the rest and centres
+             itself in what the rail leaves (bench.css .bench-probe). */
+          left: calc(var(--speedo-col) + 24px);
           --rail-width: calc(min(340px, 26vw) + 32px);
+        }
+        .stage {
+          --speedo-col: 248px;
         }
         #rail {
           position: absolute;

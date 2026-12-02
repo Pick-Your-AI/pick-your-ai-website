@@ -738,6 +738,52 @@
     transform 0.13s ease-in;
 }
 
+/* ---------- overview: the build's parts, one round tile each, description folds open ---------- */
+.rail-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -14px;
+}
+.ra.ra-ov {
+  min-height: 36px;
+  padding: 0 14px 0 10px;
+  font-size: 12.5px;
+}
+.ov-acts {
+  margin: 0 0 16px;
+}
+.ov-part .ov-desc {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.4s var(--r-ease),
+    visibility 0s linear 0.4s;
+}
+.ov-part.is-open .ov-desc {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 0.45s var(--r-ease);
+}
+.ov-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.ov-in > .rp-l {
+  margin: 4px 8px 14px 66px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* The tile already names the part; the title repeats it only for screen readers. */
+.ov-t {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---------- tablets and phones: each question's tiles become a horizontal strip ---------- */
 @media not all and (min-width: 1200px) and (orientation: landscape) {
   .rail-body {
@@ -810,6 +856,32 @@
   }
   .rail .enter {
     transform: translateY(12px);
+  }
+  .ra.ra-ov {
+    min-height: 44px;
+  }
+  /* The overview stays a vertical list on phones: each description opens under its part. */
+  .rail-top {
+    margin: 0 16px -8px;
+  }
+  .rg-tiles.ov-list {
+    flex-direction: column;
+    overflow-x: visible;
+    mask-image: none;
+  }
+  .ov-list .rt-row {
+    flex-direction: row;
+    width: 100%;
+    min-height: 56px;
+    padding: 5px 12px 5px 5px;
+    border-radius: 31px;
+    text-align: left;
+  }
+  .ov-list .rt-row .rt-t {
+    align-items: flex-start;
+  }
+  .ov-in > .rp-l {
+    margin-left: 16px;
   }
 }
 @media (hover: none) {

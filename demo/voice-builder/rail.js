@@ -69,6 +69,9 @@ const ICONS = {
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   remove: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
   sheet: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 12h7M9 15.5h7M9 19h4"/>',
+  overview:
+    '<circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><path d="M11 5.5h10M11 12h10M11 18.5h10"/>',
+  back: '<path d="M10 6l-6 6 6 6M4 12h16"/>',
 };
 const icon = (id, x, y, s) =>
   ICONS[id]
@@ -185,7 +188,116 @@ function modelFacts(lines, item) {
   return { params, active, moe };
 }
 
-export function createRail(root, { onAction, tipLines }) {
+// ---------- overview: one round tile per decided part of the build ----------
+
+// Part kinds (a part's `glyph`), with the steps that map onto them when a part names none.
+const KIND_OF_SLOT = {
+  hw: 'machine',
+  ram: 'ram',
+  model: 'model',
+  recipe: 'version',
+  engine: 'engine',
+  ctx: 'context',
+  usage: 'usage',
+  purpose: 'purpose',
+  count: 'count',
+  concurrency: 'sessions',
+  reserve: 'reserve',
+};
+const KIND_LABEL = {
+  machine: 'Machine',
+  gpu: 'GPU',
+  ram: 'System RAM',
+  model: 'Model',
+  version: 'Version',
+  engine: 'Engine',
+  context: 'Context',
+  usage: 'Use',
+  purpose: 'Purpose',
+  count: 'Units',
+  sessions: 'Sessions',
+  reserve: 'Kept free',
+};
+const kindOf = (part) => part.glyph ?? KIND_OF_SLOT[part.slot] ?? part.icon ?? '';
+// Capacity rings in the overview share one fixed scale, so sizes compare across parts.
+const PART_GB_SCALE = 512;
+// "32.0 GB VRAM", "512 GB unified memory": a machine's memory; never its bandwidth ("1,792 GB/s").
+const CAPACITY = /^(\d[\d,]*(?:\.\d+)?)\s*GB\s+(VRAM|unified memory)\b/i;
+const linesOf = (part) => (part?.lines ?? []).filter(Boolean).map(String);
+
+/** A machine part's memory: GB per machine, how many full copies, unified or dedicated. */
+function machineMemory(part) {
+  const lines = linesOf(part);
+  const m = lines.map((l) => CAPACITY.exec(l)).find(Boolean);
+  if (!m) return null;
+  // "2 × M5 Ultra, each a full copy": identical machines, each with its own memory.
+  const copies = num(lines.find((l) => /^\d+\s*×.*full copy/i.test(l))) ?? 1;
+  return { gb: Number(m[1].replace(/,/g, '')), copies, unified: /unified/i.test(m[2]) };
+}
+
+function partGlyph(part, kind, parts) {
+  const lines = linesOf(part);
+  const text = [part.title, ...lines].join(' · ');
+  const line = (re) => lines.find((l) => re.test(l));
+  const machine = () => machineMemory(parts.find((p) => p.slot === 'hw'));
+  switch (kind) {
+    case 'model': {
+      // "Qwen3.6 35B-A3B · 36 B parameters"; the active share from the name ("-A3B").
+      const params = num(/(\d[\d,]*(?:\.\d+)?)\s*B parameters/i.exec(text)?.[1]);
+      const fromName = /A(\d+(?:\.\d+)?)B\b/.exec(part.title);
+      const fromNote = /~?(\d+(?:\.\d+)?)\s*B active/i.exec(text);
+      const active = Number((fromName ?? fromNote)?.[1]) || null;
+      const moe = Boolean(active) || /\bexperts?\b/i.test(text);
+      return modelGlyph({ params, active, moe });
+    }
+    case 'machine':
+    case 'gpu': {
+      const mem = machineMemory(part);
+      const badge = mem?.unified ? 'cpu' : 'gpu';
+      return mem ? ringGlyph(mem.gb * mem.copies, PART_GB_SCALE, badge) : iconGlyph(badge);
+    }
+    case 'ram': {
+      const gb = gbOf(part.title) ?? gbOf(line(/^System RAM/i));
+      return gb ? ringGlyph(gb, PART_GB_SCALE, 'ram') : iconGlyph('ram');
+    }
+    case 'version': {
+      // "78.3 of 512 GB (estimate)", or "32.0 GB on the GPU + 2.0 GB in RAM (estimate)" (the GPU
+      // is full, the rest spills into the system RAM), or "Does not fit: needs about … GB".
+      const share = lines.map(ofGb).find((f) => f != null);
+      const split = lines
+        .map((l) => /^(\d[\d,.]*)\s*GB on the GPU \+ (\d[\d,.]*)\s*GB in RAM/i.exec(l))
+        .find(Boolean);
+      const cap = machine()?.gb;
+      const ramGb = gbOf(parts.find((p) => p.slot === 'ram')?.title);
+      let memFrac = share ?? undefined;
+      if (memFrac == null && split && cap) memFrac = num(split[1]) / cap;
+      if (memFrac == null && line(/^Does not fit/i)) memFrac = 1;
+      const ramFrac = split && ramGb ? num(split[2]) / ramGb : 0;
+      return recipeGlyph({ title: part.title, sub: text, memFrac, ramFrac });
+    }
+    case 'context': {
+      // The bubble is the KV cache's share of the machine's memory.
+      const kv = gbOf(line(/^KV cache/i));
+      const cap = machineMemory(part)?.gb ?? machine()?.gb;
+      return kv && cap ? bubbleGlyph(kv, cap) : iconGlyph('ctx');
+    }
+    case 'usage':
+      return iconGlyph(/api|code/i.test(text) ? 'code' : 'chat');
+    case 'count':
+      return countGlyph(num(part.title), /full copy/i.test(text) ? 'server' : 'gpu');
+    case 'sessions':
+      return countGlyph(num(part.title), 'chat');
+    case 'reserve':
+      return iconGlyph('shield');
+    default:
+      return ICONS[kind] ? iconGlyph(kind) : letterGlyph(part.title);
+  }
+}
+
+export function createRail(
+  root,
+  { onAction, tipLines, onFocusPart = () => {}, onOverview = () => {}, onOverviewClose = () => {} },
+) {
   root.classList.add('rail');
   root.setAttribute('role', 'region');
   if (!root.hasAttribute('aria-label')) root.setAttribute('aria-label', 'Options');
@@ -684,7 +796,11 @@ export function createRail(root, { onAction, tipLines }) {
     const note = vm.note
       ? `<p class="rail-note is-warn" role="status" data-key="note-${esc(vm.note)}"><span aria-hidden="true">⚠ </span>${esc(vm.note)}</p>`
       : '';
-    return note + groups.map((g) => groupHtml(g, vm)).join('');
+    // The way into the overview, once something is decided.
+    const open = vm.left.length
+      ? `<div class="rail-top" data-key="ov-open"><button type="button" class="ra ra-ov" data-ov="open">${icon('overview', 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>Overview</span><span class="rail-sr"> of your build</span></button></div>`
+      : '';
+    return open + note + groups.map((g) => groupHtml(g, vm)).join('');
   }
 
   // ---------- keyed reconcile ----------
@@ -844,6 +960,97 @@ export function createRail(root, { onAction, tipLines }) {
   const toggle = (key, el) =>
     !pop.hidden && pinned && pop.dataset.for === key ? hide() : show(key, el, true);
 
+  // ---------- overview ----------
+  let lastVm = null;
+  /** { parts, selected } while the overview is shown; null shows the open questions. */
+  let overview = null;
+
+  function overviewHtml() {
+    const { parts, selected } = overview;
+    const items = parts.map((p) => {
+      const kind = kindOf(p);
+      const kindLabel = KIND_LABEL[kind] ?? '';
+      const open = p.slot === selected;
+      const id = `${uid}-ov-${p.slot}`;
+      const lines = (p.lines ?? [])
+        .filter(Boolean)
+        .map((text) => {
+          const kv = KV.exec(text);
+          return kv
+            ? `<li class="rp-kv"><span class="rp-k">${esc(kv[1])}</span><span>${esc(kv[2])}</span></li>`
+            : `<li class="rp-x">${esc(text)}</li>`;
+        })
+        .join('');
+      const label = `${kindLabel ? `${kindLabel}: ` : ''}${p.title}.${open ? ' Shown on the build; description below.' : ''}`;
+      return (
+        `<li class="rl ov-part${open ? ' is-open' : ''}" data-key="ov-${esc(p.slot)}">` +
+        `<button type="button" class="rt rt-row rt-part${open ? ' is-current' : ''}" data-part="${esc(p.slot)}" tabindex="-1" aria-controls="${esc(id)}" aria-label="${esc(label)}"${open ? ' aria-current="true"' : ''}>` +
+        `<span class="rt-g">${partGlyph(p, kind, parts)}</span>` +
+        `<span class="rt-t"><span class="rt-l">${esc(p.title)}</span>${kindLabel ? `<span class="rt-s">${esc(kindLabel)}</span>` : ''}` +
+        `${open ? `<span class="mk mk-cur">${DOT}on the build</span>` : ''}</span></button>` +
+        `<div class="ov-desc" id="${esc(id)}" role="region" aria-label="${esc(p.title)}"><div class="ov-in">` +
+        `<p class="ov-t">${esc(p.title)}</p><ul class="rp-l" role="list">${lines}</ul></div></div></li>`
+      );
+    });
+    return (
+      `<section class="rg rg-ov" data-key="g-overview" aria-labelledby="${uid}-ov-h">` +
+      `<div class="rg-acts ov-acts" data-key="ov-acts"><button type="button" class="ra" data-ov="back">${icon('back', 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>Back to choices</span></button></div>` +
+      `<h2 class="rg-q" id="${uid}-ov-h" data-key="ov-h">Your build</h2>` +
+      `<p class="rg-note" data-key="ov-n">Pick a part to see it on the build.</p>` +
+      `<ul class="rg-tiles rg-rows ov-list" role="list" data-key="ov-list" aria-label="Parts of your build">${items.join('')}</ul></section>`
+    );
+  }
+
+  const partTile = (slot) => body.querySelector(`[data-part="${CSS.escape(slot)}"]`);
+  function setSelected(slot) {
+    if (!overview || overview.selected === slot) return;
+    overview.selected = slot;
+    render();
+    onFocusPart(slot);
+    if (!slot) return;
+    // Once the description has opened, keep the part and its words in view.
+    setTimeout(
+      () =>
+        partTile(slot)
+          ?.closest('.rl')
+          ?.scrollIntoView({
+            block: 'nearest',
+            behavior: reduceMotion.matches ? 'auto' : 'smooth',
+          }),
+      reduceMotion.matches ? 0 : 460,
+    );
+  }
+
+  function leaveOverview({ notify }) {
+    if (!overview) return;
+    const had = root.contains(document.activeElement);
+    const selected = overview.selected;
+    overview = null;
+    if (selected) onFocusPart(null);
+    render();
+    if (had) body.querySelector('[data-ov="open"]')?.focus({ preventScroll: true });
+    if (notify) onOverviewClose();
+  }
+
+  /** Show the parts of the build (or, with null, the open questions again). */
+  function showOverview(parts) {
+    if (!parts) return leaveOverview({ notify: false });
+    const entering = !overview;
+    const had = root.contains(document.activeElement);
+    let selected = overview?.selected ?? null;
+    if (selected && !parts.some((p) => p.slot === selected)) {
+      selected = null;
+      onFocusPart(null);
+    }
+    overview = { parts, selected };
+    if (entering) lastPrimary = null;
+    render();
+    if (entering && had)
+      (partTile(selected ?? parts[0]?.slot ?? '') ?? body.querySelector('[data-ov="back"]'))?.focus(
+        { preventScroll: true },
+      );
+  }
+
   // ---------- events ----------
   let suppressClick = false;
   let press = null;
@@ -860,6 +1067,20 @@ export function createRail(root, { onAction, tipLines }) {
       e.preventDefault();
       hide();
       exportSheet(sheet.dataset.export);
+      return;
+    }
+    const ov = e.target.closest('[data-ov]');
+    if (ov) {
+      e.preventDefault();
+      hide();
+      if (ov.dataset.ov === 'open') onOverview();
+      else leaveOverview({ notify: true });
+      return;
+    }
+    const part = e.target.closest('[data-part]');
+    if (part) {
+      e.preventDefault();
+      setSelected(overview?.selected === part.dataset.part ? null : part.dataset.part);
       return;
     }
     const btn = e.target.closest('[data-action]');
@@ -879,6 +1100,34 @@ export function createRail(root, { onAction, tipLines }) {
       e.preventDefault();
       hide();
       return;
+    }
+    // Overview: arrows move and show that part; Escape folds the description away.
+    if (overview) {
+      if (e.key === 'Escape' && overview.selected) {
+        e.preventDefault();
+        const slot = overview.selected;
+        setSelected(null);
+        partTile(slot)?.focus();
+        return;
+      }
+      const part = e.target.closest('[data-part]');
+      if (part) {
+        const list = [...part.closest('.rg-tiles').querySelectorAll(':scope > .rl > .rt')];
+        const i = list.indexOf(part);
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+        const j = step
+          ? (i + step + list.length) % list.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? list.length - 1
+              : null;
+        if (j == null) return;
+        e.preventDefault();
+        moveTo(list[j]);
+        setSelected(list[j].dataset.part);
+        return;
+      }
     }
     if (!tile) return;
     if (e.key === 'i' || e.key === 'I' || e.key === '?') {
@@ -928,7 +1177,7 @@ export function createRail(root, { onAction, tipLines }) {
   body.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return;
     const tile = e.target.closest('.rt');
-    if (!tile) return;
+    if (!tile?.dataset.detail) return;
     press = {
       x: e.clientX,
       y: e.clientY,
@@ -956,7 +1205,7 @@ export function createRail(root, { onAction, tipLines }) {
   addEventListener('resize', () => !pop.hidden && place(), { passive: true });
 
   // ---------- update ----------
-  function update(vm) {
+  function paint(html) {
     details = new Map();
     sheets = new Map();
     tipCache.clear();
@@ -964,7 +1213,7 @@ export function createRail(root, { onAction, tipLines }) {
     leaving = 0;
     refocus = false;
     const tpl = document.createElement('template');
-    tpl.innerHTML = railHtml(vm);
+    tpl.innerHTML = html;
     const next = document.createElement('div');
     next.append(tpl.content);
     patchChildren(body, next);
@@ -997,6 +1246,19 @@ export function createRail(root, { onAction, tipLines }) {
     }
     if (pop.dataset.for && (!details.has(pop.dataset.for) || !anchor?.isConnected)) hide();
     else if (pop.dataset.for) show(pop.dataset.for, anchor, pinned);
+  }
+
+  function render() {
+    if (overview) {
+      paint(overviewHtml());
+      // aria-expanded is runtime state the reconcile leaves alone; the parts own theirs.
+      for (const b of body.querySelectorAll('[data-part]'))
+        b.setAttribute('aria-expanded', String(b.dataset.part === overview.selected));
+      return;
+    }
+    if (!lastVm) return;
+    const vm = lastVm;
+    paint(railHtml(vm));
 
     // A new question that starts below the fold (the ways out under the model list) scrolls into
     // view once the old tiles have left. A decided step shown only as context is skipped.
@@ -1020,5 +1282,12 @@ export function createRail(root, { onAction, tipLines }) {
     lastPrimary = key;
   }
 
-  return { update };
+  function update(vm) {
+    lastVm = vm;
+    // Nothing decided any more (start over): there is no build to look at.
+    if (overview && !vm.left.length) leaveOverview({ notify: true });
+    else render();
+  }
+
+  return { update, showOverview };
 }

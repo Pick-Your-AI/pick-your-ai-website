@@ -20,7 +20,7 @@ import {
 import { clean, keyterms } from './hearing.js';
 import { levelOf, startStt } from './stt.js';
 import { createVoice } from './tts.js';
-import { createBench } from './bench.js';
+import { createBench, partDescriptions } from './bench.js';
 import { createRail } from './rail.js';
 import { createOrb } from './orb.js';
 
@@ -143,6 +143,16 @@ function record(entry) {
 let arrivals = null;
 const rail = createRail($('rail'), {
   onAction: (action, fromRect) => onClick(action, fromRect),
+  // Overview: one tile per decided part; selecting one moves the figure to that part.
+  onOverview: () => {
+    overviewOpen = true;
+    rail.showOverview(partDescriptions(context(state)));
+  },
+  onOverviewClose: () => {
+    overviewOpen = false;
+    bench.focusPart(null);
+  },
+  onFocusPart: (slot) => bench.focusPart(slot),
   tipLines: (tip) => {
     const [slotId, value] = tip.split(':');
     const slot = SLOT(slotId);
@@ -186,7 +196,7 @@ function renderGauges() {
   const c = context(state);
   const label = base
     ? [
-        c.hw?.short,
+        base.count > 1 ? `${base.count} × ${c.hw?.short}` : c.hw?.short,
         c.engine?.name,
         `${Math.round(current.contextTokens / 1024)}K × ${current.concurrency}`,
       ]
@@ -207,12 +217,24 @@ function renderGauges() {
     const sessions = SLOT('concurrency')?.options(c) ?? [];
     capmap.update(base, current, { concurrencies: sessions.map((o) => Number(o.value)) });
   }
+  syncAvoid();
 }
+// Panels that need room push the figure out of the way (it moves and turns to stay whole).
+let avoiding = false;
+let overviewOpen = false;
+function syncAvoid(force = false) {
+  const open = !$('capmap').hidden;
+  if (open === avoiding && !force) return;
+  avoiding = open;
+  requestAnimationFrame(() => bench.avoid(open ? [$('capmap').getBoundingClientRect()] : []));
+}
+addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
 $('capmap-toggle').addEventListener('click', () => {
   const open = $('capmap').hidden;
   $('capmap').hidden = !open;
   $('capmap-toggle').setAttribute('aria-expanded', String(open));
   renderGauges();
+  syncAvoid();
 });
 let micRaw = 0;
 const orb = createOrb($('orb'), {
@@ -237,6 +259,7 @@ function syncMode() {
 function render() {
   vm = viewModel(state);
   rail.update({ ...vm, note });
+  if (overviewOpen) rail.showOverview(partDescriptions(context(state)));
   bench.update(context(state), arrivals ? { from: arrivals } : undefined);
   arrivals = null;
   renderGauges();

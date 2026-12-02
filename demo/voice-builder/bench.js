@@ -15,6 +15,9 @@ import {
   esc,
   countText,
   memoryOf,
+  AZIMUTH,
+  VIEW_TURNS,
+  frameRegion,
   projectionFor,
 } from './bench/build.js';
 import { SLOT } from './domain.js';
@@ -73,61 +76,80 @@ function slotOfBay(bay, c) {
   return open.find((s) => !decided(c, s)) ?? open[open.length - 1];
 }
 
-const row = (fill, label, value) =>
-  `<span class="bench-caption-row">${fill ? swatch(fill) : '<span></span>'}<span>${esc(label)}</span><span>${esc(value)}</span></span>`;
+// A caption is a title and lines: plain text, or a memory row (its fill swatch, what, how much).
+const text = (t) => ({ text: t });
+const mem = (fill, label, value) => ({ fill, label, value });
 
 /** The memory cells, in words: replaces a legend (each fill pattern named beside its swatch). */
-function memoryRows(c, unit = null) {
+function memoryLines(c, unit = null) {
   const all = memoryOf(c);
-  if (!all) return '';
+  if (!all) return [];
   const m = unit != null && all.units ? { ...all, ...all.units[unit] } : all;
   const kind = all.unified ? 'unified memory' : 'VRAM';
-  let out =
-    unit != null && all.units
-      ? `<span class="bench-caption-sub">${esc(m.label)}: ${gb(m.capacity)} GB ${kind}${all.loaded ? ', estimates' : ''}</span>`
-      : `<span class="bench-caption-sub">${gb(m.capacity)} GB ${kind}${all.loaded ? ', estimates' : ''}</span>`;
-  if (m.idle)
-    return `${out}<span class="bench-caption-sub">Idle: this engine runs on one GPU.</span>`;
+  const est = all.loaded ? ', estimates' : '';
+  const out = [
+    text(
+      unit != null && all.units
+        ? `${m.label}: ${gb(m.capacity)} GB ${kind}${est}`
+        : `${gb(m.capacity)} GB ${kind}${est}`,
+    ),
+  ];
+  if (m.idle) return [...out, text('Idle: this engine runs on one GPU.')];
   if (all.loaded)
-    out +=
-      row('var(--anatomy-hi)', 'model weights', `${gb(m.weights)} GB`) +
-      row('url(#bench-kv)', 'KV cache (context)', `${gb(m.kv)} GB`) +
-      row('url(#bench-oh)', 'engine overhead', `${gb(m.overhead)} GB`);
-  if (m.kept > 0) out += row('url(#bench-os)', 'kept for the system', `${gb(m.kept)} GB`);
-  out += row('var(--anatomy-shade-0)', 'free', `${gb(m.free)} GB`);
-  if (!all.loaded) out += `<span class="bench-caption-sub">No model loaded yet.</span>`;
-  if (all.ram)
-    out +=
-      `<span class="bench-caption-sub">System RAM ${all.ram.total} GB</span>` +
-      row('url(#bench-os)', 'for the OS', `${gb(all.ram.os)} GB`) +
-      (all.ram.spill > 0
-        ? row('var(--anatomy-hi)', 'spilled model', `${gb(all.ram.spill)} GB`)
-        : '');
+    out.push(
+      mem('var(--anatomy-hi)', 'model weights', `${gb(m.weights)} GB`),
+      mem('url(#bench-kv)', 'KV cache (context)', `${gb(m.kv)} GB`),
+      mem('url(#bench-oh)', 'engine overhead', `${gb(m.overhead)} GB`),
+    );
+  if (m.kept > 0) out.push(mem('url(#bench-os)', 'kept for the system', `${gb(m.kept)} GB`));
+  out.push(mem('var(--anatomy-shade-0)', 'free', `${gb(m.free)} GB`));
+  if (!all.loaded) out.push(text('No model loaded yet.'));
+  if (all.ram) {
+    out.push(
+      { ...text(`System RAM ${all.ram.total} GB`), ram: true },
+      { ...mem('url(#bench-os)', 'for the OS', `${gb(all.ram.os)} GB`), ram: true },
+    );
+    if (all.ram.spill > 0)
+      out.push({
+        ...mem('var(--anatomy-hi)', 'spilled model', `${gb(all.ram.spill)} GB`),
+        ram: true,
+      });
+  }
   return out;
 }
 
-/** What a bay's caption says: the value standing there and its key numbers, or that it is open. */
-function detailsOf(slot, c, unit = null) {
+/** What a part or bay says: the value standing there and its key numbers, or that it is open. */
+function factsOf(slot, c, unit = null) {
   if (slot === 'count') {
     const hw = c.hw;
-    const gpus = hw.countUnit === 'gpu';
-    const what = countText(hw) || `One ${hw.short}`;
-    const room = gpus
-      ? `Up to ${hw.countMax} GPUs in one ${hw.word}.`
-      : `Up to ${hw.countMax} identical machines, each holding a full copy.`;
-    return `<strong>${esc(what)}</strong><span class="bench-caption-sub">${esc(room)} Click to choose how many.</span>`;
+    const room =
+      hw.countUnit === 'gpu'
+        ? `Up to ${hw.countMax} GPUs in one ${hw.word}.`
+        : `Up to ${hw.countMax} identical machines, each holding a full copy.`;
+    return {
+      title: countText(hw) || `One ${hw.short}`,
+      lines: [text(room)],
+      hint: 'Click to choose how many.',
+    };
   }
   const label = cap(SLOT(slot).label);
   if (!decided(c, slot))
-    return `<strong>${esc(label)}</strong><span class="bench-caption-sub">Not chosen yet. Click to see the options.</span>`;
-  const head = `<strong>${esc(valueOf(c, slot))}</strong>`;
+    return { title: label, lines: [], hint: 'Not chosen yet. Click to see the options.' };
+  const title = valueOf(c, slot);
   if (slot === 'hw') {
     const hw = c.hw;
     const count = countText(hw);
-    return `${head}${count ? `<span class="bench-caption-sub">${esc(count)}</span>` : ''}<span class="bench-caption-sub">${esc(hw.bandwidth)} memory bandwidth${(hw.gpus ?? 1) > 1 ? ' per GPU' : ''}</span>${memoryRows(c)}`;
+    return {
+      title,
+      lines: [
+        ...(count ? [text(count)] : []),
+        text(`${hw.bandwidth} memory bandwidth${(hw.gpus ?? 1) > 1 ? ' per GPU' : ''}`),
+        ...memoryLines(c),
+      ],
+    };
   }
-  if (slot === 'ctx') return `${head}${memoryRows(c, unit)}`;
-  if (slot === 'ram') return `${head}${memoryRows(c)}`;
+  if (slot === 'ctx') return { title, lines: memoryLines(c, unit) };
+  if (slot === 'ram') return { title, lines: memoryLines(c) };
   if (slot === 'family' || slot === 'model' || slot === 'recipe') {
     const lines = [];
     if (c.model) lines.push(`${c.model.name} · ${c.model.paramsB} B parameters`);
@@ -143,17 +165,82 @@ function detailsOf(slot, c, unit = null) {
       );
       if (ch.fits && ch.tps) lines.push(`about ${Math.round(ch.tps)} tokens/s (estimate)`);
     } else if (c.model) lines.push('Version not chosen, so the fit is unknown.');
-    return head + lines.map((l) => `<span class="bench-caption-sub">${esc(l)}</span>`).join('');
+    return { title, lines: lines.map(text) };
   }
   if (slot === 'engine' && c.engine) {
     const e = c.engine;
-    return (
-      head +
-      `<span class="bench-caption-sub">${e.chatUi ? 'Has a chat app' : 'No chat app'} · ${e.api === 'openai' ? 'OpenAI-style API' : 'API'}</span>` +
-      `<span class="bench-caption-sub">Starts with: ${esc(e.server)}</span>`
-    );
+    return {
+      title,
+      lines: [
+        text(
+          `${e.chatUi ? 'Has a chat app' : 'No chat app'} · ${e.api === 'openai' ? 'OpenAI-style API' : 'API'}`,
+        ),
+        text(`Starts with: ${e.server}`),
+      ],
+    };
   }
-  return head;
+  return { title, lines: [] };
+}
+
+const sub = (t) => `<span class="bench-caption-sub">${esc(t)}</span>`;
+/** A bay's caption as HTML: memory rows get their fill swatch beside them, like a legend. */
+function detailsOf(slot, c, unit = null) {
+  const f = factsOf(slot, c, unit);
+  const lines = f.lines.map((l) =>
+    l.text != null
+      ? sub(l.text)
+      : `<span class="bench-caption-row">${l.fill ? swatch(l.fill) : '<span></span>'}<span>${esc(l.label)}</span><span>${esc(l.value)}</span></span>`,
+  );
+  return `<strong>${esc(f.title)}</strong>${lines.join('')}${f.hint ? sub(f.hint) : ''}`;
+}
+
+/** Which parts the overview lists, in build order (one per decided step that stands on the bench). */
+const PART_SLOTS = [
+  'family',
+  'model',
+  'recipe',
+  'hw',
+  'count',
+  'ram',
+  'engine',
+  'ctx',
+  'usage',
+  'purpose',
+];
+
+/**
+ * Every decided part of the build in plain words with its key numbers, for the overview list:
+ * `[{ slot, title, lines }]`, the same facts the bench's captions show (estimates say so).
+ */
+export function partDescriptions(c) {
+  const out = [];
+  for (const slot of PART_SLOTS) {
+    if (slot === 'count') {
+      if (!(c.hw && (c.hw.gpus > 1 || c.hw.machines > 1))) continue;
+    } else if (!decided(c, slot) || !relevant(c, slot)) continue;
+    const f = factsOf(slot, c);
+    const loaded = memoryOf(c)?.loaded;
+    // Each part keeps its own share of the memory story: the machine its memory, the RAM its
+    // RAM, the context its KV cache and what is left free.
+    let kept = f.lines;
+    if (slot === 'hw') kept = kept.filter((l) => !l.ram);
+    else if (slot === 'ram') kept = kept.filter((l) => l.ram);
+    else if (slot === 'ctx')
+      kept = kept.filter(
+        (l, i) => i === 0 || l.label === 'KV cache (context)' || l.label === 'free',
+      );
+    let lines = kept.map((l) =>
+      l.text != null
+        ? l.text.replace(', estimates', '')
+        : `${l.label}: ${l.value}${loaded ? ' est.' : ''}`,
+    );
+    // The dock's caption tells the whole stack; the list gives each step its own share of it.
+    if (slot === 'family') lines = [];
+    else if (slot === 'model') lines = lines.slice(0, c.model ? 1 : 0);
+    else if (slot === 'recipe') lines = lines.slice(c.model ? 1 : 0);
+    out.push({ slot, title: f.title, lines });
+  }
+  return out;
 }
 
 export function createBench(root, { onAction = () => {} } = {}) {
@@ -162,13 +249,14 @@ export function createBench(root, { onAction = () => {} } = {}) {
     `<div class="iso bench-plate">` +
     `<span class="bench-corner" data-corner="fig" aria-hidden="true">Fig. 1 · Your build</span>` +
     `<div class="bench-view"><svg class="iso-svg bench-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="group" aria-label="Your build">${DEFS}` +
-    `<g class="bench-world"><g class="bench-parts" aria-hidden="true"></g><g class="bench-bays"></g></g></svg></div>` +
+    `<g class="bench-camera"><g class="bench-world"><g class="bench-parts" aria-hidden="true"></g><g class="bench-bays"></g></g></g></svg></div>` +
     `<p class="bench-sr" id="${tipId}-desc"></p>` +
     `<div class="bench-caption" id="${tipId}" role="tooltip" hidden></div>` +
     `<span class="bench-probe" aria-hidden="true"></span>` +
     `</div>`;
   const plate = root.querySelector('.bench-plate');
   const svg = root.querySelector('svg');
+  const camera = svg.querySelector('.bench-camera');
   const world = svg.querySelector('.bench-world');
   const layer = svg.querySelector('.bench-parts');
   const bayLayer = svg.querySelector('.bench-bays');
@@ -190,6 +278,12 @@ export function createBench(root, { onAction = () => {} } = {}) {
   let frameH = HEIGHT;
   let fitW = WIDTH;
   let extra = 0; // how far the bench has grown toward the front (several GPUs or machines)
+  // Where in the frame the bench is fitted and from which side it is seen: the frame minus the
+  // rail, minus whatever the page asked it to avoid (bench.avoid), turned to fit that best.
+  let region = frameRegion(HEIGHT, WIDTH);
+  let azimuth = AZIMUTH;
+  let avoidRects = [];
+  let focusSlot = null;
 
   // ---------- fills: tween rect geometry so memory fills and drains ----------
   let tweens = [];
@@ -325,8 +419,13 @@ export function createBench(root, { onAction = () => {} } = {}) {
   }
 
   // ---------- shuttle ----------
-  let shuttle = null; // { el, data }
-  let phase = 0;
+  // The car is moved by its own `transform` attribute inside the part (which owns the CSS
+  // enter/leave transform and its spring transition): a transition on the moving element would
+  // chase every frame's position with an overshooting spring, and an entering transform would
+  // replace the position outright.
+  let shuttle = null; // { el, car, svg, data }
+  let phase = 0; // where on the lap, 0..1; kept across redraws so the car never restarts
+  let lap = 0; // seconds per lap now: eases toward the build's lap so speed changes glide
   let laps = 0;
   let hot = -1; // index of the lit layer plate
   let frame = 0;
@@ -335,9 +434,16 @@ export function createBench(root, { onAction = () => {} } = {}) {
 
   function placeShuttle() {
     const { samples } = shuttle.data;
-    const i = Math.floor(phase * samples.length) % samples.length;
-    const [dx, dy, front, plateIndex] = samples[i];
-    shuttle.el.setAttribute('transform', `translate(${dx} ${dy})`);
+    const n = samples.length;
+    const at = (((phase % 1) + 1) % 1) * n;
+    const i = Math.floor(at) % n;
+    const t = at - Math.floor(at);
+    const a = samples[i];
+    const b = samples[(i + 1) % n];
+    const [, , front, plateIndex] = a;
+    const dx = a[0] + (b[0] - a[0]) * t;
+    const dy = a[1] + (b[1] - a[1]) * t;
+    shuttle.car.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`);
     const slot = nodes.get(front ? 'shuttle:front' : 'shuttle:back');
     if (slot && shuttle.el.parentNode !== slot) slot.append(shuttle.el);
     // The layer the token is passing lights up, like the shuttle's tip.
@@ -362,7 +468,9 @@ export function createBench(root, { onAction = () => {} } = {}) {
     last = now;
     frame = 0;
     if (!shuttle || still.matches || !visible) return;
-    phase += dt / shuttle.data.lap;
+    if (!lap) lap = shuttle.data.lap;
+    lap += (shuttle.data.lap - lap) * Math.min(1, dt / 0.8);
+    phase += dt / lap;
     if (phase >= 1) {
       phase -= 1;
       laps = (laps + 1) % 64;
@@ -395,12 +503,16 @@ export function createBench(root, { onAction = () => {} } = {}) {
     if (!shuttle) {
       const el = document.createElementNS(NS, 'g');
       el.classList.add('bench-part', 'bench-shuttle');
-      el.innerHTML = data.svg;
-      shuttle = { el, data };
-      phase = 0;
-      placeShuttle();
+      const car = document.createElementNS(NS, 'g');
+      el.append(car);
+      shuttle = { el, car, svg: '', data };
       if (delay >= 0) enter(el, delay);
     } else shuttle.data = data;
+    // The car is drawn at the track's start in the current projection: redraw it when that moved.
+    if (shuttle.svg !== data.svg) {
+      shuttle.car.innerHTML = data.svg;
+      shuttle.svg = data.svg;
+    }
     svg.querySelector('.bench-plate[data-hot]')?.removeAttribute('data-hot');
     hot = -1;
     placeShuttle();
@@ -422,7 +534,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
     // Hang the caption above the bay; without room there, beside it (clear of the rail), else below.
     const [x, y] = g.dataset.top.split(',').map(Number);
     const host = plate.getBoundingClientRect();
-    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+    const p = new DOMPoint(x, y).matrixTransform(world.getScreenCTM());
     const r = g.querySelector('.bay-hit').getBoundingClientRect();
     const box = {
       l: r.left - host.left,
@@ -539,17 +651,17 @@ export function createBench(root, { onAction = () => {} } = {}) {
     previous = { ...values };
     svg.dataset.accent = accent;
 
-    const before0 = projectionFor(frameH, fitW, extra);
+    const before0 = projectionFor(region, extra, azimuth);
     const {
       parts,
       shuttle: track,
       bays,
       extra: grown,
-    } = buildBench(c, { purposeLabel: purposeLabel(c), height: frameH, fitWidth: fitW });
+    } = buildBench(c, { purposeLabel: purposeLabel(c), region, azimuth });
     // The bench grew or shrank (cards or machines added or taken away): glide to the new fit.
     if (grown !== extra) {
       extra = grown;
-      if (!instant) glide(before0, projectionFor(frameH, fitW, extra));
+      if (!instant) glide(before0, projectionFor(region, extra, azimuth));
     }
     const keys = new Set(parts.map((p) => p.key));
     for (const [key, g] of nodes) {
@@ -597,11 +709,13 @@ export function createBench(root, { onAction = () => {} } = {}) {
 
     const open = frontier(c).map((s) => s.label);
     desc.textContent = describeBench(c, open);
+    if (focusSlot) focusOn(focusSlot, !instant);
   }
 
   // ---------- layout: the frame follows the playground, the bench makes room for the rail ----------
   let shift = 0;
-  /** Glide the whole drawing from the old fit to the new one (both are the same camera). */
+  const matrix = (m) => `matrix(${m.map((n) => Math.round(n * 1000) / 1000).join(' ')})`;
+  /** Glide the whole drawing from the old fit to the new one (both seen from the same side). */
   function glide(oldP, newP) {
     if (still.matches) return;
     const s = newP.scale / oldP.scale;
@@ -609,16 +723,106 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const ty = newP.origin[1] - s * oldP.origin[1];
     const start = performance.now();
     cancelAnimationFrame(shift);
+    world.style.opacity = '';
     const step = (now) => {
       const u = Math.min(1, (now - start) / 600);
       const e = 1 - ease(u);
       // At e = 1 the new drawing is mapped back onto the old one; it eases to identity.
       const k = 1 + (1 / s - 1) * e;
-      world.setAttribute('transform', `matrix(${k} 0 0 ${k} ${(-tx / s) * e} ${(-ty / s) * e})`);
+      world.setAttribute('transform', matrix([k, 0, 0, k, (-tx / s) * e, (-ty / s) * e]));
       if (u < 1) shift = requestAnimationFrame(step);
       else world.removeAttribute('transform');
     };
     shift = requestAnimationFrame(step);
+  }
+
+  /** The drawing's outline box in frame units (without any glide or camera). */
+  const boxOf = (el) => {
+    const b = el.getBBox();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  };
+  /** Maps box a onto box b: same centre, scaled by the ratio of their sizes. */
+  function mapBox(a, b) {
+    const s = Math.sqrt((b.w * b.h) / Math.max(1, a.w * a.h));
+    return [s, 0, 0, s, b.x + b.w / 2 - s * (a.x + a.w / 2), b.y + b.h / 2 - s * (a.y + a.h / 2)];
+  }
+  const lerpM = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const IDENTITY = [1, 0, 0, 1, 0, 0];
+  /**
+   * The bench turned: a drawing seen from another side cannot be scaled into the new one, so the
+   * old picture (a still copy) slides and fades into the new place while the new one grows out of
+   * the old place.
+   */
+  function turnInto(ghost, oldBox) {
+    const newBox = boxOf(layer);
+    const out = mapBox(oldBox, newBox);
+    const back = mapBox(newBox, oldBox);
+    const start = performance.now();
+    cancelAnimationFrame(shift);
+    const step = (now) => {
+      const u = Math.min(1, (now - start) / 700);
+      const e = ease(u);
+      ghost.setAttribute('transform', matrix(lerpM(IDENTITY, out, e)));
+      ghost.style.opacity = String(Math.max(0, 1 - e * 1.6));
+      world.setAttribute('transform', matrix(lerpM(back, IDENTITY, e)));
+      world.style.opacity = String(Math.min(1, e * 1.4));
+      if (u < 1) shift = requestAnimationFrame(step);
+      else {
+        ghost.remove();
+        world.removeAttribute('transform');
+        world.style.opacity = '';
+      }
+    };
+    shift = requestAnimationFrame(step);
+  }
+
+  /**
+   * Where to fit the bench and from which side: the largest bench that fits the frame (minus the
+   * rail) clear of every avoided rectangle, over the free regions between them and the turns the
+   * drawing supports. The usual turn wins ties, then the nearest one.
+   */
+  function chooseView() {
+    const base = frameRegion(frameH, fitW);
+    const normal = { region: base, azimuth: AZIMUTH };
+    const ctm = svg.getScreenCTM();
+    if (!avoidRects.length || !ctm) return normal;
+    const inv = ctm.inverse();
+    const M = 12; // frame units kept clear around what is avoided
+    const blocks = [];
+    for (const r of avoidRects) {
+      const a = new DOMPoint(r.left, r.top).matrixTransform(inv);
+      const b = new DOMPoint(r.right, r.bottom).matrixTransform(inv);
+      // Whole frame units, rounded outward, so a region ending at a block's edge stays clear of it.
+      const o = {
+        l: Math.floor(Math.max(base.x, Math.min(a.x, b.x) - M)),
+        r: Math.ceil(Math.min(base.x + base.w, Math.max(a.x, b.x) + M)),
+        t: Math.floor(Math.max(base.y, Math.min(a.y, b.y) - M)),
+        b: Math.ceil(Math.min(base.y + base.h, Math.max(a.y, b.y) + M)),
+      };
+      if (o.r > o.l && o.b > o.t) blocks.push(o);
+    }
+    if (!blocks.length) return normal;
+    const edges = (lo, hi, a, b) =>
+      [...new Set([lo, hi, ...blocks.flatMap((o) => [o[a], o[b]])])].sort((p, q) => p - q);
+    const xs = edges(base.x, base.x + base.w, 'l', 'r');
+    const ys = edges(base.y, base.y + base.h, 't', 'b');
+    let best = null;
+    for (const x0 of xs)
+      for (const x1 of xs) {
+        if (x1 - x0 < 160) continue;
+        for (const y0 of ys)
+          for (const y1 of ys) {
+            if (y1 - y0 < 100) continue;
+            if (blocks.some((o) => o.l < x1 && o.r > x0 && o.t < y1 && o.b > y0)) continue;
+            const reg = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+            for (const az of VIEW_TURNS) {
+              const score =
+                projectionFor(reg, extra, az).scale * (1 - Math.abs(az - AZIMUTH) * 0.002);
+              if (!best || score > best.score) best = { score, region: reg, azimuth: az };
+            }
+          }
+      }
+    return best ? { region: best.region, azimuth: best.azimuth } : normal;
   }
 
   /** Re-fit the drawing to its region: redraw every part at once, without entrances. */
@@ -632,19 +836,44 @@ export function createBench(root, { onAction = () => {} } = {}) {
       const free = rail ? (view.clientWidth - rail - RAIL_GAP) / view.clientWidth : 1;
       fit = Math.round(WIDTH * Math.max(0.45, Math.min(1, free)));
     }
-    if (height === frameH && fit === fitW) return;
-    const railMoved = height === frameH;
-    const oldP = projectionFor(frameH, fitW, extra);
+    const reshaped = height !== frameH;
     frameH = height;
     fitW = fit;
-    svg.setAttribute('viewBox', `0 0 ${WIDTH} ${frameH}`);
+    if (reshaped) svg.setAttribute('viewBox', `0 0 ${WIDTH} ${frameH}`);
+    const next = chooseView();
+    const r = next.region;
+    if (
+      !reshaped &&
+      next.azimuth === azimuth &&
+      r.x === region.x &&
+      r.y === region.y &&
+      r.w === region.w &&
+      r.h === region.h
+    )
+      return;
+    const oldP = projectionFor(region, extra, azimuth);
+    const animate = !reshaped && lastContext && !still.matches;
+    const turned = next.azimuth !== azimuth;
+    let ghost = null;
+    let oldBox = null;
+    if (animate && turned) {
+      oldBox = boxOf(layer);
+      ghost = layer.cloneNode(true);
+      ghost.classList.replace('bench-parts', 'bench-ghost');
+      ghost.setAttribute('transform', world.getAttribute('transform') ?? '');
+      camera.insertBefore(ghost, world);
+    }
+    region = r;
+    azimuth = next.azimuth;
+    // Keep the shuttle (and its place on the lap): the redraw below re-seats and redraws it.
     if (shuttle) shuttle.el.remove();
-    shuttle = null;
     for (const g of nodes.values()) g.remove();
     nodes.clear();
     sources.clear();
     if (lastContext) update(lastContext, { instant: true });
-    if (railMoved && lastContext) glide(oldP, projectionFor(frameH, fitW, extra));
+    if (ghost) turnInto(ghost, oldBox);
+    else if (animate) glide(oldP, projectionFor(region, extra, azimuth));
+    if (focusSlot) focusOn(focusSlot, animate);
   }
   let measuring = 0;
   const schedule = () => {
@@ -663,10 +892,139 @@ export function createBench(root, { onAction = () => {} } = {}) {
   wide.addEventListener('change', schedule);
   measure();
 
+  // ---------- focus: bring one part close, the rest stays in view, dimmed ----------
+  const FOCUS_KINDS = {
+    family: ['holder', 'plates', 'posts', 'shuttle'],
+    model: ['holder', 'plates', 'posts', 'shuttle'],
+    recipe: ['plates', 'holder', 'posts', 'shuttle', 'bus'],
+    hw: ['board', 'gpu', 'unit', 'switch', 'lan'],
+    count: ['gpu', 'unit', 'switch'],
+    ram: ['ram'],
+    engine: ['engine'],
+    usage: ['out'],
+    purpose: ['purpose'],
+    // The context lives in the memory cells, on the cards or machines (their bays outline them).
+    ctx: ['gpu', 'board', 'unit'],
+  };
+  let cam = IDENTITY;
+  let camFrame = 0;
+  function setCamera(m) {
+    cam = m;
+    if (m === IDENTITY) camera.removeAttribute('transform');
+    else camera.setAttribute('transform', matrix(m));
+    svg.toggleAttribute('data-zoomed', m !== IDENTITY);
+  }
+  function moveCamera(to, animate) {
+    cancelAnimationFrame(camFrame);
+    if (!animate || still.matches) return setCamera(to);
+    const from = cam;
+    const start = performance.now();
+    const step = (now) => {
+      const u = Math.min(1, (now - start) / 650);
+      setCamera(u < 1 ? lerpM(from, to, ease(u)) : to);
+      if (u < 1) camFrame = requestAnimationFrame(step);
+    };
+    camFrame = requestAnimationFrame(step);
+  }
+  /** The parts that stand for `slot`, and their outline box in frame units (null: none drawn). */
+  function partsOf(slot) {
+    const kinds = FOCUS_KINDS[slot];
+    const els = kinds
+      ? [...nodes.entries()].filter(([key]) => kinds.includes(key.split(':')[0])).map(([, g]) => g)
+      : [];
+    // The context lives in the memory cells: their bays outline them.
+    const boxes = (
+      slot === 'ctx' ? [...bayNodes.values()].filter((g) => g.dataset.slot === 'ctx') : els
+    )
+      .map(boxOf)
+      .filter((b) => b.w > 0 && b.h > 0);
+    if (!boxes.length) return { els, box: null };
+    const x = Math.min(...boxes.map((b) => b.x));
+    const y = Math.min(...boxes.map((b) => b.y));
+    const w = Math.max(...boxes.map((b) => b.x + b.w)) - x;
+    const h = Math.max(...boxes.map((b) => b.y + b.h)) - y;
+    return { els, box: { x, y, w, h } };
+  }
+  function focusOn(slot, animate) {
+    for (const g of layer.querySelectorAll('[data-focus-on]')) g.removeAttribute('data-focus-on');
+    const { els, box } = partsOf(slot);
+    if (!box) {
+      delete svg.dataset.focus;
+      return moveCamera(IDENTITY, animate);
+    }
+    svg.dataset.focus = slot;
+    for (const g of els) g.setAttribute('data-focus-on', '');
+    // The part takes about a third of the free region, the bench stays recognisable around it:
+    // a gentle zoom (never out past the full view), centred on the part, then shifted back so an
+    // edge of the bench stays in view on each axis.
+    const s = Math.max(1, Math.min(1.6, (0.33 * region.w) / box.w, (0.33 * region.h) / box.h));
+    const bench = nodes.get('bench') ? boxOf(nodes.get('bench')) : box;
+    const inset = 0.06;
+    const place = (lo, size, b0, bsize, p0, psize) => {
+      let t = lo + size / 2 - s * (p0 + psize / 2);
+      const near = lo + size * inset; // the bench's edge may come no further in than this…
+      const far = lo + size * (1 - inset);
+      const left = t + s * b0;
+      const right = t + s * (b0 + bsize);
+      // …and when both edges are out of view, the nearer one is brought back in.
+      if (left < lo && right > lo + size)
+        t += lo - left < right - (lo + size) ? near - left : far - right;
+      // The part's centre stays inside the free region.
+      const c = t + s * (p0 + psize / 2);
+      return t + (c < near ? near - c : c > far ? far - c : 0);
+    };
+    moveCamera(
+      [
+        s,
+        0,
+        0,
+        s,
+        place(region.x, region.w, bench.x, bench.w, box.x, box.w),
+        place(region.y, region.h, bench.y, bench.h, box.y, box.h),
+      ],
+      animate,
+    );
+    // Fade the drawing out toward the free region's edges instead of cutting it hard.
+    const ctm = svg.getScreenCTM();
+    const host = svg.getBoundingClientRect();
+    if (ctm) {
+      const px = (x, y) => new DOMPoint(x, y).matrixTransform(ctm);
+      const a = px(region.x, region.y);
+      const b = px(region.x + region.w, region.y + region.h);
+      svg.style.setProperty('--fx0', `${Math.round(a.x - host.left)}px`);
+      svg.style.setProperty('--fx1', `${Math.round(b.x - host.left)}px`);
+      svg.style.setProperty('--fy0', `${Math.round(a.y - host.top)}px`);
+      svg.style.setProperty('--fy1', `${Math.round(b.y - host.top)}px`);
+    }
+  }
+
   return {
     update(c, opts = {}) {
       update(c, { from: opts.from ?? null });
       schedule();
+    },
+    /**
+     * Keep the bench clear of these screen rectangles (viewport DOMRects: a panel over the page).
+     * It re-fits, turned if that fits it larger, into the largest free part of its frame; pass
+     * them again after the page's layout changes, and [] to return to the normal fit.
+     */
+    avoid(rects = []) {
+      avoidRects = [...rects];
+      measure();
+    },
+    /**
+     * Bring the part standing for `slot` close (hw, count, ram, family, model, recipe, engine,
+     * ctx, usage, purpose), centred in the free region with the rest dimmed; null: the full view.
+     */
+    focusPart(slot = null) {
+      focusSlot = slot;
+      if (slot) focusOn(slot, true);
+      else {
+        for (const g of layer.querySelectorAll('[data-focus-on]'))
+          g.removeAttribute('data-focus-on');
+        delete svg.dataset.focus;
+        moveCamera(IDENTITY, true);
+      }
     },
   };
 }

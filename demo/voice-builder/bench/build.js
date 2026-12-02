@@ -38,27 +38,48 @@ const fitPoints = (extra) => [
   [200, 9, 57],
 ];
 const projections = new Map();
+/** The camera's usual turn; the bench may turn within VIEW_TURNS to fit a free region better. */
+export const AZIMUTH = 58;
 /**
- * The projection that fits the bench (grown by `extra` toward the front) into the left `fitWidth`
- * of a WIDTH × height frame (the rest of the frame's width is left for the option rail).
+ * Turns the bench can take and still be drawn correctly: within one quadrant the same faces face
+ * the viewer and parts keep their back-to-front order, so only the shape on screen changes.
  */
-export function projectionFor(height, fitWidth = WIDTH, extra = 0) {
-  const key = `${height}:${fitWidth}:${extra}`;
-  if (!projections.has(key))
-    projections.set(
-      key,
-      k.fitProjection(fitPoints(extra), fitWidth, height, { pad: 14, azimuth: 58 }),
-    );
-  return projections.get(key);
+export const VIEW_TURNS = [58, 46, 70, 36, 78, 28];
+/** The whole frame as a fitting region. */
+export const frameRegion = (height = HEIGHT, width = WIDTH) => ({
+  x: 0,
+  y: 0,
+  w: width,
+  h: height,
+});
+/**
+ * The projection that fits the bench (grown by `extra` toward the front) into `region`
+ * ({ x, y, w, h } in frame units: what the option rail and anything the bench avoids leave free),
+ * seen from `azimuth`.
+ */
+export function projectionFor(region = frameRegion(), extra = 0, azimuth = AZIMUTH) {
+  const key = `${region.x}:${region.y}:${region.w}:${region.h}:${extra}:${azimuth}`;
+  let p = projections.get(key);
+  if (!p) {
+    if (projections.size > 400) projections.clear();
+    const fit = k.fitProjection(fitPoints(extra), region.w, region.h, { pad: 14, azimuth });
+    p = { ...fit, origin: [fit.origin[0] + region.x, fit.origin[1] + region.y] };
+    projections.set(key, p);
+  }
+  return p;
 }
 // The projection of the frame being drawn, set by buildBench for its frame (it runs synchronously,
 // so every helper below draws into the same frame). Drawing a smaller copy of a machine swaps in a
 // scaled, shifted projection for the length of that copy (unitProjection).
-let P = projectionFor(HEIGHT);
+let P = projectionFor();
 // Screen outlines of the memory cells, recorded by whichever board draws them, per card or
 // machine (hit regions for the context, captions for each card's share).
 let cellHulls = [];
-const V = [k.cameraOf(P).cosA, k.cameraOf(P).sinA];
+/** Depth toward the viewer of a floor point, for the frame being drawn. */
+function depth2([x, y]) {
+  const { cosA, sinA } = k.cameraOf(P);
+  return x * cosA + y * sinA;
+}
 
 function setDepth(extra) {
   BENCH = { ...BASE_BENCH, d: BASE_BENCH.d + extra };
@@ -128,7 +149,6 @@ const S = (paths, style) => k.solidSvg(paths, style);
 const L = (d, style) => k.lineSvg(d, style);
 const D = (points, style) => k.dotsSvg(points, style);
 const slab = (plan, z, h, steps = 3, bevel = 0) => k.slabOf(plan, z, h, P, steps, bevel);
-const depth2 = ([x, y]) => x * V[0] + y * V[1];
 const byDepth = (points) => [...points].sort((a, b) => depth2(a) - depth2(b));
 const fx = (n) => Math.round(n * 100) / 100;
 const esc = (s) =>
@@ -1660,14 +1680,17 @@ function purposePlate(c, label) {
 export const STEPS = ['family', 'model', 'hw', 'ram', 'recipe', 'engine', 'ctx', 'usage'];
 
 /**
- * Parts of the bench for a context in a WIDTH × `height` frame, painted in `order`. Keys change
- * only when what the part stands for changes, so a part keeps its node (and morphs) while its
- * numbers change.
+ * Parts of the bench for a context, fitted into `region` of the frame and seen from `azimuth`,
+ * painted in `order`. Keys change only when what the part stands for changes, so a part keeps its
+ * node (and morphs) while its numbers change.
  */
-export function buildBench(c, { purposeLabel = '', height = HEIGHT, fitWidth = WIDTH } = {}) {
+export function buildBench(
+  c,
+  { purposeLabel = '', region = frameRegion(), azimuth = AZIMUTH } = {},
+) {
   const lay = layoutOf(c);
   setDepth(lay.extra);
-  const frame = projectionFor(height, fitWidth, lay.extra);
+  const frame = projectionFor(region, lay.extra, azimuth);
   P = frame;
   cellHulls = [];
   const v = c.values;
@@ -1911,7 +1934,7 @@ export const DEFS =
 
 /** The whole figure as one still SVG (the reduced-motion frame; also used for offline renders). */
 export function staticSvg(c, { label = '', accent = '', purposeLabel = '', height = HEIGHT } = {}) {
-  const { parts, shuttle } = buildBench(c, { purposeLabel, height });
+  const { parts, shuttle } = buildBench(c, { purposeLabel, region: frameRegion(height) });
   const body = parts
     .map((p) => {
       if (p.key === 'shuttle:front' && shuttle) return `<g class="bench-part">${shuttle.svg}</g>`;
