@@ -366,6 +366,255 @@
       ]
     },
     {
+      "id": "solutions",
+      "priority": 1,
+      "label": "setup that meets the requirement",
+      "topic": "one of the setups that meet your requirement",
+      "summary": false,
+      "plural": "Setups that meet the requirement (machines, units, versions and engines)",
+      "icon": "rack",
+      "kind": "choice",
+      "relevant": {
+        "op": "all",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "model" } } },
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "concurrency" } } },
+          {
+            "op": "not",
+            "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "hw" } } }
+          }
+        ]
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/solveNone" } }
+          },
+          "text": "{@ask.solutions.none}"
+        },
+        { "text": "{@ask.solutions}" }
+      ],
+      "jev": "Which of the listed setups that meet the speaker's requirement (a machine, how many units, the model version and the engine) does the speaker pick, if any (for example the cheapest one)?",
+      "aliases": [
+        {
+          "value": "cheapest",
+          "describe": "The cheapest setup, the first one listed",
+          "resolve": { "index": 0 }
+        }
+      ],
+      "options": {
+        "from": "solutions",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.count}× {item.hwShort} · {item.engineName} · {@recipe.name}",
+          "spoken": "{@solutions.spoken}",
+          "describe": "{@solutions.describe}",
+          "transient": true,
+          "effect": [
+            { "slot": "hw", "value": "{item.hwId}" },
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/ram" } }
+              },
+              "slot": "ram",
+              "value": "{item.ram}"
+            },
+            {
+              "when": {
+                "op": "gt",
+                "left": { "ref": { "scope": "item", "pointer": "/count" } },
+                "right": { "literal": 1 }
+              },
+              "slot": "count",
+              "value": "{item.count}"
+            },
+            { "slot": "recipe", "value": "{item.recipe}" },
+            { "slot": "engine", "value": "{item.engineId}" }
+          ]
+        }
+      },
+      "facts": [
+        {
+          "label": "Machine",
+          "value": "{item.count}× {item.hwLabel}",
+          "spoken": "{item.count} × {item.hwShort}"
+        },
+        { "label": "Version", "value": "{@recipe.name}", "spoken": "{@recipe.spoken}" },
+        { "label": "Engine", "value": "{item.engineName}" },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/perStreamTps" } }
+          },
+          "label": "Per session",
+          "value": "~{item.perStreamTps|int} tok/s (est.)",
+          "spoken": "about {item.perStreamTps|int} tokens per second for each session, as an estimate"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/aggregateTps" } }
+          },
+          "label": "All sessions",
+          "value": "~{item.aggregateTps|int} tok/s (est.)",
+          "spoken": "about {item.aggregateTps|int} tokens per second in total, as an estimate"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/maxConcurrency" } }
+          },
+          "label": "Sessions that fit",
+          "value": "up to {item.maxConcurrency|int} (est.)",
+          "spoken": "up to {item.maxConcurrency|int} sessions, as an estimate"
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/usedGb" } } },
+          "label": "Memory",
+          "value": "{item.usedGb|gb} of {item.capacityGb|gb} GB (est.)",
+          "spoken": "about {item.usedGb|gb} of {item.capacityGb|gb} gigabytes"
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/powerW" } } },
+          "label": "Power",
+          "value": "~{item.powerW|int} W (est.)",
+          "spoken": "about {item.powerW|int} watts, as an estimate"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/electricityUsdPerHour" } }
+          },
+          "label": "Electricity",
+          "value": "{item.electricityUsdPerHour|usd}/h (est.)",
+          "spoken": "about {item.electricityUsdPerHour|usd} an hour in electricity, as an estimate"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/usdPerMillionTokens" } }
+          },
+          "label": "Per M tokens",
+          "value": "{item.usdPerMillionTokens|usd} electricity (est.)"
+        },
+        {
+          "label": "Hardware",
+          "value": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/hardwareUsd" } }
+              },
+              "text": "{item.hardwareUsd|usd} list price"
+            },
+            { "text": "{@solutions.price_unknown}" }
+          ],
+          "spoken": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/hardwareUsd" } }
+              },
+              "text": "{item.hardwareUsd|usd} at list price"
+            },
+            { "text": "the price is not public" }
+          ]
+        }
+      ],
+      "say": "{@inspect.solutions}",
+      "render": [
+        { "type": "heading", "text": "{@heading.solutions}" },
+        {
+          "type": "text",
+          "cls": "warn",
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/solveNone" } }
+          },
+          "text": "{solveNone|phrase:solutions.none}"
+        },
+        {
+          "type": "solutions",
+          "from": "options",
+          "limit": 6,
+          "more": "{@solutions.more}",
+          "item": {
+            "tip": true,
+            "title": "{item.count}× {item.hwShort}",
+            "sub": "{item.engineName} · {@recipe.name}",
+            "count": "{item.count}",
+            "icon": [
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/memory" } },
+                  "right": { "literal": "unified" }
+                },
+                "text": "server"
+              },
+              { "text": "gpu" }
+            ],
+            "speed": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/perStreamTps" } }
+                },
+                "text": "{@solutions.speed}"
+              },
+              { "text": "{@fact.unmeasured}" }
+            ],
+            "speedFrac": "{item.perStreamTps}",
+            "power": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/electricityUsdPerHour" } }
+                },
+                "text": "{@solutions.power}"
+              },
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/powerW" } }
+                },
+                "text": "~{item.powerW|int} W · est."
+              },
+              { "text": "power: {@fact.unmeasured}" }
+            ],
+            "price": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/hardwareUsd" } }
+                },
+                "text": "{item.hardwareUsd|usd} list"
+              },
+              { "text": "{@solutions.price_unknown}" }
+            ],
+            "status": { "tone": "warn", "text": "{@status.meets}" },
+            "sheet": "{@solutions.sheet}",
+            "build": {
+              "model": "{values.model}",
+              "ctx": "{values.ctx}",
+              "concurrency": "{values.concurrency}",
+              "usage": "{values.usage}",
+              "purpose": "{values.purpose}",
+              "hw": "{item.hwId}",
+              "ram": "{item.ram}",
+              "count": "{item.count}",
+              "recipe": "{item.recipe}",
+              "engine": "{item.engineId}"
+            }
+          }
+        },
+        { "type": "text", "text": "{@note.solutions}" }
+      ]
+    },
+    {
       "id": "model",
       "label": "model",
       "topic": "the model",
@@ -925,6 +1174,254 @@
         "icon": "shield"
       },
       "render": []
+    },
+    {
+      "id": "concurrency",
+      "label": "number of sessions at the same time",
+      "topic": "how many sessions at once",
+      "plural": "Concurrent sessions (users or requests at the same time)",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": false,
+      "question": "{@ask.concurrency}",
+      "jev": "How many sessions, users or requests must the system serve at the same time (concurrently)? Count it only when the speaker says the number is about sessions, users, people, requests or concurrency; a bare number, a context length in tokens (such as 256K) or a model size is not a number of sessions.",
+      "options": {
+        "list": [
+          {
+            "value": 1,
+            "n": 1,
+            "label": "1 session",
+            "spoken": "one session at a time",
+            "describe": "One user or one session at a time"
+          },
+          {
+            "value": 4,
+            "n": 4,
+            "label": "4 sessions",
+            "spoken": "4 sessions at once",
+            "describe": "A few concurrent sessions or users (2 to 8)"
+          },
+          {
+            "value": 16,
+            "n": 16,
+            "label": "16 sessions",
+            "spoken": "16 sessions at once",
+            "describe": "About 16 concurrent sessions or users (10 to 24)"
+          },
+          {
+            "value": 64,
+            "n": 64,
+            "label": "64 sessions",
+            "spoken": "64 sessions at once",
+            "describe": "About 64 concurrent sessions or users (40 to 90)"
+          },
+          {
+            "value": 128,
+            "n": 128,
+            "label": "128 sessions",
+            "spoken": "128 sessions at once",
+            "describe": "About 128 concurrent sessions or users (100 to 180)"
+          },
+          {
+            "value": 256,
+            "n": 256,
+            "label": "256 sessions",
+            "spoken": "256 sessions at once",
+            "describe": "About 256 concurrent sessions or users (200 to 380)"
+          },
+          {
+            "value": 512,
+            "n": 512,
+            "label": "512 sessions",
+            "spoken": "512 sessions at once",
+            "describe": "About 512 concurrent sessions or users (400 to 700)"
+          },
+          {
+            "value": 1024,
+            "n": 1024,
+            "label": "1,024 sessions",
+            "spoken": "1,024 sessions at once",
+            "describe": "About a thousand or more concurrent sessions or users (800 and up)"
+          }
+        ]
+      },
+      "pill": {
+        "label": "{option.label} at once",
+        "icon": "chat"
+      },
+      "facts": [
+        {
+          "label": "Concurrent sessions",
+          "value": "{item.n|int}",
+          "spoken": "{item.n|int} at the same time"
+        }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.concurrency}" },
+        {
+          "type": "chips",
+          "from": "options",
+          "item": { "label": "{option.label}", "w": 130 }
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "label": "number of units",
+      "topic": "how many units",
+      "plural": "Unit counts (identical GPUs or machines)",
+      "icon": "rack",
+      "kind": "choice",
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "context", "pointer": "/hw" } }
+      },
+      "required": false,
+      "question": "{@ask.count}",
+      "jev": "Does the speaker say they have or want more than one of the machine or GPU (for example two RTX 5090s or four Mac Studios)? How many? A single machine, numbers in model names, memory sizes, context lengths or session counts are not units.",
+      "options": {
+        "list": [
+          {
+            "value": 2,
+            "n": 2,
+            "label": "2 units",
+            "spoken": "two units",
+            "describe": "Two of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          },
+          {
+            "value": 3,
+            "n": 3,
+            "label": "3 units",
+            "spoken": "three units",
+            "describe": "Three of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          },
+          {
+            "value": 4,
+            "n": 4,
+            "label": "4 units",
+            "spoken": "four units",
+            "describe": "Four of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          },
+          {
+            "value": 5,
+            "n": 5,
+            "label": "5 units",
+            "spoken": "five units",
+            "describe": "Five of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          },
+          {
+            "value": 6,
+            "n": 6,
+            "label": "6 units",
+            "spoken": "six units",
+            "describe": "Six of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          },
+          {
+            "value": 7,
+            "n": 7,
+            "label": "7 units",
+            "spoken": "seven units",
+            "describe": "Seven of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          },
+          {
+            "value": 8,
+            "n": 8,
+            "label": "8 units",
+            "spoken": "eight units",
+            "describe": "Eight of them",
+            "disabled": [
+              {
+                "when": {
+                  "op": "gt",
+                  "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                  "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+                },
+                "text": "{hw.countUnit|phrase:count.too_many}"
+              }
+            ]
+          }
+        ]
+      },
+      "pill": {
+        "when": {
+          "op": "gt",
+          "left": { "ref": { "scope": "answer", "slot": "count" } },
+          "right": { "literal": 1 }
+        },
+        "label": "{@pill.count}",
+        "icon": "rack"
+      },
+      "facts": [{ "label": "Units", "value": "{item.n}", "spoken": "{item.spoken}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.count}" },
+        {
+          "type": "chips",
+          "from": "options",
+          "item": { "label": "{option.label}", "w": 100 }
+        }
+      ]
     },
     {
       "id": "wayOut",
@@ -2344,10 +2841,26 @@
               "text": "{values.usage|phrase:summary.run}"
             },
             {
+              "when": {
+                "op": "gt",
+                "left": { "ref": { "scope": "context", "pointer": "/count" } },
+                "right": { "literal": 1 }
+              },
+              "cls": "t",
+              "text": "{hw.countUnit|phrase:summary.scale_out}"
+            },
+            {
               "cls": "m",
               "size": 11,
               "text": "{@summary.verified_when}"
             }
+          ]
+        },
+        {
+          "type": "datasheet",
+          "items": [
+            { "key": "print", "label": "{@sheet.print}", "format": "print", "build": "{values}" },
+            { "key": "svg", "label": "{@sheet.svg}", "format": "svg", "build": "{values}" }
           ]
         },
         {

@@ -84,7 +84,7 @@ Emits contract `ResourceEstimate` records with `estimator_id: "pyai-formula"`, a
 
 `decode tokens/s ≤ effective_bandwidth / bytes_read_per_token`, where bytes per token ≈ active weights (MoE: active share) + KV read. Shown as a ceiling or a relative word until calibrated against LocalScore / #61 measurements.
 
-As implemented in the demo (`estimator.js`): active bytes = artifact file size × active ÷ total parameters; the share placed in system RAM is read at `systemRamBandwidthGBs` (DDR5-5600 dual channel, 89.6 GB/s, assumption), the rest at the machine's vendor-stated memory bandwidth; the result is multiplied by `decodeEfficiency` (0.6, assumption). KV-cache reads are ignored, so the figure is an upper bound for short conversations and is labelled "up to … est." everywhere.
+As implemented in the demo (`estimator.js`): active bytes = artifact file size × active ÷ total parameters; the share placed in system RAM is read at `systemRamBandwidthGBs` (DDR5-5600 dual channel, 89.6 GB/s, assumption), the rest at the machine's vendor-stated memory bandwidth; each step also reads the session's KV cache at `kvAverageFill` (half the context, assumption); the result is multiplied by `decodeEfficiency` (0.6, assumption). Long contexts therefore lower the figure (Qwen3.8 Flash-Next 4-bit on an M5 Ultra: about 194 tokens/s with an empty cache, about 104 at 256K). It is still a ceiling (no prefill, no measured kernels) and is labelled "est." everywhere. Several sessions at once: §8 and PICKER_ARCHITECTURE.md §5c.
 
 **Headroom ("I still want to use my computer")**
 
@@ -140,3 +140,78 @@ Each way out is a card the user can pick or ask about. Picking "server rack" swi
 | MacBook Pro M5 Max    | 18-core CPU, 40-core GPU, 128 GB unified memory, 614 GB/s (Apple tech specs)                                                           | macOS GPU-usable memory limit                      |
 
 Neither machine description fits today's contract cleanly: `compute_profile` requires `hosting_ref` and `region`, and Apple unified memory has no field. See the contract proposal draft.
+
+## 8. Capacity model data
+
+Facts added for `capacity.js` (concurrency, scale-out, power, cost), checked on 2026-12-02. Every number in `catalog.json` carries its source URL; prices also carry their date. Formulas: [PICKER_ARCHITECTURE.md §5c](PICKER_ARCHITECTURE.md#5c-capacity-model-capacityjs).
+
+### Machines
+
+| Machine (`id`)                                                        | Dense FP16/BF16 tensor TFLOPS                                                                                                                   | Power used                                                                                 | List price (USD)                                                       | `count` means                                                                       |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| RTX 5090 desktop (`desktop5090`)                                      | 209.5 ([RTX Blackwell whitepaper][rtxwp], App. A, FP32 accumulate)                                                                              | 575 W TGP per card ([whitepaper][rtxwp]) + 150 W platform `[assumption]`                   | 1,999, card only, NVIDIA launch price 2025-01-06 ([newsroom][rtx50])   | GPUs, ≤ 2 `[assumption]`                                                            |
+| RTX 4090 desktop (`desktop4090`)                                      | 165.2 ([whitepaper][rtxwp], 4090 column)                                                                                                        | 450 W TGP + 150 W `[assumption]`                                                           | 1,599, card only, launch price 2022-09-20 ([newsroom][rtx40])          | GPUs, ≤ 2 `[assumption]`                                                            |
+| RTX 5080 desktop (`desktop5080`)                                      | 112.6 ([whitepaper][rtxwp])                                                                                                                     | 360 W TGP + 150 W `[assumption]`                                                           | 999, card only, launch price 2025-01-06 ([newsroom][rtx50])            | GPUs, ≤ 2 `[assumption]`                                                            |
+| RTX PRO 6000 workstation (`pro6000`)                                  | 503.8 ([RTX PRO Blackwell whitepaper][prowp], Workstation Edition)                                                                              | 600 W board power ([datasheet][prods]) + 150 W `[assumption]`                              | not public (sold through partners)                                     | GPUs, ≤ 4 `[assumption]`                                                            |
+| RTX PRO Server, 8 × RTX PRO 6000 Server Edition (`rtxproserver`, new) | 500 per GPU `[assumption]`: NVIDIA states "1 PFLOP" ([specs][prose]) without saying sparse; its other RTX PRO 6000 figures double with sparsity | 600 W per GPU ([specs][prose]) × 8 + 1,500 W platform `[assumption]`                       | not public (built by partners, [RTX PRO Server][prosrv])               | servers; 96 GB and 1,597 GB/s per GPU, 8 GPUs per server ([RTX PRO Server][prosrv]) |
+| MacBook Pro M5 Max 128 GB (`m5max`)                                   | not published                                                                                                                                   | not published (Apple lists maximum power only for desktops) → electricity unknown          | 6,699: 14-inch, 18-core CPU / 40-core GPU, 128 GB, 2 TB ([store][mbp]) | machines                                                                            |
+| Mac Studio M5 Ultra 512 GB (`studiom5u`)                              | not published                                                                                                                                   | 385 W maximum at the wall, 512 GB / 16 TB ([Apple 102027][studiopw], published 2026-09-21) | 22,299: 36-core CPU / 80-core GPU, 512 GB, 1 TB ([store][studio])      | machines                                                                            |
+| Mac mini M5 Pro 64 GB (`minim5pro`)                                   | not published                                                                                                                                   | 145 W maximum at the wall, 64 GB / 8 TB ([Apple 103253][minipw])                           | 2,699: 15-core CPU / 16-core GPU, 64 GB, 512 GB ([store][mini])        | machines                                                                            |
+| Ryzen AI Max+ 395 mini PC (`strixhalo`)                               | not published                                                                                                                                   | 120 W, top of AMD's 45–120 W configurable TDP ([AMD][amd]) + 30 W platform `[assumption]`  | not public (several makers, no AMD price)                              | machines                                                                            |
+| DGX Spark (`dgxspark`)                                                | not published (FP4 only)                                                                                                                        | 240 W power-supply rating, an upper bound ([NVIDIA][spark])                                | 6,950, NVIDIA Marketplace ([marketplace][sparkbuy])                    | machines                                                                            |
+
+Prices are list prices on the date checked (GeForce: NVIDIA's launch prices; street prices have risen since), never retailer or press figures. A desktop's price covers the graphics cards only. Unknown prices stay `null` and sort last in `solve`.
+
+### Engines
+
+| Engine    | Batching (sessions decoded together)                                         | Default parallel sessions                                                           | Setting                                  | Multi-GPU in one machine                                                     |
+| --------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| llama.cpp | continuous batching, on by default ([server README][lcpp])                   | 4 (`--parallel -1` = auto)                                                          | `--parallel N`, `--ctx-size N × context` | layer split by default ([README][lcpp]); `row` / experimental `tensor` exist |
+| Ollama    | parallel requests ([FAQ][ollama])                                            | 1 (MLX on Metal: chosen from free memory)                                           | `OLLAMA_NUM_PARALLEL`                    | spread across GPUs when the model does not fit one ([FAQ][ollama])           |
+| MLX       | batched decoding in `mlx_lm.server` ([server.py][mlx]); off with `--kv-bits` | 32                                                                                  | `--decode-concurrency N`                 | one Apple GPU; Macs scale as separate copies                                 |
+| vLLM      | continuous batching                                                          | 256 sequences (GPUs < 70 GiB), 1,024 (larger, not A100) ([v0.29.0 source][vllmseq]) | `--max-num-seqs`                         | tensor parallel, `--tensor-parallel-size N` ([docs][vllmtp])                 |
+| LM Studio | continuous batching on the llama.cpp engine; MLX "coming soon" ([docs][lms]) | 4                                                                                   | Max Concurrent Predictions               | GPU allocation controls since 0.3.14 ([blog][lmsgpu]); layer split           |
+
+None of these has a fixed maximum; the model uses the memory limit and reports the default and the setting to change. LM Studio's MLX runtime is the one engine here without batching: one session at a time.
+
+### Assumptions (`catalog.assumptions`)
+
+| Key                                                        | Value              | Meaning                                                                                                                     |
+| ---------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `kvAverageFill`                                            | 0.5                | share of its context a session has filled while generating; KV bytes read per step (memory still reserves the full context) |
+| `computeUtilisation`                                       | 0.4                | share of the vendor's peak dense FP16/BF16 tensor rate reached in batched decoding                                          |
+| `multiGpuScaling`                                          | 0.85               | per-GPU efficiency of tensor-parallel splits                                                                                |
+| `desktopMaxGpus` / `workstationMaxGpus`                    | 2 / 4              | GPUs one desktop / workstation takes                                                                                        |
+| `desktopPlatformW` / `miniPcPlatformW` / `serverPlatformW` | 150 / 30 / 1,500 W | power around the GPUs or chip                                                                                               |
+| `electricityUsdPerKwh`                                     | 0.1805             | US residential average, 12 months to September 2026 ([EIA Electric Power Monthly, Table 5.3][eia], released 2026-11-24)     |
+| `fastTps`                                                  | 30                 | per-stream speed shown as "fast" (capacity map, speedometer)                                                                |
+
+Model facts used: the KV-cache shape (`kv`, §5) and, for mixture-of-experts models, routed experts per token and in total (`experts`, from each model's `config.json` / card, already in the model notes). Qwen3.8-2.4T has no recorded expert counts, so its batched speed is unknown.
+
+### Worked requirement `[estimate]`
+
+`solve({ modelId: 'qflash', concurrency: 512, contextTokens: 262144 })` — Qwen3.8 Flash-Next, 512 sessions of 256K at ≥ 10 tokens/s each. One session's cache at 256K is 6.4 GB (12 full-attention layers × 2 KV heads × 256 × 2 bytes × 2), so 512 sessions need about 3.3 TB of cache on top of the weights. No desktop, workstation or Mac reaches it within 8 machines (a Mac Studio M5 Ultra holds 42–47 such sessions, but with all of them running each gets under 4 tokens/s; it keeps 13–15 at ≥ 10 tokens/s). The catalog's answer is 5–6 RTX PRO Servers (40–48 GPUs) with vLLM: 5 servers with UD-Q2_K_XL (about 16 tokens/s each, 8,300 total, 31.5 kW, about $5.70/hour) or 6 with UD-Q4_K_XL, FP8 or Q8_0 (15–18 tokens/s each, 37.8 kW, about $6.80/hour); price not public.
+
+[rtxwp]: https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf
+[rtx50]: https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics
+[rtx40]: https://nvidianews.nvidia.com/news/nvidia-delivers-quantum-leap-in-performance-introduces-new-era-of-neural-rendering-with-geforce-rtx-40-series
+[prowp]: https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf
+[prods]: https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf
+[prose]: https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/
+[prosrv]: https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/
+[mbp]: https://www.apple.com/shop/buy-mac/macbook-pro
+[studio]: https://www.apple.com/shop/buy-mac/mac-studio
+[studiopw]: https://support.apple.com/en-us/102027
+[mini]: https://www.apple.com/shop/buy-mac/mac-mini
+[minipw]: https://support.apple.com/en-us/103253
+[amd]: https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html
+[spark]: https://www.nvidia.com/en-us/products/workstations/dgx-spark/
+[sparkbuy]: https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/
+[lcpp]: https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+[ollama]: https://docs.ollama.com/faq
+[mlx]: https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/server.py
+[vllmseq]: https://github.com/vllm-project/vllm/blob/v0.29.0/vllm/engine/arg_utils.py
+[vllmtp]: https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html
+[lms]: https://lmstudio.ai/docs/app/advanced/parallel-requests
+[lmsgpu]: https://lmstudio.ai/blog/lmstudio-v0.3.14
+[eia]: https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_03

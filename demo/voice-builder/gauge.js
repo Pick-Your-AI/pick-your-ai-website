@@ -1,0 +1,376 @@
+// Speedometer for the build figure: estimated decode speed per stream (needle, log scale),
+// aggregate speed at the chosen concurrency (outer ring) and memory use (bar), from one
+// capacityOf() result (capacity.js). Every number is an estimate and says so ("est.").
+// Unknown speed shows a dashed "?" dial, never a guess. Shared formatters and the speed bands
+// are exported for the capacity map (capacity-map.js).
+import catalog from './catalog.json' with { type: 'json' };
+
+const A = catalog.assumptions;
+const NS = 'http://www.w3.org/2000/svg';
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---------- shared: bands and number formats ----------
+
+// Failures that mean "we don't know" rather than "it doesn't fit" (capacity.js reasonCode).
+const UNKNOWN_CODES = new Set([
+  'kv_unknown',
+  'speed_unknown',
+  'ram_unknown',
+  'unknown_model',
+  'unknown_hardware',
+  'unknown_engine',
+  'unknown_recipe',
+]);
+const MEMORY_CODES = new Set(['too_big', 'no_offload', 'concurrency']);
+
+/** Speed band of one estimate: 'none' (does not fit), 'unknown', 'slow', 'usable', 'fast'. */
+export function bandOf(r) {
+  if (!r) return 'unknown';
+  if (!r.fits) return UNKNOWN_CODES.has(r.reasonCode) ? 'unknown' : 'none';
+  const t = r.perStreamTps;
+  if (t == null) return 'unknown';
+  if (t >= A.fastTps) return 'fast';
+  return t >= A.minUsableTps ? 'usable' : 'slow';
+}
+
+export const BAND_LABEL = {
+  fast: 'fast',
+  usable: 'usable',
+  slow: 'slow',
+  none: "doesn't fit",
+  unknown: 'unknown',
+};
+
+export function fmtTps(v) {
+  if (v == null || !Number.isFinite(v)) return '?';
+  if (v < 10) return v.toFixed(1);
+  if (v < 1000) return String(Math.round(v));
+  if (v < 1e6) return `${(v / 1000).toFixed(v < 1e4 ? 1 : 0)}K`;
+  return `${(v / 1e6).toFixed(1)}M`;
+}
+
+export function fmtGb(v) {
+  if (v == null || !Number.isFinite(v)) return '?';
+  return v < 10 ? v.toFixed(1) : String(Math.round(v));
+}
+
+export function fmtTokens(t) {
+  if (t >= 1048576 && t % 1048576 === 0) return `${t / 1048576}M`;
+  if (t >= 1024 && t % 1024 === 0) return `${t / 1024}K`;
+  return t >= 1000 ? `${Math.round(t / 1000)}K` : String(t);
+}
+
+export function fmtUsd(v, digits = 2) {
+  if (v == null || !Number.isFinite(v)) return null;
+  return v < 0.01 ? `$${v.toFixed(3)}` : `$${v.toFixed(digits)}`;
+}
+
+export const BOUND_LABEL = {
+  bandwidth: 'memory bandwidth',
+  compute: 'compute',
+  engine: 'engine limit',
+  memory: 'memory',
+};
+
+// ---------- dial geometry ----------
+
+const CX = 110;
+const CY = 92;
+const R = 70; // tick arc
+const RING = 84; // aggregate ring
+const START = 150; // degrees, SVG convention (0 = right, clockwise)
+const SWEEP = 240;
+const DECADES = 3; // needle: 1 … 1,000 tok/s
+const RING_DECADES = 5; // ring: 1 … 100K tok/s
+
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const fracOf = (v, decades) => (v > 0 ? clamp01(Math.log10(v) / decades) : 0);
+const angleOf = (f) => START + SWEEP * f;
+const rad = (deg) => (deg * Math.PI) / 180;
+const pt = (deg, r) => [CX + r * Math.cos(rad(deg)), CY + r * Math.sin(rad(deg))];
+const n2 = (x) => Math.round(x * 100) / 100;
+
+function arc(f0, f1, r) {
+  const a0 = angleOf(f0);
+  const a1 = angleOf(Math.max(f0 + 1e-4, f1));
+  const [x0, y0] = pt(a0, r);
+  const [x1, y1] = pt(a1, r);
+  return `M${n2(x0)} ${n2(y0)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${n2(x1)} ${n2(y1)}`;
+}
+
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.append(e);
+  return e;
+}
+
+/** Static parts of the dial: track, ticks, labels, min-usable marker. */
+function drawFace(svg) {
+  el('path', { class: 'spd-track', d: arc(0, 1, R) }, svg);
+  el('path', { class: 'spd-ring-track', d: arc(0, 1, RING) }, svg);
+  const ticks = el('g', { class: 'spd-ticks' }, svg);
+  for (let d = 0; d < DECADES; d++) {
+    for (let m = 1; m <= 9; m++) {
+      const v = m * 10 ** d;
+      const major = m === 1 || m === 3;
+      const a = angleOf(fracOf(v, DECADES));
+      const [x0, y0] = pt(a, R - (major ? 8 : 4));
+      const [x1, y1] = pt(a, R);
+      el(
+        'line',
+        { x1: n2(x0), y1: n2(y0), x2: n2(x1), y2: n2(y1), class: major ? 'is-major' : '' },
+        ticks,
+      );
+      if (major) label(ticks, a, v);
+    }
+  }
+  const aEnd = angleOf(1);
+  const [ex0, ey0] = pt(aEnd, R - 8);
+  const [ex1, ey1] = pt(aEnd, R);
+  el('line', { x1: n2(ex0), y1: n2(ey0), x2: n2(ex1), y2: n2(ey1), class: 'is-major' }, ticks);
+  label(ticks, aEnd, 1000);
+
+  // Below the minimum usable speed: a dashed warning band and a marked tick.
+  const fMin = fracOf(A.minUsableTps, DECADES);
+  el('path', { class: 'spd-slow', d: arc(0, fMin, R + 4) }, svg);
+  const aMin = angleOf(fMin);
+  const [mx0, my0] = pt(aMin, R + 1);
+  const [mx1, my1] = pt(aMin, RING + 5);
+  el('line', { class: 'spd-min', x1: n2(mx0), y1: n2(my0), x2: n2(mx1), y2: n2(my1) }, svg);
+  const [tx, ty] = pt(aMin, RING + 9);
+  const t = el('text', { class: 'spd-min-label', x: n2(tx), y: n2(ty), 'text-anchor': 'end' }, svg);
+  t.textContent = 'min';
+}
+
+function label(g, a, v) {
+  const [x, y] = pt(a, R - 15);
+  const t = el('text', { x: n2(x), y: n2(y + 3), 'text-anchor': 'middle' }, g);
+  t.textContent = v >= 1000 ? '1K' : String(v);
+}
+
+function needleShape(g) {
+  // Drawn pointing right (0°) and rotated about the hub.
+  el(
+    'polygon',
+    {
+      class: 'spd-needle',
+      points: `${CX - 10},${CY - 1.6} ${CX + R - 6},${CY} ${CX - 10},${CY + 1.6}`,
+    },
+    g,
+  );
+  el('circle', { class: 'spd-hub', cx: CX, cy: CY, r: 4.5 }, g);
+}
+
+// ---------- spring ----------
+
+/** Lightly under-damped spring per channel; settles in ~0.6 s. Off under reduced motion. */
+function springs(apply) {
+  const s = new Map();
+  let raf = 0;
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+    last = now;
+    let moving = false;
+    for (const c of s.values()) {
+      const a = 170 * (c.target - c.x) - 17 * c.v;
+      c.v += a * dt;
+      c.x += c.v * dt;
+      if (Math.abs(c.target - c.x) > 1e-4 || Math.abs(c.v) > 1e-3) moving = true;
+      else {
+        c.x = c.target;
+        c.v = 0;
+      }
+    }
+    apply(s);
+    raf = moving ? requestAnimationFrame(frame) : 0;
+  }
+  return {
+    set(key, target) {
+      const c = s.get(key) ?? { x: target, v: 0, target };
+      c.target = target;
+      s.set(key, c);
+      if (still.matches) {
+        c.x = target;
+        c.v = 0;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        apply(s);
+      } else if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    },
+  };
+}
+
+// ---------- speedometer ----------
+
+/**
+ * Mount a speedometer in `host`. update(result, { label, concurrency }) redraws it from one
+ * capacityOf() result (null = nothing known yet).
+ */
+export function createSpeedometer(host) {
+  const root = document.createElement('div');
+  root.className = 'spd';
+  root.dataset.state = 'unknown';
+  root.innerHTML =
+    `<div class="spd-head"><span class="spd-label"></span><span class="spd-est" aria-hidden="true">est.</span></div>` +
+    `<div class="spd-dial"></div>` +
+    `<div class="spd-agg" aria-hidden="true"></div>` +
+    `<div class="spd-mem" aria-hidden="true"><div class="spd-mem-bar"><i class="spd-mem-w"></i><i class="spd-mem-kv"></i></div>` +
+    `<span class="spd-mem-text"></span></div>` +
+    `<div class="spd-foot" aria-hidden="true"></div>`;
+  host.append(root);
+
+  const svg = el('svg', {
+    viewBox: '0 0 220 142',
+    class: 'spd-svg',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  root.querySelector('.spd-dial').append(svg);
+  const defs = el('defs', {}, svg);
+  const glow = el(
+    'filter',
+    {
+      id: `spd-glow-${Math.random().toString(36).slice(2, 8)}`,
+      x: '-50%',
+      y: '-50%',
+      width: '200%',
+      height: '200%',
+    },
+    defs,
+  );
+  el('feGaussianBlur', { stdDeviation: '2.2', result: 'b' }, glow);
+  const merge = el('feMerge', {}, glow);
+  el('feMergeNode', { in: 'b' }, merge);
+  el('feMergeNode', { in: 'SourceGraphic' }, merge);
+  const glowUrl = `url(#${glow.id})`;
+
+  drawFace(svg);
+  const ring = el('path', { class: 'spd-ring', filter: glowUrl }, svg);
+  const value = el('path', { class: 'spd-value', filter: glowUrl }, svg);
+  const needle = el('g', { class: 'spd-needle-g', filter: glowUrl }, svg);
+  needleShape(needle);
+  const big = el('text', { class: 'spd-num', x: CX, y: CY + 30, 'text-anchor': 'middle' }, svg);
+  const unit = el('text', { class: 'spd-unit', x: CX, y: CY + 43, 'text-anchor': 'middle' }, svg);
+  const word = el('text', { class: 'spd-word', x: CX, y: CY - 20, 'text-anchor': 'middle' }, svg);
+
+  const labelEl = root.querySelector('.spd-label');
+  const memW = root.querySelector('.spd-mem-w');
+  const memKv = root.querySelector('.spd-mem-kv');
+  const memBar = root.querySelector('.spd-mem-bar');
+  const memText = root.querySelector('.spd-mem-text');
+  const foot = root.querySelector('.spd-foot');
+  const ringText = root.querySelector('.spd-agg');
+
+  let shownTps = null;
+  const spring = springs((s) => {
+    const f = s.get('needle')?.x ?? 0;
+    needle.setAttribute('transform', `rotate(${n2(angleOf(f))} ${CX} ${CY})`);
+    value.setAttribute('d', f > 0.002 ? arc(0, f, R) : '');
+    const g = s.get('ring')?.x ?? 0;
+    ring.setAttribute('d', g > 0.002 ? arc(0, g, RING) : '');
+    // The digits follow the needle while it moves and land on the estimate.
+    if (shownTps != null) {
+      const settled = Math.abs((s.get('needle')?.target ?? 0) - f) < 1e-3;
+      big.textContent = fmtTps(settled ? shownTps : 10 ** (f * DECADES));
+    }
+  });
+
+  function update(r, { label = '', concurrency = r?.concurrency ?? null } = {}) {
+    const band = bandOf(r);
+    const state = !r ? 'unknown' : band === 'none' ? 'none' : band === 'unknown' ? 'unknown' : 'ok';
+    root.dataset.state = state;
+    root.dataset.band = band;
+    labelEl.textContent = label;
+    labelEl.title = label;
+
+    const per = state === 'ok' ? r.perStreamTps : null;
+    const agg = state === 'ok' ? r.aggregateTps : null;
+    shownTps = per;
+    if (per == null) big.textContent = state === 'none' ? '✕' : '?';
+    unit.textContent =
+      per != null ? 'tok/s per stream' : state === 'none' ? "doesn't fit" : 'speed unknown';
+    word.textContent = state === 'ok' ? BAND_LABEL[band] : '';
+    const many = concurrency != null && concurrency > 1;
+    ringText.textContent =
+      agg != null && many ? `Σ ${fmtTps(agg)} tok/s · ${concurrency} sessions` : '';
+    spring.set('needle', per != null ? fracOf(per, DECADES) : 0);
+    spring.set('ring', agg != null && many ? fracOf(agg, RING_DECADES) : 0);
+
+    // Memory bar: weights, then KV cache + engine overhead, against the machine's memory.
+    const m = r?.memory;
+    const cap = m?.capacityGb;
+    if (m && cap > 0 && m.usedGb != null) {
+      const w = Math.min(1, (m.weightsGb ?? 0) / cap);
+      const rest = Math.max(0, Math.min(1, m.usedGb / cap) - w);
+      memW.style.width = `${(w * 100).toFixed(1)}%`;
+      memKv.style.width = `${(rest * 100).toFixed(1)}%`;
+      // Unified memory: the GPU may use only a share of it; tick where that share ends.
+      const pool = m.poolGb != null && m.poolGb < cap ? m.poolGb / cap : null;
+      memBar.style.setProperty('--pool', pool != null ? `${(pool * 100).toFixed(1)}%` : '');
+      memBar.dataset.pool = String(pool != null);
+      const over = m.usedGb > cap || (!r.fits && MEMORY_CODES.has(r.reasonCode));
+      root.dataset.over = String(over);
+      const each = r.machines > 1 ? ' each' : '';
+      // A miss shows what the build would need, not a placement that cannot happen.
+      const need = (m.usedGb ?? 0) + (m.offloadedGb ?? 0);
+      const off = m.offloadedGb > 0 ? ` · ${fmtGb(m.offloadedGb)} GB in RAM` : '';
+      memText.textContent = over
+        ? `needs ${fmtGb(need)} / ${fmtGb(cap)} GB${each}`
+        : `${fmtGb(m.usedGb)} / ${fmtGb(cap)} GB${each}${off}`;
+    } else {
+      memW.style.width = '0%';
+      memBar.dataset.pool = 'false';
+      memKv.style.width = '0%';
+      root.dataset.over = 'false';
+      memText.textContent = cap > 0 ? `? / ${fmtGb(cap)} GB` : 'memory ?';
+    }
+
+    const bits = [];
+    if (state === 'ok' && r.bound) bits.push(`${r.bound}-bound`);
+    if (state !== 'ok' && r?.reason) bits.push(r.reason);
+    if (r?.powerW != null) bits.push(`${Math.round(r.powerW)} W`);
+    const usd = fmtUsd(r?.electricityUsdPerHour);
+    if (usd) bits.push(`${usd}/h`);
+    foot.textContent = bits.join(' · ');
+    foot.title = foot.textContent;
+
+    // Text alternative: one sentence with everything the dial shows.
+    const say = [];
+    if (state === 'ok') {
+      say.push(`Estimated ${fmtTps(per)} tokens per second per stream (${BAND_LABEL[band]})`);
+      if (agg != null && many)
+        say.push(`${fmtTps(agg)} tokens per second in total for ${concurrency} sessions`);
+      if (r.bound) say.push(`limited by ${BOUND_LABEL[r.bound] ?? r.bound}`);
+    } else if (state === 'none') say.push(`Does not fit${r?.reason ? `: ${r.reason}` : ''}`);
+    else say.push(`Speed unknown${r?.reason ? `: ${r.reason}` : ''}`);
+    if (m?.usedGb != null && cap > 0) say.push(`memory ${memText.textContent} (estimate)`);
+    if (r?.powerW != null) say.push(`about ${Math.round(r.powerW)} watts`);
+    if (usd) say.push(`${usd} electricity per hour`);
+    say.push(`minimum usable speed ${A.minUsableTps} tokens per second`);
+    const text = `${label ? `${label}: ` : ''}${say.join(', ')}.`;
+    if (state === 'ok') {
+      root.setAttribute('role', 'meter');
+      root.setAttribute('aria-valuemin', '0');
+      root.setAttribute('aria-valuemax', String(10 ** DECADES));
+      root.setAttribute(
+        'aria-valuenow',
+        String(Math.round(Math.min(per, 10 ** DECADES) * 10) / 10),
+      );
+      root.setAttribute('aria-valuetext', text);
+      root.setAttribute('aria-label', 'Estimated speed per stream');
+    } else {
+      root.setAttribute('role', 'img');
+      for (const a of ['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext'])
+        root.removeAttribute(a);
+      root.setAttribute('aria-label', text);
+    }
+  }
+
+  update(null);
+  return { el: root, update };
+}

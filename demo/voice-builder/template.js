@@ -43,6 +43,9 @@ export function createPhrasebook(book, { seed = 'seed' } = {}) {
   const FORMATS = {
     gb: (v) => num(v), // 23.8, 159.5, 4,892
     fixed1: (v) => Number(v).toFixed(1),
+    fixed2: (v) => Number(v).toFixed(2),
+    // $0.35, $4.80, $12, $8,499: cents only below $10
+    usd: (v) => `$${Number(v) < 10 ? Number(v).toFixed(2) : Math.round(v).toLocaleString('en')}`,
     int: (v) => Math.round(v).toLocaleString('en'),
     pct: (v) => `${Math.round(v * 100)}%`,
     month: (v) => date(v, 'long'),

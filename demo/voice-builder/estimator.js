@@ -5,6 +5,7 @@
 import catalog from './catalog.json' with { type: 'json' };
 
 const A = catalog.assumptions;
+const ENGINES = catalog.engines ?? [];
 const RANK = { gpu: 2, unified: 2, offload: 1, none: 0 };
 
 export const capacityGb = (hw) => (hw.memory === 'unified' ? hw.unifiedGb : hw.vramGb);
@@ -13,6 +14,66 @@ export const totalMemoryGb = (hw) =>
 /** Share of unified memory the GPU may use: per machine when documented, else the assumption. */
 export const gpuShare = (hw) => hw.gpuShare ?? A.unifiedGpuShare;
 
+/**
+ * Compatibility is a relation, not a product: an engine lists runtimes, each a set of file
+ * formats it runs on a set of backends (LM Studio runs GGUF on CUDA, but MLX only on Metal).
+ */
+export const backendsOf = (hw) => hw.backends ?? [hw.backend];
+export const formatOf = (artifact) => artifact.format ?? 'gguf';
+export const runtimesOf = (e) => e.runtimes ?? [{ formats: e.formats, backends: e.backends }];
+export const runs = (e, format, hw) =>
+  runtimesOf(e).some(
+    (r) => r.formats.includes(format) && r.backends.some((b) => backendsOf(hw).includes(b)),
+  );
+
+/** Engines that run this artifact on this machine (and can spill to RAM if the placement needs it). */
+export function enginesFor(hw, artifact, p) {
+  return ENGINES.filter(
+    (e) => runs(e, formatOf(artifact), hw) && !(p?.ramGb > 0 && e.offload === false),
+  );
+}
+
+/**
+ * How one engine spreads a model over several GPUs in one machine (catalog `multiGpu.split`):
+ * 'tensor' splits every layer, so bandwidth and compute add up (times `multiGpuScaling`);
+ * 'layer' runs the layers one GPU after another, so memory adds up but each step still runs at
+ * one GPU's speed; null means the engine uses one GPU. Without an engine: the best split any
+ * engine for this machine's backends offers (the readout is an upper bound until one is chosen).
+ */
+export function splitOf(base, engine) {
+  if (engine) return engine.multiGpu?.split ?? null;
+  const splits = ENGINES.filter((e) =>
+    runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(base).includes(b))),
+  ).map((e) => e.multiGpu?.split);
+  return splits.includes('tensor') ? 'tensor' : splits.includes('layer') ? 'layer' : null;
+}
+
+/**
+ * One machine as the estimator sees it. `count` is what the catalog's `scaleOut.unit` says:
+ * GPUs inside this machine ('gpu': desktops, workstations) or identical machines ('machine':
+ * Macs, mini PCs, servers), each holding its own copy of the model. Machines with a fixed GPU
+ * count (`gpusPerMachine`, e.g. an 8-GPU server) always have that many. Memory, bandwidth and
+ * compute here are per machine; `machines` says how many copies serve sessions side by side.
+ */
+export function machineOf(base, { ram = null, count = 1, engine = null } = {}) {
+  const unit = base.scaleOut?.unit ?? 'machine';
+  const n = Math.max(1, Math.floor(Number(count) || 1));
+  const gpus = base.gpusPerMachine ?? (unit === 'gpu' ? n : 1);
+  const split = gpus > 1 ? splitOf(base, engine) : null;
+  const speedup = split === 'tensor' ? gpus * A.multiGpuScaling : 1;
+  return {
+    ...base,
+    ramGb: base.ramConfigurable && ram != null ? Number(ram) : null,
+    gpus,
+    split,
+    machines: unit === 'machine' ? n : 1,
+    vramGb:
+      base.memory === 'dedicated' ? base.vramGb * (split || gpus === 1 ? gpus : 1) : base.vramGb,
+    gpuBandwidthGBs: base.gpuBandwidthGBs * speedup,
+    tflopsFp16: base.tflopsFp16 != null ? base.tflopsFp16 * speedup : null,
+  };
+}
+
 export function kvCacheGb(model, contextTokens) {
   if (!model.kv) return 0;
   const { layers, kvHeads, headDim } = model.kv;
@@ -20,33 +81,78 @@ export function kvCacheGb(model, contextTokens) {
 }
 
 /**
- * Upper-bound generation speed (tokens per second): every generated token reads the active
- * weights once, from GPU memory or, for the offloaded share, from system RAM. Real speeds are
- * lower (KV-cache reads at long context, compute limits); `decodeEfficiency` is an assumption.
+ * Weights read from memory in one decode step that produces one token for each of `sessions`
+ * sessions. Dense weights are read once for the whole batch. A mixture-of-experts model reads its
+ * shared part once plus every expert at least one token in the batch was routed to; with tokens
+ * routed uniformly and independently (assumption) the expected share of experts touched is
+ * 1 − (1 − k/E)^B, which is k/E (the active share) for one session. Sizes scale the artifact file
+ * by parameter share, as for one session. null: an MoE model whose expert counts are unknown.
  */
-export function decodeTokensPerSecond(model, p, hw) {
+export function weightsReadGb(model, artifact, sessions = 1) {
+  const total = model.paramsB;
+  const active = model.activeParamsB ?? total;
+  if (sessions <= 1 || active >= total || model.experts === undefined)
+    return artifact.gb * (active / total);
+  if (!model.experts?.total || !model.experts?.active) return null;
+  const { total: E, active: k } = model.experts;
+  const perExpert = (total - active) / (E - k);
+  const shared = active - k * perExpert;
+  const touched = E * (1 - (1 - k / E) ** sessions);
+  return (artifact.gb * (shared + touched * perExpert)) / total;
+}
+
+/**
+ * Decode speed of a placement serving `p.sessions` sessions together (continuous batching): each
+ * step reads the weights (above) plus every session's KV cache at the assumed average fill, from
+ * GPU memory or, for the share of the model placed in system RAM, from RAM; `decodeEfficiency` is
+ * the share of peak bandwidth reached. A step is also capped by compute: 2 × active parameters
+ * FLOPs per token against the machine's dense FP16/BF16 tensor rate × `computeUtilisation`
+ * (only where the vendor states that rate). Returns steps per second as per-stream tokens/s,
+ * per-stream × sessions as aggregate, and which limit applied; null when a needed input is unknown.
+ */
+export function decodeRate(model, p, hw) {
   const total = model.paramsB;
   const bandwidth = hw.gpuBandwidthGBs;
   if (p.fit === 'none' || !total || !bandwidth) return null;
-  const activeGb = p.artifact.gb * ((model.activeParamsB ?? total) / total);
+  const sessions = p.sessions ?? 1;
+  const weightsGb = weightsReadGb(model, p.artifact, sessions);
+  if (weightsGb == null) return null;
   const ramShare = p.ramGb > 0 ? Math.min(1, p.ramGb / p.totalGb) : 0;
   if (ramShare && !A.systemRamBandwidthGBs) return null;
   const seconds =
-    (activeGb * (1 - ramShare)) / bandwidth +
-    (ramShare ? (activeGb * ramShare) / A.systemRamBandwidthGBs : 0);
-  return (A.decodeEfficiency ?? 1) / seconds;
+    (weightsGb * (1 - ramShare) + p.kvGb * A.kvAverageFill) / bandwidth +
+    (ramShare ? (weightsGb * ramShare) / A.systemRamBandwidthGBs : 0);
+  const memorySteps = (A.decodeEfficiency ?? 1) / seconds;
+  const flopsPerStep = 2 * (model.activeParamsB ?? total) * 1e9 * sessions;
+  const computeSteps = hw.tflopsFp16
+    ? (hw.tflopsFp16 * 1e12 * A.computeUtilisation) / flopsPerStep
+    : null;
+  const computeBound = computeSteps != null && computeSteps < memorySteps;
+  const steps = computeBound ? computeSteps : memorySteps;
+  return {
+    perStream: steps,
+    aggregate: steps * sessions,
+    bound: computeBound ? 'compute' : 'bandwidth',
+    computeKnown: computeSteps != null,
+  };
 }
 
-/** Where one artifact would live on a machine. */
-export function placeArtifact(model, artifact, hw, { reserve, contextTokens }) {
+/** Per-session generation speed (tokens per second) of a placement; see decodeRate. */
+export function decodeTokensPerSecond(model, p, hw) {
+  return decodeRate(model, p, hw)?.perStream ?? null;
+}
+
+/** Where one artifact would live on a machine, with `sessions` sessions of `contextTokens` each. */
+export function placeArtifact(model, artifact, hw, { reserve, contextTokens, sessions = 1 }) {
   const reserveGb = reserve ? A.reserveGb : 0;
-  const kvGb = kvCacheGb(model, contextTokens);
+  const kvGb = kvCacheGb(model, contextTokens) * sessions;
   const totalGb = artifact.gb + kvGb + A.engineOverheadGb;
   let p;
   if (hw.memory === 'unified') {
     const poolGb = hw.unifiedGb * gpuShare(hw) - reserveGb;
     p = {
       artifact,
+      sessions,
       kvGb,
       totalGb,
       poolGb,
@@ -57,12 +163,13 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens }) {
   } else {
     const poolGb = hw.vramGb - reserveGb;
     if (totalGb <= poolGb)
-      p = { artifact, kvGb, totalGb, poolGb, gpuGb: totalGb, ramGb: 0, fit: 'gpu' };
+      p = { artifact, sessions, kvGb, totalGb, poolGb, gpuGb: totalGb, ramGb: 0, fit: 'gpu' };
     else {
       const spillGb = totalGb - poolGb;
       const ramFreeGb = hw.ramGb ? hw.ramGb - A.osRamGb : 0;
       p = {
         artifact,
+        sessions,
         kvGb,
         totalGb,
         poolGb,

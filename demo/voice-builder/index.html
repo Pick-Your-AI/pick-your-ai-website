@@ -243,18 +243,61 @@
         .notes {
           position: absolute;
           left: 24px;
-          bottom: 8px;
+          top: 40px;
           max-width: 40vw;
           margin: 0;
+        }
+        /* Speedometer bottom-left; the capacity map opens beside it on demand. */
+        .stage .gauges {
+          position: absolute;
+          left: 24px;
+          bottom: 8px;
+          margin: 0;
+          flex-wrap: nowrap;
+          align-items: flex-end;
+          max-width: calc(100% - min(340px, 26vw) - 96px);
+        }
+        .gauges #capmap {
+          flex: 0 0 auto;
+          width: 540px;
+          height: 380px;
         }
         #orb {
           flex: 0 0 auto;
         }
       }
+      .gauges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 16px;
+        margin: 8px 4px 0;
+      }
+      .gauges-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      #capmap {
+        box-sizing: border-box;
+        width: 100%;
+        height: 400px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(13, 13, 15, 0.94);
+        box-shadow:
+          0 0 0 1px var(--border),
+          0 24px 60px -24px #000;
+      }
+      #capmap[hidden],
+      #capmap-toggle[hidden] {
+        display: none;
+      }
     </style>
     <link rel="stylesheet" href="bench/bench.css" />
     <link rel="stylesheet" href="rail.css" />
     <link rel="stylesheet" href="orb.css" />
+    <link rel="stylesheet" href="gauges.css" />
   </head>
   <body>
     <main class="shell">
@@ -262,6 +305,21 @@
       <div class="stage">
         <figure id="bench" class="bench" aria-label="Your build so far"></figure>
         <section id="rail" aria-label="Options"></section>
+        <div class="gauges">
+          <div class="gauges-col">
+            <div id="speedo"></div>
+            <button
+              id="capmap-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="capmap"
+              hidden
+            >
+              What can it handle?
+            </button>
+          </div>
+          <section id="capmap" aria-label="Capacity map" hidden></section>
+        </div>
         <section id="notes-box" class="notes" hidden aria-labelledby="notes-title">
           <h2 id="notes-title">Noted, not used in the build yet:</h2>
           <ul id="notes"></ul>

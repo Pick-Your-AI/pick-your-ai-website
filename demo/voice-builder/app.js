@@ -3,7 +3,10 @@
 // recorded (raw and cleaned transcript, Jev answers, what the UI did) so wrong turns can be corrected
 // by demonstration and replayed by eval.mjs.
 import { SLOT, hearingTerms, phrases } from './domain.js';
-import { coverage } from './providers.js';
+import { CATALOG, coverage } from './providers.js';
+import { capacityOf } from './capacity.js';
+import { createSpeedometer } from './gauge.js';
+import { createCapacityMap } from './capacity-map.js';
 import {
   applyTurn,
   context,
@@ -148,6 +151,64 @@ const rail = createRail($('rail'), {
   },
 });
 const bench = createBench($('bench'), { onAction: (action) => onClick(action) });
+
+// Speedometer (always, once a model and a machine are known) and the capacity map (on demand):
+// both read capacity.js with the decided values; everything shown there is an estimate.
+const speedo = createSpeedometer($('speedo'));
+const capmap = createCapacityMap($('capmap'), {
+  // A cell picked on the map sets the context, and the session count where that step has the value.
+  onPick: ({ contextTokens, concurrency }) => {
+    const actions = parseAction(state, `set:ctx:${contextTokens}`);
+    const sessions = SLOT('concurrency');
+    if (sessions?.options(context(state)).some((o) => Number(o.value) === concurrency))
+      actions.push(...parseAction(state, `set:concurrency:${concurrency}`));
+    commit({ kind: 'click', action: `pick:${contextTokens}:${concurrency}` }, actions, null);
+  },
+});
+function capacityBase(values) {
+  if (!values.model || !values.hw) return null;
+  return {
+    modelId: values.model,
+    recipe: values.recipe ?? null,
+    hwId: values.hw,
+    ram: values.ram ?? null,
+    count: values.count != null ? Number(values.count) : 1,
+    engineId: values.engine ?? null,
+    reserve: Boolean(values.reserve),
+  };
+}
+function renderGauges() {
+  const base = capacityBase(state.values);
+  const current = {
+    contextTokens: Number(state.values.ctx ?? CATALOG.assumptions.defaultContextTokens),
+    concurrency: Number(state.values.concurrency ?? 1),
+  };
+  const c = context(state);
+  const label = base
+    ? [
+        c.hw?.short,
+        c.engine?.name,
+        `${Math.round(current.contextTokens / 1024)}K × ${current.concurrency}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  speedo.update(base ? capacityOf({ ...base, ...current }) : null, {
+    label,
+    concurrency: current.concurrency,
+  });
+  $('capmap-toggle').hidden = !base;
+  if (!base) {
+    $('capmap').hidden = true;
+    $('capmap-toggle').setAttribute('aria-expanded', 'false');
+  } else if (!$('capmap').hidden) capmap.update(base, current);
+}
+$('capmap-toggle').addEventListener('click', () => {
+  const open = $('capmap').hidden;
+  $('capmap').hidden = !open;
+  $('capmap-toggle').setAttribute('aria-expanded', String(open));
+  renderGauges();
+});
 let micRaw = 0;
 const orb = createOrb($('orb'), {
   micLevel: () => levelOf(micRaw),
@@ -173,6 +234,7 @@ function render() {
   rail.update({ ...vm, note });
   bench.update(context(state), arrivals ? { from: arrivals } : undefined);
   arrivals = null;
+  renderGauges();
   $('notes').replaceChildren(
     ...(state.notes ?? []).map((n) =>
       Object.assign(document.createElement('li'), { textContent: n }),

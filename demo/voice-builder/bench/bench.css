@@ -170,13 +170,6 @@
   top: 16px;
   left: 18px;
 }
-.bench-corner[data-corner='readout'] {
-  bottom: 16px;
-  left: 18px;
-  max-width: calc(100% - 36px);
-  color: var(--anatomy-strong);
-  font-variant-numeric: tabular-nums;
-}
 /* The rail width the bench makes room for, resolved to px (set --rail-width on the root). */
 .bench-probe {
   position: absolute;
@@ -249,11 +242,6 @@
   .bench-corner[data-corner='fig'] {
     top: 22px;
     left: 32px;
-  }
-  .bench-corner[data-corner='readout'] {
-    bottom: 18px;
-    left: 32px;
-    font-size: 11.5px;
   }
 }
 

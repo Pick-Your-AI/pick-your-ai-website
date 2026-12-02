@@ -63,6 +63,8 @@
       "paramsB": 2446.2,
       "activeParamsB": 95,
       "activeSource": "card",
+      "experts": null,
+      "expertsNote": "Mixture of experts; expert counts not recorded, so batched speed is unknown",
       "paramsSpoken": "2.4 trillion",
       "licence": "other",
       "notes": ["Mixture of experts, ~95 B active (from name)"],
@@ -134,6 +136,7 @@
       "paramsB": 34.7,
       "activeParamsB": 3,
       "activeSource": "card",
+      "experts": { "total": 256, "active": 8 },
       "paramsSpoken": "34.7 billion",
       "licence": "Apache-2.0",
       "notes": ["256 experts, 8 active per token", "74 quantized versions on Hugging Face"],
@@ -218,6 +221,7 @@
       "paramsB": 79.7,
       "activeParamsB": 3,
       "activeSource": "card",
+      "experts": { "total": 512, "active": 10 },
       "paramsSpoken": "79.7 billion",
       "licence": "Apache-2.0",
       "notes": ["Coding model"],
@@ -309,6 +313,7 @@
       "paramsB": 81.3,
       "activeParamsB": 3,
       "activeSource": "card",
+      "experts": { "total": 512, "active": 10 },
       "paramsSpoken": "81.3 billion",
       "licence": "Apache-2.0",
       "notes": ["General chat model"],
@@ -479,6 +484,7 @@
       "paramsB": 180,
       "activeParamsB": 6,
       "activeSource": "card",
+      "experts": { "total": 512, "active": 10 },
       "paramsSpoken": "180 billion",
       "licence": "other (qwen-community-1.0)",
       "notes": [
@@ -560,6 +566,7 @@
       "paramsB": 36,
       "activeParamsB": 3,
       "activeSource": "card",
+      "experts": { "total": 256, "active": 8 },
       "paramsSpoken": "36 billion",
       "licence": "Apache-2.0",
       "notes": ["256 experts, 8 routed + 1 shared active per token"],
@@ -710,6 +717,7 @@
       "paramsB": 125.1,
       "activeParamsB": 10,
       "activeSource": "card",
+      "experts": { "total": 256, "active": 8 },
       "paramsSpoken": "125 billion",
       "licence": "Apache-2.0",
       "notes": [
@@ -792,6 +800,7 @@
       "paramsB": 20.9,
       "activeParamsB": 3.6,
       "activeSource": "card",
+      "experts": { "total": 32, "active": 4 },
       "paramsSpoken": "20.9 billion",
       "licence": "Apache-2.0",
       "notes": [
@@ -868,6 +877,7 @@
       "paramsB": 116.8,
       "activeParamsB": 5.1,
       "activeSource": "card",
+      "experts": { "total": 128, "active": 4 },
       "paramsSpoken": "116.8 billion",
       "licence": "Apache-2.0",
       "notes": [
@@ -1022,6 +1032,7 @@
       "paramsB": 25.8,
       "activeParamsB": 3.8,
       "activeSource": "card",
+      "experts": { "total": 128, "active": 8 },
       "paramsSpoken": "25.8 billion",
       "licence": "Apache-2.0",
       "notes": ["128 experts, 8 active + 1 shared per token"],
@@ -1262,6 +1273,7 @@
       "paramsB": 108.6,
       "activeParamsB": 17,
       "activeSource": "card",
+      "experts": { "total": 16, "active": 1 },
       "paramsSpoken": "108.6 billion",
       "licence": "other (Llama 4 Community License)",
       "notes": [
@@ -1412,6 +1424,7 @@
       "paramsB": 119.4,
       "activeParamsB": 6.5,
       "activeSource": "card",
+      "experts": { "total": 128, "active": 4 },
       "paramsSpoken": "119.4 billion",
       "licence": "Apache-2.0",
       "notes": [
@@ -1558,6 +1571,7 @@
       "paramsB": 763.2,
       "activeParamsB": 16,
       "activeSource": "card",
+      "experts": { "total": 384, "active": 6 },
       "paramsSpoken": "763 billion",
       "licence": "MIT",
       "notes": [
@@ -1636,7 +1650,26 @@
       "sources": [
         "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
         "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/"
-      ]
+      ],
+      "tflopsFp16": 209.5,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate (whitepaper Appendix A; 419 with sparsity)",
+      "tflopsFp16Source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "power": {
+        "watts": 575,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total graphics power (TGP) of the card",
+        "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf"
+      },
+      "price": {
+        "usd": 1999,
+        "scope": "gpu",
+        "basis": "NVIDIA launch price, graphics card only",
+        "date": "2025-01-06",
+        "source": "https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "checked": "2026-12-02"
     },
     {
       "id": "m5max",
@@ -1659,7 +1692,23 @@
       "bandwidthSpoken": "614 gigabytes per second",
       "pros": ["128 GB unified memory holds large models", "runs MLX and llama.cpp on Metal"],
       "cons": ["614 GB/s, about a third of an RTX 5090", "memory cannot be upgraded later"],
-      "sources": ["https://www.apple.com/macbook-pro/specs/"]
+      "sources": ["https://www.apple.com/macbook-pro/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "Apple publishes no maximum power figure for MacBook Pro (it does for Mac Studio and Mac mini)"
+      },
+      "price": {
+        "usd": 6699,
+        "scope": "system",
+        "basis": "Apple online store, 14-inch, M5 Max 18-core CPU / 40-core GPU, 128 GB, 2 TB",
+        "date": "2026-12-02",
+        "source": "https://www.apple.com/shop/buy-mac/macbook-pro"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
     },
     {
       "id": "desktop4090",
@@ -1685,7 +1734,26 @@
       "sources": [
         "https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4090/",
         "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf"
-      ]
+      ],
+      "tflopsFp16": 165.2,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate (RTX Blackwell whitepaper Appendix A, RTX 4090 column; 330.4 with sparsity)",
+      "tflopsFp16Source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "power": {
+        "watts": 450,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total graphics power (TGP) of the card",
+        "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf"
+      },
+      "price": {
+        "usd": 1599,
+        "scope": "gpu",
+        "basis": "NVIDIA launch price, graphics card only",
+        "date": "2022-09-20",
+        "source": "https://nvidianews.nvidia.com/news/nvidia-delivers-quantum-leap-in-performance-introduces-new-era-of-neural-rendering-with-geforce-rtx-40-series"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "checked": "2026-12-02"
     },
     {
       "id": "desktop5080",
@@ -1711,7 +1779,26 @@
       "sources": [
         "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
         "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5080/"
-      ]
+      ],
+      "tflopsFp16": 112.6,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate (whitepaper Appendix A; 225.1 with sparsity)",
+      "tflopsFp16Source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "power": {
+        "watts": 360,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total graphics power (TGP) of the card",
+        "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf"
+      },
+      "price": {
+        "usd": 999,
+        "scope": "gpu",
+        "basis": "NVIDIA launch price, graphics card only",
+        "date": "2025-01-06",
+        "source": "https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "checked": "2026-12-02"
     },
     {
       "id": "pro6000",
@@ -1736,7 +1823,26 @@
       "cons": ["models over 96 GB spill into slower system RAM"],
       "sources": [
         "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
-      ]
+      ],
+      "tflopsFp16": 503.8,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate, Workstation Edition (RTX PRO Blackwell whitepaper Appendix A; 1,007.6 with sparsity)",
+      "tflopsFp16Source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf",
+      "power": {
+        "watts": 600,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total board power of the card",
+        "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf"
+      },
+      "price": {
+        "usd": null,
+        "scope": "gpu",
+        "basis": "not public: NVIDIA publishes no list price; sold through partners",
+        "date": "2026-12-02",
+        "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
+      },
+      "scaleOut": { "unit": "gpu", "max": "workstationMaxGpus" },
+      "checked": "2026-12-02"
     },
     {
       "id": "studiom5u",
@@ -1762,7 +1868,24 @@
         "fastest unified memory here, 1.2 TB/s"
       ],
       "cons": ["slower than an RTX 5090's graphics memory", "memory cannot be upgraded later"],
-      "sources": ["https://www.apple.com/mac-studio/specs/"]
+      "sources": ["https://www.apple.com/mac-studio/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": 385,
+        "scope": "system",
+        "note": "Maximum power at the wall, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 16 TB (Apple, published 2026-09-21)",
+        "source": "https://support.apple.com/en-us/102027"
+      },
+      "price": {
+        "usd": 22299,
+        "scope": "system",
+        "basis": "Apple online store, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 1 TB",
+        "date": "2026-12-02",
+        "source": "https://www.apple.com/shop/buy-mac/mac-studio"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
     },
     {
       "id": "minim5pro",
@@ -1785,7 +1908,24 @@
       "bandwidthSpoken": "307 gigabytes per second",
       "pros": ["64 GB unified memory, twice the RTX 5090's", "runs MLX and llama.cpp on Metal"],
       "cons": ["307 GB/s makes large models slow", "memory cannot be upgraded later"],
-      "sources": ["https://www.apple.com/mac-mini/specs/"]
+      "sources": ["https://www.apple.com/mac-mini/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": 145,
+        "scope": "system",
+        "note": "Maximum power at the wall, M5 Pro, 64 GB, 8 TB",
+        "source": "https://support.apple.com/en-us/103253"
+      },
+      "price": {
+        "usd": 2699,
+        "scope": "system",
+        "basis": "Apple online store, M5 Pro 15-core CPU / 16-core GPU, 64 GB, 512 GB",
+        "date": "2026-12-02",
+        "source": "https://www.apple.com/shop/buy-mac/mac-mini"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
     },
     {
       "id": "strixhalo",
@@ -1816,7 +1956,25 @@
       "sources": [
         "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html",
         "https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-395-processor-breakthrough-ai-.html"
-      ]
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "AMD publishes no FP16 TFLOPS figure for the Radeon 8060S",
+      "power": {
+        "watts": 120,
+        "scope": "chip",
+        "platform": "miniPcPlatformW",
+        "note": "Top of AMD's configurable TDP range, 45–120 W (default 55 W); mini PCs for AI usually run near the top",
+        "source": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not public: several mini-PC makers sell this chip at their own prices; AMD sets none",
+        "date": "2026-12-02",
+        "source": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
     },
     {
       "id": "dgxspark",
@@ -1839,7 +1997,70 @@
       "bandwidthSpoken": "273 gigabytes per second",
       "pros": ["128 GB unified memory holds large models", "uses CUDA like NVIDIA graphics cards"],
       "cons": ["273 GB/s makes large models slow", "memory cannot be upgraded later"],
-      "sources": ["https://www.nvidia.com/en-us/products/workstations/dgx-spark/"]
+      "sources": ["https://www.nvidia.com/en-us/products/workstations/dgx-spark/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "NVIDIA states only FP4 performance (1 PFLOP with sparsity)",
+      "power": {
+        "watts": 240,
+        "scope": "system",
+        "note": "Rating of the included power supply (the GB10 chip is rated 140 W); an upper bound for the whole system",
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-spark/"
+      },
+      "price": {
+        "usd": 6950,
+        "scope": "system",
+        "basis": "NVIDIA Marketplace price, DGX Spark 128 GB / 4 TB",
+        "date": "2026-12-02",
+        "source": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "rtxproserver",
+      "label": "Server · 8× RTX PRO 6000",
+      "short": "RTX PRO Server",
+      "spoken": "an RTX PRO server with eight RTX PRO 6000 GPUs",
+      "word": "server",
+      "describe": "An NVIDIA RTX PRO Server with eight RTX PRO 6000 Blackwell Server Edition GPUs (96 GB each), or \"a GPU server\", \"a rack server\" or \"an 8-GPU server\"",
+      "sub": "768 GB VRAM (8 × 96 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 96,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 1597,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "1,597 GB/s per GPU",
+      "bandwidthSpoken": "about 1,600 gigabytes per second per GPU",
+      "pros": ["768 GB of GPU memory across eight GPUs", "serves many users at once with vLLM"],
+      "cons": ["needs data-centre power and cooling", "no public list price"],
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
+      ],
+      "tflopsFp16": 500,
+      "tflopsFp16Note": "[assumption] NVIDIA's quick specs give FP16/BF16 Tensor 1 PFLOP per GPU without saying whether that includes sparsity; NVIDIA's other RTX PRO 6000 figures double with sparsity (Workstation Edition 503.8 dense, 1,007.6 sparse), so half is used as the dense rate",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+      "power": {
+        "watts": 600,
+        "scope": "gpu",
+        "platform": "serverPlatformW",
+        "note": "Maximum power per GPU, up to 600 W (configurable)",
+        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not public: servers are built and priced by NVIDIA's partners",
+        "date": "2026-12-02",
+        "source": "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
     }
   ],
   "ram": [
@@ -1909,7 +2130,22 @@
         "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
         "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
         "https://github.com/ggml-org/llama.cpp/blob/master/docs/models.md"
-      ]
+      ],
+      "concurrency": {
+        "batching": true,
+        "default": 4,
+        "max": null,
+        "setting": "--parallel N (-np) with --ctx-size N × context",
+        "note": "llama-server runs 4 slots by default (--parallel -1 = auto) with continuous batching on; more slots are a setting, limited by memory",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "checked": "2026-12-02"
+      },
+      "multiGpu": {
+        "split": "layer",
+        "setting": "--split-mode layer (default); row and an experimental tensor mode also exist",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "checked": "2026-12-02"
+      }
     },
     {
       "id": "ollama",
@@ -1940,7 +2176,22 @@
         "https://docs.ollama.com/quickstart",
         "https://docs.ollama.com/faq",
         "https://github.com/ollama/ollama"
-      ]
+      ],
+      "concurrency": {
+        "batching": true,
+        "default": 1,
+        "max": null,
+        "setting": "OLLAMA_NUM_PARALLEL",
+        "note": "Backends other than MLX on Metal default to 1 parallel request per model; MLX on Metal picks a default from free memory. More is a setting, limited by memory (each parallel request gets its own context)",
+        "source": "https://docs.ollama.com/faq",
+        "checked": "2026-12-02"
+      },
+      "multiGpu": {
+        "split": "layer",
+        "setting": "automatic: a model that fits one GPU stays on it, a larger one is spread across all GPUs",
+        "source": "https://docs.ollama.com/faq",
+        "checked": "2026-12-02"
+      }
     },
     {
       "id": "mlx",
@@ -1968,7 +2219,22 @@
         "https://github.com/ml-explore/mlx-lm",
         "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
         "https://github.com/ml-explore/mlx"
-      ]
+      ],
+      "concurrency": {
+        "batching": true,
+        "default": 32,
+        "max": null,
+        "setting": "--decode-concurrency N",
+        "note": "mlx_lm.server decodes up to 32 batchable requests in parallel by default; a quantized KV cache (--kv-bits) turns batching off",
+        "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/server.py",
+        "checked": "2026-12-02"
+      },
+      "multiGpu": {
+        "split": null,
+        "setting": "one Apple GPU per machine; several Macs count as separate copies here (MLX distributed inference is not modelled)",
+        "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+        "checked": "2026-12-02"
+      }
     },
     {
       "id": "vllm",
@@ -1998,7 +2264,23 @@
         "https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html",
         "https://docs.vllm.ai/en/latest/features/quantization/gguf.html",
         "https://github.com/vllm-project/vllm"
-      ]
+      ],
+      "concurrency": {
+        "batching": true,
+        "default": 256,
+        "defaultLargeGpu": 1024,
+        "max": null,
+        "setting": "--max-num-seqs",
+        "note": "Continuous batching. vllm serve defaults to 256 sequences per step on GPUs under 70 GiB and 1,024 on larger ones other than A100 (v0.29.0); more is a setting, limited by KV-cache memory",
+        "source": "https://github.com/vllm-project/vllm/blob/v0.29.0/vllm/engine/arg_utils.py",
+        "checked": "2026-12-02"
+      },
+      "multiGpu": {
+        "split": "tensor",
+        "setting": "--tensor-parallel-size N",
+        "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
+        "checked": "2026-12-02"
+      }
     },
     {
       "id": "lmstudio",
@@ -2035,7 +2317,23 @@
         "https://lmstudio.ai/docs/app/basics",
         "https://lmstudio.ai/docs/app/system-requirements",
         "https://lmstudio.ai/docs/cli/local-models/load"
-      ]
+      ],
+      "concurrency": {
+        "batching": true,
+        "batchingFormats": ["gguf"],
+        "default": 4,
+        "max": null,
+        "setting": "Max Concurrent Predictions (model load settings)",
+        "note": "Parallel requests with continuous batching on LM Studio's llama.cpp engine (GGUF), 4 by default; its docs list MLX as coming soon, so MLX models are served one at a time here",
+        "source": "https://lmstudio.ai/docs/app/advanced/parallel-requests",
+        "checked": "2026-12-02"
+      },
+      "multiGpu": {
+        "split": "layer",
+        "setting": "GPU allocation controls (enable GPUs, fill order) since LM Studio 0.3.14",
+        "source": "https://lmstudio.ai/blog/lmstudio-v0.3.14",
+        "checked": "2026-12-02"
+      }
     }
   ],
   "assumptions": {
@@ -2059,6 +2357,28 @@
     "decodeEfficiency": 0.6,
     "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating",
     "minUsableTps": 10,
-    "minUsableTpsNote": "[assumption] slowest estimated speed a suggested best-quality or lightest build may have"
+    "minUsableTpsNote": "[assumption] slowest estimated speed a suggested best-quality or lightest build may have",
+    "fastTps": 30,
+    "fastTpsNote": "[assumption] per-stream speed shown as 'fast' in the capacity map and speedometer",
+    "kvAverageFill": 0.5,
+    "kvAverageFillNote": "[assumption] share of its context a session has filled, on average, while it generates; used for the KV-cache bytes read per step. Memory is still reserved for the full context",
+    "computeUtilisation": 0.4,
+    "computeUtilisationNote": "[assumption] share of the vendor's peak dense FP16/BF16 tensor rate reached by batched decoding; caps aggregate speed at 2 × active parameters FLOPs per token",
+    "multiGpuScaling": 0.85,
+    "multiGpuScalingNote": "[assumption] per-GPU efficiency when an engine splits every layer across GPUs (tensor parallel): bandwidth and compute of N GPUs count as N × 0.85",
+    "desktopMaxGpus": 2,
+    "desktopMaxGpusNote": "[assumption] graphics cards one consumer desktop takes (slots, power supply, cooling); more cards means a workstation or a server",
+    "workstationMaxGpus": 4,
+    "workstationMaxGpusNote": "[assumption] RTX PRO 6000 Workstation Edition cards one workstation takes (600 W each)",
+    "desktopPlatformW": 150,
+    "desktopPlatformWNote": "[assumption] power of everything but the graphics cards in a desktop or workstation under GPU load (CPU, board, RAM, drives, fans, power-supply loss)",
+    "miniPcPlatformW": 30,
+    "miniPcPlatformWNote": "[assumption] power of a mini PC around its processor's rated TDP (RAM, drives, fans, power-supply loss)",
+    "serverPlatformW": 1500,
+    "serverPlatformWNote": "[assumption] power of an 8-GPU server around its GPUs (CPUs, RAM, network cards, DPU, fans, power-supply loss)",
+    "powerNote": "[assumption] power is the rated maximum (GPU total graphics/board power, chip TDP, or the vendor's maximum system draw), an upper bound for generating text",
+    "electricityUsdPerKwh": 0.1805,
+    "electricityUsdPerKwhNote": "[assumption] US average residential electricity price, 18.05 cents/kWh, 12 months to September 2026 (EIA Electric Power Monthly, Table 5.3, released 2026-11-24, checked 2026-12-02)",
+    "electricityUsdPerKwhSource": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_03"
   }
 }

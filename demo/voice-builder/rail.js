@@ -68,6 +68,7 @@ const ICONS = {
   pick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   remove: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+  sheet: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 12h7M9 15.5h7M9 19h4"/>',
 };
 const icon = (id, x, y, s) =>
   ICONS[id]
@@ -147,6 +148,21 @@ function bubbleGlyph(gb, max) {
   );
 }
 
+/** Units of a scale-out build: one cell per GPU or machine, the count underneath. */
+function countGlyph(n, iconId) {
+  const count = Math.max(1, Math.min(8, Math.round(Number(n) || 1)));
+  if (count === 1)
+    return glyph(`${icon(iconId, 14, 8, 20)}<text class="g-num" x="24" y="37">×1</text>`);
+  const cols = Math.min(count, 4);
+  const rows = Math.ceil(count / cols);
+  const w = cols * 7 + (cols - 1) * 2;
+  const y0 = rows === 1 ? 15 : 10;
+  let s = '';
+  for (let i = 0; i < count; i++)
+    s += `<rect class="g-cell" x="${24 - w / 2 + (i % cols) * 9}" y="${y0 + Math.floor(i / cols) * 11}" width="7" height="9" rx="1.5"/>`;
+  return glyph(`${s}<text class="g-num" x="24" y="37">×${count}</text>`);
+}
+
 const iconGlyph = (id) => glyph(icon(id, 12, 12, 24));
 const letterGlyph = (label) =>
   glyph(`<text class="g-letter" x="24" y="24">${esc([...String(label).trim()][0] ?? '?')}</text>`);
@@ -192,6 +208,91 @@ export function createRail(root, { onAction, tipLines }) {
 
   /** Facts for the details popover, by tile key; rebuilt every update. */
   let details = new Map();
+  /** Builds behind the data-sheet buttons, by button key; rebuilt every update. */
+  let sheets = new Map();
+  let sheetModule = null;
+  let sheetLoading = null;
+  const loadSheet = () =>
+    (sheetLoading ??= import('./datasheet.js').then(
+      (m) => (sheetModule = m),
+      (error) => {
+        sheetLoading = null; // a later click tries again
+        throw error;
+      },
+    ));
+  function exportSheet(key) {
+    const s = sheets.get(key);
+    if (!s) return;
+    // Called straight from the click when the module is loaded, so the print window may open.
+    const run = (m) => m.exportBuild(s.build, { format: s.format });
+    const fail = (error) => console.error('Data sheet export failed', error);
+    if (sheetModule) run(sheetModule).catch(fail);
+    else loadSheet().then(run).catch(fail);
+  }
+
+  /** A setup that meets a stated requirement: units × machine, engine and version, the numbers. */
+  function solutionTiles(sec, group) {
+    const items = sec.items;
+    const fastest = Math.max(0, ...items.map((it) => Number(it.speedFrac) || 0));
+    const out = items.map((item) => {
+      const status = item.status ? item.status[1] : '';
+      const tipL = tipOf(item);
+      const meter = fastest && Number(item.speedFrac) ? Number(item.speedFrac) / fastest : null;
+      const label = [item.title, item.sub, item.speed, item.power, item.price, status]
+        .filter(Boolean)
+        .map((s) => String(s).replace(/\.$/, ''))
+        .join('. ');
+      const info = addDetails(
+        item.key,
+        item.title,
+        [
+          item.sub,
+          item.speed,
+          item.power,
+          item.price,
+          item.status && { text: status, tone: toneOf(item.status[0]) },
+          ...(tipL ?? []),
+        ],
+        [item.title],
+      );
+      const sheetKey = `${item.key}-sheet`;
+      sheets.set(sheetKey, { build: item.build, format: 'print' });
+      const current = group.pill && item.hl;
+      return (
+        `<li class="rl rl-sol" data-key="${esc(item.key)}">` +
+        `<button type="button" class="rt rt-sol${current ? ' is-current' : item.hl ? ' is-hint' : ''}" data-action="${esc(item.action)}"${info ? ` data-detail="${esc(item.key)}" aria-keyshortcuts="I"` : ''} tabindex="-1" aria-label="${esc(label)}">` +
+        `<span class="rt-g">${countGlyph(item.count, item.icon ?? 'gpu')}${statusBadge(item.status)}</span>` +
+        `<span class="rt-t"><span class="rt-l">${esc(item.title)}</span><span class="rt-s">${esc(item.sub)}</span>` +
+        (meter
+          ? `<span class="rt-meter" aria-hidden="true">${BOLT}<span class="rt-bar"><span class="rt-fill" style="transform:scaleX(${clamp(meter).toFixed(3)})"></span></span></span>`
+          : '') +
+        `<span class="rt-n">${esc(item.speed)}</span><span class="rt-n">${esc(item.power)}</span><span class="rt-n rt-price">${esc(item.price)}</span>` +
+        `</span></button>` +
+        (info
+          ? `<button type="button" class="rt-i" data-info="${esc(item.key)}" tabindex="-1" aria-label="Details: ${esc(item.title)}" aria-expanded="false">i</button>`
+          : '') +
+        `<button type="button" class="rt-x" data-export="${esc(sheetKey)}" aria-label="${esc(`${item.sheet}: ${item.title}, ${item.sub}`)}">${icon('sheet', 0, 0, 14).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>${esc(item.sheet)}</span></button>` +
+        `</li>`
+      );
+    });
+    return `<ul class="rg-tiles rg-rows rg-sols" role="list" data-key="tiles-${esc(sec.key)}" aria-label="${esc(group.headingText || 'Options')}">${out.join('')}</ul>`;
+  }
+
+  /** Data-sheet export buttons (the complete build). */
+  function sheetButtons(sec, key) {
+    const html = sec.items
+      .map((it) => {
+        const k = `${it.key}-sheet`;
+        sheets.set(k, { build: it.build, format: it.format });
+        return (
+          `<button type="button" class="ra" data-key="${esc(k)}" data-export="${esc(k)}">` +
+          `${icon('sheet', 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>${esc(it.label)}</span></button>`
+        );
+      })
+      .join('');
+    return `<div class="rg-acts rg-sheet" data-key="sheet-${esc(key)}">${html}</div>`;
+  }
+
   const tipCache = new Map();
   const tipOf = (item) => {
     const tip = item.tip ?? (setParts(item.action) ? item.action.slice(4) : null);
@@ -261,6 +362,7 @@ export function createRail(root, { onAction, tipLines }) {
   }
 
   function tiles(sec, group) {
+    if (sec.type === 'solutions') return solutionTiles(sec, group);
     const { pill } = group;
     const decided = Boolean(pill);
     // The chosen option of a decided step: its label is part of the step's pill.
@@ -518,6 +620,7 @@ export function createRail(root, { onAction, tipLines }) {
         s += `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`;
       else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
       else if (sec.type === 'table') s += tableHtml({ ...sec, key: k });
+      else if (sec.type === 'datasheet') s += sheetButtons(sec, k);
       else if (sec.type === 'chips') {
         const own = sec.items.filter((it) => {
           const set = setParts(it.action);
@@ -752,6 +855,13 @@ export function createRail(root, { onAction, tipLines }) {
       toggle(info.dataset.info, info);
       return;
     }
+    const sheet = e.target.closest('[data-export]');
+    if (sheet) {
+      e.preventDefault();
+      hide();
+      exportSheet(sheet.dataset.export);
+      return;
+    }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     e.preventDefault();
@@ -848,6 +958,7 @@ export function createRail(root, { onAction, tipLines }) {
   // ---------- update ----------
   function update(vm) {
     details = new Map();
+    sheets = new Map();
     tipCache.clear();
     entered = [];
     leaving = 0;
@@ -859,6 +970,7 @@ export function createRail(root, { onAction, tipLines }) {
     patchChildren(body, next);
 
     for (const list of body.querySelectorAll('.rg-tiles')) rove(list);
+    if (sheets.size) loadSheet().catch(() => {});
     for (const t of body.querySelectorAll('.rt:not([aria-describedby])'))
       t.setAttribute('aria-describedby', keysHint.id);
 

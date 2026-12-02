@@ -830,3 +830,87 @@
       0 0 24px rgba(255, 154, 110, 0.35);
   }
 }
+
+/* ---------- setups that meet a requirement (solutions) and data-sheet exports ---------- */
+.rt.rt-sol {
+  align-items: flex-start;
+  padding: 8px 40px 44px 8px;
+  border-color: var(--r-line);
+  border-radius: 18px;
+}
+.rt-sol .rt-t {
+  gap: 2px;
+  width: 100%;
+}
+.rt-sol .rt-meter {
+  width: min(180px, 100%);
+}
+.rt-n {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--r-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rt-n.rt-price {
+  color: var(--r-fg);
+  font-weight: 600;
+}
+.rl-sol .rt-i {
+  top: 30px;
+}
+.rt-x {
+  position: absolute;
+  bottom: 8px;
+  left: 68px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 12px 0 9px;
+  border: 1px solid var(--r-line);
+  border-radius: 14px;
+  background: rgba(241, 239, 233, 0.03);
+  color: var(--r-fg);
+  font:
+    500 12px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.rt-x:hover {
+  background: rgba(241, 239, 233, 0.08);
+}
+.rt-x:focus-visible {
+  outline: 2px solid var(--r-fg);
+  outline-offset: 2px;
+}
+.rt-x svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.g-cell {
+  fill: rgba(241, 239, 233, 0.08);
+  stroke: var(--r-text);
+  stroke-width: 1.1;
+}
+.rg-sheet {
+  margin-top: 10px;
+}
+@media not all and (min-width: 1200px) and (orientation: landscape) {
+  .rl-sol {
+    width: min(300px, 82vw);
+  }
+  .rl-sol .rt-i {
+    top: 8px;
+    right: 8px;
+    left: auto;
+  }
+}

@@ -1,46 +1,30 @@
 // Derived context and computed collections for schema.json. This is the only code that knows the
 // catalog's shape; it computes numbers (estimates, compatibility) and never produces user-facing text.
 import catalog from './catalog.json' with { type: 'json' };
+import { artifactKey, maxCountOf, solve } from './capacity.js';
 import {
   capacityGb,
+  enginesFor,
+  formatOf,
+  machineOf,
   modelFit,
   placeArtifact,
   placements,
   recipeTags,
+  runs,
+  runtimesOf,
+  backendsOf,
   totalMemoryGb,
   waysOut,
 } from './estimator.js';
+
+export { enginesFor };
 
 export const CATALOG = catalog;
 const A = catalog.assumptions;
 const ENGINES = catalog.engines ?? [];
 
-const backendsOf = (hw) => hw.backends ?? [hw.backend];
-const formatOf = (artifact) => artifact.format ?? 'gguf';
-
-/**
- * Compatibility is a relation, not a product: an engine lists runtimes, each a set of file
- * formats it runs on a set of backends (LM Studio runs GGUF on CUDA, but MLX only on Metal).
- */
-const runtimesOf = (e) => e.runtimes ?? [{ formats: e.formats, backends: e.backends }];
-const runs = (e, format, hw) =>
-  runtimesOf(e).some(
-    (r) => r.formats.includes(format) && r.backends.some((b) => backendsOf(hw).includes(b)),
-  );
-
-/** Engines that run this artifact on this machine (and can spill to RAM if the placement needs it). */
-export function enginesFor(hw, artifact, p) {
-  return ENGINES.filter(
-    (e) => runs(e, formatOf(artifact), hw) && !(p?.ramGb > 0 && e.offload === false),
-  );
-}
 const usable = (hw) => (p) => !ENGINES.length || enginesFor(hw, p.artifact, p).length > 0;
-
-/** A stable key per artifact: its quantization name, made unique within the model by format. */
-function artifactKey(model, artifact) {
-  const first = model.artifacts.find((a) => a.q === artifact.q);
-  return first === artifact ? artifact.q : `${artifact.q} (${formatOf(artifact)})`;
-}
 
 /** Placement enriched with what the view draws and the slots compare. */
 function placed(model, p, hw) {
@@ -80,6 +64,58 @@ function placed(model, p, hw) {
   };
 }
 
+/** One solve() result as a flat option: the build's values plus its capacity numbers. */
+function solutionItem(s) {
+  const base = catalog.hardware.find((h) => h.id === s.hwId);
+  const model = catalog.models.find((m) => m.id === s.result.modelId);
+  const artifact = model.artifacts.find((a) => artifactKey(model, a) === s.recipe);
+  const engine = ENGINES.find((e) => e.id === s.engineId);
+  const r = s.result;
+  return {
+    id: `${s.hwId}x${s.count}.${s.recipe}.${s.engineId}.${s.ram ?? 0}`,
+    hwId: s.hwId,
+    hwShort: base.short,
+    hwLabel: base.label,
+    drawing: base.drawing,
+    memory: base.memory,
+    countUnit: base.scaleOut?.unit ?? 'machine',
+    count: s.count,
+    gpus: r.gpus,
+    machines: r.machines,
+    ram: s.ram,
+    recipe: s.recipe,
+    q: artifact.q,
+    bits: artifact.bits,
+    gb: artifact.gb,
+    format: formatOf(artifact),
+    variant: model.artifacts.some(
+      (a) => a !== artifact && a.bits === artifact.bits && formatOf(a) === formatOf(artifact),
+    )
+      ? artifact.q
+      : '',
+    engineId: s.engineId,
+    engineName: engine.name,
+    perStreamTps: r.perStreamTps,
+    aggregateTps: r.aggregateTps,
+    maxConcurrency: r.maxConcurrency,
+    usableConcurrency: r.usableConcurrency,
+    limitedBy: r.limitedBy,
+    bound: r.bound,
+    usedGb: r.memory.usedGb,
+    capacityGb: r.memory.capacityGb,
+    weightsGb: r.memory.weightsGb,
+    kvPerSessionGb: r.memory.kvPerSessionGb,
+    offloadedGb: r.memory.offloadedGb,
+    powerW: r.powerW,
+    electricityUsdPerHour: r.electricityUsdPerHour,
+    usdPerMillionTokens: r.usdPerMillionTokens,
+    hardwareUsd: r.hardwareUsd,
+    hardwareUsdSource: r.hardwareUsdSource,
+    hardwareUsdNote: r.hardwareUsdNote,
+    assumptions: r.assumptions,
+  };
+}
+
 function modelStatus(model, hw, opts) {
   if (!hw) return null;
   const fit = modelFit(model, hw, opts, usable(hw));
@@ -96,16 +132,34 @@ const withNames = (m) => ({
   smallestGb: Math.min(...m.artifacts.map((a) => a.gb)),
 });
 
+/**
+ * The machine as decided: RAM size, `count` (GPUs in it, or identical machines, per the catalog's
+ * `scaleOut.unit`) and the engine, which sets how several GPUs share the work.
+ */
 function hardwareFor(values) {
   const base = catalog.hardware.find((h) => h.id === values.hw);
   if (!base) return null;
-  const hw = {
-    ...base,
-    ramGb: base.ramConfigurable && values.ram != null ? Number(values.ram) : null,
-    capacityGb: capacityGb(base),
-  };
+  const hw = machineOf(base, {
+    ram: values.ram,
+    count: values.count ?? 1,
+    engine: ENGINES.find((e) => e.id === values.engine) ?? null,
+  });
+  hw.capacityGb = capacityGb(hw);
   hw.totalGb = totalMemoryGb(hw);
+  hw.countUnit = base.scaleOut?.unit ?? 'machine';
+  hw.countMax = maxCountOf(base);
   return hw;
+}
+
+/** solve() per (model, context, concurrency): slot options are read many times per turn. */
+const solved = new Map();
+function solutionsFor(modelId, contextTokens, concurrency) {
+  const key = `${modelId}|${contextTokens}|${concurrency}`;
+  if (!solved.has(key)) {
+    if (solved.size > 32) solved.clear();
+    solved.set(key, solve({ modelId, contextTokens, concurrency }));
+  }
+  return solved.get(key);
 }
 
 /** Everything templates and conditions can refer to, derived from the decided values. */
@@ -113,15 +167,22 @@ export function deriveContext(values, detail = 2) {
   const hw = hardwareFor(values);
   const entry = catalog.models.find((m) => m.id === values.model);
   const model = entry ? withNames(entry) : null;
+  const concurrency = values.concurrency != null ? Number(values.concurrency) : null;
   const opts = {
     reserve: Boolean(values.reserve),
     contextTokens: values.ctx != null ? Number(values.ctx) : A.defaultContextTokens,
+    // Sessions each machine holds: the stated concurrency spread over identical machines.
+    sessions: Math.ceil((concurrency ?? 1) / (hw?.machines ?? 1)),
   };
   const ready = Boolean(model && hw && (!hw.ramConfigurable || hw.ramGb != null));
   const fit = ready ? modelFit(model, hw, opts, usable(hw)) : null;
   const artifact = model?.artifacts.find((a) => artifactKey(model, a) === String(values.recipe));
   const chosen =
     ready && artifact ? placed(model, placeArtifact(model, artifact, hw, opts), hw) : null;
+  const solutions =
+    model && concurrency != null && !values.hw
+      ? solutionsFor(model.id, opts.contextTokens, concurrency)
+      : null;
   return {
     values,
     detail,
@@ -129,6 +190,8 @@ export function deriveContext(values, detail = 2) {
     model,
     family: catalog.families.find((f) => f.id === (values.family ?? entry?.family)) ?? null,
     opts,
+    concurrency,
+    count: Number(values.count ?? 1),
     ready,
     fit,
     chosen,
@@ -140,6 +203,8 @@ export function deriveContext(values, detail = 2) {
     contextLabel: catalog.contexts.find((x) => x.tokens === opts.contextTokens)?.label,
     otherHardware: catalog.hardware.filter((h) => h.id !== values.hw),
     hwReady: Boolean(hw && (!hw.ramConfigurable || hw.ramGb != null)),
+    solveNone: solutions && !solutions.length ? solutions.reasonCode : null,
+    solveClosest: solutions && !solutions.length ? solutions.closest : null,
     assumptions: A,
   };
 }
@@ -182,6 +247,10 @@ export const COLLECTIONS = {
           : true,
     })),
   bundles: (c) => bundles(c),
+  solutions: (c) => {
+    if (!c.model || c.concurrency == null || c.values.hw) return [];
+    return solutionsFor(c.model.id, c.opts.contextTokens, c.concurrency).map(solutionItem);
+  },
 };
 
 /**
@@ -239,16 +308,30 @@ function bundles(c) {
  * `fastestForModel` marks the quickest machine; ties keep catalog order.
  */
 function hardwareForModel(c) {
-  if (!c.model) return catalog.hardware;
+  // Rows show memory per machine (an 8-GPU server: 8 × 96 GB), as the bench does.
+  const row = (base, hw = machineOf(base)) => ({
+    ...base,
+    vramGb: hw.vramGb,
+    vramPerGpuGb: base.vramGb,
+    gpus: hw.gpus,
+  });
+  if (!c.model) return catalog.hardware.map((base) => row(base));
   const maxRam = Math.max(...catalog.ram.map((r) => r.gb));
   const rated = catalog.hardware.map((base) => {
     const ram = base.id === c.values.hw && c.values.ram != null ? Number(c.values.ram) : maxRam;
-    const hw = hardwareFor({ hw: base.id, ram });
-    const best = placements(c.model, hw, c.opts)
+    const mine = base.id === c.values.hw;
+    const hw = hardwareFor({
+      hw: base.id,
+      ram,
+      count: mine ? c.values.count : 1,
+      engine: c.values.engine,
+    });
+    const opts = { ...c.opts, sessions: Math.ceil((c.concurrency ?? 1) / hw.machines) };
+    const best = placements(c.model, hw, opts)
       .filter((p) => p.fit !== 'none' && usable(hw)(p))
       .reduce((a, p) => ((p.tps ?? 0) > (a?.tps ?? -1) ? p : a), null);
     return {
-      ...base,
+      ...row(base, hw),
       modelFits: Boolean(best),
       modelTps: best?.tps ?? null,
       modelRamGb: base.ramConfigurable ? ram : null,
@@ -271,7 +354,7 @@ export function coverage() {
   for (const m of catalog.models) {
     for (const base of catalog.hardware) {
       for (const ram of base.ramConfigurable ? catalog.ram : [null]) {
-        const hw = { ...base, ramGb: ram?.gb ?? null };
+        const hw = machineOf(base, { ram: ram?.gb ?? null });
         for (const ctx of catalog.contexts) {
           if (m.contextMax && ctx.tokens > m.contextMax) continue;
           for (const artifact of m.artifacts) {

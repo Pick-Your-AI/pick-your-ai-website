@@ -11,6 +11,7 @@ export const GRID = {
   cards: { w: 118, h: 96, gap: 6 },
   recipes: { w: 200, h: 236, gap: 8 },
   options: { w: 196, h: 100, gap: 10 },
+  solutions: { w: 200, h: 172, gap: 8 },
 };
 
 export function gridOf(sec) {
@@ -56,10 +57,13 @@ export function sectionHeight(sec) {
     case 'models':
     case 'cards':
     case 'recipes':
-    case 'options': {
+    case 'options':
+    case 'solutions': {
       const g = gridOf(sec);
       return g.rows * (g.h + g.gap) + 4;
     }
+    case 'datasheet':
+      return CHIP_ROW;
     case 'chips':
       return chipLayout(sec.items).rows * CHIP_ROW;
     case 'summary':

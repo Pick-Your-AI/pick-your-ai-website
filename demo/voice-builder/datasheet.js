@@ -1,0 +1,988 @@
+// Technical data sheet for one build, in the spirit of a vendor blueprint sheet: title block,
+// views of the build, a specifications table with icons, a block diagram, key features and a
+// sources + assumptions footer. Light theme for print. Everything is drawn from our own data:
+// catalog facts (with sources), capacity.js estimates (labelled "est.") and phrasebook wording.
+// Client-side only: SVG download through a Blob URL, print (→ PDF) through a new window.
+//
+//   datasheetSvg(context, { size })          → the sheet as one SVG string (pure, no DOM)
+//   exportDatasheet(context, { format })     → 'svg' downloads it, 'print' opens the print window
+//   exportBuild(values, options)             → the same from decided values (rail tiles)
+import { capacityOf } from './capacity.js';
+import { makeContext, phrases } from './domain.js';
+import { CATALOG } from './providers.js';
+import { staticSvg, HEIGHT as BENCH_H, WIDTH as BENCH_W } from './bench/build.js';
+
+/** Sheet sizes in sheet units (the width is always 1000). */
+export const SIZES = {
+  a4: { w: 1000, h: 1414, width: '210mm', height: '297mm', page: 'A4 portrait' },
+  letter: { w: 1000, h: 1294, width: '8.5in', height: '11in', page: 'letter portrait' },
+  square: { w: 1000, h: 1000, width: '1200', height: '1200', page: null },
+};
+
+const INK = '#14202e';
+const MUTED = '#4a5868'; // 7.4:1 on white
+const RULE = '#9aa5b1';
+const FAINT = '#dfe4ea';
+const ACCENT = '#b4410f'; // 5.9:1 on white
+const SANS = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+const MONO = "'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, monospace";
+
+const say = (key, scope = {}) => phrases.say(`sheet.${key}`, scope);
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  );
+const num = (n) =>
+  n == null || !Number.isFinite(Number(n))
+    ? null
+    : Number(n) >= 100
+      ? Math.round(n).toLocaleString('en')
+      : (Math.round(Number(n) * 10) / 10).toString();
+const usd = (v) =>
+  v == null ? null : `$${v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString('en')}`;
+const clean = (note) => String(note).replace(/^\[assumption\]\s*/, '');
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return String(url);
+  }
+};
+
+// ---------- data: one flat description of the build ----------
+
+/** Everything the sheet shows, from the context (deriveContext) and capacity.js. */
+export function sheetData(c) {
+  const v = c.values;
+  const hw = c.hw;
+  const model = c.model;
+  const engine = c.engine;
+  const ch = c.chosen;
+  const count = Number(v.count ?? 1);
+  const concurrency = Number(v.concurrency ?? 1);
+  const contextTokens = c.opts.contextTokens;
+  const cap =
+    model && hw
+      ? capacityOf({
+          modelId: model.id,
+          recipe: v.recipe,
+          hwId: hw.id,
+          ram: hw.ramGb ?? undefined,
+          count,
+          engineId: engine?.id,
+          contextTokens,
+          concurrency,
+        })
+      : null;
+  const memWord = hw?.memory === 'unified' ? say('unified') : say('vram');
+  // Per-unit facts come from the catalog row; the derived hw is already scaled by the count.
+  const base = hw ? CATALOG.hardware.find((h) => h.id === hw.id) : null;
+  // A unit is a GPU, or a whole machine (with all its GPUs) when the count is in machines.
+  const gpusPerUnit = hw?.countUnit === 'machine' ? (hw.gpusPerMachine ?? 1) : 1;
+  const perUnitGb = base
+    ? base.memory === 'unified'
+      ? base.unifiedGb
+      : base.vramGb != null
+        ? base.vramGb * gpusPerUnit
+        : null
+    : null;
+  const machines = cap?.machines ?? 1;
+  const perMachine = machines > 1 ? ` ${say('per_machine')}` : '';
+  const sessionsPerMachine = Math.ceil(concurrency / machines);
+  const version = ch
+    ? `${ch.q} · ${ch.bits}-bit ${phrases.say(`format.short.${ch.format}`)}`
+    : String(v.recipe ?? '');
+  const rows = [];
+  // A missing fact (null, or false from `a && b`) reads "not in catalog" and carries no mark.
+  const row = (icon, key, value, mark = 'est') =>
+    rows.push({
+      icon,
+      key,
+      label: say(`row.${key}`),
+      value: value || say('unknown'),
+      mark: value ? mark : '',
+    });
+  const m = cap?.memory;
+  row('gpu', 'machine', hw && (count > 1 ? `${count} × ${hw.label}` : hw.label), 'src');
+  row(
+    'ram',
+    'memory',
+    perUnitGb != null &&
+      `${count > 1 ? `${count} × ${perUnitGb} = ${num(count * perUnitGb)}` : perUnitGb} GB ${memWord}${hw.ramGb != null ? ` · ${hw.ramGb} GB RAM` : ''}`,
+    'src',
+  );
+  row(
+    'ram',
+    'memory_use',
+    m?.usedGb != null && `${num(m.usedGb)} of ${num(m.capacityGb)} GB${perMachine}`,
+  );
+  row(
+    'bandwidth',
+    'bandwidth',
+    hw?.bandwidth &&
+      `${hw.bandwidth}${count > 1 && !/\bper\b/.test(hw.bandwidth) ? ` ${say('per_unit')}` : ''}`,
+    'src',
+  );
+  const tflops = base?.tflopsFp16 ?? null;
+  row(
+    'cpu',
+    'compute',
+    tflops != null &&
+      `${num(tflops)} TFLOPS FP16 ${base.memory === 'unified' ? (count > 1 ? say('per_machine') : '') : say('per_gpu')}`.trim(),
+    /^\[assumption\]/.test(base?.tflopsFp16Note ?? '') ? 'est' : 'src',
+  );
+  row(
+    'model',
+    'model',
+    model &&
+      `${model.name} · ${model.paramsB} B${model.activeParamsB ? ` (${model.activeParamsB} B active)` : ''}`,
+    'src',
+  );
+  row('model', 'version', ch ? `${version} · ${num(ch.gb)} GB file` : version || null, 'src');
+  row('engine', 'engine', engine && `${engine.name}${hw ? ` · ${hw.backend}` : ''}`, 'src');
+  row('ctx', 'context', `${num(contextTokens / 1024)}K ${say('tokens_per_session')}`, '');
+  row(
+    'chat',
+    'concurrency',
+    `${concurrency.toLocaleString('en')} ${say('requested')}${cap?.maxConcurrency != null ? ` · ${say('fit_up_to')} ${cap.maxConcurrency.toLocaleString('en')}` : ''}`,
+    cap?.maxConcurrency != null ? 'est' : '',
+  );
+  row('gauge', 'per_stream', cap?.perStreamTps != null && `~${num(cap.perStreamTps)} tok/s`);
+  row('gauge', 'aggregate', cap?.aggregateTps != null && `~${num(cap.aggregateTps)} tok/s`);
+  row('bolt', 'power', cap?.powerW != null && `~${num(cap.powerW)} W`);
+  row(
+    'coin',
+    'electricity',
+    cap?.electricityUsdPerHour != null &&
+      `${usd(cap.electricityUsdPerHour)}/h${cap.usdPerMillionTokens != null ? ` · ${usd(cap.usdPerMillionTokens)} ${say('per_m_tokens')}` : ''}`,
+  );
+  rows.push({
+    icon: 'tag',
+    key: 'price',
+    label: say('row.price'),
+    value:
+      cap?.hardwareUsd != null
+        ? `${usd(cap.hardwareUsd)} ${say('list')}${cap.hardwareUsdSource ? ` · ${hostOf(cap.hardwareUsdSource)}` : ''}`
+        : say('not_public'),
+    mark: cap?.hardwareUsd != null ? 'src' : '',
+  });
+
+  const features = [];
+  const feature = (tag, scope = {}) => {
+    const key = `feature.${tag}`;
+    if (phrases.has(`sheet.${key}`) && !features.some((f) => f.tag === tag))
+      features.push({ tag, text: say(key, scope) });
+  };
+  if (count > 1) feature('scale_out', { count, hw });
+  if ((cap?.gpus ?? 1) > 1 && cap?.split)
+    feature('split', { n: cap.gpus, split: cap.split, word: hw.word });
+  if (concurrency > 1 && cap?.batching) feature('batching');
+  // An engine's strengths only count where they apply: Apple-silicon support on a Metal machine,
+  // RAM offload where the machine has system RAM besides the GPU's memory.
+  const applies = {
+    apple_silicon: (hw?.backends ?? []).includes('Metal'),
+    ram_offload: hw?.memory !== 'unified',
+  };
+  for (const t of engine?.bestFor ?? []) if (applies[t] ?? true) feature(t);
+  if (ch?.format === 'mlx') feature('mlx');
+  if ((m?.offloadedGb ?? ch?.ramGb ?? 0) > 0) feature('offloading');
+  for (const t of model?.goodFor ?? []) feature(`good_${t}`);
+
+  const sources = [
+    ...(hw?.sources ?? []),
+    base?.tflopsFp16Source,
+    base?.power?.source,
+    cap?.hardwareUsdSource,
+    ...(model?.sources ?? []).slice(0, 2),
+    ...(engine?.sources ?? []).slice(0, 2),
+    engine?.concurrency?.source,
+    engine?.multiGpu?.source,
+  ].filter((s, i, all) => s && all.indexOf(s) === i);
+  const A = CATALOG.assumptions;
+  const assumptions = [
+    ...new Set(['engineOverheadGb', 'kvBytesPerElement', ...(cap?.assumptions ?? [])]),
+  ]
+    .map((k) => {
+      const value = A[k];
+      // "…Note" keys are notes themselves; other keys show their value and note.
+      if (k.endsWith('Note')) return typeof value === 'string' ? clean(value) : null;
+      const note = A[`${k}Note`];
+      if (note) return `${k}${typeof value === 'number' ? ` = ${value}` : ''}: ${clean(note)}`;
+      if (value == null || typeof value === 'object') return null;
+      return `${k} = ${value}`;
+    })
+    .filter(Boolean);
+  if (cap?.hardwareUsd == null && cap?.hardwareUsdNote)
+    assumptions.unshift(`${say('row.price')}: ${cap.hardwareUsdNote}`);
+  if (/^\[assumption\]/.test(base?.tflopsFp16Note ?? ''))
+    assumptions.push(`${say('row.compute')}: ${clean(base.tflopsFp16Note)}`);
+  const checked = /checked (\d{4}-\d{2}-\d{2})/.exec(CATALOG.about ?? '')?.[1] ?? null;
+  return {
+    name: model
+      ? `${model.name}${hw ? ` · ${count > 1 ? `${count}× ` : ''}${hw.short}` : ''}`
+      : say('untitled'),
+    model,
+    hw,
+    engine,
+    count,
+    concurrency,
+    contextTokens,
+    version,
+    memWord,
+    perUnitGb,
+    machines,
+    sessionsPerMachine,
+    cap,
+    chosen: ch,
+    rows,
+    features: features.slice(0, 6),
+    sources,
+    assumptions,
+    checked,
+  };
+}
+
+// ---------- drawing helpers ----------
+
+const ICON = {
+  gpu: '<rect x="1.5" y="6" width="21" height="11" rx="2.5"/><circle cx="8" cy="11.5" r="3"/><circle cx="16" cy="11.5" r="3"/><path d="M4 17v3M20 17v3"/>',
+  ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M5 10h3v3H5zM10.5 10h3v3h-3zM16 10h3v3h-3zM5 16v2M9 16v2M15 16v2M19 16v2"/>',
+  bandwidth: '<path d="M3 8h15l-4-4M21 16H6l4 4"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  model: '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+  engine:
+    '<rect x="2" y="8" width="20" height="12" rx="4"/><rect x="8" y="4" width="8" height="4" rx="1"/><circle cx="7" cy="14" r="1.5"/>',
+  ctx: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+  chat: '<path d="M4 4h16v12H9l-5 4z"/>',
+  gauge:
+    '<path d="M3.5 17a9 9 0 1 1 17 0"/><path d="M12 14l5-6"/><circle cx="12" cy="14" r="1.4"/>',
+  bolt: '<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.6-1-1.7-1.5-3-1.5-1.8 0-3 .9-3 2.2 0 3 6 1.5 6 4.4 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6M12 6v1.7M12 16.5v1.7"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/>',
+  server:
+    '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M9 7h6M9 11h6"/><circle cx="10" cy="17" r="1"/>',
+  code: '<path d="M8 7l-5 5l5 5M16 7l5 5l-5 5M14 4l-4 16"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const FEATURE_ICON = {
+  scale_out: 'gpu',
+  chat_app: 'chat',
+  api: 'code',
+  ram_offload: 'ram',
+  offloading: 'ram',
+  apple_silicon: 'cpu',
+  gguf: 'model',
+  mlx: 'cpu',
+  easy_setup: 'check',
+  many_users: 'chat',
+  original_weights: 'model',
+};
+const icon = (id, x, y, s, stroke = INK) =>
+  ICON[id]
+    ? `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg>`
+    : '';
+
+const text = (
+  x,
+  y,
+  s,
+  {
+    size = 12,
+    weight = 400,
+    fill = INK,
+    anchor = 'start',
+    font = SANS,
+    spacing = 0,
+    cls = '',
+  } = {},
+) =>
+  `<text x="${x}" y="${y}" font-family="${esc(font)}" font-size="${size}" font-weight="${weight}" fill="${fill}"${anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}${spacing ? ` letter-spacing="${spacing}"` : ''}${cls ? ` class="${cls}"` : ''}>${esc(s)}</text>`;
+
+/** Greedy word wrap by an average glyph width (0.55 em sans, 0.6 em mono). */
+function wrap(s, width, size, mono = false) {
+  const per = Math.max(8, Math.floor(width / (size * (mono ? 0.6 : 0.53))));
+  const out = [];
+  let line = '';
+  for (const word of String(s).split(/\s+/)) {
+    if (line && (line + ' ' + word).length > per) {
+      out.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+    while (line.length > per) {
+      out.push(line.slice(0, per));
+      line = line.slice(per);
+    }
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+const label = (x, y, s, size = 9.5) =>
+  text(x, y, String(s).toUpperCase(), { size, weight: 700, fill: MUTED, spacing: 1.2 });
+
+function panel(x, y, w, h, title) {
+  return (
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${RULE}" stroke-width="0.8"/>` +
+    `<rect x="${x}" y="${y}" width="${w}" height="18" fill="${FAINT}"/>` +
+    label(x + 8, y + 12.5, title, 8.5)
+  );
+}
+
+/** The bench's dark palette swapped for print: white paper, dark ink, one warm accent. */
+const BENCH_LIGHT = `.iso{--anatomy-page:#fff;--anatomy-card:#fff;--anatomy-text:${INK};--anatomy-strong:${INK};--anatomy-muted:${MUTED};--anatomy-paper:#fff;--anatomy-face:#f1f3f6;--anatomy-top:#f7f8fa;--anatomy-shade-0:#e4e8ed;--anatomy-shade-1:#eaedf1;--anatomy-shade-2:#dde2e8;--anatomy-shade-3:#d2d8e0;--anatomy-lit-top:#fbe3d6;--anatomy-lit-shade:#f3cdb8;--anatomy-hi:${INK};--anatomy-mid:#526070;--anatomy-lo:#7d8895;--anatomy-faint:#bcc4cd;--anatomy-lit:${ACCENT};--anatomy-halo:#fff;--anatomy-halo-opacity:0;--anatomy-dot:${INK};--anatomy-weight:1.1px;color-scheme:light}.iso .iso-halo{display:none}.iso .iso-svg path,.iso .iso-svg circle,.iso .iso-svg rect{vector-effect:none}.iso .bench-part{transition:none}`;
+
+/** The bench figure (one unit), scaled into a box, with the bench's own styles. */
+function isoView(c, d, x, y, w, h) {
+  const scale = Math.min(w / BENCH_W, h / BENCH_H);
+  const bw = BENCH_W * scale;
+  const bh = BENCH_H * scale;
+  const svg = staticSvg(c, { label: say('iso_alt', { name: d.name }) }).replace(
+    '<svg class="iso-svg bench-svg"',
+    `<svg x="${(x + (w - bw) / 2).toFixed(1)}" y="${(y + (h - bh) / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" class="iso-svg bench-svg"`,
+  );
+  return `<g class="iso">${svg}</g>`;
+}
+
+/** Memory legend with the bench's own cell patterns. */
+function legend(x, y) {
+  const items = [
+    ['w', say('block.weights')],
+    ['kv', say('block.kv')],
+    ['oh', say('block.overhead')],
+  ];
+  return (
+    `<g class="iso">` +
+    items
+      .map(([k, s], i) => {
+        const lx = x + i * 150;
+        const fill = k === 'w' ? `fill="${INK}" fill-opacity="0.82"` : `fill="url(#bench-${k})"`;
+        return `<rect x="${lx}" y="${y - 9}" width="16" height="10" ${fill} stroke="${RULE}" stroke-width="0.5"/>${text(lx + 22, y, s, { size: 9, fill: MUTED })}`;
+      })
+      .join('') +
+    `</g>`
+  );
+}
+
+/** Plan view: every unit as a plate with its share of memory in use (estimate). */
+function planView(d, x, y, w, h) {
+  const n = Math.max(1, d.count);
+  const cols = n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  const rows = Math.ceil(n / cols);
+  const gap = 10;
+  const uw = (w - gap * (cols - 1)) / cols;
+  const uh = Math.min(70, (h - 22 - gap * (rows - 1)) / rows);
+  const used = d.cap?.memory?.usedGb;
+  const capGb = d.cap?.memory?.capacityGb;
+  const frac = used != null && capGb ? Math.min(1, used / capGb) : null;
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const ux = x + (i % cols) * (uw + gap);
+    const uy = y + Math.floor(i / cols) * (uh + gap);
+    s +=
+      `<rect x="${ux}" y="${uy}" width="${uw}" height="${uh}" rx="4" fill="#fff" stroke="${INK}" stroke-width="0.9"/>` +
+      icon(d.hw?.memory === 'unified' ? 'server' : 'gpu', ux + 6, uy + 6, 16, MUTED) +
+      text(
+        ux + 26,
+        uy + 18,
+        `#${i + 1}${uw > 30 + ((d.hw?.short ?? '').length + 3) * 5.4 ? ` ${d.hw.short}` : ''}`,
+        { size: 9.5, weight: 600 },
+      );
+    // A machine with several GPUs shows them as cells (its count unit is the machine).
+    const gpus = d.hw?.countUnit === 'machine' ? (d.hw.gpusPerMachine ?? 1) : 1;
+    if (gpus > 1 && uh >= 52) {
+      const cw = Math.min(14, (uw - 16 - (gpus - 1) * 3) / gpus);
+      for (let g = 0; g < gpus; g++)
+        s += `<rect x="${(ux + 8 + g * (cw + 3)).toFixed(1)}" y="${uy + 24}" width="${cw.toFixed(1)}" height="8" rx="1" fill="#fff" stroke="${MUTED}" stroke-width="0.7"/>`;
+    }
+    const bx = ux + 8;
+    const by = uy + uh - 20;
+    const bwid = uw - 16;
+    s += `<rect x="${bx}" y="${by}" width="${bwid}" height="8" fill="${FAINT}" stroke="${RULE}" stroke-width="0.5"/>`;
+    if (frac != null)
+      s += `<rect x="${bx}" y="${by}" width="${(bwid * frac).toFixed(1)}" height="8" fill="${INK}" fill-opacity="0.82"/>`;
+    if (d.perUnitGb != null)
+      s += text(bx, by - 4, `${d.perUnitGb} GB ${d.memWord}`, { size: 8, fill: MUTED, font: MONO });
+  }
+  const note =
+    frac != null
+      ? say(n > 1 ? 'plan_note' : 'plan_note_one', { pct: Math.round(frac * 100), count: n })
+      : say('plan_note_unknown');
+  let ly = y + rows * (uh + gap) + 8;
+  for (const part of wrap(note, w, 8.5)) {
+    s += text(x, ly, part, { size: 8.5, fill: MUTED });
+    ly += 12;
+  }
+  // What one unit is, from the catalog (sourced), while there is room.
+  const facts = [
+    d.hw?.label,
+    d.perUnitGb != null &&
+      `${d.perUnitGb} GB ${d.memWord}${d.hw?.bandwidth ? ` · ${d.hw.bandwidth}` : ''}`,
+    d.hw?.cpu,
+    d.hw?.ramGb != null && `${d.hw.ramGb} GB RAM`,
+    d.hw && (d.hw.backends ?? [d.hw.backend]).join(', '),
+  ].filter(Boolean);
+  ly += 8;
+  if (ly + 14 < y + h) s += label(x, ly, say('per_unit_facts'), 7.5);
+  ly += 16;
+  for (const f of facts)
+    for (const part of wrap(f, w, 9, true)) {
+      if (ly > y + h) return s;
+      s += text(x, ly, part, { size: 9, font: MONO });
+      ly += 13;
+    }
+  return s;
+}
+
+function specTable(d, x, y, w, rowsPerCol, cols, rowH = 34, compact = false) {
+  let s = '';
+  const colW = (w - 20 * (cols - 1)) / cols;
+  d.rows.slice(0, rowsPerCol * cols).forEach((r, i) => {
+    const cx = x + Math.floor(i / rowsPerCol) * (colW + 20);
+    const cy = y + (i % rowsPerCol) * rowH;
+    s += `<line x1="${cx}" x2="${cx + colW}" y1="${cy + rowH - 2}" y2="${cy + rowH - 2}" stroke="${FAINT}" stroke-width="0.8"/>`;
+    if (compact) {
+      // one line: icon, label, value; the estimate mark as a trailing "est."
+      s += icon(r.icon, cx, cy + (rowH - 18) / 2 - 1, 16);
+      s += text(cx + 24, cy + rowH / 2 + 2, r.label.toUpperCase(), {
+        size: 7,
+        weight: 700,
+        fill: MUTED,
+        spacing: 0.6,
+      });
+      const v = `${r.value}${r.mark === 'est' ? ` ${say('est').toLowerCase()}` : ''}`;
+      const valueW = colW - 140;
+      const size = v.length * 5.9 > valueW ? Math.max(7.5, valueW / (v.length * 0.6)) : 10.5;
+      s += text(cx + colW, cy + rowH / 2 + 2.5, v, {
+        size: size.toFixed(1),
+        font: MONO,
+        anchor: 'end',
+      });
+      return;
+    }
+    s += icon(r.icon, cx, cy + (rowH - 20) / 2 - 2, 20);
+    s += text(cx + 30, cy + rowH / 2 - 6, r.label.toUpperCase(), {
+      size: 7.5,
+      weight: 700,
+      fill: MUTED,
+      spacing: 0.9,
+    });
+    const valueW = colW - 30 - (r.mark ? 40 : 0);
+    const size =
+      r.value.length * 6.4 > valueW ? Math.max(8.5, valueW / (r.value.length * 0.56)) : 11.5;
+    s += text(cx + 30, cy + rowH / 2 + 9, r.value, { size: size.toFixed(1), font: MONO });
+    if (r.mark) {
+      const est = r.mark === 'est';
+      s +=
+        `<rect x="${cx + colW - 34}" y="${cy + rowH / 2 - 2}" width="34" height="13" rx="2" fill="${est ? '#fff' : FAINT}" stroke="${est ? ACCENT : RULE}" stroke-width="0.8"/>` +
+        text(cx + colW - 17, cy + rowH / 2 + 7.5, say(r.mark), {
+          size: 7,
+          weight: 700,
+          fill: est ? ACCENT : MUTED,
+          anchor: 'middle',
+          spacing: 0.6,
+        });
+    }
+  });
+  return s;
+}
+
+/** Memory pool (to scale) → engine → API / chat → clients. */
+function blockDiagram(d, x, y, w, h) {
+  const m = d.cap?.memory;
+  const poolW = w * 0.46;
+  let s = '';
+  // memory pool frame
+  s += `<rect x="${x}" y="${y}" width="${poolW}" height="${h}" rx="6" fill="#fff" stroke="${INK}" stroke-width="1"/>`;
+  s += text(
+    x + 10,
+    y + 16,
+    say(d.machines > 1 ? 'block.pool_each' : 'block.pool', {
+      count: d.count,
+      prefix: d.count > 1 ? `${d.count}× ` : '',
+      short: d.hw?.short ?? '',
+      gb: num(m?.capacityGb) ?? '?',
+      mem: d.memWord,
+    }),
+    { size: 9.5, weight: 700 },
+  );
+  const bx = x + 10;
+  const by = y + 30;
+  const bw = poolW - 20;
+  const bh = 26;
+  if (m?.capacityGb) {
+    // capacity.js reports one machine's pool; sessions spread evenly over the machines.
+    const kvTotal =
+      m.kvGb ?? (m.kvPerSessionGb != null ? m.kvPerSessionGb * d.sessionsPerMachine : null);
+    const parts = [
+      ['w', m.weightsGb, say('block.weights')],
+      ['kv', kvTotal, say('block.kv')],
+      ['oh', m.overheadGb, say('block.overhead')],
+      ['free', m.freeGb, say('block.free')],
+      // memory outside the usable pool (unified-memory GPU share, OS headroom)
+      ['os', m.poolGb != null ? m.capacityGb - m.poolGb : null, say('block.reserved')],
+    ].filter(([, gb]) => gb != null && gb > 0);
+    let px = bx;
+    const levelEnd = []; // right edge of the last label on each level
+    s += `<g class="iso">`;
+    parts.forEach(([k, gb, name]) => {
+      const pw = Math.max(2, (bw * Math.min(gb, m.capacityGb)) / m.capacityGb);
+      const fill =
+        k === 'w'
+          ? `fill="${INK}" fill-opacity="0.82"`
+          : k === 'free'
+            ? `fill="#fff"`
+            : `fill="url(#bench-${k})"`;
+      s += `<rect x="${px.toFixed(1)}" y="${by}" width="${Math.min(pw, bx + bw - px).toFixed(1)}" height="${bh}" ${fill} stroke="${RULE}" stroke-width="0.5"/>`;
+      // labels below: the first level where it does not touch the previous label, inside the pool
+      const tag = `${name} ${num(gb)} GB`;
+      const tw = tag.length * 8.5 * 0.6;
+      const lx = Math.max(bx, Math.min(px + 2, bx + bw - tw));
+      let level = levelEnd.findIndex((end) => end + 6 <= lx);
+      if (level < 0) level = levelEnd.length;
+      levelEnd[level] = lx + tw;
+      const ly = by + bh + 14 + level * 16;
+      s += `<line x1="${(px + 2).toFixed(1)}" x2="${(px + 2).toFixed(1)}" y1="${by + bh}" y2="${ly - 9}" stroke="${RULE}" stroke-width="0.6"/>`;
+      s += text(lx, ly, tag, { size: 8.5, fill: MUTED, font: MONO });
+      px += pw;
+    });
+    s += `</g>`;
+    if (m.kvPerSessionGb != null)
+      s += text(
+        bx,
+        y + h - 12,
+        say('block.kv_note', {
+          n: d.sessionsPerMachine.toLocaleString('en'),
+          s: d.sessionsPerMachine === 1 ? '' : 's',
+          gb: num(m.kvPerSessionGb),
+          where: d.machines > 1 ? say('block.on_each') : '',
+        }),
+        { size: 8.5, fill: MUTED },
+      );
+    if (m.offloadedGb > 0)
+      s += text(bx, y + h - 26, say('block.offload', { gb: num(m.offloadedGb) }), {
+        size: 8.5,
+        fill: ACCENT,
+      });
+  } else s += text(bx, by + 18, say('unknown'), { size: 10, fill: MUTED });
+
+  const boxes = [
+    {
+      title: say('block.engine'),
+      lines: [d.engine?.name ?? say('unknown'), d.engine?.server ?? '', d.hw?.backend ?? ''],
+    },
+    {
+      title: say('block.serve'),
+      lines: [
+        d.engine?.api ? say('block.api') : null,
+        d.engine?.chatUi ? say('block.chat') : null,
+      ].filter(Boolean),
+    },
+    {
+      title: say('block.clients'),
+      lines: [
+        say('block.sessions', {
+          n: d.concurrency.toLocaleString('en'),
+          s: d.concurrency === 1 ? '' : 's',
+        }),
+        `${num(d.contextTokens / 1024)}K ${say('block.each')}`,
+      ],
+    },
+  ];
+  const gap = 26;
+  const rest = w - poolW - gap;
+  const boxW = (rest - gap * (boxes.length - 1)) / boxes.length;
+  let ax = x + poolW;
+  boxes.forEach((b, i) => {
+    const bx2 = x + poolW + gap + i * (boxW + gap);
+    const midY = y + h / 2;
+    s += `<line x1="${ax + 2}" x2="${bx2 - 4}" y1="${midY}" y2="${midY}" stroke="${INK}" stroke-width="1"/><path d="M${bx2 - 4} ${midY - 4}L${bx2} ${midY}L${bx2 - 4} ${midY + 4}z" fill="${INK}"/>`;
+    s += `<rect x="${bx2}" y="${y + 10}" width="${boxW}" height="${h - 20}" rx="6" fill="#fff" stroke="${INK}" stroke-width="1"/>`;
+    s += text(bx2 + 8, y + 28, b.title.toUpperCase(), {
+      size: 7.5,
+      weight: 700,
+      fill: MUTED,
+      spacing: 0.8,
+    });
+    let ly = y + 46;
+    for (const line of b.lines.filter(Boolean)) {
+      for (const part of wrap(line, boxW - 16, 9.5).slice(0, 2)) {
+        s += text(bx2 + 8, ly, part, { size: 9.5, font: MONO });
+        ly += 13;
+      }
+    }
+    ax = bx2 + boxW;
+  });
+  return s;
+}
+
+function featureRow(d, x, y, w, h) {
+  const n = Math.max(1, d.features.length);
+  const gap = 10;
+  const fw = (w - gap * (n - 1)) / n;
+  return d.features
+    .map((f, i) => {
+      const fx = x + i * (fw + gap);
+      const lines = wrap(f.text, fw - 40, 9.5).slice(0, 2);
+      return (
+        `<rect x="${fx}" y="${y}" width="${fw}" height="${h}" rx="6" fill="#fff" stroke="${RULE}" stroke-width="0.8"/>` +
+        `<circle cx="${fx + 18}" cy="${y + h / 2}" r="12" fill="${FAINT}"/>` +
+        icon(FEATURE_ICON[f.tag] ?? 'check', fx + 10, y + h / 2 - 8, 16) +
+        lines
+          .map((l, j) =>
+            text(fx + 36, y + h / 2 + 3.5 + (j - (lines.length - 1) / 2) * 12, l, {
+              size: 9.5,
+              weight: 600,
+            }),
+          )
+          .join('')
+      );
+    })
+    .join('');
+}
+
+function stamp(x, y) {
+  return (
+    `<g transform="rotate(-4 ${x + 90} ${y + 30})">` +
+    `<rect x="${x}" y="${y}" width="180" height="58" rx="4" fill="none" stroke="${ACCENT}" stroke-width="2.2"/>` +
+    `<rect x="${x + 4}" y="${y + 4}" width="172" height="50" rx="2" fill="none" stroke="${ACCENT}" stroke-width="0.7"/>` +
+    text(x + 90, y + 31, say('stamp'), {
+      size: 22,
+      weight: 800,
+      fill: ACCENT,
+      anchor: 'middle',
+      spacing: 3,
+    }) +
+    text(x + 90, y + 46, say('stamp_sub'), {
+      size: 7.5,
+      fill: ACCENT,
+      anchor: 'middle',
+      spacing: 0.5,
+    }) +
+    `</g>`
+  );
+}
+
+function titleBlock(d, x, y, w, h, date) {
+  const cells = [
+    [say('tb.build'), d.name],
+    [say('tb.version'), d.version],
+    [say('tb.engine'), d.engine?.name ?? say('unknown')],
+    [say('tb.date'), date],
+    [say('tb.checked'), d.checked ?? say('unknown')],
+    [say('tb.status'), say('tb.status_value')],
+  ];
+  const rh = h / cells.length;
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="${INK}" stroke-width="1.2"/>`;
+  cells.forEach(([k, v], i) => {
+    const cy = y + i * rh;
+    if (i)
+      s += `<line x1="${x}" x2="${x + w}" y1="${cy}" y2="${cy}" stroke="${RULE}" stroke-width="0.7"/>`;
+    s += text(x + 8, cy + rh / 2 + 3, k.toUpperCase(), {
+      size: 7,
+      weight: 700,
+      fill: MUTED,
+      spacing: 0.8,
+    });
+    const vw = w - 112;
+    const size = String(v).length * 5.6 > vw ? Math.max(7, vw / (String(v).length * 0.56)) : 10;
+    s += text(x + 104, cy + rh / 2 + 3.5, v, {
+      size: size.toFixed(1),
+      weight: i === 0 ? 700 : 400,
+      fill: i === 5 ? ACCENT : INK,
+      font: i === 0 ? SANS : MONO,
+    });
+  });
+  s += `<line x1="${x + 98}" x2="${x + 98}" y1="${y}" y2="${y + h}" stroke="${RULE}" stroke-width="0.7"/>`;
+  return s;
+}
+
+function footerLists(d, x, y, w, h, size) {
+  let s = label(x, y + 9, say('sources'), 8);
+  let ly = y + 22;
+  const line = size + 3;
+  const half = y + h * 0.58;
+  for (const [i, src] of d.sources.entries()) {
+    if (ly > half) {
+      s += text(x, ly, say('more_sources', { n: d.sources.length - i }), { size, fill: MUTED });
+      ly += line;
+      break;
+    }
+    for (const part of wrap(`[${i + 1}] ${src}`, w, size, true)) {
+      s += text(x, ly, part, { size, fill: MUTED, font: MONO });
+      ly += line;
+    }
+  }
+  ly += 6;
+  s += label(x, ly + 9, say('assumptions'), 8);
+  ly += 22;
+  for (const a of d.assumptions) {
+    for (const part of wrap(`• ${a}`, w, size)) {
+      if (ly > y + h) return s;
+      s += text(x, ly, part, { size, fill: MUTED });
+      ly += line;
+    }
+  }
+  return s;
+}
+
+// ---------- the sheet ----------
+
+/** One printable page as an SVG string. `benchCss` is bench/bench.css (exportDatasheet loads it). */
+export function datasheetSvg(
+  c,
+  { size = 'a4', benchCss = '', date = new Date().toISOString().slice(0, 10) } = {},
+) {
+  const S = SIZES[size] ?? SIZES.a4;
+  const d = sheetData(c);
+  const W = S.w;
+  const H = S.h;
+  const M = 40;
+  const inner = W - 2 * M;
+  const square = size === 'square';
+  let s = '';
+  // frame with blueprint corner ticks
+  s += `<rect width="${W}" height="${H}" fill="#fff"/>`;
+  s += `<rect x="22" y="22" width="${W - 44}" height="${H - 44}" fill="none" stroke="${INK}" stroke-width="1.6"/>`;
+  s += `<rect x="28" y="28" width="${W - 56}" height="${H - 56}" fill="none" stroke="${INK}" stroke-width="0.5"/>`;
+  for (let i = 1; i < 8; i++) {
+    const tx = 28 + ((W - 56) * i) / 8;
+    s += `<line x1="${tx}" x2="${tx}" y1="22" y2="28" stroke="${INK}" stroke-width="0.6"/><line x1="${tx}" x2="${tx}" y1="${H - 28}" y2="${H - 22}" stroke="${INK}" stroke-width="0.6"/>`;
+  }
+
+  // header
+  s += label(M, 58, say('brand'), 9);
+  s += text(M, square ? 92 : 98, d.name, { size: square ? 26 : 30, weight: 800 });
+  s += text(
+    M,
+    square ? 114 : 124,
+    `${d.version} · ${d.engine?.name ?? say('unknown')} · ${say('block.sessions', { n: d.concurrency.toLocaleString('en'), s: d.concurrency === 1 ? '' : 's' })} × ${num(d.contextTokens / 1024)}K`,
+    { size: 12.5, fill: MUTED, font: MONO },
+  );
+  s += stamp(W - M - 190, 44);
+  let y = square ? 128 : 142;
+  s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${INK}" stroke-width="1.2"/>`;
+  y += 14;
+
+  if (!square) {
+    // views
+    // Letter is the tightest page; A4's extra height goes to the views, rows and diagram.
+    const extra = Math.max(0, H - SIZES.letter.h);
+    const viewsH = Math.round(272 + extra * 0.3);
+    const rowH = 34 + extra * 0.03;
+    const blockH = Math.round(150 + extra * 0.15);
+    const featH = Math.round(44 + extra * 0.05);
+    const isoW = inner * 0.62;
+    const shown = d.count > 1 ? say('one_of', { count: d.count }) : '';
+    s += panel(M, y, isoW, viewsH, `${say('view_iso')}${shown ? ` · ${shown}` : ''}`);
+    s += isoView(c, d, M + 8, y + 24, isoW - 16, viewsH - 52);
+    s += legend(M + 12, y + viewsH - 10);
+    if (d.count > 1)
+      s += text(M + isoW - 12, y + 44, `× ${d.count}`, {
+        size: 30,
+        weight: 800,
+        anchor: 'end',
+        fill: ACCENT,
+      });
+    const px = M + isoW + 16;
+    const pw = inner - isoW - 16;
+    s += panel(
+      px,
+      y,
+      pw,
+      viewsH,
+      say(d.count > 1 ? 'view_plan' : 'view_plan_one', { count: d.count }),
+    );
+    s += planView(d, px + 10, y + 30, pw - 20, viewsH - 44);
+    y += viewsH + 18;
+    // specifications
+    s += label(M, y + 8, say('specs'));
+    s += specTable(d, M, y + 16, inner, 8, 2, rowH);
+    y += 16 + 8 * rowH + 18;
+    // block diagram
+    s += label(M, y + 8, say('blocks'));
+    s += blockDiagram(d, M, y + 18, inner, blockH);
+    y += 18 + blockH + 18;
+    // features
+    s += label(M, y + 8, say('features'));
+    s += featureRow(d, M, y + 16, inner, featH);
+    y += 16 + featH + 18;
+    // footer: sources + assumptions, title block
+    s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${INK}" stroke-width="0.8"/>`;
+    const tbW = 330;
+    s += footerLists(d, M, y + 8, inner - tbW - 20, H - 40 - y - 8, 8);
+    s += titleBlock(d, W - M - tbW, y + 10, tbW, Math.min(150, H - 46 - y - 10), date);
+  } else {
+    // square: iso view and specifications side by side, then block diagram, features, footer
+    const isoW = 420;
+    const top = y;
+    s += panel(
+      M,
+      y,
+      isoW,
+      318,
+      `${say('view_iso')}${d.count > 1 ? ` · ${say('one_of', { count: d.count })}` : ''}`,
+    );
+    s += isoView(c, d, M + 6, y + 24, isoW - 12, 262);
+    s += legend(M + 10, y + 310);
+    if (d.count > 1)
+      s += text(M + isoW - 10, y + 44, `× ${d.count}`, {
+        size: 26,
+        weight: 800,
+        anchor: 'end',
+        fill: ACCENT,
+      });
+    s += label(M + isoW + 20, top + 8, say('specs'));
+    const keep = new Set([
+      'machine',
+      'memory',
+      'memory_use',
+      'bandwidth',
+      'engine',
+      'concurrency',
+      'per_stream',
+      'aggregate',
+      'power',
+      'electricity',
+      'price',
+    ]);
+    const keyed = d.rows.filter((r) => keep.has(r.key));
+    s += specTable(
+      { ...d, rows: keyed },
+      M + isoW + 20,
+      top + 16,
+      inner - isoW - 20,
+      11,
+      1,
+      27.5,
+      true,
+    );
+    y += 318 + 14;
+    s += label(M, y + 8, say('blocks'));
+    s += blockDiagram(d, M, y + 16, inner, 150);
+    y += 16 + 150 + 16;
+    s += label(M, y + 8, say('features'));
+    s += featureRow(d, M, y + 16, inner, 44);
+    y += 16 + 44 + 16;
+    s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${INK}" stroke-width="0.8"/>`;
+    const tbW = 300;
+    s += footerLists(d, M, y + 6, inner - tbW - 20, H - 36 - y - 6, 7.5);
+    s += titleBlock(d, W - M - tbW, y + 8, tbW, Math.min(130, H - 40 - y - 8), date);
+  }
+
+  const title = say('title', { name: d.name });
+  const desc = [
+    `${d.name}. ${d.version}.`,
+    ...d.rows.map((r) => `${r.label}: ${r.value}${r.mark === 'est' ? ' (est.)' : ''}.`),
+    d.features.length ? `${say('features')}: ${d.features.map((f) => f.text).join(', ')}.` : '',
+    say('stamp_sub'),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const dims = square
+    ? `width="${S.width}" height="${S.height}"`
+    : `width="${S.width}" height="${S.height}"`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${dims} role="img" aria-labelledby="ds-title ds-desc" font-family="${esc(SANS)}">` +
+    `<title id="ds-title">${esc(title)}</title><desc id="ds-desc">${esc(desc)}</desc>` +
+    `<style>${benchCss}${BENCH_LIGHT}</style>` +
+    s +
+    `</svg>`
+  );
+}
+
+// ---------- export ----------
+
+let cssCache = null;
+/** bench/bench.css, so the figure keeps its own drawing rules (palette swapped for print). */
+async function benchCss() {
+  cssCache ??= fetch(new URL('./bench/bench.css', import.meta.url))
+    .then((r) => (r.ok ? r.text() : ''))
+    .then((t) => t.replace(/<\/?style/gi, ''))
+    .catch(() => '');
+  return cssCache;
+}
+
+const slug = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+const fileName = (d, size) => `pickyour-ai-${slug(d.name)}-${size}.svg`;
+
+function download(svg, name, doc = document) {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const a = Object.assign(doc.createElement('a'), { href: url, download: name });
+  doc.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function printPage(win, c, make) {
+  const d = sheetData(c);
+  const doc = win.document;
+  const ui = (k) => esc(say(`ui.${k}`));
+  doc.open();
+  doc.write(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+      `<title>${esc(say('title', { name: d.name }))}</title><style id="page-size">@page { size: A4 portrait; margin: 0 }</style><style>` +
+      `html,body{margin:0;background:#e9ecef;color:${INK};font:14px/1.4 ${SANS}}` +
+      `.bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid ${RULE}}` +
+      `.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid ${INK};background:#fff;color:${INK};cursor:pointer}` +
+      `.bar button.primary{background:${INK};color:#fff}.bar button[aria-pressed="true"]{background:${FAINT};font-weight:700}` +
+      `.bar button:focus-visible{outline:3px solid ${ACCENT};outline-offset:2px}.bar .sep{flex:1}.bar .hint{color:${MUTED};font-size:12px}` +
+      `.page{box-sizing:border-box;width:min(210mm,100vw - 24px);margin:16px auto;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.18)}.page svg{display:block;width:100%;height:auto}` +
+      `@media print{.bar{display:none}html,body{background:#fff}.page{width:auto;margin:0;box-shadow:none}.page svg{width:100%;height:100vh}}` +
+      `</style></head><body><div class="bar" role="toolbar" aria-label="${ui('toolbar')}">` +
+      `<button type="button" class="primary" data-do="print">${ui('print')}</button>` +
+      `<span role="group" aria-label="${ui('paper')}"><button type="button" data-size="a4" aria-pressed="true">${ui('a4')}</button> <button type="button" data-size="letter" aria-pressed="false">${ui('letter')}</button></span>` +
+      `<button type="button" data-do="svg">${ui('svg')}</button><button type="button" data-do="square">${ui('square')}</button>` +
+      `<span class="sep"></span><span class="hint">${ui('hint')}</span></div>` +
+      `<main class="page" aria-label="${esc(say('title', { name: d.name }))}"></main></body></html>`,
+  );
+  doc.close();
+  let size = 'a4';
+  const page = doc.querySelector('.page');
+  const show = () => {
+    page.innerHTML = make(size);
+    doc.getElementById('page-size').textContent = `@page { size: ${SIZES[size].page}; margin: 0 }`;
+    for (const b of doc.querySelectorAll('[data-size]'))
+      b.setAttribute('aria-pressed', String(b.dataset.size === size));
+  };
+  show();
+  doc.querySelector('.bar').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.size) {
+      size = b.dataset.size;
+      show();
+    } else if (b.dataset.do === 'print') win.print();
+    else if (b.dataset.do === 'svg') download(make(size), fileName(d, size), doc);
+    else if (b.dataset.do === 'square') download(make('square'), fileName(d, 'square'), doc);
+  });
+  doc.querySelector('[data-do="print"]').focus();
+}
+
+/**
+ * Export the build's data sheet. 'svg' downloads one SVG (`size`: a4, letter or square); 'print'
+ * opens a window with the sheet, paper-size buttons and print (the browser saves it as PDF).
+ * A blocked pop-up falls back to the SVG download.
+ */
+export async function exportDatasheet(c, { format = 'svg', size = 'a4' } = {}) {
+  if (!c?.model || !c?.hw) throw new Error('A data sheet needs a model and a machine.');
+  // Open before any await, while the click still counts as a user gesture.
+  const win = format === 'print' ? window.open('', '_blank') : null;
+  const css = await benchCss();
+  const make = (s) => datasheetSvg(c, { size: s, benchCss: css });
+  if (win) printPage(win, c, make);
+  else download(make(size), fileName(sheetData(c), size));
+}
+
+/** The same from decided values ({ model, hw, ram, count, recipe, engine, ctx, concurrency, … }). */
+export function exportBuild(values, options) {
+  const clean = Object.fromEntries(
+    Object.entries(values ?? {}).filter(([, v]) => v != null && v !== ''),
+  );
+  return exportDatasheet(makeContext(clean), options);
+}

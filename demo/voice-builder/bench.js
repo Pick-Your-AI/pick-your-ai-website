@@ -15,7 +15,6 @@ import {
   esc,
   memoryOf,
   projectionFor,
-  readoutOf,
 } from './bench/build.js';
 import { SLOT } from './domain.js';
 import { frontier, optionsOf } from './engine.js';
@@ -143,7 +142,6 @@ export function createBench(root, { onAction = () => {} } = {}) {
     `<g class="bench-world"><g class="bench-parts" aria-hidden="true"></g><g class="bench-bays"></g></g></svg></div>` +
     `<p class="bench-sr" id="${tipId}-desc"></p>` +
     `<div class="bench-caption" id="${tipId}" role="tooltip" hidden></div>` +
-    `<span class="bench-corner" data-corner="readout" aria-hidden="true"></span>` +
     `<span class="bench-probe" aria-hidden="true"></span>` +
     `</div>`;
   const plate = root.querySelector('.bench-plate');
@@ -153,7 +151,6 @@ export function createBench(root, { onAction = () => {} } = {}) {
   const bayLayer = svg.querySelector('.bench-bays');
   const tip = root.querySelector('.bench-caption');
   const desc = root.querySelector('.bench-sr');
-  const readoutEl = root.querySelector('[data-corner="readout"]');
   const probe = root.querySelector('.bench-probe');
   const view = root.querySelector('.bench-view');
   svg.setAttribute('aria-describedby', desc.id);
@@ -557,7 +554,6 @@ export function createBench(root, { onAction = () => {} } = {}) {
     drawBays(c, bays);
 
     const open = frontier(c).map((s) => s.label);
-    readoutEl.textContent = readoutOf(c);
     desc.textContent = describeBench(c, open);
   }
 
