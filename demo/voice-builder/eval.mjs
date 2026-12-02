@@ -61,7 +61,8 @@ function buildCases(records) {
     const previous = lastReply.get(t.session);
     if (t.type === 'turn' && t.reply) lastReply.set(t.session, t.reply);
     if (!((t.type === 'turn' && t.input.kind !== 'click') || t.type === 'ignored')) continue;
-    const correction = t.type === 'turn' ? corrections.get(id(t)) : null;
+    // An ignored utterance is labelled with `"turn": "ignored@<at>"`.
+    const correction = corrections.get(t.type === 'turn' ? id(t) : `${t.session}#ignored@${t.at}`);
     if (t.type === 'turn' && flags.has(id(t)) && !correction) {
       flaggedWithoutCorrection += 1;
       continue;

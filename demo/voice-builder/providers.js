@@ -149,7 +149,7 @@ export const COLLECTIONS = {
   families: () => catalog.families,
   models: (c) =>
     catalog.models.map((m) => ({ ...withNames(m), fit: modelStatus(m, c.hw, c.opts) })),
-  hardware: () => catalog.hardware,
+  hardware: (c) => hardwareForModel(c),
   ram: () => catalog.ram,
   bitWidths: () =>
     [...new Set(catalog.models.flatMap((m) => m.artifacts.map((a) => a.bits)))]
@@ -230,6 +230,34 @@ function bundles(c) {
     });
   }
   return out;
+}
+
+/**
+ * The machines, and once a model is chosen how fast each could run it (best usable version,
+ * estimate). Machines with separate RAM are judged with the RAM the speaker named, else with the
+ * largest RAM option (`modelRamGb`), as the speaker may not own the machine yet.
+ * `fastestForModel` marks the quickest machine; ties keep catalog order.
+ */
+function hardwareForModel(c) {
+  if (!c.model) return catalog.hardware;
+  const maxRam = Math.max(...catalog.ram.map((r) => r.gb));
+  const rated = catalog.hardware.map((base) => {
+    const ram = base.id === c.values.hw && c.values.ram != null ? Number(c.values.ram) : maxRam;
+    const hw = hardwareFor({ hw: base.id, ram });
+    const best = placements(c.model, hw, c.opts)
+      .filter((p) => p.fit !== 'none' && usable(hw)(p))
+      .reduce((a, p) => ((p.tps ?? 0) > (a?.tps ?? -1) ? p : a), null);
+    return {
+      ...base,
+      modelFits: Boolean(best),
+      modelTps: best?.tps ?? null,
+      modelRamGb: base.ramConfigurable ? ram : null,
+    };
+  });
+  const fastest = rated
+    .filter((h) => h.modelFits)
+    .reduce((a, h) => ((h.modelTps ?? 0) > (a?.modelTps ?? -1) ? h : a), null);
+  return rated.map((h) => ({ ...h, fastestForModel: h === fastest }));
 }
 
 /**

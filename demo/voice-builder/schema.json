@@ -90,6 +90,7 @@
     "compareLast": "If the speaker wants to compare options, which option do they name last?",
     "compareSlot": "Which kind of options does the speaker want to compare?",
     "listSlot": "Which kind of options does the speaker want listed or read out, if they name one?",
+    "suggestSlot": "Which kind of options does the speaker want a suggestion or recommendation for, if they name one?",
     "social": "Is the speaker chatting with the assistant itself? Which kind?",
     "explain": "Which term or concept does the speaker ask to have explained, if any?",
     "uncaptured": "Does the speaker state a requirement, preference, or fact about their situation that none of these topics covers: {topics}?",
@@ -229,7 +230,8 @@
       "ack": false,
       "relevant": true,
       "required": false,
-      "jev": "Does the speaker ask the assistant to recommend or suggest what to pick (not just which options exist)?",
+      "jev": "Does the speaker ask the assistant to recommend or suggest what to pick, ask which option is best or fastest for them, or say they don't know which to pick (not just which options exist)?",
+      "requestsSuggestion": true,
       "spoken": "{@spoken.advice}",
       "render": []
     },
@@ -668,7 +670,24 @@
       "relevant": true,
       "required": true,
       "question": "{@ask.hw}",
-      "jev": "Which computer does the speaker say they have or want to use?",
+      "jev": "Which computer does the speaker say they have, want to use or plan to get?",
+      "recommend": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/fastestForModel" } },
+            "right": { "literal": true }
+          },
+          "because": "{@why.hw_fastest}"
+        }
+      ],
+      "noSuggestion": [
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "model" } } },
+          "text": "{@suggest_none.fits}"
+        },
+        { "text": "{@suggest_none.hw}" }
+      ],
       "options": {
         "from": "hardware",
         "item": {
@@ -818,7 +837,8 @@
           "item": {
             "icon": "{item.icon}",
             "l1": "{item.label}",
-            "l2": "{item.sub}"
+            "l2": "{item.sub}",
+            "tag": "{option.recommended|phrase:tag.suggested}"
           }
         }
       ]

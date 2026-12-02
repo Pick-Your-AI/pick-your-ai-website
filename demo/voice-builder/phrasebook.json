@@ -20,7 +20,7 @@
     "These are the {family.name}, newest first. Which one would you like?"
   ],
   "ask.model.fit": ["Which model would you like?", "Which of these models would you like?"],
-  "ask.hw": ["What hardware do you have?", "Which computer will run it?"],
+  "ask.hw": ["What hardware do you have, or plan to get?", "Which computer will run it?"],
   "ask.ram": [
     "How much RAM does your {hw.word} have?",
     "How much system RAM is in your {hw.word}?"
@@ -211,6 +211,9 @@
   "why.engine_mlx": "this is an MLX version and {item.name} is made for Apple silicon",
   "why.engine_serving": "it's built for high throughput when serving many requests",
   "why.engine_general": "it runs this version and has both a chat app and an API",
+  "why.hw_fastest": "of these machines it runs this model fastest, up to about {item.modelTps|int} tokens per second as an estimate",
+  "suggest_none.hw": "Tell me which model you'd like to run, and I'll suggest the machine that runs it fastest. It's fine if you don't have one yet.",
+  "suggest_none.fits": "None of these machines can run this model; a smaller model would work on more of them.",
   "pill.reserve": "Keep {assumptions.reserveGb} GB free for me",
   "pill.precision": "Prefer: {option.label}",
 

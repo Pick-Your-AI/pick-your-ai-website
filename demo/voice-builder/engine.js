@@ -365,6 +365,11 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
     ...Object.fromEntries(listable.map((s) => [s.id, s.plural])),
     none: P.noneShort,
   });
+  // "Which computer should I get?": which step a suggestion is asked for.
+  questions.suggest_slot = choice(P.suggestSlot, {
+    ...Object.fromEntries(listable.map((s) => [s.id, s.plural])),
+    none: P.noneShort,
+  });
   if (visible.length >= 2) {
     // Two relative questions (first- and last-named option) instead of a yes/no per option:
     // relative choices are more reliable than independent absolute judgments.
@@ -518,9 +523,18 @@ export function resolveAnswers(state, answers, request, partial) {
     const a = answers[name];
     if (!a) continue;
     if (slot.kind === 'boolean') {
-      if (yes(name) && !state.values[slot.id]) {
+      // A request for a suggestion counts every time it is made, not only the first time.
+      if (yes(name) && (!state.values[slot.id] || slot.requestsSuggestion)) {
         actions.push({ type: 'set', slot: slot.id, value: true });
         setSlots.add(slot.id);
+        const named = answers.suggest_slot;
+        if (
+          slot.requestsSuggestion &&
+          named?.type === 'choice' &&
+          p(named) >= T.take &&
+          SLOT(named.choice)
+        )
+          actions.push({ type: 'suggest', slot: named.choice });
       }
       continue;
     }
@@ -613,8 +627,12 @@ export function resolveAnswers(state, answers, request, partial) {
       }
       // "Compare the two machines": nothing named, so compare the options of the step meant.
       // Asked only to place a confident "compare" act, so a lower threshold (hint) applies.
+      // A request for a suggestion ("which one is fastest?") is not a request to compare everything.
+      const advised = actions.some((a) => a.type === 'set' && SLOT(a.slot)?.requestsSuggestion);
       const meant =
-        !first && p(answers.compare_slot) >= T.hint ? { value: answers.compare_slot.choice } : null;
+        !first && !advised && p(answers.compare_slot) >= T.hint
+          ? { value: answers.compare_slot.choice }
+          : null;
       if (meant) {
         const c = context(state);
         const values = optionsOf(SLOT(meant.value), c)
@@ -1221,7 +1239,17 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   }
   // A suggestion when a step opens, and the options read aloud only when asked for or for someone
   // who cannot see the screen (reading every option by default is tiring).
-  const enabledOf = (slot) => optionsOf(slot, c).filter((o) => !o.disabled);
+  // Options read out are the ones on screen when the step shows a subset ("what DeepSeek models
+  // are there?" lists the DeepSeek models, not every model); otherwise every enabled option.
+  const shown = viewModel(next)
+    .sections.flatMap((s) => s.items ?? [])
+    .map((i) => i.action)
+    .filter(Boolean);
+  const enabledOf = (slot) => {
+    const all = optionsOf(slot, c).filter((o) => !o.disabled);
+    const onScreen = all.filter((o) => shown.includes(`set:${slot.id}:${o.value}`));
+    return onScreen.length ? onScreen : all;
+  };
   const listedSlot = events.find((e) => e.type === 'list' && e.slot)?.slot;
   if (listedSlot) {
     const options = enabledOf(SLOT(listedSlot));
@@ -1234,12 +1262,20 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   }
   const asking = focus || (!inspect && !compare && !clarify && !offtopic && question);
   const target = focus ? SLOT(focus.slot) : open[0];
+  // A suggestion when a step opens, or on request ("I don't know which one", "which computer
+  // should I get?"): for the step named, else the current one; failing that, what it needs.
+  const advised = events.some((e) => e.type === 'set' && SLOT(e.slot)?.requestsSuggestion);
+  const named = events.find((e) => e.type === 'suggest')?.slot;
+  const suggestFor = named ? SLOT(named) : asking && target?.kind === 'choice' ? target : null;
+  if (suggestFor) {
+    const suggested = optionsOf(suggestFor, c).find((o) => o.recommended && !o.disabled);
+    const opened = !named && (frontier(pc)[0]?.id !== suggestFor.id || focus);
+    if (suggested && (opened || advised))
+      parts.push(say('reply.suggest', { spoken: suggested.spoken, because: suggested.because }));
+    else if (advised) parts.push(suggestFor.noSuggestion(c));
+  }
   if (asking && target?.kind === 'choice') {
     const options = enabledOf(target);
-    const suggested = options.find((o) => o.recommended);
-    const opened = frontier(pc)[0]?.id !== target.id || focus;
-    if (suggested && opened)
-      parts.push(say('reply.suggest', { spoken: suggested.spoken, because: suggested.because }));
     const listAll = events.some((e) => e.type === 'list' && !e.slot) || next.profile?.listOptions;
     if (listAll && !listedSlot)
       parts.push(

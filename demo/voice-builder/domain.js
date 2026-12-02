@@ -211,6 +211,8 @@ function buildSlot(spec) {
     static: Boolean(spec.static),
     mentionSelects: Boolean(spec.mentionSelects),
     ack: spec.ack !== false,
+    // A yes on this slot asks for a suggestion on the step at hand ("I don't know which one").
+    requestsSuggestion: Boolean(spec.requestsSuggestion),
     jev: spec.jev,
     // An alias resolves to an option by position ({ index }) or to the first option whose item
     // satisfies a condition ({ first }); unresolvable aliases resolve to undefined.
@@ -228,6 +230,11 @@ function buildSlot(spec) {
     required: (c) => holds(spec.required, envOf(c)),
     options: (c) => buildOptions(spec, c),
     question: (c) => resolve(spec.question, slotScope(slot, c), envOf(c, slotScope(slot, c))),
+    // Said when a suggestion was asked for but no option qualifies yet.
+    noSuggestion: (c) =>
+      spec.noSuggestion
+        ? resolve(spec.noSuggestion, slotScope(slot, c), envOf(c, slotScope(slot, c)))
+        : null,
     onSet: () => (spec.onSet ?? []).map((x) => ({ type: 'set', slot: x.slot, value: x.value })),
     pill: (c) => {
       if (!spec.pill) return null;
