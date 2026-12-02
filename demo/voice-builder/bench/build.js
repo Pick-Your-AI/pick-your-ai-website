@@ -1,0 +1,1413 @@
+// The build figure: an isometric bench that assembles the decided build part by part. Pure: it
+// turns the derived context (`deriveContext(values)`) into keyed SVG parts, card text and the
+// shuttle's track, so Node can render any build offline and bench.js only animates.
+import * as k from './iso-kit.js';
+
+export const WIDTH = 800;
+export const HEIGHT = 340;
+
+// ---------- world (units ≈ 1 px, x and y on the bench, z up) ----------
+const BENCH = { x: -215, y: -100, w: 430, d: 196, r: 10 };
+const BENCH_H = 10;
+const FOOT_H = 5;
+const BOARD_ZONE = { x: -204, y: -92, w: 188, d: 148, r: 4 };
+const DOCK = { x: 8, y: -48, w: 116, d: 100, r: 7 };
+const DOCK_H = 5;
+const ENGINE_ZONE = { x: 142, y: -90, w: 60, d: 40, r: 4 };
+const OUT_ZONE = { x: 142, y: -24, w: 60, d: 74, r: 4 };
+const STRIP_Y = 70;
+
+// Fit to the bench and the tallest things that can stand on it (DIMMs, the GPU, the engine, the screen).
+export const P = k.fitProjection(
+  [
+    ...k.boxCorners(BENCH, -BENCH_H - FOOT_H, 0),
+    [-126, -82, 36],
+    [-36, -82, 36],
+    [-196, 20, 48],
+    [146, -88, 20],
+    [198, -88, 20],
+    [146, 9, 57],
+    [200, 9, 57],
+  ],
+  WIDTH,
+  HEIGHT,
+  { pad: 14, azimuth: 58 },
+);
+const V = [k.cameraOf(P).cosA, k.cameraOf(P).sinA];
+
+const at = (point) => k.iso(point, P);
+const S = (paths, style) => k.solidSvg(paths, style);
+const L = (d, style) => k.lineSvg(d, style);
+const D = (points, style) => k.dotsSvg(points, style);
+const slab = (plan, z, h, steps = 3, bevel = 0) => k.slabOf(plan, z, h, P, steps, bevel);
+const depth2 = ([x, y]) => x * V[0] + y * V[1];
+const byDepth = (points) => [...points].sort((a, b) => depth2(a) - depth2(b));
+const fx = (n) => Math.round(n * 100) / 100;
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+  );
+
+/** Local (u, v) → the vertical face y = Y: u is world x, v is −z. */
+const frontPlane = (y) => k.sideMatrix([0, y], 0, P, 'left');
+/** Local (u, v) → the vertical face x = X: u is world −y, v is −z. */
+const sidePlane = (x) => k.sideMatrix([x, 0], 0, P, 'right');
+/** Local (u, v) → the horizontal face at z: u along world x, v along world y. */
+const topPlane = (z) => k.topMatrix([0, 0], z, P, 'x');
+const rectPath = (x, y, w, h, r = 0) =>
+  k.pathOf(k.roundedPlan({ x, y, w, d: h, r }, r ? 3 : 1), true);
+const screws = (plan, inset, z, size = 0.5) =>
+  L(
+    k
+      .corners(plan, inset)
+      .map(([x, y]) => k.ring(x, y, 1.6, z, P, 14))
+      .join(''),
+    { tone: 'lo' },
+  ) +
+  D(
+    k.corners(plan, inset).map(([x, y]) => at([x, y, z])),
+    { size },
+  );
+
+// ---------- memory cells: one gauge for VRAM, unified memory and DIMM chips ----------
+const CELL_STEPS = [2, 3, 4, 8, 16, 32];
+/**
+ * Cell size so a bank has at most 32 cells (a 32 GB card is 16 × 2 GB, 128 GB is 32 × 4 GB).
+ * `least` is the smallest cell: unified memory comes in a few large packages.
+ */
+export function cellsOf(capacityGb, least = 2) {
+  const gb =
+    CELL_STEPS.find((g) => g >= least && capacityGb / g <= 32) ?? Math.ceil(capacityGb / 32);
+  return { gb, count: Math.ceil(capacityGb / gb - 1e-9) };
+}
+
+/**
+ * Bands laid into a bank of cells in order, each { kind, gb }. Returns, per cell, the filled
+ * spans [{ kind, from, to }] as fractions 0..1 of the cell.
+ */
+function spansOf(bands, cellGb, count) {
+  const out = Array.from({ length: count }, () => []);
+  let at0 = 0;
+  for (const band of bands) {
+    if (!(band.gb > 0)) continue;
+    const from = at0;
+    const to = Math.min(at0 + band.gb, cellGb * count);
+    for (let i = Math.floor(from / cellGb); i < count && i * cellGb < to; i++) {
+      const a = Math.max(from, i * cellGb) / cellGb - i;
+      const b = Math.min(to, (i + 1) * cellGb) / cellGb - i;
+      if (b - a > 1e-4) out[i].push({ kind: band.kind, from: a, to: b });
+    }
+    at0 = to;
+  }
+  return out;
+}
+
+const FILL_KINDS = ['w', 'kv', 'oh', 'os'];
+/**
+ * Fill rectangles for one cell window in its own plane. `axis` 'up' fills from the bottom
+ * (local v decreasing), 'along' fills along local u. Every kind always has a rect (zero size when
+ * absent), so a changed build morphs the same nodes and bench.js can tween them.
+ */
+function cellFill(win, spans, axis, index) {
+  return FILL_KINDS.map((kind) => {
+    const span = spans.find((s) => s.kind === kind) ?? { from: 0, to: 0 };
+    const [a, b] = [span.from, span.to];
+    let r;
+    if (axis === 'up') {
+      const y = win.y + win.h * (1 - b);
+      r = { x: win.x, y, w: win.w, h: win.h * (b - a) };
+    } else r = { x: win.x + win.w * a, y: win.y, w: win.w * (b - a), h: win.h };
+    return `<rect class="bench-cell" data-kind="${kind}" data-i="${index}" data-tween="" x="${fx(r.x)}" y="${fx(r.y)}" width="${fx(r.w)}" height="${fx(r.h)}"/>`;
+  }).join('');
+}
+
+/** Bands that sit in the GPU-addressable memory for the chosen version, or null. */
+function memoryBands(c) {
+  const ch = c.chosen;
+  const A = c.assumptions;
+  const cap = ch?.capacityGb ?? c.hw?.capacityGb ?? 0;
+  const reserved = [];
+  if (c.hw?.memory === 'unified') {
+    const pool = cap * (c.hw.gpuShare ?? A.unifiedGpuShare) - (c.opts.reserve ? A.reserveGb : 0);
+    reserved.push({ kind: 'os', gb: cap - pool, tail: true });
+  } else if (c.hw && c.opts.reserve) reserved.push({ kind: 'os', gb: A.reserveGb, tail: true });
+  if (!ch || !ch.fits) return { bands: [], reserved };
+  const oh = A.engineOverheadGb;
+  const weights = Math.max(0, ch.gpuGb - ch.kvGb - oh);
+  return {
+    bands: [
+      { kind: 'w', gb: weights },
+      { kind: 'kv', gb: ch.kvGb },
+      { kind: 'oh', gb: oh },
+    ],
+    reserved,
+  };
+}
+
+/** Cell spans for a bank, with reserved memory (OS share, kept-free reserve) at its end. */
+function bankSpans(c, cells) {
+  const { bands, reserved } = memoryBands(c);
+  const spans = spansOf(bands, cells.gb, cells.count);
+  const tail = reserved.reduce((n, r) => n + r.gb, 0);
+  if (tail > 0) {
+    const total = cells.gb * cells.count;
+    const tailSpans = spansOf(
+      [
+        { kind: 'gap', gb: total - tail },
+        { kind: 'os', gb: tail },
+      ],
+      cells.gb,
+      cells.count,
+    );
+    tailSpans.forEach((list, i) => spans[i].push(...list.filter((s) => s.kind === 'os')));
+  }
+  return spans;
+}
+
+// ---------- bench ----------
+function bench(c, decided) {
+  const out = [`<path class="iso-halo" d="${k.haloOf(BENCH, -BENCH_H - FOOT_H, BENCH_H, P)}"/>`];
+  for (const [x, y] of byDepth(k.corners(BENCH, 24))) {
+    out.push(S(k.cylinder(x, y, 8, -BENCH_H - FOOT_H, 1.6, P, 28), { tone: 'lo' }));
+    out.push(S(k.cylinder(x, y, 6, -BENCH_H - FOOT_H + 1.6, FOOT_H - 1.6, P, 28), { tone: 'mid' }));
+  }
+  out.push(S(slab(BENCH, -BENCH_H, BENCH_H, 8, 1.6), { tone: 'mid' }));
+  out.push(L(k.planOutline(k.insetPlan(BENCH, 5), 0, P), { tone: 'lo' }));
+  out.push(screws(BENCH, 11, 0));
+  // Bays: where each part of the build will stand (faint inlays until something fills them).
+  for (const zone of [BOARD_ZONE, DOCK, ENGINE_ZONE, OUT_ZONE]) {
+    out.push(L(k.planOutline(zone, 0, P, 4), { tone: 'faint' }));
+    out.push(
+      D(
+        k.corners(zone, 3).map(([x, y]) => at([x, y, 0])),
+        { size: 0.45, tone: 'lo' },
+      ),
+    );
+  }
+  // Ruler strip along the front edge.
+  const strip = { x: 6, y: STRIP_Y + 4, w: 196, d: 7, r: 1 };
+  out.push(S(slab(strip, 0, 0.6, 3), { tone: 'lo', crease: 'none' }));
+  const t = k.topTicks(strip.x + 4, strip.x + strip.w - 4, 4, 5, strip.y + 0.8, 0.6, [2, 3.6], P);
+  out.push(L(t.minor, { tone: 'lo' }), L(t.major, { tone: 'mid' }));
+  // Step lamps: one per step of the build, a raised lit cap once decided, an empty ring while open.
+  const lamps = { x: -128, y: STRIP_Y + 1, w: 112, d: 13, r: 2 };
+  out.push(S(slab(lamps, 0, 1.2, 3, 0.4), { tone: 'mid' }));
+  out.push(L(k.planOutline(k.insetPlan(lamps, 1.8), 1.2, P, 3), { tone: 'faint' }));
+  decided.forEach((on, i) => {
+    const x = lamps.x + 10 + i * 13.2;
+    const y = lamps.y + lamps.d / 2;
+    out.push(L(k.ring(x, y, 3, 1.2, P, 20), { tone: 'lo' }));
+    out.push(
+      `<g class="bench-lamp" data-on="${on ? 1 : 0}">${
+        on
+          ? S(k.cylinder(x, y, 2.2, 1.2, 1.8, P, 18), { tone: 'hi', crease: 'lo' }) +
+            D([at([x, y, 3])], { size: 0.8, tone: 'hi' })
+          : L(k.ring(x, y, 1.2, 1.2, P, 14), { tone: 'faint' })
+      }</g>`,
+    );
+  });
+  return out.join('');
+}
+
+// ---------- dedicated-GPU desktop ----------
+// The board's right edge is flush with the headers, so the cable plugs stand on the bench beside it.
+const MB = { x: -200, y: -88, w: 176, d: 140, r: 3 };
+const MB_Z = 4;
+const MB_TOP = 5.6;
+const DIMM_X = -126;
+const DIMM_W = 88;
+const DIMM_YS = [-82, -73, -64, -55];
+const PCIE = { x: -192, y: 37, w: 104, d: 5, r: 0.8 };
+
+function motherboard(c) {
+  const out = [`<path class="iso-halo" d="${k.haloOf(MB, 0, 6, P)}"/>`];
+  const posts = [
+    ...k.corners(MB, 7),
+    [MB.x + MB.w / 2, MB.y + 7],
+    [MB.x + MB.w / 2, MB.y + MB.d - 7],
+  ];
+  for (const [x, y] of byDepth(posts))
+    out.push(S(k.cylinder(x, y, 2.6, 0, MB_Z, P, 18), { tone: 'lo' }));
+  out.push(S(slab(MB, MB_Z, MB_TOP - MB_Z, 4, 0.5), { tone: 'lo' }));
+  out.push(L(k.planOutline(k.insetPlan(MB, 3), MB_TOP, P, 3), { tone: 'faint' }));
+  out.push(
+    D(
+      posts.map(([x, y]) => at([x, y, MB_TOP])),
+      { size: 0.55 },
+    ),
+  );
+  // Back I/O shield and VRM heatsinks along the back edge, fins as closed slots.
+  const io = { x: MB.x + 2, y: MB.y + 2, w: 46, d: 10, r: 1 };
+  out.push(S(slab(io, MB_TOP, 14, 3, 0.5), { tone: 'mid' }));
+  out.push(
+    L(
+      [0, 1, 2, 3]
+        .map((i) =>
+          k.planOutline(
+            { x: io.x + 4 + i * 10.5, y: io.y + 3, w: 7, d: 4, r: 1 },
+            MB_TOP + 14,
+            P,
+            2,
+          ),
+        )
+        .join(''),
+      { tone: 'lo' },
+    ),
+  );
+  const vrm = { x: MB.x + 52, y: MB.y + 3, w: 54, d: 9, r: 1.2 };
+  out.push(S(slab(vrm, MB_TOP, 10, 3, 0.5), { tone: 'mid' }));
+  out.push(
+    L(
+      Array.from({ length: 12 }, (_, i) =>
+        k.planOutline(
+          { x: vrm.x + 3 + i * 4.1, y: vrm.y + 1.6, w: 1.6, d: vrm.d - 3.2, r: 0.8 },
+          MB_TOP + 10,
+          P,
+          2,
+        ),
+      ).join(''),
+      { tone: 'lo' },
+    ),
+  );
+  // CPU socket: frame, heat spreader, retention lever.
+  const sock = { x: MB.x + 22, y: MB.y + 22, w: 38, d: 38, r: 2 };
+  out.push(S(slab(sock, MB_TOP, 1.6, 3, 0.4), { tone: 'mid' }));
+  const ihs = k.insetPlan(sock, 7);
+  out.push(S(slab(ihs, MB_TOP + 1.6, 1.8, 3, 0.6), { tone: 'hi', crease: 'lo' }));
+  out.push(L(k.planOutline(k.insetPlan(ihs, 3), MB_TOP + 3.4, P, 3), { tone: 'faint' }));
+  const lever = { x: sock.x + sock.w + 1, y: sock.y + 3, w: 1.6, d: sock.d - 6, r: 0.8 };
+  out.push(S(slab(lever, MB_TOP, 2.2, 2), { tone: 'mid' }));
+  // DIMM slots with latches at both ends.
+  for (const y of DIMM_YS) {
+    out.push(S(slab({ x: DIMM_X, y, w: DIMM_W, d: 3.2, r: 0.6 }, MB_TOP, 3, 2), { tone: 'mid' }));
+    out.push(
+      L(k.lineOnTop([DIMM_X, y + 1.6], [DIMM_X + DIMM_W, y + 1.6], MB_TOP + 3, P), { tone: 'lo' }),
+    );
+    for (const x of [DIMM_X - 2.6, DIMM_X + DIMM_W])
+      out.push(S(slab({ x, y: y - 0.4, w: 2.6, d: 4, r: 0.6 }, MB_TOP, 4.6, 2), { tone: 'mid' }));
+  }
+  // M.2 heat spreader, chipset heatsink, second PCIe slot, the x16 slot the card stands in.
+  const m2 = { x: MB.x + 30, y: MB.y + 76, w: 62, d: 10, r: 1.5 };
+  out.push(S(slab(m2, MB_TOP, 1.6, 3, 0.4), { tone: 'mid' }));
+  out.push(
+    L(
+      Array.from({ length: 6 }, (_, i) =>
+        k.planOutline({ x: m2.x + 6 + i * 9, y: m2.y + 2.5, w: 5, d: 5, r: 1 }, MB_TOP + 1.6, P, 2),
+      ).join(''),
+      { tone: 'faint' },
+    ),
+  );
+  out.push(D([at([m2.x + m2.w - 2.5, m2.y + m2.d / 2, MB_TOP + 1.6])], { size: 0.5 }));
+  const chip = { x: MB.x + 120, y: MB.y + 70, w: 24, d: 24, r: 2 };
+  out.push(S(slab(chip, MB_TOP, 4, 3, 0.6), { tone: 'mid' }));
+  out.push(L(k.planOutline(k.insetPlan(chip, 4), MB_TOP + 4, P, 3), { tone: 'lo' }));
+  out.push(L(k.planOutline(k.insetPlan(chip, 8), MB_TOP + 4, P, 3), { tone: 'faint' }));
+  const pcie2 = { x: PCIE.x, y: PCIE.y - 22, w: 70, d: 4, r: 0.8 };
+  out.push(S(slab(pcie2, MB_TOP, 3, 2), { tone: 'mid' }));
+  out.push(
+    L(
+      k.lineOnTop([pcie2.x + 2, pcie2.y + 2], [pcie2.x + pcie2.w - 2, pcie2.y + 2], MB_TOP + 3, P),
+      { tone: 'lo' },
+    ),
+  );
+  out.push(S(slab(PCIE, MB_TOP, 3.4, 2), { tone: 'mid' }));
+  // Headers on the right edge: the engine cable lands on the back one, the model bus on the front one.
+  out.push(S(slab(HEADER_BACK, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
+  out.push(D(pinRows(HEADER_BACK, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
+  out.push(S(slab(HEADER_BUS, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
+  out.push(D(pinRows(HEADER_BUS, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
+  out.push(screws(MB, 7, MB_TOP, 0.45));
+  void c;
+  return out.join('');
+}
+
+const HEADER_BACK = { x: -34, y: -78, w: 10, d: 14, r: 0.8 };
+const HEADER_BUS = { x: -34, y: 6, w: 10, d: 16, r: 0.8 };
+const pinRows = (plan, z) => {
+  const pts = [];
+  for (let y = plan.y + 2.5; y < plan.y + plan.d - 1.5; y += 2.6)
+    for (const x of [plan.x + 3.5, plan.x + plan.w - 3.5]) pts.push(at([x, y, z]));
+  return pts;
+};
+
+function gpuCard(c) {
+  const hw = c.hw;
+  const cells = cellsOf(hw.capacityGb);
+  const rows = cells.count > 24 ? 3 : cells.count > 10 ? 2 : 1;
+  const perRow = Math.ceil(cells.count / rows);
+  const chipW = 6.4;
+  const chipH = 6;
+  const gap = 2.2;
+  const DIE = 26;
+  const L0 = Math.max(118, 14 + DIE + 8 + perRow * (chipW + gap) + 24);
+  const x0 = PCIE.x - 2;
+  const x1 = x0 + L0;
+  const pcbY = PCIE.y + 1.6;
+  const pcb = { x: x0, y: pcbY, w: L0, d: 1.6, r: 0.3 };
+  const z0 = MB_TOP + 1.6;
+  const z1 = z0 + 38;
+  // The cooler sits behind the board and stands a little taller: its fin stack shows above the PCB.
+  const cooler = { x: x0 + 3, y: pcbY - 20, w: L0 - 6, d: 20, r: 2.4 };
+  const coolTop = z1 + 6;
+  const out = [`<path class="iso-halo" d="${k.haloOf({ ...cooler, d: 23 }, MB_TOP, 30, P)}"/>`];
+  out.push(
+    S(
+      slab(
+        { x: x0 - 2, y: cooler.y - 1, w: 1.4, d: 24, r: 0.3 },
+        MB_TOP - 1,
+        coolTop - MB_TOP + 1,
+        2,
+      ),
+      { tone: 'mid' },
+    ),
+  );
+  // Fin edges seen through the shroud's front lip above the board: bands that wrap the corners.
+  const lip = [];
+  for (let z = z1 + 2.4; z < coolTop - 0.8; z += 1.1) lip.push(k.sideSeam(cooler, z, P, 4));
+  out.push(
+    S(slab(cooler, z0 + 1, coolTop - z0 - 1, 4, 0.8), {
+      tone: 'mid',
+      inner:
+        L(k.sideSeam(cooler, z1 + 1.2, P, 4), { tone: 'lo' }) + L(lip.join(''), { tone: 'faint' }),
+    }),
+  );
+  const fins = [];
+  for (let x = cooler.x + 5; x <= cooler.x + cooler.w - 6; x += 3)
+    fins.push(
+      k.planOutline({ x, y: cooler.y + 2.4, w: 1.2, d: cooler.d - 4.8, r: 0.6 }, coolTop, P, 2),
+    );
+  out.push(L(fins.join(''), { tone: 'lo' }));
+  // Power connector on the top edge, with its pins.
+  const pwr = { x: x1 - 30, y: cooler.y + 6, w: 13, d: 7, r: 0.8 };
+  out.push(S(slab(pwr, coolTop, 3.6, 2, 0.4), { tone: 'hi', crease: 'lo' }));
+  out.push(
+    D(
+      Array.from({ length: 6 }, (_, i) => at([pwr.x + 2 + i * 1.8, pwr.y + 3.5, coolTop + 3.6])),
+      { size: 0.35, tone: 'lo' },
+    ),
+  );
+  // The board standing in the slot.
+  // The board standing in the slot, its gold-finger band wrapping the board's edges.
+  out.push(
+    `<g data-accent-for="hw">${S(slab(pcb, z0 - 1.6, z1 - z0 + 1.6, 1), {
+      tone: 'hi',
+      crease: 'lo',
+      inner: L(k.sideSeam(pcb, z0 + 1.6, P, 1), { tone: 'lo' }),
+    })}</g>`,
+  );
+  const face = pcbY + pcb.d;
+  const plane = frontPlane(face);
+  const fingers = [];
+  for (let x = x0 + 10; x < x0 + 90; x += 2)
+    fingers.push(`M${fx(x)} ${-(z0 - 1.6)}V${-(z0 + 1.6)}`);
+  out.push(`<g transform="${plane}">${L(fingers.join(''), { tone: 'faint' })}</g>`);
+  // GPU package: substrate, die with its edge ring, decoupling caps round it.
+  const midZ = z0 + 1.6 + (z1 - z0 - 1.6) / 2;
+  const dx = x0 + 14;
+  const sub = { x: dx, y: face, w: DIE, d: 0.8, r: 0.6 };
+  out.push(S(slab(sub, midZ - DIE / 2, DIE, 2), { tone: 'mid', crease: 'lo' }));
+  out.push(
+    S(
+      slab(
+        { x: dx + 5, y: face + 0.8, w: DIE - 10, d: 1.2, r: 0.5 },
+        midZ - DIE / 2 + 5,
+        DIE - 10,
+        2,
+        0.4,
+      ),
+      { tone: 'hi', crease: 'lo' },
+    ),
+  );
+  const capRing = [];
+  for (let i = 0; i < 5; i++) {
+    const u = dx + 3 + i * 5;
+    capRing.push(
+      at([u, face + 0.8, midZ + DIE / 2 - 2.2]),
+      at([u, face + 0.8, midZ - DIE / 2 + 2.2]),
+    );
+  }
+  out.push(D(capRing, { size: 0.42, tone: 'lo' }));
+  // VRAM: the cells, one chip per cell, beside the package.
+  const spans = bankSpans(c, cells);
+  const chipsX = dx + DIE + 8;
+  const bandH = rows * chipH + (rows - 1) * gap;
+  const rowZ = Array.from({ length: rows }, (_, r) => midZ + bandH / 2 - chipH - r * (chipH + gap));
+  const chipSolids = [];
+  const wells = [];
+  const fills = [];
+  const chipAt = (i) => [chipsX + (i % perRow) * (chipW + gap), rowZ[Math.floor(i / perRow)]];
+  for (let i = 0; i < cells.count; i++) {
+    const [x, z] = chipAt(i);
+    chipSolids.push(
+      S(slab({ x, y: face, w: chipW, d: 1, r: 0.3 }, z, chipH, 1), { tone: 'mid', crease: 'lo' }),
+    );
+    const win = { x: x + 0.7, y: -(z + chipH - 0.7), w: chipW - 1.4, h: chipH - 1.4 };
+    wells.push(`<path class="bench-well" d="${rectPath(win.x, win.y, win.w, win.h)}"/>`);
+    fills.push(cellFill(win, spans[i], 'up', i));
+  }
+  out.push(chipSolids.join(''));
+  out.push(
+    `<g transform="${frontPlane(face + 1)}">${wells.join('')}<g class="bench-fills">${fills.join('')}</g></g>`,
+  );
+  // Power stage: two columns of chokes beyond the memory.
+  const vx = chipsX + perRow * (chipW + gap) + 3;
+  const chokes = [];
+  for (let col = 0; col < 2; col++)
+    for (let r = 0; r < 3; r++) chokes.push({ x: vx + col * 7.4, z: midZ + 7.5 - r * 7.6 });
+  for (const q of chokes) {
+    out.push(
+      S(slab({ x: q.x, y: face, w: 5.6, d: 2.6, r: 0.6 }, q.z - 2.8, 5.6, 2, 0.3), {
+        tone: 'mid',
+        crease: 'lo',
+      }),
+    );
+  }
+  // Mounting holes and a row of SMD parts under the memory.
+  const smd = [];
+  for (let x = chipsX; x < vx - gap; x += 3.4) smd.push(at([x + 1, face, rowZ[rows - 1] - 2.6]));
+  out.push(D(smd, { size: 0.42, tone: 'lo' }));
+  const hole = (x, z) => `M${fx(x + 1.4)} ${-z}a1.4 1.4 0 1 0 -2.8 0a1.4 1.4 0 1 0 2.8 0`;
+  out.push(
+    `<g transform="${plane}">${L(hole(x0 + 6, z1 - 4) + hole(x1 - 5, z1 - 4) + hole(x1 - 5, z0 + 5), { tone: 'lo' })}</g>`,
+  );
+  return out.join('');
+}
+
+/**
+ * System RAM: the sticks in their slots. The front stick's chips are the gauge for all of it (a
+ * stick behind another can't be seen): the OS share first, then what the model spills from the GPU.
+ */
+function dimms(c) {
+  const gb = c.hw.ramGb;
+  const n = gb > 96 ? 4 : 2;
+  const slots = n === 4 ? DIMM_YS : [DIMM_YS[1], DIMM_YS[3]];
+  const chipsPer = 8;
+  const ch = c.chosen;
+  const spill = ch && ch.fits ? ch.ramGb : 0;
+  const spans = spansOf(
+    [
+      { kind: 'os', gb: c.assumptions.osRamGb },
+      { kind: 'w', gb: spill },
+    ],
+    gb / chipsPer,
+    chipsPer,
+  );
+  const out = [];
+  const z0 = MB_TOP + 3;
+  const h = 26;
+  slots.forEach((y, s) => {
+    const isFront = s === slots.length - 1;
+    const stick = { x: DIMM_X + 1, y: y + 1, w: DIMM_W - 2, d: 1.2, r: 0.3 };
+    const face = stick.y + stick.d;
+    const parts = [S(slab(stick, z0, h, 1, 0), { tone: 'mid', crease: 'lo' })];
+    parts.push(
+      S(
+        slab(
+          { x: stick.x + 2, y: stick.y - 0.6, w: stick.w - 4, d: 2.4, r: 0.6 },
+          z0 + h - 5,
+          5,
+          2,
+          0.3,
+        ),
+        { tone: 'hi', crease: 'lo' },
+      ),
+    );
+    parts.push(
+      `<g transform="${frontPlane(face)}">${L(`M${stick.x} ${-(z0 + 3)}H${stick.x + stick.w}`, { tone: 'faint' })}</g>`,
+    );
+    if (isFront) {
+      const wells = [];
+      const fills = [];
+      for (let i = 0; i < chipsPer; i++) {
+        const x = stick.x + 6 + i * 9.6;
+        parts.push(
+          S(slab({ x, y: face, w: 7.4, d: 0.7, r: 0.3 }, z0 + 6, 10, 1), {
+            tone: 'lo',
+            crease: 'faint',
+          }),
+        );
+        const win = { x: x + 0.8, y: -(z0 + 15.2), w: 5.8, h: 8.4 };
+        wells.push(`<path class="bench-well" d="${rectPath(win.x, win.y, win.w, win.h)}"/>`);
+        fills.push(cellFill(win, spans[i], 'up', i));
+      }
+      parts.push(
+        `<g transform="${frontPlane(face + 0.7)}">${wells.join('')}<g class="bench-fills">${fills.join('')}</g></g>`,
+      );
+      parts.push(
+        k.faceTextSvg(
+          `${frontPlane(stick.y + 1.8)} translate(${stick.x + 5} ${-(z0 + h - 1.6)})`,
+          `${gb} GB`,
+          { size: 2.6, tone: 'mid' },
+        ),
+      );
+    }
+    out.push(`<g data-accent-for="ram">${parts.join('')}</g>`);
+  });
+  return out.join('');
+}
+
+// ---------- unified-memory machines ----------
+const UNIFIED_STYLE = {
+  laptop: { w: 176, d: 84, fans: 2, notch: true, battery: true },
+  studiom5u: { w: 168, d: 140, fans: 1, tower: true, chassis: true },
+  minim5pro: { w: 132, d: 118, fans: 1, chassis: true },
+  strixhalo: { w: 164, d: 120, fans: 2, chassis: true },
+  dgxspark: { w: 160, d: 130, fans: 0, grille: true, chassis: true },
+};
+
+function unifiedBoard(c) {
+  const hw = c.hw;
+  const style = UNIFIED_STYLE[hw.id] ?? UNIFIED_STYLE[hw.drawing] ?? UNIFIED_STYLE.minim5pro;
+  const bx = BOARD_ZONE.x + BOARD_ZONE.w - 8 - style.w;
+  const by = style.battery ? BOARD_ZONE.y + 6 : BOARD_ZONE.y + (BOARD_ZONE.d - style.d) / 2;
+  const plan = { x: bx, y: by, w: style.w, d: style.d, r: style.notch ? 6 : 5 };
+  const out = [`<path class="iso-halo" d="${k.haloOf(k.insetPlan(plan, -8), 0, 6, P)}"/>`];
+  // Box machines sit in an open chassis: a tray with a back wall (the ports) and a side wall (vents).
+  if (style.chassis) {
+    // The tray stops flush with the board's right edge, where the cable plugs stand.
+    const tray = { x: plan.x - 8, y: plan.y - 8, w: plan.w + 8, d: plan.d + 16, r: plan.r + 3 };
+    out.push(S(slab(tray, 0, 1.4, 6, 0.5), { tone: 'mid' }));
+    const back = { x: tray.x, y: tray.y, w: tray.w, d: 2.6, r: 0.6 };
+    const side = { x: tray.x, y: tray.y, w: 2.6, d: tray.d, r: 0.6 };
+    const H = 20;
+    out.push(S(slab(back, 1.4, H, 2, 0.4), { tone: 'mid' }));
+    out.push(S(slab(side, 1.4, H, 2, 0.4), { tone: 'mid' }));
+    const openings = [];
+    for (let i = 0; i < 4; i++)
+      openings.push(rectPath(plan.x + 8 + i * 15, -(MB_TOP + 5.4), 11, 6, 1.2));
+    openings.push(rectPath(plan.x + plan.w - 30, -(MB_TOP + 13), 16, 7, 3.5));
+    out.push(
+      `<g transform="${frontPlane(back.y + back.d)}">${L(openings.join(''), { tone: 'lo' })}</g>`,
+    );
+    const vents = [];
+    for (let v = tray.y + 12; v < tray.y + tray.d - 12; v += 4.4)
+      vents.push(rectPath(-(v + 2), -(H - 2), 1.8, H - 8, 0.9));
+    out.push(
+      `<g transform="${sidePlane(side.x + side.w)}">${L(vents.join(''), { tone: 'faint' })}</g>`,
+    );
+    out.push(
+      D(
+        k.corners(tray, 3).map(([x, y]) => at([x, y, 1.4])),
+        { size: 0.45 },
+      ),
+    );
+  }
+  const posts = k.corners(plan, 7);
+  const postZ = style.chassis ? 1.4 : 0;
+  for (const [x, y] of byDepth(posts))
+    out.push(S(k.cylinder(x, y, 2.6, postZ, MB_Z - postZ, P, 18), { tone: 'lo' }));
+  if (style.notch) {
+    // Laptop logic board: a long band along the back with a leg reaching forward on the right (where
+    // the dock bus lands) and a notch where the battery's flex cable plugs in.
+    const n0 = plan.x + 12;
+    const n1 = plan.x + 44;
+    const front = plan.y + plan.d;
+    const leg = plan.x + plan.w - 46;
+    const ring = [
+      [plan.x, plan.y],
+      [plan.x + plan.w, plan.y],
+      [plan.x + plan.w, front + 32],
+      [leg, front + 32],
+      [leg, front],
+      [n1, front],
+      [n1, front - 20],
+      [n0, front - 20],
+      [n0, front],
+      [plan.x, front],
+    ];
+    out.push(S(k.extrude(ring, MB_Z, MB_TOP - MB_Z, P, { convex: false }), { tone: 'lo' }));
+    out.push(S(k.cylinder(leg + 6, front + 26, 2.6, 0, MB_Z, P, 18), { tone: 'lo' }));
+    out.push(D([at([leg + 6, front + 26, MB_TOP])], { size: 0.55 }));
+    // Battery: two cells in front of the board, joined to the notch by a flex cable.
+    const pack = [0, 1].map((i) => ({
+      x: BOARD_ZONE.x + 8 + i * 62,
+      y: front + 10,
+      w: 58,
+      d: 40,
+      r: 3,
+    }));
+    const flex = { x: (n0 + n1) / 2 - 7, y: front - 18, w: 14, d: 29, r: 0.6 };
+    out.push(S(slab(flex, MB_TOP - 0.4, 0.5, 1), { tone: 'mid', crease: 'none' }));
+    out.push(
+      S(slab({ x: flex.x - 1, y: flex.y - 1, w: flex.w + 2, d: 6, r: 0.8 }, MB_TOP, 2.2, 2, 0.3), {
+        tone: 'mid',
+      }),
+    );
+    for (const cell of pack) {
+      out.push(`<path class="iso-halo" d="${k.haloOf(cell, 0, 5, P)}"/>`);
+      out.push(
+        S(slab(cell, 0, 6, 4, 0.6), {
+          tone: 'mid',
+          inner: L(k.sideSeam(cell, 3, P, 4), { tone: 'faint' }),
+        }),
+      );
+      const lab = { x: cell.x + 6, y: cell.y + 7, w: cell.w - 12, d: cell.d - 14, r: 1.2 };
+      out.push(L(k.planOutline(lab, 6, P, 2), { tone: 'lo' }));
+      out.push(
+        L(
+          [24, 30, 16]
+            .map((w, i) =>
+              k.lineOnTop([lab.x + 4, lab.y + 6 + i * 6], [lab.x + 4 + w, lab.y + 6 + i * 6], 6, P),
+            )
+            .join(''),
+          { tone: 'faint', free: true },
+        ),
+      );
+    }
+  } else {
+    out.push(S(slab(plan, MB_Z, MB_TOP - MB_Z, 4, 0.5), { tone: 'lo' }));
+    out.push(L(k.planOutline(k.insetPlan(plan, 3), MB_TOP, P, 3), { tone: 'faint' }));
+  }
+  out.push(
+    D(
+      posts.map(([x, y]) => at([x, y, MB_TOP])),
+      { size: 0.55 },
+    ),
+  );
+  // The package's footprint decides where the cooling goes: to its left on a box, at the ends on a laptop.
+  const cells = cellsOf(hw.capacityGb, 4);
+  const perBank = cells.count / 2;
+  const cols = perBank > 8 ? 4 : 2;
+  const rows = Math.ceil(perBank / cols);
+  const cw = 6.6;
+  const cd = 5;
+  const g = 1.4;
+  const bankW = cols * cw + (cols - 1) * g;
+  const bankD = rows * cd + (rows - 1) * g;
+  const die = { w: 26, d: Math.max(26, bankD) };
+  const subW = die.w + 2 * bankW + 4 * 3.2;
+  const subD = Math.max(die.d, bankD) + 9;
+  const sx = style.notch ? plan.x + 44 : plan.x + plan.w - subW - 10;
+  const sy = plan.y + (plan.d - subD) / 2;
+  const left = { x0: plan.x + 6, x1: sx - 8 };
+  // Ports along the back edge (through the chassis wall on a box).
+  for (let i = 0; i < (style.chassis ? 4 : 3); i++) {
+    const port = style.chassis
+      ? { x: plan.x + 8.6 + i * 15, y: plan.y - 5.4, w: 9.8, d: 12.4, r: 1.2 }
+      : { x: plan.x + 10 + i * 15, y: plan.y + 2, w: 11, d: 7, r: 1.4 };
+    out.push(S(slab(port, MB_TOP, 4.6, 3, 0.4), { tone: 'mid' }));
+    out.push(L(k.planOutline(k.insetPlan(port, 2), MB_TOP + 4.6, P, 2), { tone: 'lo' }));
+  }
+  // Cooling: fans in the column left of the package on a box, one at each end on a laptop.
+  const fans = [];
+  if (style.notch) fans.push([plan.x + 19, plan.y + 21, 11], [plan.x + 158, plan.y + 41, 11]);
+  else if (style.fans) {
+    const r = Math.min(
+      style.tower ? 20 : 18,
+      (left.x1 - left.x0) / 2 - 1,
+      (plan.d - 20) / (2 * style.fans) - 2,
+    );
+    const cx = (left.x0 + left.x1) / 2;
+    const pitch = 2 * r + 6;
+    const y0 = style.tower ? plan.y + 12 + r : plan.y + plan.d / 2 - ((style.fans - 1) * pitch) / 2;
+    for (let i = 0; i < style.fans; i++) fans.push([cx, y0 + i * pitch, r]);
+  }
+  for (const [cx, cy, r] of byDepth(fans)) {
+    out.push(S(k.cylinder(cx, cy, r + 2, MB_TOP, 2, P, 48, 0.4), { tone: 'mid' }));
+    out.push(S(k.cylinder(cx, cy, r, MB_TOP + 2, 3, P, 48), { tone: 'lo' }));
+    const blades = [];
+    for (let a = 0; a < 9; a++) {
+      const t = (a / 9) * Math.PI * 2;
+      const pts = [];
+      for (let s = 0; s <= 6; s++) {
+        const rr = r * 0.32 + (r * 0.62 * s) / 6;
+        const tt = t + s * 0.09;
+        pts.push([cx + Math.cos(tt) * rr, cy + Math.sin(tt) * rr]);
+      }
+      blades.push(k.onTop(pts, MB_TOP + 5, P));
+    }
+    out.push(L(k.ring(cx, cy, r * 0.94, MB_TOP + 5, P, 40), { tone: 'lo' }));
+    out.push(L(blades.join(''), { tone: 'faint' }));
+    out.push(S(k.cylinder(cx, cy, r * 0.3, MB_TOP + 5, 0.8, P, 24, 0.3), { tone: 'mid' }));
+    out.push(
+      D(
+        k
+          .corners({ x: cx - r - 2, y: cy - r - 2, w: 2 * r + 4, d: 2 * r + 4 }, 1.6)
+          .map(([x, y]) => at([x, y, MB_TOP])),
+        { size: 0.45 },
+      ),
+    );
+  }
+  if (style.tower) {
+    // Power supply under the fan: a box with a vent grid and its inlet.
+    const psu = { x: left.x0, y: plan.y + 54, w: left.x1 - left.x0, d: plan.d - 62, r: 2 };
+    out.push(
+      S(slab(psu, MB_TOP, 12, 3, 0.6), {
+        tone: 'mid',
+        inner: L(k.sideSeam(psu, MB_TOP + 4, P, 3), { tone: 'faint' }),
+      }),
+    );
+    const slots = [];
+    for (let y = psu.y + 5; y < psu.y + psu.d - 5; y += 4.2)
+      slots.push(
+        k.planOutline({ x: psu.x + 5, y, w: psu.w - 10, d: 1.6, r: 0.8 }, MB_TOP + 12, P, 2),
+      );
+    out.push(L(slots.join(''), { tone: 'lo' }));
+    out.push(
+      D(
+        k.corners(psu, 2.2).map(([x, y]) => at([x, y, MB_TOP + 12])),
+        { size: 0.45 },
+      ),
+    );
+  }
+  if (style.grille) {
+    // A finned heatsink block fills the cooling column.
+    const hs = { x: left.x0, y: plan.y + 12, w: left.x1 - left.x0, d: plan.d - 24, r: 2 };
+    out.push(
+      S(slab(hs, MB_TOP, 14, 3, 0.6), {
+        tone: 'mid',
+        inner: L(k.sideSeam(hs, MB_TOP + 3, P, 3), { tone: 'faint' }),
+      }),
+    );
+    const slots = [];
+    for (let y = hs.y + 4; y < hs.y + hs.d - 4; y += 3.4)
+      slots.push(
+        k.planOutline({ x: hs.x + 4, y, w: hs.w - 8, d: 1.3, r: 0.65 }, MB_TOP + 14, P, 2),
+      );
+    out.push(L(slots.join(''), { tone: 'lo' }));
+  }
+  // The package: substrate, die, and the unified memory packages (the cells) on both sides.
+  const sub = { x: sx, y: sy, w: subW, d: subD, r: 2 };
+  out.push(S(slab(k.insetPlan(sub, -3), MB_TOP, 0.8, 3), { tone: 'lo' }));
+  out.push(S(slab(sub, MB_TOP + 0.8, 1.6, 3, 0.4), { tone: 'mid' }));
+  const zTop = MB_TOP + 2.4;
+  const dieP = { x: sx + bankW + 2 * 3.2, y: sy + (subD - die.d) / 2, w: die.w, d: die.d, r: 1.5 };
+  out.push(
+    `<g data-accent-for="hw">${S(slab(dieP, zTop, 2.2, 3, 0.6), { tone: 'hi', crease: 'lo' })}</g>`,
+  );
+  out.push(L(k.planOutline(k.insetPlan(dieP, 3.5), zTop + 2.2, P, 2), { tone: 'faint' }));
+  const spans = bankSpans(c, cells);
+  const cellPlans = [];
+  for (let i = 0; i < cells.count; i++) {
+    const bank = i < perBank ? 0 : 1;
+    const j = i % perBank;
+    const col = j % cols;
+    const row = Math.floor(j / cols);
+    const x = bank === 0 ? sx + 3.2 + col * (cw + g) : dieP.x + dieP.w + 3.2 + col * (cw + g);
+    const y = sy + (subD - bankD) / 2 + row * (cd + g);
+    cellPlans.push({ x, y, w: cw, d: cd, r: 0.5 });
+  }
+  const cz = zTop + 1.4;
+  for (const p of byDepth(cellPlans.map((p) => [p.x + p.w / 2, p.y + p.d / 2, p])).map((q) => q[2]))
+    out.push(S(slab(p, zTop, 1.4, 1), { tone: 'mid', crease: 'lo' }));
+  const wells = [];
+  const fills = [];
+  cellPlans.forEach((p, i) => {
+    const win = { x: p.x + 0.7, y: p.y + 0.7, w: p.w - 1.4, h: p.d - 1.4 };
+    wells.push(`<path class="bench-well" d="${rectPath(win.x, win.y, win.w, win.h)}"/>`);
+    fills.push(cellFill(win, spans[i], 'along', i));
+  });
+  out.push(
+    `<g transform="${topPlane(cz)}">${wells.join('')}<g class="bench-fills" data-axis="along">${fills.join('')}</g></g>`,
+  );
+  // Power stage in front of the package, and an SSD beside it.
+  for (let x = sx + 2; x + 5.6 <= sx + subW - 2; x += 8) {
+    const q = { x, y: sy + subD + 4, w: 5.6, d: 5.6, r: 0.8 };
+    out.push(S(slab(q, MB_TOP, 4, 2, 0.4), { tone: 'mid', crease: 'lo' }));
+  }
+  const ssd = style.notch
+    ? { x: plan.x + plan.w - 44, y: plan.y + plan.d + 4, w: 32, d: 10, r: 1 }
+    : { x: sx, y: sy + subD + 14, w: 46, d: 10, r: 1 };
+  out.push(S(slab(ssd, MB_TOP, 1.2, 2, 0.3), { tone: 'lo' }));
+  for (let i = 0; i < Math.floor((ssd.w - 6) / 12); i++)
+    out.push(
+      S(
+        slab(
+          { x: ssd.x + 4 + i * 12, y: ssd.y + 2, w: 10, d: 6, r: 0.6 },
+          MB_TOP + 1.2,
+          1.2,
+          2,
+          0.3,
+        ),
+        { tone: 'mid', crease: 'lo' },
+      ),
+    );
+  out.push(D([at([ssd.x + ssd.w - 2, ssd.y + ssd.d / 2, MB_TOP + 1.2])], { size: 0.5 }));
+  out.push(screws(plan, 7, MB_TOP, 0.45));
+  // Headers for the engine cable (back) and the model bus (front), on the right edge as on a desktop.
+  out.push(S(slab(HEADER_BACK, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
+  out.push(D(pinRows(HEADER_BACK, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
+  out.push(S(slab(HEADER_BUS, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
+  out.push(D(pinRows(HEADER_BUS, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
+  return out.join('');
+}
+
+// ---------- cables lying on the bench ----------
+/** A round cable lying on the bench along a polyline (corners rounded), drawn as a tube seen from above. */
+function cableOnBench(points, r = 1.3) {
+  const pts = filletFlat(points, r * 4);
+  const z = r;
+  const off = (s) =>
+    pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const n = Math.hypot(dx, dy) || 1;
+      return [p[0] - (dy / n) * s, p[1] + (dx / n) * s];
+    });
+  const left = off(r);
+  const right = off(-r);
+  const shine = off(r * 0.35);
+  const shine2 = off(-r * 0.05);
+  const body = k.onTop([...left, ...[...right].reverse()], z, P, true);
+  const band = k.onTop([...shine, ...[...shine2].reverse()], z, P, true);
+  return (
+    `<g class="tb"><path class="tb-body" d="${body}"/><path class="tb-shine" d="${band}"/>` +
+    L(k.onTop(left, z, P) + k.onTop(right, z, P), { tone: 'mid' }) +
+    `</g>`
+  );
+}
+
+function filletFlat(points, radius) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [a, b, c] = [points[i - 1], points[i], points[i + 1]];
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const t = Math.min(radius, l1 * 0.48, l2 * 0.48);
+    const p = [b[0] + ((a[0] - b[0]) / l1) * t, b[1] + ((a[1] - b[1]) / l1) * t];
+    const q = [b[0] + ((c[0] - b[0]) / l2) * t, b[1] + ((c[1] - b[1]) / l2) * t];
+    for (let s = 0; s <= 8; s++) {
+      const u = s / 8;
+      const m = (1 - u) * (1 - u);
+      const n = 2 * u * (1 - u);
+      const o = u * u;
+      out.push([m * p[0] + n * b[0] + o * q[0], m * p[1] + n * b[1] + o * q[1]]);
+    }
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+/** A connector shell standing on the bench, its long side along x or y. */
+const shell = (plan, h = 6) =>
+  S(slab(plan, 0, h, 2, 0.4), { tone: 'mid' }) +
+  L(k.planOutline(k.insetPlan(plan, 1.2), h, P, 2), { tone: 'faint' });
+
+// ---------- model dock, holder, plates ----------
+const HOLDER = { x: 36, y: -30, w: 58, d: 62, r: 2.5 };
+const HOLDER_H = 4;
+const TRACK = { x: 18, y: -40, w: 94, d: 82, r: 22 };
+const PLATES_Z = DOCK_H + HOLDER_H;
+
+function holder() {
+  const out = [`<path class="iso-halo" d="${k.haloOf(DOCK, 0, DOCK_H, P)}"/>`];
+  out.push(S(slab(DOCK, 0, DOCK_H, 8, 1), { tone: 'mid' }));
+  // Track: a groove the shuttle runs in, round the holder.
+  out.push(L(k.planOutline(k.insetPlan(TRACK, -2.2), DOCK_H, P, 10), { tone: 'lo' }));
+  out.push(L(k.planOutline(k.insetPlan(TRACK, 2.2), DOCK_H, P, 10), { tone: 'lo' }));
+  out.push(L(k.planOutline(TRACK, DOCK_H, P, 10), { tone: 'faint' }));
+  out.push(screws(DOCK, 5, DOCK_H, 0.45));
+  // Bus socket on the dock's left end, facing the board.
+  out.push(
+    S(slab({ x: DOCK.x + 3, y: 4, w: 7, d: 18, r: 0.8 }, DOCK_H, 4, 2, 0.4), { tone: 'mid' }),
+  );
+  out.push(
+    D(pinRows({ x: DOCK.x + 3, y: 4, w: 7, d: 18 }, DOCK_H + 4), { size: 0.35, tone: 'lo' }),
+  );
+  // The holder: a slotted base with an end post at each end.
+  out.push(
+    `<g data-accent-for="family">${S(slab(HOLDER, DOCK_H, HOLDER_H, 3, 0.6), { tone: 'mid' })}</g>`,
+  );
+  const slots = [];
+  for (let x = HOLDER.x + 6; x <= HOLDER.x + HOLDER.w - 6; x += 2.8)
+    slots.push(k.lineOnTop([x, HOLDER.y + 3], [x, HOLDER.y + HOLDER.d - 3], PLATES_Z, P));
+  out.push(L(k.planOutline(k.insetPlan(HOLDER, 2.4), PLATES_Z, P, 2), { tone: 'lo' }));
+  out.push(L(slots.join(''), { tone: 'faint' }));
+  return out.join('');
+}
+
+const POSTS = [
+  { x: HOLDER.x - 1.5, y: HOLDER.y + HOLDER.d / 2 - 3, w: 3, d: 6, r: 0.8 },
+  { x: HOLDER.x + HOLDER.w - 1.5, y: HOLDER.y + HOLDER.d / 2 - 3, w: 3, d: 6, r: 0.8 },
+];
+
+/** Plate geometry: one plate per bit of the version (4-bit → 4 plates), face size from the parameter count. */
+function plateGeometry(model, bits) {
+  const size = Math.max(28, Math.min(56, 24 + 9.5 * Math.log10(Math.max(1, model.paramsB))));
+  const count = Math.max(1, Math.min(16, Math.round(bits)));
+  const pitch = Math.min(3.4, 48 / count);
+  const t = Math.min(1.8, pitch * 0.55);
+  const span = (count - 1) * pitch + t;
+  const x0 = HOLDER.x + HOLDER.w / 2 - span / 2;
+  return { size, h: size * 0.78, count, pitch, t, x0, span };
+}
+
+function plates(c) {
+  const model = c.model;
+  const ch = c.chosen;
+  const ghost = !ch;
+  const g = plateGeometry(model, ch ? ch.bits : 8);
+  const lift = ch && !ch.fits ? 16 : 0;
+  const y0 = HOLDER.y + HOLDER.d / 2 - g.size / 2;
+  const z0 = PLATES_Z + lift;
+  const out = [];
+  if (lift) {
+    const foot = { x: g.x0 - 2, y: y0 - 2, w: g.span + 4, d: g.size + 4, r: 2 };
+    out.push(`<path class="iso-halo bench-hover" d="${k.haloOf(foot, PLATES_Z, 2, P)}"/>`);
+  }
+  if (ghost) {
+    // Not chosen yet: the model's envelope, unfilled. Unknown version, so nothing is shown as fitting.
+    const env = { x: g.x0, y: y0, w: g.span, d: g.size, r: 1 };
+    out.push(
+      `<g class="bench-ghost">${S(slab(env, z0, g.h, 2), { tone: 'lo', crease: 'faint' })}${L(
+        Array.from({ length: 5 }, (_, i) =>
+          k.lineOnTop(
+            [env.x + 2, env.y + 4 + i * ((env.d - 8) / 4)],
+            [env.x + env.w - 2, env.y + 4 + i * ((env.d - 8) / 4)],
+            z0 + g.h,
+            P,
+          ),
+        ).join(''),
+        { tone: 'faint' },
+      )}</g>`,
+    );
+    return out.join('');
+  }
+  const list = [];
+  for (let i = 0; i < g.count; i++) {
+    const x = g.x0 + i * g.pitch;
+    const plan = { x, y: y0, w: g.t, d: g.size, r: 0.35 };
+    // Each plate: a body, a tab on top, an inset frame on its visible face.
+    const faceX = x + g.t;
+    const frame = `<g transform="${sidePlane(faceX)}">${L(rectPath(-(y0 + g.size - 3), -(z0 + g.h - 3), g.size - 6, g.h - 6, 1.2), { tone: 'faint' })}</g>`;
+    list.push(
+      `<g class="bench-plate" data-i="${i}">` +
+        S(slab(plan, z0, g.h, 1, 0), { tone: 'hi', crease: 'lo', inner: frame }) +
+        S(slab({ x: x, y: y0 + g.size * 0.62, w: g.t, d: 6, r: 0.3 }, z0 + g.h, 2.2, 1), {
+          tone: 'mid',
+        }) +
+        `</g>`,
+    );
+  }
+  out.push(`<g data-accent-for="recipe model">${list.join('')}</g>`);
+  return out.join('');
+}
+
+function holderPosts() {
+  return POSTS.map(
+    (p) =>
+      S(slab(p, PLATES_Z, 10, 2, 0.4), { tone: 'mid' }) +
+      D([at([p.x + p.w / 2, p.y + p.d / 2, PLATES_Z + 10])], { size: 0.45 }),
+  ).join('');
+}
+
+/** The ribbon bus from the dock to the board: present only when the model is loaded. */
+function bus() {
+  const y0 = 7;
+  const y1 = 21;
+  const ribbon = {
+    x: HEADER_BUS.x + HEADER_BUS.w + 6,
+    y: y0,
+    w: DOCK.x + 3 - (HEADER_BUS.x + HEADER_BUS.w + 6),
+    d: y1 - y0,
+    r: 0,
+  };
+  const out = [S(slab(ribbon, 0.2, 0.6, 1), { tone: 'lo', crease: 'none' })];
+  const ribs = [];
+  for (let y = y0 + 1.4; y < y1 - 1; y += 1.4)
+    ribs.push(k.lineOnTop([ribbon.x, y], [ribbon.x + ribbon.w, y], 0.8, P));
+  out.push(L(ribs.join(''), { tone: 'faint' }));
+  // Plug on the board header (a shell rising to it) and the plug in the dock socket.
+  out.push(
+    shell(
+      { x: HEADER_BUS.x + HEADER_BUS.w, y: HEADER_BUS.y + 1, w: 6, d: HEADER_BUS.d - 2, r: 0.8 },
+      MB_TOP + 3,
+    ),
+  );
+  return out.join('');
+}
+
+// ---------- shuttle ----------
+/**
+ * Samples of a lap: screen offset from the shuttle's rest point, which layer it is drawn in, and
+ * the layer plate it is passing on the front straight (−1 elsewhere).
+ */
+function shuttleTrack(g) {
+  const rest = roundedTrack(0);
+  const r0 = at([rest[0], rest[1], DOCK_H]);
+  const plateFront = HOLDER.y + HOLDER.d / 2 + g.size / 2;
+  const plateRight = g.x0 + g.span;
+  const out = [];
+  const N = 240;
+  for (let i = 0; i < N; i++) {
+    const [x, y] = roundedTrack(i / N);
+    const p = at([x, y, DOCK_H]);
+    const front = y > plateFront || x > plateRight;
+    const onFront = y >= TRACK.y + TRACK.d - 0.01;
+    const plate = Math.round((x - g.x0 - g.t / 2) / g.pitch);
+    const passing = onFront && plate >= 0 && plate < g.count ? plate : -1;
+    out.push([fx(p[0] - r0[0]), fx(p[1] - r0[1]), front ? 1 : 0, passing]);
+  }
+  return { rest, samples: out };
+}
+
+/** Rounded-rectangle track by arc length (counter-clockwise on screen: front straight runs +x). */
+function roundedTrack(u) {
+  const { x, y, w, d, r } = TRACK;
+  const sx = w - 2 * r;
+  const sy = d - 2 * r;
+  const arc = (Math.PI / 2) * r;
+  const total = 2 * sx + 2 * sy + 4 * arc;
+  let s = (((u % 1) + 1) % 1) * total;
+  const corner = (cx, cy, a0) => (t) => [cx + Math.cos(a0 - t) * r, cy + Math.sin(a0 - t) * r];
+  const legs = [
+    [sx, (t) => [x + r + t, y + d]],
+    [arc, (t) => corner(x + w - r, y + d - r, Math.PI / 2)(t / r)],
+    [sy, (t) => [x + w, y + d - r - t]],
+    [arc, (t) => corner(x + w - r, y + r, 0)(t / r)],
+    [sx, (t) => [x + w - r - t, y]],
+    [arc, (t) => corner(x + r, y + r, -Math.PI / 2)(t / r)],
+    [sy, (t) => [x, y + r + t]],
+    [arc, (t) => corner(x + r, y + d - r, Math.PI)(t / r)],
+  ];
+  for (const [len, f] of legs) {
+    if (s <= len) return f(s);
+    s -= len;
+  }
+  return [x + r, y + d];
+}
+
+function shuttleSvg() {
+  const [x, y] = roundedTrack(0);
+  const car = { x: x - 4, y: y - 3, w: 8, d: 6, r: 1.2 };
+  return (
+    `<path class="iso-halo" d="${k.haloOf(car, DOCK_H, 2, P)}"/>` +
+    S(slab(car, DOCK_H, 2.6, 3, 0.4), { tone: 'mid' }) +
+    S(k.cylinder(x, y, 0.8, DOCK_H + 2.6, 30, P, 12), { tone: 'hi', crease: 'lo' }) +
+    `<g class="bench-tip">${S(k.cylinder(x, y, 1.8, DOCK_H + 32.6, 2.2, P, 18, 0.3), { tone: 'hi', lit: true })}</g>`
+  );
+}
+
+// ---------- engine ----------
+const ENG = { x: 146, y: -86, w: 52, d: 32, r: 3 };
+const ENG_H = 18;
+function engineBox(c) {
+  const e = c.engine;
+  const out = [`<path class="iso-halo" d="${k.haloOf(ENG, 0, ENG_H, P)}"/>`];
+  for (const [x, y] of byDepth(k.corners(ENG, 4)))
+    out.push(S(k.cylinder(x, y, 2.4, 0, 2, P, 16), { tone: 'lo' }));
+  // The board cable's port sits on the far (left) end, so it is painted before the body.
+  out.push(S(slab({ x: ENG.x - 3, y: -76, w: 3, d: 10, r: 0.6 }, 4, 6, 2, 0.3), { tone: 'mid' }));
+  out.push(
+    `<g data-accent-for="engine">${S(slab(ENG, 2, ENG_H - 2, 4, 0.8), {
+      tone: 'mid',
+      inner: L(k.sideSeam(ENG, 8, P, 4), { tone: 'faint' }),
+    })}</g>`,
+  );
+  // Finned top.
+  const fins = [];
+  for (let x = ENG.x + 6; x <= ENG.x + ENG.w - 8; x += 3.4)
+    fins.push(k.planOutline({ x, y: ENG.y + 4, w: 1.4, d: ENG.d - 8, r: 0.7 }, ENG_H, P, 2));
+  out.push(L(fins.join(''), { tone: 'lo' }));
+  out.push(
+    D(
+      k.corners(ENG, 2.6).map(([x, y]) => at([x, y, ENG_H])),
+      { size: 0.45 },
+    ),
+  );
+  // Front face: a token counter of six lamps and, for engines with a chat app, a small window.
+  const face = ENG.y + ENG.d;
+  const lamps = Array.from({ length: 6 }, (_, i) => [ENG.x + 7 + i * 4.6, 13]);
+  out.push(
+    `<g transform="${frontPlane(face)}">` +
+      L(rectPath(ENG.x + 4, -15.6, 30, 5.2, 2.6), { tone: 'lo' }) +
+      lamps
+        .map(
+          ([x, z], i) =>
+            `<circle class="bench-led" data-led="${i}" cx="${fx(x)}" cy="${-z}" r="1.3"/>`,
+        )
+        .join('') +
+      (e?.chatUi
+        ? L(rectPath(ENG.x + 37, -16, 11, 8, 1), { tone: 'lo' }) +
+          L(`M${ENG.x + 39} -12.6H${ENG.x + 45}M${ENG.x + 39} -10.8H${ENG.x + 43}`, {
+            tone: 'faint',
+            free: true,
+          })
+        : '') +
+      `</g>`,
+  );
+  // The output cable's port on the front.
+  out.push(
+    S(slab({ x: ENG.x + ENG.w - 14, y: face, w: 9, d: 2.6, r: 0.6 }, 2.4, 5, 2, 0.3), {
+      tone: 'mid',
+    }),
+  );
+  return out.join('');
+}
+
+function engineCables() {
+  const out = [];
+  // To the board's back header: leaves the engine's left port, runs behind the dock.
+  const back = [
+    [ENG.x - 7, -71],
+    [ENG.x - 22, -71],
+    [ENG.x - 34, -62],
+    [DOCK.x + 20, -62],
+    [-8, -62],
+    [-14, -71],
+  ];
+  out.push(cableOnBench(back));
+  out.push(shell({ x: -24, y: -76, w: 10, d: 10, r: 0.8 }, MB_TOP + 4));
+  out.push(shell({ x: ENG.x - 9, y: -75.5, w: 6, d: 9, r: 0.8 }, 9));
+  return out.join('');
+}
+
+function outputCable() {
+  const from = [ENG.x + ENG.w - 9.5, ENG.y + ENG.d + 6];
+  const pts = [from, [from[0], -32], [OUT.x + OUT.w / 2, -30], [OUT.x + OUT.w / 2, OUT.y + 20]];
+  return (
+    cableOnBench(pts) + shell({ x: from[0] - 3, y: ENG.y + ENG.d + 2.6, w: 6, d: 6, r: 0.8 }, 6)
+  );
+}
+
+// ---------- output: chat app screen or API socket ----------
+const OUT = { x: 148, y: -18, w: 50, d: 60, r: 3 };
+function output(c) {
+  const usage = c.values.usage;
+  const out = [];
+  if (usage === 'chat') {
+    // A small display on a stand, a chat on its screen.
+    const foot = { x: OUT.x + 8, y: OUT.y + 18, w: 34, d: 18, r: 4 };
+    out.push(`<path class="iso-halo" d="${k.haloOf(foot, 0, 2, P)}"/>`);
+    out.push(S(slab(foot, 0, 2, 4, 0.6), { tone: 'mid' }));
+    const neck = { x: OUT.x + 21, y: OUT.y + 22, w: 8, d: 5, r: 1 };
+    out.push(S(slab(neck, 2, 20, 2, 0.3), { tone: 'mid' }));
+    const scr = { x: OUT.x - 2, y: OUT.y + 27, w: 54, d: 5, r: 1.2 };
+    const z0 = 16;
+    const z1 = 56;
+    out.push(
+      `<g data-accent-for="usage">${S(slab(scr, z0, z1 - z0, 3, 0.6), { tone: 'mid' })}</g>`,
+    );
+    const face = scr.y + scr.d;
+    const win = { x: scr.x + 3, z0: z0 + 3, z1: z1 - 3 };
+    const bubble = (x, z, w, lines) =>
+      `<path class="bench-screen-ink" d="${rectPath(x, -(z + 3 + lines * 2.4), w, 3 + lines * 2.4, 1.6)}"/>` +
+      L(
+        Array.from(
+          { length: lines },
+          (_, i) =>
+            `M${fx(x + 2)} ${fx(-(z + 2 + lines * 2.4 - i * 2.4 - 0.6))}h${fx(w - 4 - i * 3)}`,
+        ).join(''),
+        { tone: 'mid', free: true },
+      );
+    out.push(
+      `<g transform="${frontPlane(face)}">` +
+        `<path class="bench-screen" d="${rectPath(win.x, -win.z1, scr.w - 6, win.z1 - win.z0, 1.2)}"/>` +
+        bubble(win.x + 3, win.z1 - 12, 26, 2) +
+        bubble(win.x + scr.w - 6 - 30, win.z1 - 23, 27, 1) +
+        bubble(win.x + 3, win.z1 - 34, 30, 2) +
+        L(rectPath(win.x, -win.z1, scr.w - 6, win.z1 - win.z0, 1.2), { tone: 'lo' }) +
+        `</g>`,
+    );
+    out.push(D([at([scr.x + scr.w / 2, face, z0 + 1.6])], { size: 0.5, tone: 'hi' }));
+  } else if (usage === 'api') {
+    // A socket block with two ports, a plug seated in one.
+    const box = { x: OUT.x + 4, y: OUT.y + 10, w: 42, d: 26, r: 2.5 };
+    out.push(`<path class="iso-halo" d="${k.haloOf(box, 0, 14, P)}"/>`);
+    out.push(
+      `<g data-accent-for="usage">${S(slab(box, 0, 16, 4, 0.8), { tone: 'mid', inner: L(k.sideSeam(box, 4, P, 4), { tone: 'faint' }) })}</g>`,
+    );
+    const face = box.y + box.d;
+    out.push(
+      `<g transform="${frontPlane(face)}">` +
+        [0, 1]
+          .map(
+            (i) =>
+              L(rectPath(box.x + 6 + i * 17, -12, 12, 8, 1), { tone: 'lo' }) +
+              `<path class="bench-port" d="${rectPath(box.x + 7.2 + i * 17, -10.8, 9.6, 5.6, 0.6)}"/>`,
+          )
+          .join('') +
+        `</g>`,
+    );
+    const plug = { x: box.x + 6.5, y: face, w: 11, d: 7, r: 1 };
+    out.push(
+      cableOnBench(
+        [
+          [box.x + 12, face + 3],
+          [box.x + 12, face + 16],
+          [box.x + 2, face + 22],
+        ],
+        1.1,
+      ),
+    );
+    out.push(S(slab(plug, 4.4, 7.2, 2, 0.4), { tone: 'hi', crease: 'lo' }));
+    out.push(L(k.planOutline(k.insetPlan(plug, 1.4), 11.6, P, 2), { tone: 'faint' }));
+    out.push(S(k.cylinder(box.x + 0.5, face + 23, 2.4, 0, 2.2, P, 16, 0.3), { tone: 'mid' }));
+    out.push(
+      D(
+        k.corners(box, 3).map(([x, y]) => at([x, y, 16])),
+        { size: 0.45 },
+      ),
+    );
+  }
+  return out.join('');
+}
+
+function purposePlate(c, label) {
+  const plan = { x: -200, y: STRIP_Y + 1, w: 62, d: 14, r: 1.4 };
+  const out = [S(slab(plan, 0, 0.9, 3, 0.3), { tone: 'lo', crease: 'none' })];
+  out.push(L(k.planOutline(k.insetPlan(plan, 1.6), 0.9, P, 2), { tone: 'faint' }));
+  out.push(
+    D(
+      [
+        at([plan.x + 3.6, plan.y + plan.d / 2, 0.9]),
+        at([plan.x + plan.w - 3.6, plan.y + plan.d / 2, 0.9]),
+      ],
+      { size: 0.45 },
+    ),
+  );
+  if (label)
+    out.push(
+      `<g data-accent-for="purpose">${k.faceTextSvg(`${topPlane(0.9)} translate(${plan.x + 7} ${plan.y + 9.4})`, label.toUpperCase(), { size: 4.4, tone: 'hi' })}</g>`,
+    );
+  else
+    out.push(
+      L(
+        [26, 18]
+          .map((w, i) =>
+            k.lineOnTop(
+              [plan.x + 8, plan.y + 5 + i * 4],
+              [plan.x + 8 + w, plan.y + 5 + i * 4],
+              0.9,
+              P,
+            ),
+          )
+          .join(''),
+        { tone: 'lo', free: true },
+      ),
+    );
+  void c;
+  return out.join('');
+}
+
+// ---------- the figure ----------
+export const STEPS = ['family', 'model', 'hw', 'ram', 'recipe', 'engine', 'ctx', 'usage'];
+
+/**
+ * Parts of the bench for a context, painted in `order`. Keys change only when what the part
+ * stands for changes, so a part keeps its node (and morphs) while its numbers change.
+ */
+export function buildBench(c, { purposeLabel = '' } = {}) {
+  const v = c.values;
+  const hw = c.hw;
+  const decided = STEPS.map((s) => v[s] != null && v[s] !== false);
+  const parts = [];
+  const add = (key, order, svg) => parts.push({ key, order, svg });
+  add('bench', 0, bench(c, decided));
+  add(`purpose:${v.purpose ?? '-'}`, 1, purposePlate(c, purposeLabel));
+  if (hw) {
+    if (hw.memory === 'unified') add(`board:${hw.id}`, 10, unifiedBoard(c));
+    else {
+      add(`board:${hw.id}`, 10, motherboard(c));
+      if (hw.ramGb != null) add(`ram:${hw.ramGb}`, 15, dimms(c));
+      add(`gpu:${hw.id}`, 20, gpuCard(c));
+    }
+  }
+  if (c.engine) {
+    if (hw) add(`cable:${c.engine.id}:${hw.id}`, 12, engineCables());
+    add(`engine:${c.engine.id}`, 40, engineBox(c));
+    if (v.usage) add(`ocable:${v.usage}`, 41, outputCable());
+  }
+  if (v.usage) add(`out:${v.usage}`, 45, output(c));
+  const ch = c.chosen;
+  let shuttle = null;
+  if (v.family || c.model) {
+    add('holder', 30, holder());
+    add('shuttle:back', 31, '');
+    if (c.model) {
+      const state = !ch ? 'ghost' : ch.fits ? 'docked' : 'out';
+      add(`plates:${c.model.id}:${ch?.key ?? '-'}:${state}`, 32, plates(c));
+      if (state === 'docked') {
+        add('bus', 29, bus());
+        const g = plateGeometry(c.model, ch.bits);
+        shuttle = { svg: shuttleSvg(), lap: lapSeconds(ch.tps), ...shuttleTrack(g) };
+      }
+    }
+    add('posts', 33, holderPosts());
+    add('shuttle:front', 34, '');
+  }
+  parts.sort((a, b) => a.order - b.order);
+  return { parts, shuttle };
+}
+
+/** Lap time of the token shuttle: faster builds run faster laps, on a log scale (estimate). */
+export function lapSeconds(tps) {
+  if (!(tps > 0)) return 8;
+  return Math.max(1.4, Math.min(8, 7.5 - 2.2 * Math.log10(tps)));
+}
+
+// ---------- words on the card ----------
+const gb1 = (n) => (n >= 100 ? Math.round(n).toString() : n.toFixed(1));
+const tok = (tps) => (tps >= 100 ? Math.round(tps) : tps >= 10 ? tps.toFixed(0) : tps.toFixed(1));
+
+/** Bottom-right readout: true numbers only (estimates say so). */
+export function readoutOf(c) {
+  const ch = c.chosen;
+  const hw = c.hw;
+  if (ch) {
+    if (!ch.fits) return `needs ${gb1(ch.totalGb)} GB est. · does not fit`;
+    const speed = ch.tps ? ` · ~${tok(ch.tps)} tok/s est.` : '';
+    if (ch.offloaded) return `${gb1(ch.gpuGb)} GB GPU + ${gb1(ch.ramGb)} GB RAM${speed}`;
+    return `${gb1(ch.gpuGb)} / ${Math.round(ch.capacityGb)} GB${speed}`;
+  }
+  if (hw) {
+    const mem = `${Math.round(hw.capacityGb)} GB ${hw.memory === 'unified' ? 'unified' : 'VRAM'}`;
+    return hw.ramGb != null ? `${mem} + ${hw.ramGb} GB RAM` : mem;
+  }
+  if (c.model) return `${c.model.name} · ${c.model.paramsB} B params`;
+  if (c.family) return c.family.name;
+  return 'nothing decided yet';
+}
+
+/** Text alternative for the whole figure. */
+export function describeBench(c, open) {
+  const bits = [];
+  const hw = c.hw;
+  if (hw) bits.push(`${hw.label}${hw.ramGb != null ? ` with ${hw.ramGb} GB system RAM` : ''}`);
+  if (c.model) bits.push(`model ${c.model.name}`);
+  const ch = c.chosen;
+  if (ch) {
+    bits.push(`version ${ch.key}, ${ch.bits}-bit, ${gb1(ch.gb)} GB file`);
+    if (!ch.fits) bits.push(`does not fit: needs about ${gb1(ch.totalGb)} GB`);
+    else if (ch.offloaded)
+      bits.push(
+        `${gb1(ch.gpuGb)} GB on the GPU and ${gb1(ch.ramGb)} GB spilled to system RAM (estimate)`,
+      );
+    else bits.push(`${gb1(ch.gpuGb)} of ${Math.round(ch.capacityGb)} GB used (estimate)`);
+    if (ch.fits && ch.kvGb) bits.push(`KV cache ${gb1(ch.kvGb)} GB`);
+    if (ch.fits && ch.tps) bits.push(`about ${tok(ch.tps)} tokens per second (estimate)`);
+  } else if (c.model) bits.push('version not chosen, so fit is unknown');
+  if (c.engine) bits.push(`engine ${c.engine.name}`);
+  if (c.contextLabel && c.values.ctx != null) bits.push(`context ${c.contextLabel}`);
+  if (c.values.usage)
+    bits.push(c.values.usage === 'chat' ? 'used through a chat app' : 'used through an API');
+  const head = bits.length
+    ? `Your build: ${bits.join('; ')}.`
+    : 'Your build: nothing decided yet, an empty bench.';
+  return `${head}${open.length ? ` Still open: ${open.join(', ')}.` : ' Every step is decided.'}`;
+}
+
+export { esc };
+
+/** Patterns for the memory cells: KV cache dotted, engine overhead hatched, reserved cross-hatched. */
+export const DEFS =
+  '<defs>' +
+  '<pattern id="bench-kv" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><rect class="bench-pat-bg" width="1.6" height="1.6"/><circle class="bench-pat-kv" cx="0.8" cy="0.8" r="0.42"/></pattern>' +
+  '<pattern id="bench-oh" width="1.8" height="1.8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="bench-pat-bg" width="1.8" height="1.8"/><path class="bench-pat-line" d="M0 0.9H1.8"/></pattern>' +
+  '<pattern id="bench-os" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="bench-pat-faint" d="M0 1H2M1 0V2"/></pattern>' +
+  '</defs>';
+
+/** The whole figure as one still SVG (the reduced-motion frame; also used for offline renders). */
+export function staticSvg(c, { label = '', accent = '', purposeLabel = '' } = {}) {
+  const { parts, shuttle } = buildBench(c, { purposeLabel });
+  const body = parts
+    .map((p) => {
+      if (p.key === 'shuttle:front' && shuttle) return `<g class="bench-part">${shuttle.svg}</g>`;
+      return `<g class="bench-part" data-key="${esc(p.key)}">${p.svg}</g>`;
+    })
+    .join('');
+  return `<svg class="iso-svg bench-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${esc(label)}" data-accent="${accent}">${DEFS}${body}</svg>`;
+}
