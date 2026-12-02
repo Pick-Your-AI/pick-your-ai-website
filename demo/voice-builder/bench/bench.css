@@ -1,0 +1,359 @@
+/* Build figure. Drawing styles from the anatomy skill's kit (kit/iso.css, MIT), with the dark
+   palette of the "loop, as a machine" figure: dark solids, thin light lines, one warm lit accent.
+   The card stays dark in both page themes. */
+.iso {
+  --anatomy-page: #09090a;
+  --anatomy-card: #0d0d0f;
+  --anatomy-text: #bdbab2;
+  --anatomy-strong: #f1efe9;
+  --anatomy-muted: #85827b;
+  --anatomy-paper: #0d0d0f;
+  --anatomy-face: #1d1b1a;
+  --anatomy-top: #1f1f23;
+  --anatomy-shade-0: #0f0f11;
+  --anatomy-shade-1: #131316;
+  --anatomy-shade-2: #18181b;
+  --anatomy-shade-3: #1c1c20;
+  --anatomy-lit-top: #3a2a22;
+  --anatomy-lit-shade: #2a1f1a;
+  --anatomy-hi: #e6e3dc;
+  --anatomy-mid: #85827c;
+  --anatomy-lo: #504e4a;
+  --anatomy-faint: #33322f;
+  --anatomy-lit: #ff9a6e;
+  --anatomy-halo: #000;
+  --anatomy-halo-opacity: 0.95;
+  --anatomy-dot: #f1efe9;
+  --anatomy-weight: 0.65px;
+  --anatomy-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --anatomy-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+.iso-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.iso-svg path,
+.iso-svg circle,
+.iso-svg rect {
+  vector-effect: non-scaling-stroke;
+}
+.iso-fill {
+  fill: var(--anatomy-paper);
+  stroke: none;
+}
+.iso-solid[data-lit] > .iso-fill {
+  fill: var(--anatomy-face);
+}
+.iso-shade,
+.iso-top {
+  stroke: none;
+}
+.iso-shade[data-shade='0'] {
+  fill: var(--anatomy-shade-0);
+}
+.iso-shade[data-shade='1'] {
+  fill: var(--anatomy-shade-1);
+}
+.iso-shade[data-shade='2'] {
+  fill: var(--anatomy-shade-2);
+}
+.iso-shade[data-shade='3'] {
+  fill: var(--anatomy-shade-3);
+}
+.iso-top {
+  fill: var(--anatomy-top);
+}
+.iso-solid[data-lit] > .iso-top {
+  fill: var(--anatomy-lit-top);
+}
+.iso-solid[data-lit] > .iso-shade {
+  fill: var(--anatomy-lit-shade);
+}
+.iso-solid[data-lit] > .iso-edge {
+  stroke: var(--anatomy-lit);
+}
+.iso-halo {
+  fill: var(--anatomy-halo);
+  stroke: none;
+  filter: blur(9px);
+  opacity: var(--anatomy-halo-opacity);
+  transform: translateY(3px);
+}
+.iso-line {
+  fill: none;
+  stroke: var(--anatomy-lo);
+  stroke-width: var(--anatomy-weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.iso-line[data-tone='hi'] {
+  stroke: var(--anatomy-hi);
+}
+.iso-line[data-tone='mid'] {
+  stroke: var(--anatomy-mid);
+}
+.iso-line[data-tone='lo'] {
+  stroke: var(--anatomy-lo);
+}
+.iso-line[data-tone='faint'] {
+  stroke: var(--anatomy-faint);
+}
+.iso-line[data-tone='lit'] {
+  stroke: var(--anatomy-lit);
+}
+.iso-dots circle {
+  fill: var(--anatomy-dot);
+  stroke: none;
+  opacity: 0.32;
+}
+.iso-dots[data-tone='hi'] circle {
+  opacity: 0.85;
+}
+.iso-dots[data-tone='mid'] circle {
+  opacity: 0.45;
+}
+.iso-dots[data-tone='lo'] circle {
+  opacity: 0.22;
+}
+.iso-dots[data-tone='faint'] circle {
+  opacity: 0.12;
+}
+.iso-face-text {
+  fill: var(--anatomy-mid);
+  font-family: var(--anatomy-mono);
+  letter-spacing: 0.04em;
+}
+.iso-face-text[data-tone='hi'] {
+  fill: var(--anatomy-hi);
+}
+.tb-body {
+  fill: var(--anatomy-shade-2);
+  stroke: none;
+}
+.tb-shine {
+  fill: var(--anatomy-top);
+  stroke: none;
+}
+
+/* ---------- the card ---------- */
+.bench {
+  margin: 0 0 14px;
+}
+.bench-plate {
+  position: relative;
+  margin: 0 0 8px;
+  padding: 40px 18px 44px;
+  border-radius: 14px;
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(255, 255, 255, 0.024), rgba(0, 0, 0, 0) 70%),
+    var(--anatomy-card);
+  box-shadow:
+    rgba(255, 255, 255, 0.11) 0 0 0 1px,
+    rgba(0, 0, 0, 0.95) 0 40px 90px -50px;
+  overflow: hidden;
+}
+.bench-corner {
+  position: absolute;
+  color: var(--anatomy-muted);
+  font-family: var(--anatomy-mono);
+  font-size: 10.5px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bench-corner[data-corner='fig'] {
+  top: 16px;
+  left: 18px;
+  color: var(--anatomy-text);
+}
+.bench-corner[data-corner='title'] {
+  top: 16px;
+  right: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.bench-corner[data-corner='hint'] {
+  bottom: 16px;
+  left: 18px;
+  max-width: 46%;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.bench-corner[data-corner='readout'] {
+  bottom: 16px;
+  right: 18px;
+  max-width: 52%;
+  color: var(--anatomy-strong);
+  font-variant-numeric: tabular-nums;
+}
+.bench-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  color: var(--anatomy-muted);
+  font-family: var(--anatomy-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.bench-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bench-legend svg {
+  width: 12px;
+  height: 9px;
+}
+@media (max-width: 560px) {
+  .bench-plate {
+    padding: 36px 6px 58px;
+  }
+  .bench-plate .iso-svg {
+    width: 116%;
+    margin: 0 -8%;
+  }
+  .bench-corner[data-corner='hint'] {
+    bottom: 34px;
+    max-width: calc(100% - 36px);
+  }
+  .bench-corner[data-corner='readout'] {
+    max-width: calc(100% - 36px);
+  }
+}
+
+/* ---------- parts of the bench ---------- */
+.bench-well {
+  fill: var(--anatomy-shade-0);
+  stroke: var(--anatomy-faint);
+  stroke-width: 0.5px;
+}
+.bench-cell {
+  stroke: none;
+}
+.bench-cell[data-kind='w'] {
+  fill: var(--anatomy-hi);
+  opacity: 0.82;
+}
+.bench-cell[data-kind='kv'] {
+  fill: url(#bench-kv);
+}
+.bench-cell[data-kind='oh'] {
+  fill: url(#bench-oh);
+}
+.bench-cell[data-kind='os'] {
+  fill: url(#bench-os);
+}
+.bench-pat-kv {
+  fill: var(--anatomy-hi);
+}
+.bench-pat-bg {
+  fill: var(--anatomy-shade-3);
+}
+.bench-pat-line {
+  stroke: var(--anatomy-mid);
+  stroke-width: 0.7;
+}
+.bench-pat-faint {
+  stroke: var(--anatomy-lo);
+  stroke-width: 0.6;
+}
+.bench-ghost {
+  opacity: 0.9;
+}
+.bench-ghost .iso-fill,
+.bench-ghost .iso-top,
+.bench-ghost .iso-shade {
+  fill-opacity: 0.45;
+}
+.bench-screen {
+  fill: var(--anatomy-shade-0);
+}
+.bench-screen-ink {
+  fill: var(--anatomy-shade-3);
+  stroke: var(--anatomy-lo);
+  stroke-width: 0.5px;
+}
+.bench-port {
+  fill: var(--anatomy-shade-0);
+}
+.bench-led {
+  fill: var(--anatomy-shade-0);
+  stroke: var(--anatomy-lo);
+  stroke-width: 0.5px;
+}
+.bench-led[data-on='1'] {
+  fill: var(--anatomy-hi);
+  stroke: var(--anatomy-hi);
+}
+
+/* The one lit accent: the part the latest decision changed. */
+.bench-svg[data-accent='hw'] [data-accent-for~='hw'] .iso-edge,
+.bench-svg[data-accent='ram'] [data-accent-for~='ram'] .iso-edge,
+.bench-svg[data-accent='family'] [data-accent-for~='family'] .iso-edge,
+.bench-svg[data-accent='model'] [data-accent-for~='model'] .iso-edge,
+.bench-svg[data-accent='recipe'] [data-accent-for~='recipe'] .iso-edge,
+.bench-svg[data-accent='engine'] [data-accent-for~='engine'] .iso-edge,
+.bench-svg[data-accent='usage'] [data-accent-for~='usage'] .iso-edge {
+  stroke: var(--anatomy-lit);
+}
+.bench-svg[data-accent='hw'] [data-accent-for~='hw'] .iso-top,
+.bench-svg[data-accent='ram'] [data-accent-for~='ram'] .iso-top,
+.bench-svg[data-accent='model'] [data-accent-for~='model'] .iso-top,
+.bench-svg[data-accent='recipe'] [data-accent-for~='recipe'] .iso-top,
+.bench-svg[data-accent='usage'] [data-accent-for~='usage'] .iso-top {
+  fill: var(--anatomy-lit-top);
+}
+.bench-svg[data-accent='purpose'] [data-accent-for~='purpose'] .iso-face-text {
+  fill: var(--anatomy-lit);
+}
+/* Context changed: the KV cache cells are outlined (their fill stays the legend's pattern). */
+.bench-svg[data-accent='ctx'] .bench-cell[data-kind='kv'] {
+  stroke: var(--anatomy-lit);
+  stroke-width: 0.8px;
+}
+.bench-plate[data-hot] .iso-edge {
+  stroke: var(--anatomy-lit);
+}
+.bench-plate[data-hot] .iso-top {
+  fill: var(--anatomy-lit-top);
+}
+.bench-tip .iso-edge {
+  stroke: var(--anatomy-lit);
+}
+.bench-tip .iso-top {
+  fill: var(--anatomy-lit-top);
+}
+
+/* Motion: parts drop in on a calm spring, leave by lifting out and fading. */
+.bench-part {
+  transition:
+    transform 0.75s cubic-bezier(0.34, 1.32, 0.64, 1),
+    opacity 0.45s ease;
+}
+.bench-part.entering {
+  transform: translateY(-22px);
+  opacity: 0;
+  transition: none;
+}
+.bench-part.leaving {
+  transform: translateY(-16px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.32s ease-in,
+    opacity 0.28s ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench-part,
+  .bench-part.entering,
+  .bench-part.leaving {
+    transition: none;
+  }
+}

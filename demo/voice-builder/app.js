@@ -17,6 +17,7 @@ import {
 import { clean, keyterms } from './hearing.js';
 import { startStt } from './stt.js';
 import { createVoice } from './tts.js';
+import { createBench } from './bench.js';
 import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,9 +73,12 @@ const view = createView($('stage'), {
   },
 });
 
+const bench = createBench($('bench'));
+
 function render() {
   vm = viewModel(state);
   view.update({ ...vm, note });
+  bench.update(context(state));
   $('notes').replaceChildren(
     ...(state.notes ?? []).map((n) =>
       Object.assign(document.createElement('li'), { textContent: n }),
