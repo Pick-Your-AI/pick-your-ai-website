@@ -145,6 +145,7 @@ Answers "how many sessions, how fast, at what cost" for a build and "which build
 - **Power and cost:** rated maximum per machine (GPU TGP × GPUs + platform assumption, chip TDP + platform assumption, or the vendor's whole-system maximum) × machines; × `electricityUsdPerKwh` → USD/hour; ÷ aggregate tokens/hour → USD per million tokens. Price = vendor list price × units, or null when not public.
 - **`solve`:** every hardware × version × engine × RAM size, with the smallest count (GPUs in one machine, or machines up to `maxCount`) whose sessions fit and keep per-stream speed ≥ `minUsableTps`; sorted by known price, then electricity, unknown prices last. An empty answer carries `reasonCode` (`too_big`, `too_many`, `too_slow`, …), a sentence and the closest build.
 - **Not modelled:** prompt processing (prefill) and time to first token, speculative decoding, quantized KV caches, prefix caching, network between machines. All numbers are estimates (`estimate: true`, assumption keys listed) until calibrated against measurements.
+- **Several models at once:** `load.js` builds on these formulas for mixes of models, each with its own users (streams per user from a usage profile, models taking turns on bandwidth, prompt reading, engine memory allocation, swapping, max users): [LOAD_MODEL.md](LOAD_MODEL.md).
 
 ## 6. Proposed next steps toward the product
 

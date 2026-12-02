@@ -39,7 +39,7 @@ const batches = (engine, format) =>
     (!engine.concurrency?.batchingFormats || engine.concurrency.batchingFormats.includes(format)));
 
 /** Rated power of `machines` machines (W), from the catalog's power scope. */
-function powerOf(hw) {
+export function powerOf(hw) {
   const p = hw.power;
   if (p?.watts == null) return null;
   const machine =

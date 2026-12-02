@@ -1873,6 +1873,7 @@
       "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
       "power": {
         "watts": 385,
+        "idleWatts": 9,
         "scope": "system",
         "note": "Maximum power at the wall, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 16 TB (Apple, published 2026-09-21)",
         "source": "https://support.apple.com/en-us/102027"
@@ -1913,6 +1914,7 @@
       "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
       "power": {
         "watts": 145,
+        "idleWatts": 6,
         "scope": "system",
         "note": "Maximum power at the wall, M5 Pro, 64 GB, 8 TB",
         "source": "https://support.apple.com/en-us/103253"
@@ -2145,6 +2147,19 @@
         "setting": "--split-mode layer (default); row and an experimental tensor mode also exist",
         "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
         "checked": "2026-12-02"
+      },
+      "memory": {
+        "kv": "slots",
+        "note": "The KV cache for --ctx-size tokens is allocated when the server starts and shared by the --parallel slots (each slot gets ctx ÷ parallel unless --kv-unified)",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "checked": "2026-12-02"
+      },
+      "loading": {
+        "swap": false,
+        "maxLoaded": null,
+        "note": "One model per llama-server process, all stay loaded. Router mode (llama-server started without a model) unloads idle models least-recently-used first, at most 4 loaded by default (--models-max); a model serving requests is never unloaded",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "checked": "2026-12-02"
       }
     },
     {
@@ -2191,6 +2206,20 @@
         "setting": "automatic: a model that fits one GPU stays on it, a larger one is spread across all GPUs",
         "source": "https://docs.ollama.com/faq",
         "checked": "2026-12-02"
+      },
+      "memory": {
+        "kv": "slots",
+        "note": "Parallel requests multiply the context allocated when the model loads (2K context × 4 parallel = 8K)",
+        "source": "https://docs.ollama.com/faq",
+        "checked": "2026-12-02"
+      },
+      "loading": {
+        "swap": true,
+        "maxLoadedPerGpu": 3,
+        "keepAliveSeconds": 300,
+        "note": "Loads models on request; when a new one does not fit next to the loaded ones, requests wait while idle models are unloaded. At most 3 × the number of GPUs loaded (OLLAMA_MAX_LOADED_MODELS); a model stays 5 minutes after its last request (keep_alive)",
+        "source": "https://docs.ollama.com/faq",
+        "checked": "2026-12-02"
       }
     },
     {
@@ -2233,6 +2262,19 @@
         "split": null,
         "setting": "one Apple GPU per machine; several Macs count as separate copies here (MLX distributed inference is not modelled)",
         "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+        "checked": "2026-12-02"
+      },
+      "memory": {
+        "kv": "dynamic",
+        "note": "The KV cache grows with the tokens a session holds, in 256-token steps (mlx_lm KVCache); nothing is reserved up front",
+        "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/models/cache.py",
+        "checked": "2026-12-02"
+      },
+      "loading": {
+        "swap": false,
+        "maxLoaded": 1,
+        "note": "mlx_lm.server keeps one model per process and loads another in its place when a request names it; one server per model is assumed here",
+        "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/server.py",
         "checked": "2026-12-02"
       }
     },
@@ -2279,6 +2321,19 @@
         "split": "tensor",
         "setting": "--tensor-parallel-size N",
         "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
+        "checked": "2026-12-02"
+      },
+      "memory": {
+        "kv": "reserved",
+        "note": "Each instance claims a fixed share of GPU memory when it starts (gpu_memory_utilization; unset = all the memory it measures on CUDA/ROCm) and keeps weights, activations and a paged KV-cache pool inside it; instances sharing a GPU need explicit shares, e.g. 0.5 each",
+        "source": "https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/config/cache.py",
+        "checked": "2026-12-02"
+      },
+      "loading": {
+        "swap": false,
+        "maxLoaded": 1,
+        "note": "One model per instance; nothing is unloaded automatically",
+        "source": "https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/config/cache.py",
         "checked": "2026-12-02"
       }
     },
@@ -2333,7 +2388,84 @@
         "setting": "GPU allocation controls (enable GPUs, fill order) since LM Studio 0.3.14",
         "source": "https://lmstudio.ai/blog/lmstudio-v0.3.14",
         "checked": "2026-12-02"
+      },
+      "memory": {
+        "kv": "slots",
+        "note": "LM Studio's llama.cpp engine sets context length and Max Concurrent Predictions when the model loads",
+        "source": "https://lmstudio.ai/docs/app/advanced/parallel-requests",
+        "checked": "2026-12-02"
+      },
+      "loading": {
+        "swap": true,
+        "maxLoaded": 1,
+        "ttlSeconds": 3600,
+        "note": "JIT loading and Auto-Evict (both on by default) unload the previously JIT-loaded model before loading another, so API clients get one model at a time; models loaded with lms load stay. Idle JIT models unload after 60 minutes",
+        "source": "https://lmstudio.ai/docs/developer/core/ttl-and-auto-evict",
+        "checked": "2026-12-02"
       }
+    }
+  ],
+  "usageProfiles": [
+    {
+      "id": "chat",
+      "label": "Chat",
+      "promptTokens": 1155,
+      "cachedShare": 0,
+      "outputTokens": 211,
+      "thinkSeconds": 60,
+      "note": "Prompt (with history) and reply sizes are the means of Azure's conversation trace (19,366 requests, 2023-11-16). [assumption] 60 s of reading and typing between requests; no prefix-cache credit",
+      "sources": [
+        "https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2023.md"
+      ],
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "completion",
+      "label": "Code completion",
+      "promptTokens": 2048,
+      "cachedShare": 0,
+      "outputTokens": 28,
+      "thinkSeconds": 10,
+      "note": "Prompt and completion sizes are the means of Azure's code trace (8,819 requests, 2023-11-16). [assumption] one request per 10 s of typing; no prefix-cache credit",
+      "sources": [
+        "https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2023.md"
+      ],
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "agent",
+      "label": "Coding agent",
+      "promptTokens": 67890,
+      "cachedShare": 0.857,
+      "outputTokens": 528,
+      "thinkSeconds": 5,
+      "note": "Per model call, GitHub Copilot coding-agent traces (June 1–7, 2026; 9.3M calls): 631.4B prompt tokens of which 540.95B cached, 4.91B completion tokens. [assumption] 5 s of tool work between calls, and a local engine's prefix cache hits as often as Copilot's",
+      "sources": [
+        "https://github.com/Azure/AzurePublicDataset/blob/master/GitHubCopilotCodingAgentDataset2026.md"
+      ],
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "rag",
+      "label": "Documents (RAG)",
+      "promptTokens": 8000,
+      "cachedShare": 0,
+      "outputTokens": 300,
+      "thinkSeconds": 90,
+      "note": "[assumption] retrieved passages make an 8,000-token prompt, a 300-token answer, 90 s between questions; no sourced survey found",
+      "sources": [],
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "batch",
+      "label": "Batch jobs",
+      "promptTokens": 1000,
+      "cachedShare": 0,
+      "outputTokens": 500,
+      "thinkSeconds": 0,
+      "note": "[assumption] each user is a worker sending the next request as soon as the last one ends (always busy)",
+      "sources": [],
+      "checked": "2026-12-02"
     }
   ],
   "assumptions": {
@@ -2379,6 +2511,16 @@
     "powerNote": "[assumption] power is the rated maximum (GPU total graphics/board power, chip TDP, or the vendor's maximum system draw), an upper bound for generating text",
     "electricityUsdPerKwh": 0.1805,
     "electricityUsdPerKwhNote": "[assumption] US average residential electricity price, 18.05 cents/kWh, 12 months to September 2026 (EIA Electric Power Monthly, Table 5.3, released 2026-11-24, checked 2026-12-02)",
-    "electricityUsdPerKwhSource": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_03"
+    "electricityUsdPerKwhSource": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_03",
+    "prefillUtilisation": 0.7,
+    "prefillUtilisationNote": "[assumption] share of the dense FP16/BF16 tensor rate reached while reading prompts; anchored to Spheron's measurement of vLLM 0.34 on one RTX PRO 6000 (Qwen3.8-27B BF16, 1,024-token prompt, 161 ms to first token ≈ 0.70 of 503.8 TFLOPS; CC BY 4.0). llama.cpp with 4-bit GGUF measured 1.15–1.35× the FP16 rate on RTX 4090/5090 (llm-speed, CC BY 4.0), so this is conservative there",
+    "modelLoadGBs": 2,
+    "modelLoadGBsNote": "[assumption] speed of loading a model file into memory when an engine swaps models in (NVMe read)",
+    "loadUsersNote": "[assumption] users act independently: each is busy (waiting for or reading a reply being generated) with the probability service ÷ (think + service), so the number of active streams is binomial",
+    "loadSharingNote": "[assumption] models on one machine take turns: in each round every model with active streams runs one decode step, so a round lasts the sum of their step times and every active stream gains one token per round",
+    "loadPrefillNote": "[assumption] prompt reading takes the share of machine time equal to its mean compute load (arrivals × prompt FLOPs ÷ prefill rate), and stretches decode rounds by 1 ÷ (1 − that share)",
+    "loadSlotsNote": "[assumption] engines that reserve memory (slots, vLLM's pool) are sized for the chosen percentile of streams; more streams than that wait in a queue",
+    "loadOffloadNote": "[assumption] spilling models to system RAM is not modelled when several models share a machine; such a mix is reported as unknown",
+    "loadPowerNote": "[assumption] the machine draws its rated maximum while any stream is active and its stated idle power otherwise; without a stated idle power the rated maximum is reported"
   }
 }

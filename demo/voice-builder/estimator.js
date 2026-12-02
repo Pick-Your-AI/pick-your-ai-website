@@ -108,9 +108,11 @@ export function weightsReadGb(model, artifact, sessions = 1) {
  * the share of peak bandwidth reached. A step is also capped by compute: 2 × active parameters
  * FLOPs per token against the machine's dense FP16/BF16 tensor rate × `computeUtilisation`
  * (only where the vendor states that rate). Returns steps per second as per-stream tokens/s,
- * per-stream × sessions as aggregate, and which limit applied; null when a needed input is unknown.
+ * per-stream × sessions as aggregate, which limit applied and the seconds one step takes on
+ * memory and on compute; null when a needed input is unknown. `kvReadGb` replaces the KV bytes
+ * read per step (the load model passes the tokens its sessions actually hold).
  */
-export function decodeRate(model, p, hw) {
+export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
   const total = model.paramsB;
   const bandwidth = hw.gpuBandwidthGBs;
   if (p.fit === 'none' || !total || !bandwidth) return null;
@@ -119,8 +121,9 @@ export function decodeRate(model, p, hw) {
   if (weightsGb == null) return null;
   const ramShare = p.ramGb > 0 ? Math.min(1, p.ramGb / p.totalGb) : 0;
   if (ramShare && !A.systemRamBandwidthGBs) return null;
+  const kvGb = kvReadGb ?? p.kvGb * A.kvAverageFill;
   const seconds =
-    (weightsGb * (1 - ramShare) + p.kvGb * A.kvAverageFill) / bandwidth +
+    (weightsGb * (1 - ramShare) + kvGb) / bandwidth +
     (ramShare ? (weightsGb * ramShare) / A.systemRamBandwidthGBs : 0);
   const memorySteps = (A.decodeEfficiency ?? 1) / seconds;
   const flopsPerStep = 2 * (model.activeParamsB ?? total) * 1e9 * sessions;
@@ -134,6 +137,10 @@ export function decodeRate(model, p, hw) {
     aggregate: steps * sessions,
     bound: computeBound ? 'compute' : 'bandwidth',
     computeKnown: computeSteps != null,
+    memorySeconds: 1 / memorySteps,
+    computeSeconds: computeSteps != null ? 1 / computeSteps : null,
+    weightsReadGb: weightsGb,
+    kvReadGb: kvGb,
   };
 }
 

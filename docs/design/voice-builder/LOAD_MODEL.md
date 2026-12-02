@@ -1,0 +1,120 @@
+# Voice builder: multi-model load model (`load.js`)
+
+Status: **estimate, partly calibrated.** Several models run on one machine (or on N identical machines), each with its own users. The question is whether the mix fits, how fast each model's users get answers at typical and busy moments, how many users each model can take, and what limits it. `load.js` is a pure module built on the single-model formulas in `estimator.js` / `capacity.js` ([PICKER_ARCHITECTURE.md §5c](PICKER_ARCHITECTURE.md#5c-capacity-model-capacityjs)). Facts, sources and assumptions live in `catalog.json`; every result lists the assumption keys it used and their `[assumption]` texts. Checked on 2026-12-02.
+
+```js
+loadOf({
+  hwId: 'pro6000',
+  ram: 128,
+  count: 1, // as capacityOf: GPUs in one box, or identical machines
+  deployments: [
+    {
+      modelId: 'q36',
+      recipe: 'FP8',
+      engineId: 'vllm',
+      contextTokens: 32768,
+      users: 200,
+      profile: 'chat',
+    },
+    {
+      modelId: 'gptoss20',
+      recipe: 'MXFP4',
+      engineId: 'vllm',
+      users: 40,
+      profile: { id: 'rag', thinkSeconds: 60 },
+    },
+  ],
+  percentile: 0.95,
+  minPerStreamTps: 10,
+}); // → { fit, reason, machine, deployments: [...], assumptions, assumptionNotes, estimate: true }
+```
+
+## 1. Users become streams
+
+A deployment has `users` (people or agents in an active session) and a usage profile: prompt tokens per request (`promptTokens`, history included), the share served from the prefix cache (`cachedShare`), reply tokens (`outputTokens`) and the pause between a reply and the next request (`thinkSeconds`, Z).
+
+- Each user alternates think time Z and service time S (waiting for and receiving a reply). The share of time a user is busy is `p = S ÷ (Z + S)`; their request rate is `1 ÷ (Z + S)`.
+- Users act independently `[assumption]`, so the number of active streams of a deployment is **Binomial(users, p)**: the finite-population form of the Poisson/Erlang model, which it approaches when there are many users who are each rarely busy. Deployments of the same model, version and engine share one loaded copy, and their streams add up (a convolution of binomials).
+- S depends on speed, and speed depends on how many streams are active. The model iterates (damped) to the fixed point: `S = TTFT + (outputTokens − 1) × round`. Slower answers mean fewer requests per hour, so the loop corrects itself and closed populations stay stable.
+- Reported per deployment: streams p50 / p95 / p99 and at the chosen percentile, busy share, requests per user-hour. With several machines, users are spread evenly and the stream figures are per machine.
+
+## 2. Shared bandwidth and compute
+
+- **Decode step** of one model with n streams, from `estimator.decodeRate`: bytes read = weights (MoE: shared part plus the experts the batch touches, `E × (1 − (1 − k/E)^n)`) + n × KV of the tokens a stream holds (prompt + half the reply). Time = bytes ÷ (bandwidth × `decodeEfficiency`), or the compute time (2 × active parameters × n FLOPs against the dense FP16/BF16 rate × `computeUtilisation`) if longer.
+- **Models take turns** `[assumption]`: in each round every model with active streams runs one step, so a round lasts `Σ step time` and every active stream gains one token per round. One model's speed therefore drops with the other models' load (their weights and KV are read in the same round).
+- **Prompt reading** is compute-bound and contends with decode `[assumption]`: its share of machine time is `ρ = Σ arrivals × prompt FLOPs ÷ (dense rate × prefillUtilisation)` (prompt FLOPs = 2 × active parameters × uncached prompt tokens), and rounds stretch to `Σ step ÷ (1 − ρ)`. Time to first token ≈ `prompt reading ÷ (1 − ρ) + one round`. Where the vendor publishes no compute rate (Apple, AMD, DGX Spark), prompt reading is left out, the result says `prefillIncluded: false`, and TTFT is null.
+- **Distributions, not averages.** A model's round, given it has a stream, is the sum of its own step time (conditioned on ≥ 1 stream) and every other model's step time over that model's stream distribution. The sum is computed exactly (up to 20,000 combinations) or on a 1,024-bin grid. From it come per-stream tok/s at p50 and at the percentile, and **P(per-stream speed below the floor)**.
+- **Machine:** share of peak memory bandwidth in use with every model at its p50 or percentile streams; prompt-reading share ρ; busy share = P(any stream active).
+
+## 3. Memory: how each engine allocates
+
+| Engine (`memory.kv`) | What is allocated                                                                                                                                                                                                                     | Source                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| llama.cpp (`slots`)  | `--ctx-size` tokens of KV at start, shared by `--parallel` slots                                                                                                                                                                      | [server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)    |
+| Ollama (`slots`)     | context × parallel requests, allocated when the model loads                                                                                                                                                                           | [FAQ](https://docs.ollama.com/faq)                                                           |
+| LM Studio (`slots`)  | context and Max Concurrent Predictions set at load (llama.cpp engine)                                                                                                                                                                 | [parallel requests](https://lmstudio.ai/docs/app/advanced/parallel-requests)                 |
+| vLLM (`reserved`)    | a fixed share of GPU memory per instance (`gpu_memory_utilization`; unset = all the memory it measures on CUDA/ROCm) holding weights, activations and a paged KV pool; instances that share a GPU need explicit shares, e.g. 0.5 each | [v0.34.0 `cache.py`](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/config/cache.py) |
+| MLX (`dynamic`)      | nothing up front; each session's KV grows in 256-token steps                                                                                                                                                                          | [mlx_lm `cache.py`](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/models/cache.py)   |
+
+- Per model: weights (file size) + `engineOverheadGb` + KV. Slot engines reserve `slots × context`. vLLM's pool holds `slots × (prompt + reply)` tokens, because its pages are only as long as the sessions. Slots are sized at the chosen percentile of streams `[assumption]`: more streams than that wait in a queue (`pQueued`), and memory does not overflow. Dynamic (MLX) KV is a distribution. The machine reports memory at p50 and at the percentile, and `pMemoryExceeded = P(fixed + dynamic KV > pool)`.
+- Results include `suggested` engine settings (numbers only): parallel sessions, vLLM's memory share, and llama.cpp's total context.
+
+## 4. Swapping
+
+| Engine (`loading`) | Behaviour                                                                                                                                                                               | Source                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Ollama             | loads on request; if a new model does not fit, requests wait while idle models are unloaded; at most 3 × GPUs models loaded (`OLLAMA_MAX_LOADED_MODELS`); `keep_alive` 5 minutes        | [FAQ](https://docs.ollama.com/faq)                                                           |
+| LM Studio          | JIT loading and Auto-Evict (on by default) unload the previous JIT-loaded model before loading another: one API-loaded model at a time; idle TTL 60 min                                 | [TTL and Auto-Evict](https://lmstudio.ai/docs/developer/core/ttl-and-auto-evict)             |
+| llama.cpp          | one model per `llama-server`, all stay loaded (assumed). Router mode instead unloads idle models least-recently-used first, `--models-max` 4, and never unloads a model that is serving | [server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)    |
+| vLLM, MLX          | one model per process, no automatic unloading (mlx_lm.server replaces its model when a request names another; one server per model is assumed)                                          | as §3; [mlx_lm `server.py`](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/server.py) |
+
+If the mix does not fit, models on swapping engines are unloaded, the most-often-idle first (these engines only unload idle models), until the rest fits or the engine's limit on loaded models is met. The result is `fit: 'swap'`. A swapped model's binding is `swap`, with a reload time (`file size ÷ modelLoadGBs`, an assumption of 2 GB/s) and `pOthersIdle`, the chance that all loaded swapping models are idle at the same time (only then can it be loaded). If it still does not fit: `no`, or `unknown` when an engine could spill to system RAM, which is not modelled for a mix.
+
+## 5. Outputs
+
+- **`fit`:** `yes` / `swap` / `no` / `unknown`, with `reasonCode` and a sentence.
+- **Per deployment:**
+  - streams p50 / p95 / p99 / pq, `slots`, `pQueued`;
+  - per-stream tok/s at p50 and pq, `pBelowFloor`, mean aggregate tok/s (arrivals × reply tokens), TTFT;
+  - `maxUsers` at the floor (default 10 tok/s) and percentile, other deployments fixed, and what stops it (`memory` / `bandwidth` / `compute` / `swap`);
+  - `binding` (the current limit);
+  - memory parts and suggested settings.
+- **Machine:** memory at p50 / pq, `pMemoryExceeded`, prompt-reading share, bandwidth share at p50 / pq, busy share, and power. Power is the stated idle power plus (rated maximum − idle) × busy share where the vendor states idle (Mac Studio 9 W, Mac mini 6 W, [Apple](https://support.apple.com/en-us/102027)); otherwise it is the rated maximum (`powerBasis`). Electricity cost follows from power.
+
+## 6. Usage profiles (`catalog.usageProfiles`)
+
+| Profile      | Prompt | Cached | Reply | Think | Basis                                                                                                                                                                                                                                                                                                       |
+| ------------ | ------ | ------ | ----- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chat`       | 1,155  | 0      | 211   | 60 s  | means of Azure's conversation trace, 19,366 requests ([AzurePublicDataset 2023](https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2023.md), CC BY 4.0); think time `[assumption]`                                                                                             |
+| `completion` | 2,048  | 0      | 28    | 10 s  | means of Azure's code trace, 8,819 requests (same source); think time `[assumption]`                                                                                                                                                                                                                        |
+| `agent`      | 67,890 | 85.7 % | 528   | 5 s   | per call in GitHub Copilot coding-agent traces, June 1–7 2026: 631.4B prompt tokens, 540.95B cached, 4.91B completion over 9.3M calls ([dataset](https://github.com/Azure/AzurePublicDataset/blob/master/GitHubCopilotCodingAgentDataset2026.md), CC BY); tool time and local cache hit rate `[assumption]` |
+| `rag`        | 8,000  | 0      | 300   | 90 s  | `[assumption]`: no sourced survey found                                                                                                                                                                                                                                                                     |
+| `batch`      | 1,000  | 0      | 500   | 0     | `[assumption]`: always busy                                                                                                                                                                                                                                                                                 |
+
+A deployment can override any field (`profile: { id: 'chat', thinkSeconds: 20 }`). The sourced token sizes come from hosted services and may differ for local use.
+
+## 7. Calibration against measurements
+
+Measured anchors (CC BY 4.0, credit shown). Spheron: "Data from Spheron GPU benchmarks", [repo](https://github.com/spheronai/gpu-benchmarks), `data/catalog.csv`, pulled 2026-12-02. llm-speed: "Data from llm-speed", [llm-speed.com/data](https://llm-speed.com/data), v2026-11-06. The calibration script is not in the repo (it reads their CSVs); the numbers:
+
+- **vLLM concurrency, dense** (Spheron, one RTX PRO 6000, vLLM 0.33/0.34, Qwen3.8-27B BF16 and FP8, random prompts 1,024 in / 512 out, closed loop, concurrency 1–128, 13 points; Spheron does not name the edition, so the catalog's Workstation Edition, 1,792 GB/s, is used). Time per output token, mean absolute error (bias):
+  - single-model estimator (decode only, `decodeEfficiency` 0.6): **30 %** (+4 %); at concurrency ≥ 64 it is 34 % too fast because it ignores prompt reading;
+  - load model (same 0.6, prompt reading at `prefillUtilisation` 0.7): **25 %** (+25 %, too slow); at ≥ 64, 9 %;
+  - load model with `decodeEfficiency` 0.8: **5 %** (−1 %); aggregate tok/s 9 %.
+  - So the shape across concurrency (weights shared, KV and prompt reading growing) holds, and the 0.6 efficiency is conservative for vLLM on this GPU by about a quarter.
+- **llama.cpp, one stream** (llm-speed, RTX 4090, Qwen3.8-27B Q4_K_M, context 0 / 16K / 32K): measured 42.5 / 41.2 / 39.0 tok/s, estimator 36.5 / 34.2 / 32.3 (−14 to −17 %). Implied efficiency is 0.70–0.72 at every depth, so the KV-read term tracks the long-context slowdown within 3 %.
+- **Prompt reading:** `prefillUtilisation` 0.7 is anchored to Spheron's 161 ms to first token for 1,024 tokens (BF16, concurrency 1). For FP8 the model is 35–42 % slow at concurrency 1 (FP8 tensor rate not used). TTFT under load cannot be compared: the benchmark starts all requests at once, so prompts arrive in bursts, while the model assumes spread-out arrivals.
+- **Mixture of experts:** Spheron's MoE rows on this GPU (Qwen3.6-35B-A3B, Gemma 4 26B-A4B) repeat one prompt, so every stream routes to the same experts and the expert-union formula cannot be tested on them. A private check against InferenceX (gpt-oss-120b, H100 × 2 tensor parallel, vLLM; data licence unstated, so not shipped and not shown) gave 23 % error at efficiency 0.6. It is close from 16 concurrent streams up, but 2–2.5× too fast at 4–8 streams, because a fixed per-step cost (about 3 ms) is not modelled.
+- **Not checked:** several models on one GPU. No public measurement was found for this, so the turn-taking rule is an assumption.
+
+Proposed calibration (a change to every speed on screen, not made here): per-engine `decodeEfficiency` of 0.8 for vLLM (Spheron) and 0.7 for llama.cpp, Ollama and LM Studio (llm-speed), keeping 0.6 elsewhere, plus a per-step overhead of about 3 ms for vLLM MoE models.
+
+## 8. Limits
+
+Not modelled:
+
+- waiting time in the slot queue (only its probability), and Ollama's wait for other models to go idle (only `pOthersIdle`);
+- RAM offload in a mix;
+- pinning models to separate GPUs (every model is assumed to span all GPUs);
+- speculative decoding, quantized KV caches, and the FP8 / INT8 tensor rates for prompt reading;
+- network between replicas, and time-of-day load (users are a sustained concurrent population).

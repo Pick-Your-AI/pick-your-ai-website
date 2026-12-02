@@ -174,17 +174,22 @@ Prices are list prices on the date checked (GeForce: NVIDIA's launch prices; str
 
 None of these has a fixed maximum; the model uses the memory limit and reports the default and the setting to change. LM Studio's MLX runtime is the one engine here without batching: one session at a time.
 
+For several models on one machine (`load.js`, [LOAD_MODEL.md](LOAD_MODEL.md)) each engine also records how it allocates KV memory (`memory.kv`: slots for llama.cpp, Ollama and LM Studio; a reserved pool for vLLM; dynamic for MLX) and whether it swaps models in and out (`loading`: Ollama and LM Studio do; llama.cpp only in router mode; vLLM and MLX keep one model per process), each with its source. Usage profiles (`usageProfiles`) take request sizes from Azure's public LLM traces and GitHub Copilot's coding-agent traces (CC BY); think times are assumptions.
+
 ### Assumptions (`catalog.assumptions`)
 
-| Key                                                        | Value              | Meaning                                                                                                                     |
-| ---------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `kvAverageFill`                                            | 0.5                | share of its context a session has filled while generating; KV bytes read per step (memory still reserves the full context) |
-| `computeUtilisation`                                       | 0.4                | share of the vendor's peak dense FP16/BF16 tensor rate reached in batched decoding                                          |
-| `multiGpuScaling`                                          | 0.85               | per-GPU efficiency of tensor-parallel splits                                                                                |
-| `desktopMaxGpus` / `workstationMaxGpus`                    | 2 / 4              | GPUs one desktop / workstation takes                                                                                        |
-| `desktopPlatformW` / `miniPcPlatformW` / `serverPlatformW` | 150 / 30 / 1,500 W | power around the GPUs or chip                                                                                               |
-| `electricityUsdPerKwh`                                     | 0.1805             | US residential average, 12 months to September 2026 ([EIA Electric Power Monthly, Table 5.3][eia], released 2026-11-24)     |
-| `fastTps`                                                  | 30                 | per-stream speed shown as "fast" (capacity map, speedometer)                                                                |
+| Key                                                        | Value              | Meaning                                                                                                                                                                     |
+| ---------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kvAverageFill`                                            | 0.5                | share of its context a session has filled while generating; KV bytes read per step (memory still reserves the full context)                                                 |
+| `computeUtilisation`                                       | 0.4                | share of the vendor's peak dense FP16/BF16 tensor rate reached in batched decoding                                                                                          |
+| `multiGpuScaling`                                          | 0.85               | per-GPU efficiency of tensor-parallel splits                                                                                                                                |
+| `desktopMaxGpus` / `workstationMaxGpus`                    | 2 / 4              | GPUs one desktop / workstation takes                                                                                                                                        |
+| `desktopPlatformW` / `miniPcPlatformW` / `serverPlatformW` | 150 / 30 / 1,500 W | power around the GPUs or chip                                                                                                                                               |
+| `electricityUsdPerKwh`                                     | 0.1805             | US residential average, 12 months to September 2026 ([EIA Electric Power Monthly, Table 5.3][eia], released 2026-11-24)                                                     |
+| `fastTps`                                                  | 30                 | per-stream speed shown as "fast" (capacity map, speedometer)                                                                                                                |
+| `prefillUtilisation`                                       | 0.7                | share of the dense tensor rate reached while reading prompts (anchored to a Spheron vLLM measurement, [LOAD_MODEL.md §7](LOAD_MODEL.md#7-calibration-against-measurements)) |
+| `modelLoadGBs`                                             | 2 GB/s             | speed of loading a model file when an engine swaps it in                                                                                                                    |
+| `load…Note`                                                | text               | the load model's formula assumptions: independent users, models taking turns, prompt-reading share, slot sizing, no offload in a mix, idle↔max power                        |
 
 Model facts used: the KV-cache shape (`kv`, §5) and, for mixture-of-experts models, routed experts per token and in total (`experts`, from each model's `config.json` / card, already in the model notes). Qwen3.8-2.4T has no recorded expert counts, so its batched speed is unknown.
 

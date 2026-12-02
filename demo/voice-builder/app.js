@@ -151,7 +151,6 @@ const rail = createRail($('rail'), {
   // Overview: one tile per decided part; selecting one moves the figure to that part.
   onOverview: () => {
     overviewOpen = true;
-    compare.close();
     rail.showOverview(partDescriptions(context(state)));
   },
   onOverviewClose: () => {
@@ -181,8 +180,10 @@ const capmap = createCapacityMap($('capmap'), {
     commit({ kind: 'click', action: `pick:${contextTokens}:${concurrency}` }, actions, null);
   },
 });
-// Comparison strip: your build beside builds made from click actions ("set:hw:m5max") applied
+// Comparison view: your build beside builds made from click actions ("set:hw:m5max") applied
 // to it through the pure engine: no turn, no Jev, no voice, and the history stays where it is.
+// It takes the whole screen above the dock: the figure flies into its first column and the
+// options and speedometer move aside (made inert) until it closes.
 // "Switch to this build" commits the same actions as a click turn.
 const clickActions = (actions) => actions.flatMap((a) => parseAction(state, a));
 const compare = createCompare($('compare'), {
@@ -193,12 +194,15 @@ const compare = createCompare($('compare'), {
     if (actions.length === 1) onClick(actions[0]);
     else commit({ kind: 'click', action: actions.join(' ') }, clickActions(actions), null);
   },
-  onLayout: () => syncAvoid(true),
+  figure: $('bench'),
+  aside: [$('rail'), document.querySelector('.stage .gauges'), $('notes-box')],
+  dock: document.querySelector('.dock'),
 });
-// The strip, the capacity map and the overview take the same room: opening one closes the others.
+// The view replaces the page: the capacity map and the overview close as it opens.
 function openCompare(actions) {
   $('capmap').hidden = true;
   syncMapToggle();
+  syncAvoid();
   if (overviewOpen) {
     rail.showOverview(null);
     overviewOpen = false;
@@ -251,14 +255,13 @@ function renderGauges() {
   syncAvoid();
 }
 // Panels that need room push the figure out of the way (it moves and turns to stay whole).
-let avoiding = '';
+let avoiding = false;
 let overviewOpen = false;
 function syncAvoid(force = false) {
-  const open = ['capmap', 'compare'].filter((id) => !$(id).hidden);
-  const key = open.join();
-  if (key === avoiding && !force) return;
-  avoiding = key;
-  requestAnimationFrame(() => bench.avoid(open.map((id) => $(id).getBoundingClientRect())));
+  const open = !$('capmap').hidden;
+  if (open === avoiding && !force) return;
+  avoiding = open;
+  requestAnimationFrame(() => bench.avoid(open ? [$('capmap').getBoundingClientRect()] : []));
 }
 addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
 function syncMapToggle() {
@@ -270,7 +273,6 @@ function syncMapToggle() {
 }
 $('capmap-toggle').addEventListener('click', () => {
   $('capmap').hidden = !$('capmap').hidden;
-  if (!$('capmap').hidden) compare.close();
   syncMapToggle();
   renderGauges();
   syncAvoid();
