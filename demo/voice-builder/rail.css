@@ -1,20 +1,20 @@
-/* Option rail (rail.js): drawn option tiles floating over the dark playground, no panel behind
+/* Option rail (rail.js): drawn option tiles floating over the playground, no panel behind
    them. Wide screens: a vertical column at the right; tablets and phones: a horizontal strip.
-   Palette from bench/bench.css (dark solids, light lines, one warm lit accent). */
+   Colours from the page palette (index.html :root, dark or light theme): solids, ink lines, one
+   warm lit accent. */
 .rail,
 .rail-pop {
-  --r-fg: #f1efe9;
-  --r-text: #d8d5ce;
-  --r-muted: #a6a29a;
-  --r-line: rgba(241, 239, 233, 0.16);
-  --r-track: rgba(241, 239, 233, 0.12);
-  --r-accent: #5fc49a;
-  --r-lit: #ff9a6e;
-  --r-ok: #6fd08e;
-  --r-warn: #e0b052;
-  --r-bad: #ff8a80;
+  --r-fg: var(--ink);
+  --r-text: var(--text);
+  --r-muted: var(--muted);
+  --r-line: rgb(var(--ink-rgb) / 0.16);
+  --r-track: rgb(var(--ink-rgb) / 0.12);
+  --r-accent: var(--accent);
+  --r-lit: var(--lit);
+  --r-ok: var(--ok);
+  --r-warn: var(--warn);
+  --r-bad: var(--bad);
   --r-ease: cubic-bezier(0.32, 0.72, 0, 1);
-  color-scheme: dark;
 }
 .rail {
   position: relative;
@@ -26,7 +26,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(241, 239, 233, 0.18) transparent;
+  scrollbar-color: rgb(var(--ink-rgb) / 0.18) transparent;
   mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
   color: var(--r-text);
   font:
@@ -52,12 +52,35 @@
 
 /* ---------- question, notes ---------- */
 .rg-q {
-  margin: 0 0 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
   color: var(--r-fg);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
+}
+/* A question and its tools (overview, remove, close), right-aligned on the same line. */
+.rg-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.rg-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  /* centre the icons on the question's first line */
+  margin: calc((1.3em - var(--ic-btn)) / 2) -4px 0 auto;
+}
+.rg-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--r-line);
 }
 .rg-note,
 .rail-note {
@@ -131,10 +154,10 @@
     box-shadow 0.6s var(--r-ease);
 }
 .rt:hover {
-  background: rgba(241, 239, 233, 0.05);
+  background: rgb(var(--ink-rgb) / 0.05);
 }
 .rt:active {
-  background: rgba(241, 239, 233, 0.08);
+  background: rgb(var(--ink-rgb) / 0.08);
 }
 .rt:focus-visible,
 .ra:focus-visible,
@@ -143,8 +166,8 @@
   outline-offset: 2px;
 }
 .rt.is-current {
-  border-color: rgba(95, 196, 154, 0.55);
-  background: rgba(95, 196, 154, 0.07);
+  border-color: rgb(var(--accent-rgb) / 0.55);
+  background: rgb(var(--accent-rgb) / 0.07);
 }
 /* Live voice preview: an eased warm glow plus a dashed ring (not colour alone). */
 .rt.is-hint {
@@ -154,20 +177,20 @@
   content: '';
   position: absolute;
   inset: -4px;
-  border: 1.5px dashed rgba(255, 154, 110, 0.75);
+  border: 1.5px dashed rgb(var(--lit-rgb) / 0.75);
   border-radius: inherit;
   pointer-events: none;
 }
 @keyframes rail-glow {
   from {
     box-shadow:
-      0 0 0 1px rgba(255, 154, 110, 0.35),
-      0 0 10px rgba(255, 154, 110, 0.12);
+      0 0 0 1px rgb(var(--lit-rgb) / 0.35),
+      0 0 10px rgb(var(--lit-rgb) / 0.12);
   }
   to {
     box-shadow:
-      0 0 0 1px rgba(255, 154, 110, 0.6),
-      0 0 30px rgba(255, 154, 110, 0.4);
+      0 0 0 1px rgb(var(--lit-rgb) / 0.6),
+      0 0 30px rgb(var(--lit-rgb) / 0.4);
   }
 }
 .rt-g {
@@ -178,8 +201,8 @@
   border-radius: 50%;
   background: radial-gradient(
     circle at 34% 28%,
-    rgba(241, 239, 233, 0.1),
-    rgba(241, 239, 233, 0.02) 62%,
+    rgb(var(--ink-rgb) / 0.1),
+    rgb(var(--ink-rgb) / 0.02) 62%,
     transparent 72%
   );
 }
@@ -269,7 +292,7 @@
   height: 19px;
   border: 1.5px solid currentColor;
   border-radius: 50%;
-  background: #0d0d0f;
+  background: var(--bg);
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -298,7 +321,7 @@
   margin: 0;
   padding: 0;
   transform: translateY(-50%);
-  border: 1px solid rgba(166, 162, 154, 0.6);
+  border: 1px solid rgb(var(--muted-rgb) / 0.6);
   border-radius: 50%;
   background: transparent;
   color: var(--r-muted);
@@ -365,7 +388,7 @@
 }
 .g-orb {
   fill: none;
-  stroke: rgba(241, 239, 233, 0.12);
+  stroke: rgb(var(--ink-rgb) / 0.12);
   stroke-width: 1;
 }
 .g-ic {
@@ -419,17 +442,17 @@
   dominant-baseline: central;
 }
 .g-badge {
-  fill: #0d0d0f;
+  fill: var(--bg);
   stroke: var(--r-line);
 }
 .g-decade {
   fill: none;
-  stroke: rgba(241, 239, 233, 0.28);
+  stroke: rgb(var(--ink-rgb) / 0.28);
   stroke-width: 0.9;
   stroke-dasharray: 1.5 2;
 }
 .g-size {
-  fill: rgba(95, 196, 154, 0.18);
+  fill: rgb(var(--accent-rgb) / 0.18);
   stroke: var(--r-accent);
   stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
@@ -487,7 +510,7 @@
   padding: 0 16px 0 12px;
   border: 1px solid var(--r-line);
   border-radius: 22px;
-  background: rgba(241, 239, 233, 0.03);
+  background: rgb(var(--ink-rgb) / 0.03);
   color: var(--r-fg);
   font:
     500 13px/1.2 system-ui,
@@ -496,22 +519,39 @@
   cursor: pointer;
 }
 .ra:hover {
-  background: rgba(241, 239, 233, 0.08);
+  background: rgb(var(--ink-rgb) / 0.08);
 }
-.ra svg {
+.ra .ic {
   flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+}
+/* Icon-only tools: quiet until hovered; the words are the aria-label and the tooltip. */
+.rail {
+  --ic-btn: 32px;
+}
+.ra.ra-ic {
+  justify-content: center;
+  width: var(--ic-btn);
+  height: var(--ic-btn);
+  min-height: 0;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--r-muted);
+}
+.ra.ra-ic:hover {
+  color: var(--r-fg);
+  background: rgb(var(--ink-rgb) / 0.08);
+}
+@media (pointer: fine) {
+  .rail {
+    --ic-btn: 28px;
+  }
 }
 .ra.is-solid {
   border-color: transparent;
   background: var(--r-accent);
-  color: #0d0d0f;
+  color: var(--on-accent);
 }
 .ra[aria-pressed='true'] {
   border-color: var(--r-accent);
@@ -665,10 +705,10 @@
   max-height: calc(100vh - 16px);
   overflow: auto;
   padding: 14px 16px;
-  border: 1px solid rgba(241, 239, 233, 0.16);
+  border: 1px solid rgb(var(--ink-rgb) / 0.16);
   border-radius: 16px;
-  background: #131316;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  background: var(--popover);
+  box-shadow: 0 18px 50px rgb(var(--shadow-rgb) / 0.55);
   color: var(--r-text);
   font:
     13px/1.4 system-ui,
@@ -744,14 +784,6 @@
   justify-content: flex-end;
   margin-bottom: -14px;
 }
-.ra.ra-ov {
-  min-height: 36px;
-  padding: 0 14px 0 10px;
-  font-size: 12.5px;
-}
-.ov-acts {
-  margin: 0 0 16px;
-}
 .ov-part .ov-desc {
   display: grid;
   grid-template-rows: 0fr;
@@ -790,15 +822,17 @@
     gap: 18px;
     padding: 10px 0 14px;
   }
-  .rg-q,
+  .rg-head,
   .rg-note,
   .rail-note,
   .rs,
   .rc {
     margin-inline: 16px;
   }
-  .rg-q {
+  .rg-head {
     margin-bottom: 6px;
+  }
+  .rg-q {
     font-size: 14px;
   }
   .rg-tiles,
@@ -806,7 +840,7 @@
   .rg-acts {
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 8px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     padding: 6px 16px;
@@ -835,14 +869,29 @@
     border-radius: 24px;
     text-align: center;
   }
+  /* Labels wrap inside their own column (up to three lines, then an ellipsis; the button's
+     accessible name keeps the full text) and never run into the next tile. */
   .rt-row .rt-t {
     align-items: center;
+    width: 100%;
+  }
+  .rt-row .rt-l,
+  .rt-row .rt-s {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
   }
   .rt-row .rt-l {
     font-size: 13px;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
   .rt-row .rt-s {
     font-size: 11.5px;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   /* top-left, clear of the status shape on the glyph's top-right */
   .rt-i,
@@ -856,9 +905,6 @@
   }
   .rail .enter {
     transform: translateY(12px);
-  }
-  .ra.ra-ov {
-    min-height: 44px;
   }
   /* The overview stays a vertical list on phones: each description opens under its part. */
   .rail-top {
@@ -898,8 +944,8 @@
   }
   .rt.is-hint {
     box-shadow:
-      0 0 0 1px rgba(255, 154, 110, 0.6),
-      0 0 24px rgba(255, 154, 110, 0.35);
+      0 0 0 1px rgb(var(--lit-rgb) / 0.6),
+      0 0 24px rgb(var(--lit-rgb) / 0.35);
   }
 }
 
@@ -945,7 +991,7 @@
   padding: 0 12px 0 9px;
   border: 1px solid var(--r-line);
   border-radius: 14px;
-  background: rgba(241, 239, 233, 0.03);
+  background: rgb(var(--ink-rgb) / 0.03);
   color: var(--r-fg);
   font:
     500 12px/1 system-ui,
@@ -953,23 +999,14 @@
   cursor: pointer;
 }
 .rt-x:hover {
-  background: rgba(241, 239, 233, 0.08);
+  background: rgb(var(--ink-rgb) / 0.08);
 }
 .rt-x:focus-visible {
   outline: 2px solid var(--r-fg);
   outline-offset: 2px;
 }
-.rt-x svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .g-cell {
-  fill: rgba(241, 239, 233, 0.08);
+  fill: rgb(var(--ink-rgb) / 0.08);
   stroke: var(--r-text);
   stroke-width: 1.1;
 }

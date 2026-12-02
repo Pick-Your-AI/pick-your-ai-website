@@ -4,6 +4,8 @@
 // button). Rendering is keyed: tiles that stay morph in place, new ones come in one by one,
 // removed ones leave fast.
 
+import { ICONS, iconSvg } from './icons.js';
+
 const WIDE = '(min-width: 1200px) and (orientation: landscape)';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const wideMedia = matchMedia(WIDE);
@@ -46,33 +48,7 @@ const shapeOf = (status) => {
 const toneOf = (cls) =>
   ['ok', 'warn', 'bad'].find((t) => String(cls).split(' ').includes(t)) ?? 'm';
 
-// Line icons (24×24), drawn for this demo; keyed by the vm's `icon` names.
-const ICONS = {
-  model:
-    '<rect x="5" y="2" width="14" height="20" rx="3"/><rect x="8" y="5" width="8" height="6" rx="1.5"/><path d="M8 18v2M11 18v2M14 18v2M17 18v2"/>',
-  gpu: '<rect x="1.5" y="6" width="21" height="11" rx="3"/><circle cx="8" cy="11.5" r="3"/><circle cx="16" cy="11.5" r="3"/><path d="M7 17v2h8v-2"/>',
-  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"/>',
-  ram: '<rect x="2" y="7" width="20" height="9" rx="2"/><path d="M5 10h3v3H5zM10.5 10h3v3h-3zM16 10h3v3h-3zM5 16v2M9 16v2M15 16v2M19 16v2"/>',
-  server:
-    '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M9 7h6M9 11h6"/><circle cx="10" cy="17" r="1"/>',
-  rack: '<rect x="3" y="2" width="18" height="20" rx="2"/><path d="M3 7.5h18M3 12h18M3 16.5h18"/>',
-  cloud: '<path d="M7 19h10a4.5 4.5 0 0 0 .5-9a6 6 0 0 0-11.3-1A5 5 0 0 0 7 19z"/>',
-  shield: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5z"/>',
-  code: '<path d="M8 7l-5 5l5 5M16 7l5 5l-5 5M14 4l-4 16"/>',
-  ctx: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
-  engine:
-    '<rect x="2" y="8" width="20" height="12" rx="4"/><rect x="8" y="4" width="8" height="4" rx="1"/><circle cx="7" cy="14" r="1.5"/>',
-  chat: '<path d="M4 4h16v12H9l-5 4z"/>',
-  reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  pick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
-  remove: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
-  sheet: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 12h7M9 15.5h7M9 19h4"/>',
-  overview:
-    '<circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><path d="M11 5.5h10M11 12h10M11 18.5h10"/>',
-  back: '<path d="M10 6l-6 6 6 6M4 12h16"/>',
-};
+// The demo's line icons (icons.js), placed inside a glyph's 48×48 drawing.
 const icon = (id, x, y, s) =>
   ICONS[id]
     ? `<svg class="g-ic" x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24">${ICONS[id]}</svg>`
@@ -367,7 +343,7 @@ export function createRail(
         (info
           ? `<button type="button" class="rt-i" data-info="${esc(item.key)}" tabindex="-1" aria-label="Details: ${esc(item.title)}" aria-expanded="false">i</button>`
           : '') +
-        `<button type="button" class="rt-x" data-export="${esc(sheetKey)}" aria-label="${esc(`${item.sheet}: ${item.title}, ${item.sub}`)}">${icon('sheet', 0, 0, 14).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>${esc(item.sheet)}</span></button>` +
+        `<button type="button" class="rt-x" data-export="${esc(sheetKey)}" aria-label="${esc(`${item.sheet}: ${item.title}, ${item.sub}`)}">${iconSvg('sheet', 14)}<span>${esc(item.sheet)}</span></button>` +
         `</li>`
       );
     });
@@ -382,7 +358,7 @@ export function createRail(
         sheets.set(k, { build: it.build, format: it.format });
         return (
           `<button type="button" class="ra" data-key="${esc(k)}" data-export="${esc(k)}">` +
-          `${icon('sheet', 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>${esc(it.label)}</span></button>`
+          `${iconSvg('sheet', 16)}<span>${esc(it.label)}</span></button>`
         );
       })
       .join('');
@@ -444,7 +420,7 @@ export function createRail(
       `<li class="rl" data-key="${esc(key)}">` +
       `<button type="button" class="${cls}" data-action="${esc(item.action)}"${info ? ` data-detail="${esc(key)}" aria-keyshortcuts="I"` : ''} tabindex="-1" aria-label="${esc(label + state)}"${current ? ' aria-current="true"' : ''}>` +
       `<span class="rt-g">${glyphHtml}${statusBadge(item.status)}</span>` +
-      `<span class="rt-t">${main ? `<span class="rt-l">${esc(main)}</span>` : ''}${sub ? `<span class="rt-s">${esc(sub)}</span>` : ''}` +
+      `<span class="rt-t">${main ? `<span class="rt-l" title="${esc(main)}">${esc(main)}</span>` : ''}${sub ? `<span class="rt-s" title="${esc(sub)}">${esc(sub)}</span>` : ''}` +
       (meter
         ? `<span class="rt-meter" aria-hidden="true">${BOLT}<span class="rt-bar"><span class="rt-fill" style="transform:scaleX(${clamp(meter).toFixed(3)})"></span></span></span>`
         : '') +
@@ -597,11 +573,18 @@ export function createRail(
     return `<ul class="rg-tiles rg-${kind}s" role="list" data-key="tiles-${esc(sec.key)}" aria-label="${esc(group.headingText || 'Options')}">${out.join('')}</ul>`;
   }
 
-  // ----- action pills (pick, compare with, close, start over, remove) -----
+  // ----- action buttons: a step's own tools (remove, close, start over) are icons beside its
+  // question; picks and toggles keep their words -----
+  const ICON_ONLY = new Set(['remove', 'close', 'reset']);
+  /** An icon-only button: its words are the accessible name and the tooltip. */
+  const toolHtml = (attrs, glyphId, name, tip = name) =>
+    `<button type="button" class="ra ra-ic" ${attrs} aria-label="${esc(name)}" data-tip="${esc(tip)}">${iconSvg(glyphId, 18)}</button>`;
   function pillHtml({ key, action, label, sr = '', solid, glyphId, pressed }) {
+    const attrs = `data-key="${esc(key)}" data-action="${esc(action)}"`;
+    if (ICON_ONLY.has(glyphId)) return toolHtml(attrs, glyphId, sr ? `${label} ${sr}` : label);
     return (
-      `<button type="button" class="ra${solid ? ' is-solid' : ''}" data-key="${esc(key)}" data-action="${esc(action)}"${pressed != null ? ` aria-pressed="${pressed}"` : ''}>` +
-      `${icon(glyphId, 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}` +
+      `<button type="button" class="ra${solid ? ' is-solid' : ''}" ${attrs}${pressed != null ? ` aria-pressed="${pressed}"` : ''}>` +
+      `${iconSvg(glyphId, 16)}` +
       `<span>${esc(label)}</span>${sr ? `<span class="rail-sr"> ${esc(sr)}</span>` : ''}</button>`
     );
   }
@@ -700,32 +683,33 @@ export function createRail(
     );
   }
 
-  function groupHtml(group, vm) {
+  /** A question with its tools in a small right-aligned toolbar beside it. */
+  const headHtml = (k, text, tools, id = '') =>
+    `<div class="rg-head" data-key="hd-${esc(k)}"><h2 class="rg-q"${id ? ` id="${esc(id)}"` : ''} data-key="h-${esc(k)}">${esc(text)}</h2>` +
+    (tools.length ? `<div class="rg-tools" data-key="tb-${esc(k)}">${tools.join('')}</div>` : '') +
+    `</div>`;
+  const SEP = '<span class="rg-sep" data-key="sep" aria-hidden="true"></span>';
+
+  /** `lead`: tools for the whole rail (the overview button), beside this group's question. */
+  function groupHtml(group, vm, lead = []) {
     const pills = new Map(vm.left.map((p) => [p.key, p]));
     const { key, slot, sections } = group;
     group.pill = pills.get(slot) ?? null;
     group.headingText = sections.find((s) => s.type === 'heading')?.text ?? '';
+    const heading = sections.some((s) => s.type === 'heading');
     const focused = Boolean(group.pill) && vm.displayed.includes(slot);
-    let s = '';
-    let actions = [];
-    sections.forEach((sec, i) => {
-      const k = sec.key ?? `${key}-${i}`;
-      if (sec.type === 'heading')
-        s += `<h2 class="rg-q" data-key="h-${esc(k)}">${esc(sec.text)}</h2>`;
-      else if (sec.type === 'text')
-        s += `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`;
-      else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
-      else if (sec.type === 'table') s += tableHtml({ ...sec, key: k });
-      else if (sec.type === 'datasheet') s += sheetButtons(sec, k);
-      else if (sec.type === 'chips') {
-        const own = sec.items.filter((it) => {
-          const set = setParts(it.action);
-          return set && set.slot === slot && set.value !== 'true' && set.value !== 'false';
-        });
-        if (own.length) s += tiles({ ...sec, key: k, items: own }, group);
-        actions.push(...sec.items.filter((it) => it.action && !own.includes(it)));
-      } else if (sec.items) s += tiles({ ...sec, key: k }, group);
-    });
+    // A chips section's options of this step are tiles; its other items are action buttons.
+    const ownOf = (sec) =>
+      sec.items.filter((it) => {
+        const set = setParts(it.action);
+        return set && set.slot === slot && set.value !== 'true' && set.value !== 'false';
+      });
+    let actions = sections
+      .filter((sec) => sec.type === 'chips')
+      .flatMap((sec) => {
+        const own = ownOf(sec);
+        return sec.items.filter((it) => it.action && !own.includes(it));
+      });
     if (focused)
       actions = [
         {
@@ -737,26 +721,46 @@ export function createRail(
         { key: `${slot}-close`, action: 'close', label: 'Close' },
         ...actions,
       ];
-    if (actions.length) {
-      const html = actions
-        .map((a) => {
-          const set = setParts(a.action);
-          const toggle = set && (set.value === 'true' || set.value === 'false');
-          return pillHtml({
-            key: a.key,
-            action: a.action,
-            label: a.label,
-            sr: a.sr,
-            solid: a.solid,
-            glyphId: glyphFor(a.action, slot),
-            pressed: toggle ? Boolean(a.hl) : null,
-          });
-        })
-        .join('');
-      // On a revisited step the controls sit right under the question.
-      const bar = `<div class="rg-acts" data-key="acts-${esc(key)}">${html}</div>`;
-      s = focused ? s.replace(/(<\/h2>)/, `$1${bar}`) : s + bar;
+    let tools = [];
+    const words = [];
+    for (const a of actions) {
+      const set = setParts(a.action);
+      const toggle = set && (set.value === 'true' || set.value === 'false');
+      const glyphId = glyphFor(a.action, slot);
+      (ICON_ONLY.has(glyphId) && heading ? tools : words).push(
+        pillHtml({
+          key: a.key,
+          action: a.action,
+          label: a.label,
+          sr: a.sr,
+          solid: a.solid,
+          glyphId,
+          pressed: toggle ? Boolean(a.hl) : null,
+        }),
+      );
     }
+    if (lead.length) tools = [...tools, ...(tools.length ? [SEP] : []), ...lead];
+    const bar = words.length
+      ? `<div class="rg-acts" data-key="acts-${esc(key)}">${words.join('')}</div>`
+      : '';
+    let s = '';
+    sections.forEach((sec, i) => {
+      const k = sec.key ?? `${key}-${i}`;
+      if (sec.type === 'heading') {
+        s += headHtml(k, sec.text, tools);
+        // On a revisited step the worded controls sit right under the question.
+        if (focused) s += bar;
+      } else if (sec.type === 'text')
+        s += `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`;
+      else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
+      else if (sec.type === 'table') s += tableHtml({ ...sec, key: k });
+      else if (sec.type === 'datasheet') s += sheetButtons(sec, k);
+      else if (sec.type === 'chips') {
+        const own = ownOf(sec);
+        if (own.length) s += tiles({ ...sec, key: k, items: own }, group);
+      } else if (sec.items) s += tiles({ ...sec, key: k }, group);
+    });
+    if (!(focused && heading)) s += bar;
     return `<section class="rg${focused ? ' is-focused' : ''}" data-key="g-${esc(key)}" data-slot="${esc(slot)}">${s}</section>`;
   }
 
@@ -780,11 +784,18 @@ export function createRail(
     const note = vm.note
       ? `<p class="rail-note is-warn" role="status" data-key="note-${esc(vm.note)}"><span aria-hidden="true">⚠ </span>${esc(vm.note)}</p>`
       : '';
-    // The way into the overview, once something is decided.
+    // The way into the overview, once something is decided: beside the first question.
     const open = vm.left.length
-      ? `<div class="rail-top" data-key="ov-open"><button type="button" class="ra ra-ov" data-ov="open">${icon('overview', 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>Overview</span><span class="rail-sr"> of your build</span></button></div>`
+      ? toolHtml(
+          'data-key="ov-open" data-ov="open"',
+          'overview',
+          'Overview of your build',
+          'Overview',
+        )
       : '';
-    return open + note + groups.map((g) => groupHtml(g, vm)).join('');
+    const first = open ? groups.findIndex((g) => g.sections.some((s) => s.type === 'heading')) : -1;
+    const top = open && first < 0 ? `<div class="rail-top" data-key="ov-top">${open}</div>` : '';
+    return top + note + groups.map((g, i) => groupHtml(g, vm, i === first ? [open] : [])).join('');
   }
 
   // ---------- keyed reconcile ----------
@@ -978,8 +989,12 @@ export function createRail(
     });
     return (
       `<section class="rg rg-ov" data-key="g-overview" aria-labelledby="${uid}-ov-h">` +
-      `<div class="rg-acts ov-acts" data-key="ov-acts"><button type="button" class="ra" data-ov="back">${icon('back', 0, 0, 16).replace('<svg', '<svg aria-hidden="true" focusable="false"')}<span>Back to choices</span></button></div>` +
-      `<h2 class="rg-q" id="${uid}-ov-h" data-key="ov-h">Your build</h2>` +
+      headHtml(
+        'ov',
+        'Your build',
+        [toolHtml('data-key="ov-back" data-ov="back"', 'back', 'Back to choices')],
+        `${uid}-ov-h`,
+      ) +
       `<p class="rg-note" data-key="ov-n">Pick a part to see it on the build.</p>` +
       `<ul class="rg-tiles rg-rows ov-list" role="list" data-key="ov-list" aria-label="Parts of your build">${items.join('')}</ul></section>`
     );
@@ -1189,7 +1204,8 @@ export function createRail(
   addEventListener('resize', () => !pop.hidden && place(), { passive: true });
 
   // ---------- update ----------
-  function paint(html) {
+  /** Rebuild the rail from `build()`, which fills the details and data-sheet maps afresh. */
+  function paint(build) {
     details = new Map();
     sheets = new Map();
     tipCache.clear();
@@ -1197,7 +1213,7 @@ export function createRail(
     leaving = 0;
     refocus = false;
     const tpl = document.createElement('template');
-    tpl.innerHTML = html;
+    tpl.innerHTML = build();
     const next = document.createElement('div');
     next.append(tpl.content);
     patchChildren(body, next);
@@ -1234,7 +1250,7 @@ export function createRail(
 
   function render() {
     if (overview) {
-      paint(overviewHtml());
+      paint(overviewHtml);
       // aria-expanded is runtime state the reconcile leaves alone; the parts own theirs.
       for (const b of body.querySelectorAll('[data-part]'))
         b.setAttribute('aria-expanded', String(b.dataset.part === overview.selected));
@@ -1242,7 +1258,7 @@ export function createRail(
     }
     if (!lastVm) return;
     const vm = lastVm;
-    paint(railHtml(vm));
+    paint(() => railHtml(vm));
 
     // A new question that starts below the fold (the ways out under the model list) scrolls into
     // view once the old tiles have left. A decided step shown only as context is skipped.

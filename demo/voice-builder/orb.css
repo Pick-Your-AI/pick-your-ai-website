@@ -1,5 +1,5 @@
-/* Voice band (orb.js): reply and live transcript over drifting rainbow swells. Always dark, like
-   the bench figure. Text sits on a feathered dark backdrop so it keeps ≥ 4.5:1 over any glow. */
+/* Voice band (orb.js): reply and live transcript over drifting swells, in the page theme.
+   Text sits on a feathered backdrop in the page colour so it keeps ≥ 4.5:1 over any glow. */
 .orb {
   position: relative;
   isolation: isolate;
@@ -9,9 +9,8 @@
   min-height: clamp(150px, 20vh, 210px);
   padding: 22px 16px 18px;
   overflow: hidden;
-  color: #f1efe9;
-  background: #0d0d0f;
-  color-scheme: dark;
+  color: var(--ink);
+  background: var(--bg);
 }
 .orb-canvas {
   position: absolute;
@@ -33,8 +32,8 @@
   padding: 10px 20px 12px;
   border-radius: 18px;
   text-align: center;
-  background: rgba(10, 10, 12, 0.74);
-  box-shadow: 0 0 36px 22px rgba(10, 10, 12, 0.5);
+  background: rgb(var(--veil-rgb) / 0.74);
+  box-shadow: 0 0 36px 22px rgb(var(--veil-rgb) / 0.5);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   scrollbar-width: thin;
@@ -43,7 +42,7 @@
   visibility: hidden;
 }
 .orb-text:focus-visible {
-  outline: 2px solid #f1efe9;
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .orb-text p {
@@ -59,7 +58,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #c9c5bd;
+  color: var(--orb-mode);
 }
 .orb-mode:has(.orb-mode-label:empty):has(.orb-meter[hidden]) {
   display: none;
@@ -71,7 +70,7 @@
 .orb-reply {
   font-size: clamp(1rem, 0.94rem + 0.3vw, 1.2rem);
   line-height: 1.45;
-  color: #f1efe9;
+  color: var(--ink);
   text-wrap: pretty;
 }
 .orb-reply:empty {
@@ -84,10 +83,10 @@
   margin-top: 6px !important;
   font-size: 0.95rem;
   line-height: 1.4;
-  color: #dcd8cf;
+  color: var(--orb-heard);
 }
 .orb-partial {
-  color: #bdb8ae;
+  color: var(--orb-partial);
   font-style: italic;
 }
 .orb-sr {
@@ -111,7 +110,7 @@
 .orb-meter i {
   width: 3px;
   border-radius: 1px;
-  background: #5b5852;
+  background: var(--orb-meter);
 }
 .orb-meter i:nth-child(1) {
   height: 4px;
@@ -129,7 +128,7 @@
   height: 12px;
 }
 .orb-meter i.on {
-  background: #f1efe9;
+  background: var(--ink);
 }
 @keyframes orb-in {
   from {
@@ -150,7 +149,7 @@
   .orb-text {
     padding: 6px 12px 8px;
     max-height: 30vh;
-    box-shadow: 0 0 20px 10px rgba(10, 10, 12, 0.45);
+    box-shadow: 0 0 20px 10px rgb(var(--veil-rgb) / 0.45);
   }
   .orb-reply {
     font-size: 0.95rem;

@@ -1,22 +1,21 @@
-/* Speedometer (gauge.js) and capacity map (capacity-map.js). Dark playground palette from
-   bench/bench.css and rail.css: dark solids, light lines, warm lit accent (needle), green
+/* Speedometer (gauge.js) and capacity map (capacity-map.js). Colours from the page palette
+   (index.html :root, dark or light theme): ink lines, warm lit accent (needle), green
    accent (aggregate, fast), amber (slow, minimum usable), red (doesn't fit). Bands never rely
    on colour alone: each also has a pattern and a number or word. */
 .spd,
 .cmap {
-  --g-fg: #f1efe9;
-  --g-text: #d8d5ce;
-  --g-muted: #a6a29a;
-  --g-faint: rgba(241, 239, 233, 0.14);
-  --g-line: rgba(241, 239, 233, 0.18);
-  --g-panel: #121214;
-  --g-lit: #ff9a6e;
-  --g-accent: #5fc49a;
-  --g-warn: #e0b052;
-  --g-bad: #ff8a80;
+  --g-fg: var(--ink);
+  --g-text: var(--text);
+  --g-muted: var(--muted);
+  --g-faint: rgb(var(--ink-rgb) / 0.14);
+  --g-line: rgb(var(--ink-rgb) / 0.18);
+  --g-panel: var(--panel);
+  --g-lit: var(--lit);
+  --g-accent: var(--accent);
+  --g-warn: var(--warn);
+  --g-bad: var(--bad);
   --g-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --g-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  color-scheme: dark;
   color: var(--g-text);
 }
 .spd [hidden],
@@ -31,6 +30,28 @@
     11px/1.3 system-ui,
     sans-serif;
   pointer-events: auto;
+}
+/* Phones and narrow/portrait screens (below the wide playground layout): the dial grows with
+   the available width; the dial's SVG text scales with it, the HTML rows scale here. */
+@media not ((min-width: 1200px) and (orientation: landscape)) {
+  .spd {
+    --spd-w: clamp(220px, calc(100vw - 72px), 320px);
+  }
+  .spd .spd-label,
+  .spd .spd-agg,
+  .spd .spd-mem-text {
+    font-size: clamp(11px, calc(var(--spd-w) * 0.042), 13px);
+  }
+  .spd .spd-est,
+  .spd .spd-foot {
+    font-size: clamp(11px, calc(var(--spd-w) * 0.038), 12.5px);
+  }
+  .spd .spd-est {
+    line-height: 1.5;
+  }
+  .spd .spd-agg {
+    min-height: 1.4em;
+  }
 }
 .spd-head {
   display: flex;
@@ -52,7 +73,7 @@
 .spd-est {
   flex: none;
   padding: 0 5px;
-  border: 1px solid rgba(224, 176, 82, 0.55);
+  border: 1px solid rgb(var(--warn-rgb) / 0.55);
   border-radius: 3px;
   color: var(--g-warn);
   font-family: var(--g-mono);
@@ -75,11 +96,11 @@
 }
 .spd-ring-track {
   fill: none;
-  stroke: rgba(95, 196, 154, 0.16);
+  stroke: rgb(var(--accent-rgb) / 0.16);
   stroke-width: 2;
 }
 .spd-ticks line {
-  stroke: #85827b;
+  stroke: var(--dim);
   stroke-width: 1;
 }
 .spd-ticks line.is-major {
@@ -122,7 +143,7 @@
   fill: var(--g-lit);
 }
 .spd-hub {
-  fill: #0d0d0f;
+  fill: var(--bg);
   stroke: var(--g-lit);
   stroke-width: 1.6;
 }
@@ -141,9 +162,9 @@
   font: 9.5px var(--g-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  /* dark halo keeps the word readable where the needle crosses it */
+  /* a halo in the page colour keeps the word readable where the needle crosses it */
   paint-order: stroke;
-  stroke: #0d0d0f;
+  stroke: var(--bg);
   stroke-width: 3px;
   stroke-linejoin: round;
 }
@@ -170,7 +191,7 @@
   fill: var(--g-bad);
 }
 .spd[data-state='none'] .spd-track {
-  stroke: rgba(255, 138, 128, 0.5);
+  stroke: rgb(var(--bad-rgb) / 0.5);
   stroke-dasharray: 3 4;
 }
 .spd[data-state='none'] .spd-needle-g,
@@ -223,7 +244,7 @@
   background: repeating-linear-gradient(
     135deg,
     var(--g-lit) 0 2px,
-    rgba(255, 154, 110, 0.35) 2px 4px
+    rgb(var(--lit-rgb) / 0.35) 2px 4px
   );
 }
 .spd[data-over='true'] .spd-mem-bar {
@@ -234,7 +255,7 @@
   background: repeating-linear-gradient(
     135deg,
     var(--g-bad) 0 2px,
-    rgba(255, 138, 128, 0.3) 2px 4px
+    rgb(var(--bad-rgb) / 0.3) 2px 4px
   );
 }
 .spd-mem-text {
@@ -283,7 +304,7 @@
 .cmap-est {
   margin-left: 4px;
   padding: 0 5px;
-  border: 1px solid rgba(224, 176, 82, 0.55);
+  border: 1px solid rgb(var(--warn-rgb) / 0.55);
   border-radius: 3px;
   color: var(--g-warn);
   font: 400 10px/15px var(--g-mono);
@@ -331,13 +352,13 @@
 .cmap-chip:hover,
 .cmap-seg button:hover,
 .cmap-tab:hover {
-  border-color: rgba(241, 239, 233, 0.4);
+  border-color: rgb(var(--ink-rgb) / 0.4);
 }
 .cmap-chip[aria-pressed='true'],
 .cmap-seg button[aria-pressed='true'],
 .cmap-tab[aria-pressed='true'] {
   border-color: var(--g-lit);
-  background: rgba(255, 154, 110, 0.14);
+  background: rgb(var(--lit-rgb) / 0.14);
   color: var(--g-fg);
 }
 .cmap-chip-own {
@@ -443,7 +464,7 @@
   cursor: pointer;
 }
 .cmap-cell:hover {
-  box-shadow: inset 0 0 0 1px rgba(241, 239, 233, 0.55);
+  box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb) / 0.55);
 }
 /* Part of the cache spills to system RAM: a corner notch (shape, not just colour). */
 .cmap-cell[data-spill='true']::after,
@@ -458,33 +479,34 @@
 }
 .cmap-spill-sw {
   position: relative;
-  background: rgba(95, 196, 154, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
 }
 .cmap-cell[aria-selected='true'] {
   box-shadow: inset 0 0 0 2px var(--g-lit);
 }
 /* Bands: colour + pattern (+ the number in each cell). */
 .cmap [data-band='fast'] {
-  background: rgba(95, 196, 154, 0.34);
+  background: rgb(var(--accent-rgb) / 0.34);
 }
 .cmap [data-band='usable'] {
   background:
-    repeating-linear-gradient(135deg, rgba(95, 196, 154, 0.3) 0 1.5px, transparent 1.5px 6px),
-    rgba(95, 196, 154, 0.12);
+    repeating-linear-gradient(135deg, rgb(var(--accent-rgb) / 0.3) 0 1.5px, transparent 1.5px 6px),
+    rgb(var(--accent-rgb) / 0.12);
 }
 .cmap [data-band='slow'] {
   background:
-    radial-gradient(circle, rgba(224, 176, 82, 0.55) 0 1px, transparent 1.4px) 0 0 / 5px 5px,
-    rgba(224, 176, 82, 0.12);
+    radial-gradient(circle, rgb(var(--warn-rgb) / 0.55) 0 1px, transparent 1.4px) 0 0 / 5px 5px,
+    rgb(var(--warn-rgb) / 0.12);
 }
 .cmap [data-band='none'] {
   background:
-    repeating-linear-gradient(45deg, rgba(255, 138, 128, 0.16) 0 1px, transparent 1px 7px),
-    repeating-linear-gradient(-45deg, rgba(255, 138, 128, 0.16) 0 1px, transparent 1px 7px), #0f0f11;
+    repeating-linear-gradient(45deg, rgb(var(--bad-rgb) / 0.16) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, rgb(var(--bad-rgb) / 0.16) 0 1px, transparent 1px 7px),
+    var(--well);
 }
 .cmap [data-band='unknown'] {
   background: transparent;
-  box-shadow: inset 0 0 0 1px rgba(241, 239, 233, 0.3);
+  box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb) / 0.3);
   color: var(--g-muted);
 }
 .cmap-lines {
@@ -517,7 +539,7 @@
 .cmap-you i {
   position: absolute;
   z-index: 0;
-  background: rgba(255, 154, 110, 0.6);
+  background: rgb(var(--lit-rgb) / 0.6);
 }
 .cmap-you[data-on='true']::after {
   display: none;
@@ -545,8 +567,8 @@
   margin: -8px 0 0 -8px;
   border: 2px solid var(--g-lit);
   border-radius: 50%;
-  background: rgba(13, 13, 15, 0.6);
-  box-shadow: 0 0 10px rgba(255, 154, 110, 0.8);
+  background: rgb(var(--bg-rgb) / 0.6);
+  box-shadow: 0 0 10px rgb(var(--lit-rgb) / 0.8);
   transition:
     left 0.45s var(--g-ease),
     top 0.45s var(--g-ease);
@@ -559,7 +581,7 @@
   margin: -21px 0 0 9px;
   padding: 0 3px;
   border-radius: 2px;
-  background: #0d0d0f;
+  background: var(--bg);
   color: var(--g-lit);
   font: 600 10px var(--g-mono);
   transition:
@@ -577,7 +599,7 @@
   border: 1px solid var(--g-line);
   border-radius: 6px;
   background: var(--g-panel);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / 0.6);
   pointer-events: none;
   font-size: 11px;
 }

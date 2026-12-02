@@ -1,13 +1,14 @@
-/* Build figure. Drawing styles from the anatomy skill's kit (kit/iso.css, MIT), with the dark
+/* Build figure. Drawing styles from the anatomy skill's kit (kit/iso.css, MIT). Dark theme: the
    palette of the "loop, as a machine" figure: dark solids, thin light lines, one warm lit accent.
-   The card stays dark in both page themes. */
+   Light theme: a line drawing in ink on paper, very light grey faces, the same lit accent
+   darkened (shared colours come from the page palette in index.html :root). */
 .iso {
   --anatomy-page: #09090a;
-  --anatomy-card: #0d0d0f;
+  --anatomy-card: var(--bg);
   --anatomy-text: #bdbab2;
-  --anatomy-strong: #f1efe9;
+  --anatomy-strong: var(--ink);
   --anatomy-muted: #85827b;
-  --anatomy-paper: #0d0d0f;
+  --anatomy-paper: var(--bg);
   --anatomy-face: #1d1b1a;
   --anatomy-top: #1f1f23;
   --anatomy-shade-0: #0f0f11;
@@ -20,14 +21,41 @@
   --anatomy-mid: #85827c;
   --anatomy-lo: #504e4a;
   --anatomy-faint: #33322f;
-  --anatomy-lit: #ff9a6e;
+  --anatomy-lit: var(--lit);
   --anatomy-halo: #000;
   --anatomy-halo-opacity: 0.95;
-  --anatomy-dot: #f1efe9;
+  --anatomy-dot: var(--ink);
+  /* the plate's soft light, its hairline ring and drop shadow; the hover caption */
+  --anatomy-glow-rgb: 255 255 255;
+  --anatomy-ring-rgb: 255 255 255;
+  --anatomy-drop: rgb(0 0 0 / 0.95);
+  --anatomy-caption: rgb(20 20 23 / 0.97);
   --anatomy-weight: 0.65px;
   --anatomy-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --anatomy-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  color-scheme: dark;
+}
+:root[data-theme='light'] .iso {
+  --anatomy-page: #efebe3;
+  --anatomy-text: #3d3a35;
+  --anatomy-muted: #6a655c;
+  --anatomy-paper: #faf8f3;
+  --anatomy-face: #f6efe8;
+  --anatomy-top: #fffefb;
+  --anatomy-shade-0: #dcd8d0;
+  --anatomy-shade-1: #e5e1da;
+  --anatomy-shade-2: #ece9e3;
+  --anatomy-shade-3: #f3f1ec;
+  --anatomy-lit-top: #fbe5d8;
+  --anatomy-lit-shade: #f2d5c4;
+  --anatomy-hi: #24221f;
+  --anatomy-mid: #6f6b63;
+  --anatomy-lo: #8c867b;
+  --anatomy-faint: #c9c3b8;
+  --anatomy-halo: #8a8274;
+  --anatomy-halo-opacity: 0.3;
+  --anatomy-ring-rgb: 28 26 23;
+  --anatomy-drop: rgb(90 74 50 / 0.35);
+  --anatomy-caption: rgb(255 253 248 / 0.97);
 }
 .iso-svg {
   display: block;
@@ -148,11 +176,11 @@
   padding: 40px 18px 40px;
   border-radius: 14px;
   background:
-    radial-gradient(70% 60% at 50% 45%, rgba(255, 255, 255, 0.024), rgba(0, 0, 0, 0) 70%),
+    radial-gradient(70% 60% at 50% 45%, rgb(var(--anatomy-glow-rgb) / 0.024), rgba(0, 0, 0, 0) 70%),
     var(--anatomy-card);
   box-shadow:
-    rgba(255, 255, 255, 0.11) 0 0 0 1px,
-    rgba(0, 0, 0, 0.95) 0 40px 90px -50px;
+    rgb(var(--anatomy-ring-rgb) / 0.11) 0 0 0 1px,
+    var(--anatomy-drop) 0 40px 90px -50px;
   overflow: hidden;
 }
 .bench-corner {
@@ -224,7 +252,7 @@
     box-shadow: none;
     background: radial-gradient(
       55% 55% at 45% 48%,
-      rgba(255, 255, 255, 0.03),
+      rgb(var(--anatomy-glow-rgb) / 0.03),
       rgba(0, 0, 0, 0) 70%
     );
   }
@@ -296,10 +324,10 @@
   max-width: 300px;
   padding: 8px 11px 9px;
   border-radius: 10px;
-  background: rgba(20, 20, 23, 0.97);
+  background: var(--anatomy-caption);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 16px 40px -16px #000;
+    0 0 0 1px rgb(var(--anatomy-ring-rgb) / 0.12),
+    0 16px 40px -16px var(--shadow);
   color: var(--anatomy-text);
   font-family: var(--anatomy-mono);
   font-size: 11px;

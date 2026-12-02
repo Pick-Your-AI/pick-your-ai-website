@@ -1,6 +1,7 @@
 // Voice band: the agent's reply and the user's live transcript floating over soft rainbow swells.
 // A canvas draws overlapping elliptical glows in rows, like ocean swells stacked toward the horizon,
-// mixed with `screen`. Modes ease into each other:
+// mixed with `screen` on the dark theme and `multiply` on the light one (<html data-theme>).
+// Modes ease into each other:
 //   idle       slow, calm drift, low glow
 //   listening  the swells are pulled in and rise with the microphone; rings travel inward (received)
 //   thinking   a gentle shimmer: hues turn, glows flicker softly, a glint sweeps across
@@ -40,7 +41,13 @@ const HUE_FROM = 175;
 const HUE_SPAN = 85;
 const SAT = 36; // % at rest
 const SAT_REACT = 32; // % added at full mic/voice level
-const DIM = 0.74; // overall alpha scale at rest
+// Per page theme: how the glows mix and how light they are. On dark paper they add light
+// (`screen`); on light paper they tint it (`multiply`), darker where the voices are louder.
+const THEMES = {
+  dark: { wash: 'screen', rings: 'lighter', dim: 0.74, lights: [52, 48, 44], ring: 70 },
+  light: { wash: 'multiply', rings: 'multiply', dim: 0.9, lights: [62, 58, 54], ring: 56 },
+};
+const themeOf = () => THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
 // Triangle wave folding any t into 0..1, so a drifting hue sweeps back and forth inside the band.
 const fold = (t) => 1 - Math.abs((((t % 2) + 2) % 2) - 1);
 
@@ -125,6 +132,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
   let reduced = Boolean(reducedQuery?.matches);
   let onScreen = true;
   let meterTimer = 0;
+  let theme = themeOf();
 
   // ---------- drawing ----------
   function resize() {
@@ -161,7 +169,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
     if (!W || !H) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.globalCompositeOperation = 'screen';
+    ctx.globalCompositeOperation = theme.wash;
     const cx = W / 2;
     const mic = env.mic.slow * p.pull;
     const voice = env.voice.slow * p.push;
@@ -184,17 +192,22 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
       const ry = H * row.ry * (1 + 0.55 * mic + 0.22 * voice + 0.06 * swell);
       const flicker = 1 + p.shimmer * 0.28 * Math.sin(time * 4.6 + i * 2.3);
       const lively = Math.min(1, mic + voice);
-      const a = Math.min(0.75, DIM * row.alpha * p.glow * (1 + 1.1 * mic + 0.7 * voice) * flicker);
+      const a = Math.min(
+        0.75,
+        theme.dim * row.alpha * p.glow * (1 + 1.1 * mic + 0.7 * voice) * flicker,
+      );
       const h = HUE_FROM + HUE_SPAN * fold(b.hue + hueTurn / 360 + 0.04 * n1);
       const s = SAT + SAT_REACT * lively;
+      const [l0, l1, l2] = theme.lights;
       ellipse(x, y, rx, ry, [
-        [0, `hsla(${h},${s}%,52%,${a})`],
-        [0.45, `hsla(${h},${s}%,48%,${a * 0.42})`],
-        [1, `hsla(${h},${s}%,44%,0)`],
+        [0, `hsla(${h},${s}%,${l0}%,${a})`],
+        [0.45, `hsla(${h},${s}%,${l1}%,${a * 0.42})`],
+        [1, `hsla(${h},${s}%,${l2}%,0)`],
       ]);
     }
     // Thinking: a soft glint sweeps along the water.
     if (p.shimmer > 0.01) {
+      ctx.globalCompositeOperation = 'screen'; // a glint lightens on either paper
       const gx = cx + W * 0.36 * Math.sin(time * 1.3);
       const gh = HUE_FROM + HUE_SPAN * fold(time * 0.05);
       ellipse(gx, H * 0.6, W * 0.12, H * 0.32, [
@@ -203,7 +216,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
       ]);
     }
     // Rings: received (inward) while listening, let out (outward) while speaking.
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = theme.rings;
     const cy = H * 0.6;
     for (const ring of rings) {
       const at = ring.r;
@@ -212,7 +225,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
       const fade = Math.sin(Math.PI * Math.min(1, Math.max(0, progress)));
       const a = ring.strength * fade * (ring.dir > 0 ? 0.15 : 0.26 * (0.45 + 0.55 * progress));
       if (a < 0.004) continue;
-      const color = (alpha) => `hsla(${ring.hue},40%,70%,${alpha})`;
+      const color = (alpha) => `hsla(${ring.hue},40%,${theme.ring}%,${alpha})`;
       ellipse(cx, cy, W * 0.56, H * 0.9, [
         [Math.max(0, at - w), color(0)],
         [Math.min(1, Math.max(0, at)), color(a)],
@@ -362,6 +375,12 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
     sync();
   };
   reducedQuery?.addEventListener?.('change', onReduced);
+  // The page theme is read here, not per frame; a still frame is redrawn in the new colours.
+  const themer = new MutationObserver(() => {
+    theme = themeOf();
+    if (!frame) draw();
+  });
+  themer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   root.classList.toggle('orb-still', reduced);
   resize();
   if (reduced) still();
@@ -373,6 +392,7 @@ export function createOrb(root, { micLevel = () => 0, voiceLevel = () => 0 } = {
     clearInterval(meterTimer);
     resizer.disconnect();
     seen.disconnect();
+    themer.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
     reducedQuery?.removeEventListener?.('change', onReduced);
     root.classList.remove('orb', 'orb-still');

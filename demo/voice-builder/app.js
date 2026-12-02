@@ -23,8 +23,12 @@ import { createVoice } from './tts.js';
 import { createBench, partDescriptions } from './bench.js';
 import { createRail } from './rail.js';
 import { createOrb } from './orb.js';
+import { installTips, paintIcons, setIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
+// Icon buttons draw their icons from icons.js; one tooltip serves all of them.
+paintIcons();
+installTips();
 // One recording file per conversation: a new id on page load and after every "start over".
 const newSession = () => new Date().toISOString().replace(/[:.]/g, '-');
 let session = newSession();
@@ -231,8 +235,10 @@ function syncAvoid(force = false) {
 addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
 function syncMapToggle() {
   const open = !$('capmap').hidden;
+  const label = open ? 'Hide capacity map' : 'What can it handle?';
   $('capmap-toggle').setAttribute('aria-expanded', String(open));
-  $('capmap-toggle').textContent = open ? 'Hide capacity map' : 'What can it handle?';
+  $('capmap-toggle').setAttribute('aria-label', label);
+  $('capmap-toggle').dataset.tip = label;
 }
 $('capmap-toggle').addEventListener('click', () => {
   $('capmap').hidden = !$('capmap').hidden;
@@ -249,6 +255,24 @@ function setCalm(on, moveFocus) {
 setCalm(localStorage.getItem('vb.calm') === '1', false);
 $('calm').addEventListener('click', () => setCalm(true, true));
 $('calm-exit').addEventListener('click', () => setCalm(false, true));
+// Theme: dark or light paper. The <head> script applied it before first paint (the stored choice,
+// else the system's); without a stored choice it keeps following the system. Only colours
+// change: nothing is re-rendered and no turn re-runs (the orb's canvas watches data-theme).
+const themeButton = $('theme');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeButton.setAttribute('aria-pressed', String(theme === 'light'));
+  setIcon(themeButton, theme === 'light' ? 'sun' : 'moon');
+}
+setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+themeButton.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  localStorage.setItem('vb.theme', next);
+  setTheme(next);
+});
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+  if (!localStorage.getItem('vb.theme')) setTheme(e.matches ? 'light' : 'dark');
+});
 let micRaw = 0;
 const orb = createOrb($('orb'), {
   micLevel: () => levelOf(micRaw),
@@ -306,8 +330,10 @@ const voice = createVoice({
 });
 
 function syncVoiceButton() {
-  $('voice-toggle').setAttribute('aria-pressed', String(!state.muted));
-  $('voice-toggle').textContent = state.muted ? 'Voice off' : 'Voice on';
+  const button = $('voice-toggle');
+  button.setAttribute('aria-pressed', String(!state.muted));
+  button.dataset.tip = state.muted ? 'Voice off' : 'Voice on';
+  setIcon(button, state.muted ? 'voice-off' : 'voice-on');
 }
 
 function reply(text, { quietTurn = false } = {}) {
@@ -705,16 +731,22 @@ function setMicStatus(status) {
   syncMode();
   if (status === 'stopped') {
     stt = null;
-    micBtn.textContent = 'Start talking';
-    micBtn.setAttribute('aria-pressed', 'false');
+    syncMicButton(false);
   }
+}
+/** The talk button: a mic and "Start talking" ("Talk" on phones), or "Stop" while it listens. */
+function syncMicButton(on) {
+  micBtn.setAttribute('aria-pressed', String(on));
+  micBtn.innerHTML = on
+    ? '<span>Stop</span>'
+    : '<span class="mic-long">Start talking</span><span class="mic-short">Talk</span>';
+  setIcon(micBtn, on ? 'mic-off' : 'mic');
 }
 
 micBtn.addEventListener('click', async () => {
   showError('');
   if (stt) return stt.stop();
-  micBtn.textContent = 'Stop';
-  micBtn.setAttribute('aria-pressed', 'true');
+  syncMicButton(true);
   setMicStatus('connecting');
   try {
     stt = await startStt({
