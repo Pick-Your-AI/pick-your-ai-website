@@ -13,6 +13,7 @@ import {
   buildBench,
   describeBench,
   esc,
+  countText,
   memoryOf,
   projectionFor,
 } from './bench/build.js';
@@ -20,7 +21,7 @@ import { SLOT } from './domain.js';
 import { frontier, optionsOf } from './engine.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const ACCENT_ORDER = [...STEPS, 'purpose'];
+const ACCENT_ORDER = [...STEPS, 'count', 'purpose'];
 const TWEEN = ['x', 'y', 'width', 'height'];
 /** Wide landscape screens: the figure fills the playground (index.html uses the same query). */
 export const WIDE_QUERY = '(min-width: 1200px) and (orientation: landscape)';
@@ -37,7 +38,10 @@ function slotsOfPart(key) {
   return (
     {
       board: ['hw'],
-      gpu: ['hw'],
+      gpu: ['count', 'hw'],
+      unit: ['count', 'hw'],
+      switch: ['count', 'hw'],
+      lan: ['count', 'hw'],
       ram: ['ram'],
       holder: ['family', 'model'],
       plates: ['recipe', 'model'],
@@ -73,38 +77,57 @@ const row = (fill, label, value) =>
   `<span class="bench-caption-row">${fill ? swatch(fill) : '<span></span>'}<span>${esc(label)}</span><span>${esc(value)}</span></span>`;
 
 /** The memory cells, in words: replaces a legend (each fill pattern named beside its swatch). */
-function memoryRows(c) {
-  const m = memoryOf(c);
-  if (!m) return '';
-  const kind = m.unified ? 'unified memory' : 'VRAM';
-  let out = `<span class="bench-caption-sub">${gb(m.capacity)} GB ${kind}${m.loaded ? ', estimates' : ''}</span>`;
-  if (m.loaded)
+function memoryRows(c, unit = null) {
+  const all = memoryOf(c);
+  if (!all) return '';
+  const m = unit != null && all.units ? { ...all, ...all.units[unit] } : all;
+  const kind = all.unified ? 'unified memory' : 'VRAM';
+  let out =
+    unit != null && all.units
+      ? `<span class="bench-caption-sub">${esc(m.label)}: ${gb(m.capacity)} GB ${kind}${all.loaded ? ', estimates' : ''}</span>`
+      : `<span class="bench-caption-sub">${gb(m.capacity)} GB ${kind}${all.loaded ? ', estimates' : ''}</span>`;
+  if (m.idle)
+    return `${out}<span class="bench-caption-sub">Idle: this engine runs on one GPU.</span>`;
+  if (all.loaded)
     out +=
       row('var(--anatomy-hi)', 'model weights', `${gb(m.weights)} GB`) +
       row('url(#bench-kv)', 'KV cache (context)', `${gb(m.kv)} GB`) +
       row('url(#bench-oh)', 'engine overhead', `${gb(m.overhead)} GB`);
   if (m.kept > 0) out += row('url(#bench-os)', 'kept for the system', `${gb(m.kept)} GB`);
   out += row('var(--anatomy-shade-0)', 'free', `${gb(m.free)} GB`);
-  if (!m.loaded) out += `<span class="bench-caption-sub">No model loaded yet.</span>`;
-  if (m.ram)
+  if (!all.loaded) out += `<span class="bench-caption-sub">No model loaded yet.</span>`;
+  if (all.ram)
     out +=
-      `<span class="bench-caption-sub">System RAM ${m.ram.total} GB</span>` +
-      row('url(#bench-os)', 'for the OS', `${gb(m.ram.os)} GB`) +
-      (m.ram.spill > 0 ? row('var(--anatomy-hi)', 'spilled model', `${gb(m.ram.spill)} GB`) : '');
+      `<span class="bench-caption-sub">System RAM ${all.ram.total} GB</span>` +
+      row('url(#bench-os)', 'for the OS', `${gb(all.ram.os)} GB`) +
+      (all.ram.spill > 0
+        ? row('var(--anatomy-hi)', 'spilled model', `${gb(all.ram.spill)} GB`)
+        : '');
   return out;
 }
 
 /** What a bay's caption says: the value standing there and its key numbers, or that it is open. */
-function detailsOf(slot, c) {
+function detailsOf(slot, c, unit = null) {
+  if (slot === 'count') {
+    const hw = c.hw;
+    const gpus = hw.countUnit === 'gpu';
+    const what = countText(hw) || `One ${hw.short}`;
+    const room = gpus
+      ? `Up to ${hw.countMax} GPUs in one ${hw.word}.`
+      : `Up to ${hw.countMax} identical machines, each holding a full copy.`;
+    return `<strong>${esc(what)}</strong><span class="bench-caption-sub">${esc(room)} Click to choose how many.</span>`;
+  }
   const label = cap(SLOT(slot).label);
   if (!decided(c, slot))
     return `<strong>${esc(label)}</strong><span class="bench-caption-sub">Not chosen yet. Click to see the options.</span>`;
   const head = `<strong>${esc(valueOf(c, slot))}</strong>`;
   if (slot === 'hw') {
     const hw = c.hw;
-    return `${head}<span class="bench-caption-sub">${esc(hw.bandwidth)} memory bandwidth</span>${memoryRows(c)}`;
+    const count = countText(hw);
+    return `${head}${count ? `<span class="bench-caption-sub">${esc(count)}</span>` : ''}<span class="bench-caption-sub">${esc(hw.bandwidth)} memory bandwidth${(hw.gpus ?? 1) > 1 ? ' per GPU' : ''}</span>${memoryRows(c)}`;
   }
-  if (slot === 'ram' || slot === 'ctx') return `${head}${memoryRows(c)}`;
+  if (slot === 'ctx') return `${head}${memoryRows(c, unit)}`;
+  if (slot === 'ram') return `${head}${memoryRows(c)}`;
   if (slot === 'family' || slot === 'model' || slot === 'recipe') {
     const lines = [];
     if (c.model) lines.push(`${c.model.name} · ${c.model.paramsB} B parameters`);
@@ -166,6 +189,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
   // the playground's shape, and the bench is fitted into its left `fitW` (the rail floats right).
   let frameH = HEIGHT;
   let fitW = WIDTH;
+  let extra = 0; // how far the bench has grown toward the front (several GPUs or machines)
 
   // ---------- fills: tween rect geometry so memory fills and drains ----------
   let tweens = [];
@@ -389,7 +413,11 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const c = lastContext;
     if (!c || !g.dataset.slot) return;
     tipBay = g;
-    tip.innerHTML = detailsOf(g.dataset.slot, c);
+    tip.innerHTML = detailsOf(
+      g.dataset.slot,
+      c,
+      g.dataset.unit != null ? Number(g.dataset.unit) : null,
+    );
     tip.hidden = false;
     // Hang the caption above the bay; without room there, beside it (clear of the rail), else below.
     const [x, y] = g.dataset.top.split(',').map(Number);
@@ -451,7 +479,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const keep = new Set();
     let before = null;
     for (const bay of bays) {
-      const slot = slotOfBay(bay, c);
+      const slot = bay.always ? bay.slots[0] : slotOfBay(bay, c);
       if (!slot) continue;
       keep.add(bay.id);
       let g = bayNodes.get(bay.id);
@@ -460,21 +488,28 @@ export function createBench(root, { onAction = () => {} } = {}) {
         g.classList.add('bench-bay');
         g.setAttribute('role', 'button');
         g.setAttribute('tabindex', '0');
-        g.innerHTML = '<path class="bay-hit"/><path class="bay-edge"/>';
+        g.innerHTML =
+          '<path class="bay-hit"/><path class="bay-edge"/><path class="bay-mark iso-line"/>';
         bayNodes.set(bay.id, g);
       }
       bayLayer.insertBefore(g, before ? before.nextSibling : bayLayer.firstChild);
       before = g;
-      const filled = decided(c, slot);
-      const label = cap(SLOT(slot).label);
+      const filled = bay.empty != null ? !bay.empty : decided(c, slot);
+      const label = cap(SLOT(slot)?.label ?? slot);
       g.dataset.slot = slot;
       g.dataset.top = bay.top.join(',');
+      if (bay.unit != null) g.dataset.unit = String(bay.unit);
+      else delete g.dataset.unit;
       g.toggleAttribute('data-empty', !filled);
+      const which = bay.unit != null ? ` (${memoryOf(c)?.units?.[bay.unit]?.label ?? ''})` : '';
       g.setAttribute(
         'aria-label',
-        filled ? `${label}: ${valueOf(c, slot)}, change` : `${label}: choose`,
+        bay.label ??
+          (filled ? `${label}: ${valueOf(c, slot)}, change${which}` : `${label}: choose${which}`),
       );
-      for (const p of g.querySelectorAll('path')) p.setAttribute('d', bay.d);
+      g.querySelector('.bay-hit').setAttribute('d', bay.d);
+      g.querySelector('.bay-edge').setAttribute('d', bay.d);
+      g.querySelector('.bay-mark').setAttribute('d', bay.mark ?? '');
     }
     for (const [id, g] of bayNodes) {
       if (keep.has(id)) continue;
@@ -504,11 +539,18 @@ export function createBench(root, { onAction = () => {} } = {}) {
     previous = { ...values };
     svg.dataset.accent = accent;
 
+    const before0 = projectionFor(frameH, fitW, extra);
     const {
       parts,
       shuttle: track,
       bays,
+      extra: grown,
     } = buildBench(c, { purposeLabel: purposeLabel(c), height: frameH, fitWidth: fitW });
+    // The bench grew or shrank (cards or machines added or taken away): glide to the new fit.
+    if (grown !== extra) {
+      extra = grown;
+      if (!instant) glide(before0, projectionFor(frameH, fitW, extra));
+    }
     const keys = new Set(parts.map((p) => p.key));
     for (const [key, g] of nodes) {
       if (keys.has(key)) continue;
@@ -592,7 +634,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
     }
     if (height === frameH && fit === fitW) return;
     const railMoved = height === frameH;
-    const oldP = projectionFor(frameH, fitW);
+    const oldP = projectionFor(frameH, fitW, extra);
     frameH = height;
     fitW = fit;
     svg.setAttribute('viewBox', `0 0 ${WIDTH} ${frameH}`);
@@ -602,7 +644,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
     nodes.clear();
     sources.clear();
     if (lastContext) update(lastContext, { instant: true });
-    if (railMoved && lastContext) glide(oldP, projectionFor(frameH, fitW));
+    if (railMoved && lastContext) glide(oldP, projectionFor(frameH, fitW, extra));
   }
   let measuring = 0;
   const schedule = () => {

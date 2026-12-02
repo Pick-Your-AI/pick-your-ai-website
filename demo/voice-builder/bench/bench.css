@@ -275,6 +275,19 @@
   stroke: var(--anatomy-hi);
   stroke-width: 1.5px;
 }
+/* The "+" on a spot that adds another GPU or machine. */
+.bench-bay .bay-mark {
+  stroke: var(--anatomy-lo);
+  pointer-events: none;
+  transition:
+    stroke 0.35s var(--anatomy-ease),
+    stroke-width 0.35s var(--anatomy-ease);
+}
+.bench-bay:hover .bay-mark,
+.bench-bay:focus-visible .bay-mark {
+  stroke: var(--anatomy-hi);
+  stroke-width: 1.2px;
+}
 .bench-caption {
   position: absolute;
   z-index: 2;
@@ -384,6 +397,7 @@
 }
 
 /* The one lit accent: the part the latest decision changed. */
+.bench-svg[data-accent='count'] [data-accent-for~='count'] .iso-edge,
 .bench-svg[data-accent='hw'] [data-accent-for~='hw'] .iso-edge,
 .bench-svg[data-accent='ram'] [data-accent-for~='ram'] .iso-edge,
 .bench-svg[data-accent='family'] [data-accent-for~='family'] .iso-edge,
@@ -444,7 +458,8 @@
   .bench-part,
   .bench-part.entering,
   .bench-part.leaving,
-  .bench-bay .bay-edge {
+  .bench-bay .bay-edge,
+  .bench-bay .bay-mark {
     transition: none;
   }
 }

@@ -167,6 +167,7 @@ export function createCapacityMap(host, { onPick } = {}) {
 
   let base = null;
   let shown = null; // the input the map was drawn from: base + engine shown + pinned version
+  let options = null; // session counts given by the caller as rows, ascending; null = doubling
   let current = null;
   let engineId = null; // engine shown; the build's own unless a chip picked another
   let mode = 'per';
@@ -370,11 +371,20 @@ export function createCapacityMap(host, { onPick } = {}) {
     shown = b;
 
     const maxC = probe.maxConcurrency;
-    const top = Math.min(
-      MAX_CONCURRENCY,
-      nextPow2(Math.max(maxC != null ? maxC + 1 : 32, current?.concurrency ?? 1, 8)),
-    );
-    concs = concurrenciesFor(top);
+    if (options) {
+      // The session options, up to the first one that doesn't fit at the smallest context (so
+      // the limit shows), and at least up to the build's own value.
+      const miss = maxC == null ? -1 : options.findIndex((n) => n > maxC);
+      const own = options.indexOf(current?.concurrency ?? 1);
+      const last = miss === -1 ? options.length - 1 : Math.max(miss, own);
+      concs = options.slice(0, last + 1);
+    } else {
+      const top = Math.min(
+        MAX_CONCURRENCY,
+        nextPow2(Math.max(maxC != null ? maxC + 1 : 32, current?.concurrency ?? 1, 8)),
+      );
+      concs = concurrenciesFor(top);
+    }
     const grid = capacityGrid(b, { contexts, concurrencies: concs });
     const at = new Map(grid.map((r) => [`${r.contextTokens}|${r.concurrency}`, r]));
     rows = concs.map((n) => contexts.map((t) => at.get(`${t}|${n}`)));
@@ -522,11 +532,18 @@ export function createCapacityMap(host, { onPick } = {}) {
     }`;
   }
 
-  function update(nextBase, nextCurrent) {
+  /**
+   * `concurrencies` (optional): the session counts to use as rows, e.g. the concurrency step's
+   * options; trimmed to the build. Without it the rows double from 1 past the memory limit.
+   */
+  function update(nextBase, nextCurrent, { concurrencies } = {}) {
     const same = (k) => nextBase?.[k] === base?.[k];
     const rebuilt = !['modelId', 'recipe', 'hwId', 'count', 'engineId'].every(same);
     base = nextBase ?? null;
     current = nextCurrent ?? null;
+    options = concurrencies?.length
+      ? [...new Set(concurrencies.map(Number).filter((n) => n >= 1))].sort((a, b) => a - b)
+      : null;
     if (rebuilt) engineId = base?.engineId ?? null;
     render();
   }

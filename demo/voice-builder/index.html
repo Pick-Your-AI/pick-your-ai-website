@@ -290,7 +290,8 @@
           0 24px 60px -24px #000;
       }
       #capmap[hidden],
-      #capmap-toggle[hidden] {
+      #capmap-toggle[hidden],
+      #speedo[hidden] {
         display: none;
       }
     </style>
@@ -364,7 +365,13 @@
           <button id="voice-toggle" type="button" aria-pressed="true">Voice on</button>
           <span id="voice-status" class="sr-only"></span>
           <label class="status"><input id="ptt" type="checkbox" /> Push to talk (Space)</label>
-          <button id="undo" type="button">Undo</button>
+          <span class="history" role="group" aria-label="History">
+            <button id="undo" type="button" aria-keyshortcuts="ArrowLeft Control+Z">‹ Undo</button>
+            <span id="history-pos" class="status" aria-live="polite"></span>
+            <button id="redo" type="button" aria-keyshortcuts="ArrowRight Control+Shift+Z">
+              Redo ›
+            </button>
+          </span>
           <button id="less-detail" type="button">Simpler</button>
           <button id="more-detail" type="button">More detail</button>
           <button id="flag" type="button" class="flag">That's wrong</button>

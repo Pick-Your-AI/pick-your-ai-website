@@ -9,7 +9,10 @@ export const WIDTH = 800;
 export const HEIGHT = 340;
 
 // ---------- world (units ≈ 1 px, x and y on the bench, z up) ----------
-const BENCH = { x: -215, y: -100, w: 430, d: 196, r: 10 };
+// The board zone holds the machine. Several GPUs in one machine or several machines need more
+// room: the bench then grows toward the front by `extra` (setDepth), and everything in front of
+// the zone (the strip with the lamps, ruler and purpose plate) moves with it.
+const BASE_BENCH = { x: -215, y: -100, w: 430, d: 196, r: 10 };
 const BENCH_H = 10;
 const FOOT_H = 5;
 const BOARD_ZONE = { x: -204, y: -92, w: 188, d: 148, r: 4 };
@@ -17,15 +20,18 @@ const DOCK = { x: 8, y: -48, w: 116, d: 100, r: 7 };
 const DOCK_H = 5;
 const ENGINE_ZONE = { x: 142, y: -90, w: 60, d: 40, r: 4 };
 const OUT_ZONE = { x: 142, y: -24, w: 60, d: 74, r: 4 };
-const STRIP_Y = 70;
-const PURPOSE_PLATE = { x: -200, y: STRIP_Y + 1, w: 62, d: 14, r: 1.4 };
+const BASE_STRIP_Y = 70;
+let BENCH = BASE_BENCH;
+let ZONE = BOARD_ZONE;
+let STRIP_Y = BASE_STRIP_Y;
+let PURPOSE_PLATE = { x: -200, y: STRIP_Y + 1, w: 62, d: 14, r: 1.4 };
 
 // Fit to the bench and the tallest things that can stand on it (DIMMs, the GPU, the engine, the screen).
-const FIT_POINTS = [
-  ...k.boxCorners(BENCH, -BENCH_H - FOOT_H, 0),
+const fitPoints = (extra) => [
+  ...k.boxCorners({ ...BASE_BENCH, d: BASE_BENCH.d + extra }, -BENCH_H - FOOT_H, 0),
   [-126, -82, 36],
   [-36, -82, 36],
-  [-196, 20, 48],
+  [-196, 20 + extra, 48],
   [146, -88, 20],
   [198, -88, 20],
   [146, 9, 57],
@@ -33,21 +39,89 @@ const FIT_POINTS = [
 ];
 const projections = new Map();
 /**
- * The projection that fits the bench into the left `fitWidth` of a WIDTH × height frame (the rest
- * of the frame's width is left for the option rail floating over it on wide screens).
+ * The projection that fits the bench (grown by `extra` toward the front) into the left `fitWidth`
+ * of a WIDTH × height frame (the rest of the frame's width is left for the option rail).
  */
-export function projectionFor(height, fitWidth = WIDTH) {
-  const key = `${height}:${fitWidth}`;
+export function projectionFor(height, fitWidth = WIDTH, extra = 0) {
+  const key = `${height}:${fitWidth}:${extra}`;
   if (!projections.has(key))
-    projections.set(key, k.fitProjection(FIT_POINTS, fitWidth, height, { pad: 14, azimuth: 58 }));
+    projections.set(
+      key,
+      k.fitProjection(fitPoints(extra), fitWidth, height, { pad: 14, azimuth: 58 }),
+    );
   return projections.get(key);
 }
 // The projection of the frame being drawn, set by buildBench for its frame (it runs synchronously,
-// so every helper below draws into the same frame).
+// so every helper below draws into the same frame). Drawing a smaller copy of a machine swaps in a
+// scaled, shifted projection for the length of that copy (unitProjection).
 let P = projectionFor(HEIGHT);
-// The memory cells' box, recorded by whichever board draws them (a hit region for the context).
-let cellBox = null;
+// Screen outlines of the memory cells, recorded by whichever board draws them, per card or
+// machine (hit regions for the context, captions for each card's share).
+let cellHulls = [];
 const V = [k.cameraOf(P).cosA, k.cameraOf(P).sinA];
+
+function setDepth(extra) {
+  BENCH = { ...BASE_BENCH, d: BASE_BENCH.d + extra };
+  ZONE = { ...BOARD_ZONE, d: BOARD_ZONE.d + extra };
+  STRIP_Y = BASE_STRIP_Y + extra;
+  PURPOSE_PLATE = { x: -200, y: STRIP_Y + 1, w: 62, d: 14, r: 1.4 };
+  MB = { ...BASE_MB, d: BASE_MB.d + extra };
+}
+
+/** A projection drawing world point p at s·p + t: a smaller copy of the machine placed in a grid. */
+const unitProjection = (base, s, t) => ({
+  ...base,
+  origin: k.iso([t[0], t[1], 0], base),
+  scale: base.scale * s,
+});
+
+const SLOT_PITCH = 26; // between PCIe x16 slots, front to back
+const UNIT_GAP = 8;
+// The network switch the machines' cables meet at, on the zone's right edge (several machines).
+const SWITCH = { x: -38, y: -84, w: 14, d: 112, r: 1.2 };
+// Where another machine is offered: a pad in front of the switch column, clear of cables and of
+// the dock (whose tall plates would cover anything behind it).
+const COUNT_PAD = { x: -41, y: 30, w: 22, d: 22, r: 3 };
+
+/**
+ * Where the machine stands: one board (cards: GPUs in it), or a grid of identical machines drawn
+ * as smaller copies, each scaled by `s` and placed at `t` (the grid chosen for the largest copies,
+ * growing the bench a little when that helps).
+ */
+export function layoutOf(c) {
+  const hw = c.hw;
+  if (!hw) return { extra: 0, units: null, cards: 1 };
+  if (hw.countUnit === 'gpu')
+    return { extra: (hw.gpus - 1) * SLOT_PITCH, units: null, cards: hw.gpus };
+  const n = hw.machines ?? 1;
+  const cards = hw.gpusPerMachine ?? 1;
+  if (n <= 1) return { extra: 0, units: null, cards };
+  const W = SWITCH.x - 4 - BOARD_ZONE.x;
+  let best = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    for (let extra = 0; extra <= 100; extra += 20) {
+      const D = BOARD_ZONE.d + extra;
+      const s = Math.min(
+        1,
+        (W - (cols - 1) * UNIT_GAP) / cols / BOARD_ZONE.w,
+        (D - (rows - 1) * UNIT_GAP) / rows / BOARD_ZONE.d,
+      );
+      const score = s - extra * 0.0015;
+      if (!best || score > best.score) best = { cols, rows, extra, s, score };
+    }
+  }
+  const { cols, rows, extra, s } = best;
+  const cw = (W - (cols - 1) * UNIT_GAP) / cols;
+  const ch = (BOARD_ZONE.d + extra - (rows - 1) * UNIT_GAP) / rows;
+  const zc = [BOARD_ZONE.x + BOARD_ZONE.w / 2, BOARD_ZONE.y + BOARD_ZONE.d / 2];
+  const units = Array.from({ length: n }, (_, i) => {
+    const cx = BOARD_ZONE.x + (i % cols) * (cw + UNIT_GAP) + cw / 2;
+    const cy = BOARD_ZONE.y + Math.floor(i / cols) * (ch + UNIT_GAP) + ch / 2;
+    return { i, s, t: [cx - s * zc[0], cy - s * zc[1]], centre: [cx, cy] };
+  });
+  return { extra, units, cards };
+}
 
 const at = (point) => k.iso(point, P);
 const S = (paths, style) => k.solidSvg(paths, style);
@@ -136,8 +210,25 @@ function cellFill(win, spans, axis, index) {
   }).join('');
 }
 
-/** Bands that sit in the GPU-addressable memory for the chosen version, or null. */
-function memoryBands(c) {
+/**
+ * The cards that carry one machine's GPU memory: `n` banks of `perGb`, and each card's `share` of
+ * what is loaded. An engine that splits a model over the GPUs (tensor or layer split) spreads it
+ * evenly (estimate); one that runs on one GPU leaves the others idle. Unified memory is one bank.
+ */
+export function cardsOf(hw) {
+  if (hw.memory === 'unified') return { n: 1, perGb: hw.capacityGb, split: false, share: () => 1 };
+  const n = hw.gpus ?? 1;
+  const split = n > 1 && Boolean(hw.split);
+  return {
+    n,
+    perGb: split || n === 1 ? hw.capacityGb / n : hw.capacityGb,
+    split,
+    share: (i) => (n === 1 || split ? 1 / n : i === 0 ? 1 : 0),
+  };
+}
+
+/** Bands in the GPU-addressable memory for the chosen version, for a card holding `share` of it. */
+function memoryBands(c, share = 1) {
   const ch = c.chosen;
   const A = c.assumptions;
   const cap = ch?.capacityGb ?? c.hw?.capacityGb ?? 0;
@@ -145,55 +236,75 @@ function memoryBands(c) {
   if (c.hw?.memory === 'unified') {
     const pool = cap * (c.hw.gpuShare ?? A.unifiedGpuShare) - (c.opts.reserve ? A.reserveGb : 0);
     reserved.push({ kind: 'os', gb: cap - pool, tail: true });
-  } else if (c.hw && c.opts.reserve) reserved.push({ kind: 'os', gb: A.reserveGb, tail: true });
+  } else if (c.hw && c.opts.reserve)
+    reserved.push({ kind: 'os', gb: A.reserveGb * share, tail: true });
   if (!ch || !ch.fits) return { bands: [], reserved };
   const oh = A.engineOverheadGb;
   const weights = Math.max(0, ch.gpuGb - ch.kvGb - oh);
   return {
     bands: [
-      { kind: 'w', gb: weights },
-      { kind: 'kv', gb: ch.kvGb },
-      { kind: 'oh', gb: oh },
+      { kind: 'w', gb: weights * share },
+      { kind: 'kv', gb: ch.kvGb * share },
+      { kind: 'oh', gb: oh * share },
     ],
     reserved,
   };
 }
 
-/**
- * The GPU-addressable memory in GB (estimates): what holds the model, its KV cache and the engine,
- * what is kept for the system, what is free; and on desktops the system RAM with its spill.
- */
-export function memoryOf(c) {
-  if (!c.hw) return null;
-  const { bands, reserved } = memoryBands(c);
+/** One bank's memory in GB: model weights, KV cache, engine overhead, kept, free. */
+function bankOf(c, capacity, share) {
+  const { bands, reserved } = memoryBands(c, share);
   const gb = (kind) => bands.find((b) => b.kind === kind)?.gb ?? 0;
-  const capacity = c.hw.capacityGb;
   const kept = reserved.reduce((n, r) => n + r.gb, 0);
   const used = gb('w') + gb('kv') + gb('oh');
-  const ram =
-    c.hw.memory === 'dedicated' && c.hw.ramGb != null
-      ? {
-          total: c.hw.ramGb,
-          os: c.assumptions.osRamGb,
-          spill: c.chosen?.fits ? c.chosen.ramGb : 0,
-        }
-      : null;
   return {
-    unified: c.hw.memory === 'unified',
     capacity,
     weights: gb('w'),
     kv: gb('kv'),
     overhead: gb('oh'),
     kept,
     free: Math.max(0, capacity - used - kept),
-    loaded: Boolean(c.chosen?.fits),
-    ram,
   };
 }
 
-/** Cell spans for a bank, with reserved memory (OS share, kept-free reserve) at its end. */
-function bankSpans(c, cells) {
-  const { bands, reserved } = memoryBands(c);
+/**
+ * The GPU-addressable memory in GB (estimates): what holds the model, its KV cache and the engine,
+ * what is kept for the system, what is free; on desktops the system RAM with its spill; and, with
+ * several GPUs or machines, each one's own (`units`: a card's share, or a machine's full copy).
+ */
+export function memoryOf(c) {
+  const hw = c.hw;
+  if (!hw) return null;
+  const ram =
+    hw.memory === 'dedicated' && hw.ramGb != null
+      ? { total: hw.ramGb, os: c.assumptions.osRamGb, spill: c.chosen?.fits ? c.chosen.ramGb : 0 }
+      : null;
+  const cards = cardsOf(hw);
+  let units = null;
+  if (hw.countUnit === 'gpu' && cards.n > 1)
+    units = Array.from({ length: cards.n }, (_, i) => ({
+      label: `GPU ${i + 1}`,
+      idle: cards.share(i) === 0,
+      ...bankOf(c, cards.perGb, cards.share(i)),
+    }));
+  else if ((hw.machines ?? 1) > 1)
+    units = Array.from({ length: hw.machines }, (_, i) => ({
+      label: `${hw.short} ${i + 1}, a full copy`,
+      idle: false,
+      ...bankOf(c, hw.capacityGb, 1),
+    }));
+  return {
+    unified: hw.memory === 'unified',
+    ...bankOf(c, hw.capacityGb, 1),
+    loaded: Boolean(c.chosen?.fits),
+    ram,
+    units,
+  };
+}
+
+/** Cell spans for a bank holding `share` of the load, with reserved memory at its end. */
+function bankSpans(c, cells, share = 1) {
+  const { bands, reserved } = memoryBands(c, share);
   const spans = spansOf(bands, cells.gb, cells.count);
   const tail = reserved.reduce((n, r) => n + r.gb, 0);
   if (tail > 0) {
@@ -211,6 +322,61 @@ function bankSpans(c, cells) {
   return spans;
 }
 
+/** Screen points of a floor plan raised from z0 to z1 (for the hull of a hit region). */
+const boxPoints = (plan, z0, z1) =>
+  k.roundedPlan(plan, 4).flatMap(([x, y]) => [at([x, y, z0]), at([x, y, z1])]);
+
+/** Memory cells in rows along the top of a plan (a card's cooler or a server card's top edge). */
+function topStrip(plan, cells, { rows = 2, inset = 8, tail = 34, along = 'x' } = {}) {
+  const perRow = Math.ceil(cells.count / rows);
+  const plans = [];
+  if (along === 'x') {
+    const L = plan.w - inset - tail;
+    const w = Math.min(6.4, L / perRow - 1.2);
+    const d = Math.min(6.4, (plan.d - 5) / rows - 1.2);
+    for (let i = 0; i < cells.count; i++)
+      plans.push({
+        x: plan.x + inset + (i % perRow) * (w + 1.2),
+        y: plan.y + 2.5 + Math.floor(i / perRow) * (d + 1.2),
+        w,
+        d,
+        r: 0.4,
+      });
+  } else {
+    const L = plan.d - inset - tail;
+    const d = Math.min(6.4, L / perRow - 1.2);
+    const w = Math.min(6.4, (plan.w - 3) / rows - 1);
+    for (let i = 0; i < cells.count; i++)
+      plans.push({
+        x: plan.x + 1.5 + Math.floor(i / perRow) * (w + 1),
+        y: plan.y + inset + (i % perRow) * (d + 1.2),
+        w,
+        d,
+        r: 0.4,
+      });
+  }
+  const xs = plans.flatMap((p) => [p.x, p.x + p.w]);
+  return { plans, x0: Math.min(...xs), x1: Math.max(...xs) };
+}
+
+/** The strip's cells: raised chips with fill windows on top; records its hit outline. */
+function stripSvg(strip, z, spans, unit) {
+  const out = [];
+  for (const p of strip.plans) out.push(S(slab(p, z, 1, 1), { tone: 'mid', crease: 'lo' }));
+  const wells = [];
+  const fills = [];
+  strip.plans.forEach((p, i) => {
+    const win = { x: p.x + 0.6, y: p.y + 0.6, w: p.w - 1.2, h: p.d - 1.2 };
+    wells.push(`<path class="bench-well" d="${rectPath(win.x, win.y, win.w, win.h)}"/>`);
+    fills.push(cellFill(win, spans[i], 'along', i));
+  });
+  out.push(
+    `<g transform="${topPlane(z + 1)}">${wells.join('')}<g class="bench-fills" data-axis="along">${fills.join('')}</g></g>`,
+  );
+  cellHulls.push({ unit, pts: strip.plans.flatMap((p) => boxPoints(p, z, z + 1)) });
+  return out.join('');
+}
+
 // ---------- bench ----------
 function bench(c, decided) {
   const out = [`<path class="iso-halo" d="${k.haloOf(BENCH, -BENCH_H - FOOT_H, BENCH_H, P)}"/>`];
@@ -222,7 +388,7 @@ function bench(c, decided) {
   out.push(L(k.planOutline(k.insetPlan(BENCH, 5), 0, P), { tone: 'lo' }));
   out.push(screws(BENCH, 11, 0));
   // Bays: where each part of the build will stand (faint inlays until something fills them).
-  for (const zone of [BOARD_ZONE, DOCK, ENGINE_ZONE, OUT_ZONE]) {
+  for (const zone of [ZONE, DOCK, ENGINE_ZONE, OUT_ZONE]) {
     out.push(L(k.planOutline(zone, 0, P, 4), { tone: 'faint' }));
     out.push(
       D(
@@ -258,7 +424,8 @@ function bench(c, decided) {
 
 // ---------- dedicated-GPU desktop ----------
 // The board's right edge is flush with the headers, so the cable plugs stand on the bench beside it.
-const MB = { x: -200, y: -88, w: 176, d: 140, r: 3 };
+const BASE_MB = { x: -200, y: -88, w: 176, d: 140, r: 3 };
+let MB = BASE_MB;
 const MB_Z = 4;
 const MB_TOP = 5.6;
 const DIMM_X = -126;
@@ -357,7 +524,10 @@ function motherboard(c) {
       { tone: 'lo' },
     ),
   );
-  out.push(S(slab(PCIE, MB_TOP, 3.4, 2), { tone: 'mid' }));
+  // The x16 slots the cards stand in: one per GPU, front to back.
+  const slots = c.hw.countUnit === 'gpu' ? c.hw.gpus : 1;
+  for (let i = 0; i < slots; i++)
+    out.push(S(slab({ ...PCIE, y: PCIE.y + SLOT_PITCH * i }, MB_TOP, 3.4, 2), { tone: 'mid' }));
   // Headers on the right edge: the engine cable lands on the back one, the model bus on the front one.
   out.push(S(slab(HEADER_BACK, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
   out.push(D(pinRows(HEADER_BACK, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
@@ -377,9 +547,16 @@ const pinRows = (plan, z) => {
   return pts;
 };
 
-function gpuCard(c) {
+/**
+ * GPU card `card` of `n` in this machine, standing in its PCIe slot (slots run front to back).
+ * With one card its VRAM cells are the chips on the board's face; with several, the front card
+ * hides the faces behind it, so every card also carries its cells along its top edge.
+ */
+function gpuCard(c, card = 0, n = 1) {
   const hw = c.hw;
-  const cells = cellsOf(hw.capacityGb);
+  const bank = cardsOf(hw);
+  const share = bank.share(card);
+  const cells = cellsOf(bank.perGb);
   const rows = cells.count > 24 ? 3 : cells.count > 10 ? 2 : 1;
   const perRow = Math.ceil(cells.count / rows);
   const chipW = 6.4;
@@ -389,7 +566,8 @@ function gpuCard(c) {
   const L0 = Math.max(118, 14 + DIE + 8 + perRow * (chipW + gap) + 24);
   const x0 = PCIE.x - 2;
   const x1 = x0 + L0;
-  const pcbY = PCIE.y + 1.6;
+  const slotY = PCIE.y + SLOT_PITCH * card;
+  const pcbY = slotY + 1.6;
   const pcb = { x: x0, y: pcbY, w: L0, d: 1.6, r: 0.3 };
   const z0 = MB_TOP + 1.6;
   const z1 = z0 + 38;
@@ -418,12 +596,17 @@ function gpuCard(c) {
         L(k.sideSeam(cooler, z1 + 1.2, P, 4), { tone: 'lo' }) + L(lip.join(''), { tone: 'faint' }),
     }),
   );
+  // With several cards: a strip of memory cells along the cooler's top (two rows), fins around it.
+  const strip = n > 1 ? topStrip(cooler, cells) : null;
   const fins = [];
-  for (let x = cooler.x + 5; x <= cooler.x + cooler.w - 6; x += 3)
+  for (let x = cooler.x + 5; x <= cooler.x + cooler.w - 6; x += 3) {
+    if (strip && x > strip.x0 - 2.5 && x < strip.x1 + 1) continue;
     fins.push(
       k.planOutline({ x, y: cooler.y + 2.4, w: 1.2, d: cooler.d - 4.8, r: 0.6 }, coolTop, P, 2),
     );
+  }
   out.push(L(fins.join(''), { tone: 'lo' }));
+  if (strip) out.push(stripSvg(strip, coolTop, bankSpans(c, cells, share), card));
   // Power connector on the top edge, with its pins.
   const pwr = { x: x1 - 30, y: cooler.y + 6, w: 13, d: 7, r: 0.8 };
   out.push(S(slab(pwr, coolTop, 3.6, 2, 0.4), { tone: 'hi', crease: 'lo' }));
@@ -436,7 +619,7 @@ function gpuCard(c) {
   // The board standing in the slot.
   // The board standing in the slot, its gold-finger band wrapping the board's edges.
   out.push(
-    `<g data-accent-for="hw">${S(slab(pcb, z0 - 1.6, z1 - z0 + 1.6, 1), {
+    `<g data-accent-for="hw count">${S(slab(pcb, z0 - 1.6, z1 - z0 + 1.6, 1), {
       tone: 'hi',
       crease: 'lo',
       inner: L(k.sideSeam(pcb, z0 + 1.6, P, 1), { tone: 'lo' }),
@@ -475,7 +658,7 @@ function gpuCard(c) {
   }
   out.push(D(capRing, { size: 0.42, tone: 'lo' }));
   // VRAM: the cells, one chip per cell, beside the package.
-  const spans = bankSpans(c, cells);
+  const spans = bankSpans(c, cells, share);
   const chipsX = dx + DIE + 8;
   const bandH = rows * chipH + (rows - 1) * gap;
   const rowZ = Array.from({ length: rows }, (_, r) => midZ + bandH / 2 - chipH - r * (chipH + gap));
@@ -483,11 +666,15 @@ function gpuCard(c) {
   const wells = [];
   const fills = [];
   const chipAt = (i) => [chipsX + (i % perRow) * (chipW + gap), rowZ[Math.floor(i / perRow)]];
-  cellBox = {
-    plan: { x: chipsX - 1.5, y: face, w: perRow * (chipW + gap) - gap + 3, d: 1.2, r: 0.3 },
-    z0: rowZ[rows - 1] - 1.5,
-    z1: rowZ[0] + chipH + 1.5,
-  };
+  if (n === 1)
+    cellHulls.push({
+      unit: 0,
+      pts: boxPoints(
+        { x: chipsX - 1.5, y: face, w: perRow * (chipW + gap) - gap + 3, d: 1.2, r: 0.3 },
+        rowZ[rows - 1] - 1.5,
+        rowZ[0] + chipH + 1.5,
+      ),
+    });
   for (let i = 0; i < cells.count; i++) {
     const [x, z] = chipAt(i);
     chipSolids.push(
@@ -607,7 +794,7 @@ const UNIFIED_STYLE = {
   dgxspark: { w: 160, d: 130, fans: 0, grille: true, chassis: true },
 };
 
-function unifiedBoard(c) {
+function unifiedBoard(c, { headers = true, unit = 0 } = {}) {
   const hw = c.hw;
   const style = UNIFIED_STYLE[hw.id] ?? UNIFIED_STYLE[hw.drawing] ?? UNIFIED_STYLE.minim5pro;
   const bx = BOARD_ZONE.x + BOARD_ZONE.w - 8 - style.w;
@@ -840,7 +1027,7 @@ function unifiedBoard(c) {
     cellPlans.push({ x, y, w: cw, d: cd, r: 0.5 });
   }
   const cz = zTop + 1.4;
-  cellBox = { plan: k.insetPlan(sub, -3), z0: MB_TOP, z1: cz };
+  cellHulls.push({ unit, pts: boxPoints(k.insetPlan(sub, -3), MB_TOP, cz) });
   for (const p of byDepth(cellPlans.map((p) => [p.x + p.w / 2, p.y + p.d / 2, p])).map((q) => q[2]))
     out.push(S(slab(p, zTop, 1.4, 1), { tone: 'mid', crease: 'lo' }));
   const wells = [];
@@ -877,12 +1064,146 @@ function unifiedBoard(c) {
     );
   out.push(D([at([ssd.x + ssd.w - 2, ssd.y + ssd.d / 2, MB_TOP + 1.2])], { size: 0.5 }));
   out.push(screws(plan, 7, MB_TOP, 0.45));
-  // Headers for the engine cable (back) and the model bus (front), on the right edge as on a desktop.
-  out.push(S(slab(HEADER_BACK, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
-  out.push(D(pinRows(HEADER_BACK, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
-  out.push(S(slab(HEADER_BUS, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }));
-  out.push(D(pinRows(HEADER_BUS, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }));
+  if (headers) out.push(boardHeaders());
   return out.join('');
+}
+
+/** Headers on a board's right edge: the engine cable lands on the back one, the bus on the front. */
+function boardHeaders() {
+  return (
+    S(slab(HEADER_BACK, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }) +
+    D(pinRows(HEADER_BACK, MB_TOP + 4.4), { size: 0.4, tone: 'mid' }) +
+    S(slab(HEADER_BUS, MB_TOP, 4.4, 2, 0.4), { tone: 'mid' }) +
+    D(pinRows(HEADER_BUS, MB_TOP + 4.4), { size: 0.4, tone: 'mid' })
+  );
+}
+
+// ---------- GPU server (a fixed number of cards per machine) ----------
+const SERVER = { x: -200, y: -84, w: 176, d: 132, r: 2 };
+const SERVER_H = 30;
+
+/** Front-face circle in a vertical plane's local coordinates (u = x, v = −z). */
+const ringOnFace = (cx, cz, r) =>
+  `M${fx(cx + r)} ${fx(-cz)}a${r} ${r} 0 1 0 ${-2 * r} 0a${r} ${r} 0 1 0 ${2 * r} 0`;
+
+/**
+ * A rack GPU server with its lid off: chassis tray with side and back walls, the GPU cards in a
+ * row (each card's memory cells along its top edge), a fan wall in front of them, two power
+ * supplies and two CPU heatsinks on the right, drive bays in the low front panel.
+ */
+function serverUnit(c, { headers = true, unit = 0 } = {}) {
+  const hw = c.hw;
+  const bank = cardsOf(hw);
+  const cells = cellsOf(bank.perGb, 8);
+  const out = [`<path class="iso-halo" d="${k.haloOf(SERVER, 0, 8, P)}"/>`];
+  for (const [x, y] of byDepth(k.corners(SERVER, 6)))
+    out.push(S(k.cylinder(x, y, 2.4, 0, 1.2, P, 16), { tone: 'lo' }));
+  out.push(S(slab(SERVER, 1.2, 1.8, 4, 0.5), { tone: 'mid' }));
+  const floor = 3;
+  // Walls: back and left (the near sides are open, as with the lid and front cover off).
+  const back = { x: SERVER.x, y: SERVER.y, w: SERVER.w, d: 2.4, r: 0.6 };
+  const side = { x: SERVER.x, y: SERVER.y, w: 2.4, d: SERVER.d, r: 0.6 };
+  out.push(S(slab(back, floor, SERVER_H - floor, 2, 0.4), { tone: 'mid' }));
+  out.push(S(slab(side, floor, SERVER_H - floor, 2, 0.4), { tone: 'mid' }));
+  const vents = [];
+  for (let v = SERVER.y + 10; v < SERVER.y + SERVER.d - 10; v += 4.4)
+    vents.push(rectPath(-(v + 2), -(SERVER_H - 3), 1.8, SERVER_H - 9, 0.9));
+  out.push(
+    `<g transform="${sidePlane(side.x + side.w)}">${L(vents.join(''), { tone: 'faint' })}</g>`,
+  );
+  // Power supplies and CPU heatsinks on the right, behind the headers.
+  for (const y of [-80, -62]) {
+    const psu = { x: -66, y, w: 26, d: 16, r: 1.2 };
+    out.push(S(slab(psu, floor, 18, 3, 0.5), { tone: 'mid' }));
+    const slots = [];
+    for (let x = psu.x + 4; x < psu.x + psu.w - 4; x += 3.4)
+      slots.push(
+        k.planOutline({ x, y: psu.y + 3, w: 1.4, d: psu.d - 6, r: 0.7 }, floor + 18, P, 2),
+      );
+    out.push(L(slots.join(''), { tone: 'lo' }));
+  }
+  for (const y of [-40, -16]) {
+    const hs = { x: -64, y, w: 22, d: 18, r: 1.2 };
+    out.push(S(slab(hs, floor, 14, 3, 0.5), { tone: 'mid' }));
+    const fins = [];
+    for (let x = hs.x + 3; x < hs.x + hs.w - 3; x += 2.6)
+      fins.push(
+        k.planOutline({ x, y: hs.y + 2.5, w: 1.1, d: hs.d - 5, r: 0.55 }, floor + 14, P, 2),
+      );
+    out.push(L(fins.join(''), { tone: 'lo' }));
+  }
+  // The GPU cards in a row, each a full-height card with its memory cells along its top edge.
+  const cards = [];
+  for (let i = 0; i < bank.n; i++) {
+    const plan = { x: -194 + 15 * i, y: -76, w: 11, d: 78, r: 1 };
+    const strip = topStrip(plan, cells, { rows: 1, inset: 6, tail: 6, along: 'y' });
+    cards.push(
+      S(slab(plan, floor, 27, 2, 0.5), {
+        tone: 'hi',
+        crease: 'lo',
+        inner: L(k.sideSeam(plan, floor + 6, P, 2), { tone: 'faint' }),
+      }) + stripSvg(strip, floor + 27, bankSpans(c, cells, bank.share(i)), unit),
+    );
+  }
+  out.push(`<g data-accent-for="hw count">${cards.join('')}</g>`);
+  // Fan wall in front of the cards: modules with round grilles on their front faces.
+  const faces = [];
+  for (let j = 0; j < 6; j++) {
+    const fan = { x: -194 + 21.4 * j, y: 8, w: 20, d: 12, r: 1 };
+    out.push(S(slab(fan, floor, 22, 2, 0.4), { tone: 'mid' }));
+    faces.push(ringOnFace(fan.x + 10, floor + 11, 7.6) + ringOnFace(fan.x + 10, floor + 11, 2.2));
+  }
+  out.push(`<g transform="${frontPlane(20)}">${L(faces.join(''), { tone: 'lo' })}</g>`);
+  // Low front panel with drive bays.
+  const panel = { x: SERVER.x + 2.4, y: 34, w: SERVER.w - 2.4, d: 14, r: 1 };
+  out.push(S(slab(panel, floor, 8, 3, 0.5), { tone: 'mid' }));
+  const bays = [];
+  for (let x = panel.x + 4; x + 16 < panel.x + panel.w - 4; x += 19)
+    bays.push(k.planOutline({ x, y: panel.y + 3.5, w: 16, d: 7, r: 1 }, floor + 8, P, 2));
+  out.push(L(bays.join(''), { tone: 'lo' }));
+  out.push(screws(SERVER, 4, floor - 1.2, 0.45));
+  if (headers) {
+    for (const plan of [HEADER_BACK, HEADER_BUS])
+      out.push(S(slab(k.insetPlan(plan, -1), floor, MB_TOP - floor, 2), { tone: 'lo' }));
+    out.push(boardHeaders());
+  }
+  return out.join('');
+}
+
+/** Several machines: a network switch on the zone's right edge, where the shared cables land. */
+function switchBox(n) {
+  const out = [`<path class="iso-halo" d="${k.haloOf(SWITCH, 0, 12, P)}"/>`];
+  out.push(S(slab(SWITCH, 0, 12, 3, 0.6), { tone: 'mid' }));
+  const ports = [];
+  const lights = [];
+  for (let j = 0; j < n; j++) {
+    const y = portY(j, n);
+    ports.push(k.planOutline({ x: SWITCH.x + 2, y: y - 2, w: 6, d: 4, r: 0.6 }, 12, P, 2));
+    lights.push(at([SWITCH.x + 10.5, y, 12]));
+  }
+  out.push(L(ports.join(''), { tone: 'lo' }));
+  out.push(D(lights, { size: 0.6, tone: 'hi' }));
+  for (const plan of [HEADER_BACK, HEADER_BUS])
+    out.push(D(pinRows(plan, 12), { size: 0.4, tone: 'mid' }));
+  return out.join('');
+}
+const portY = (j, n) => SWITCH.y + 10 + (n > 1 ? (j * (SWITCH.d - 20)) / (n - 1) : 0);
+
+/** One network cable per machine, from under it to its port on the switch. */
+function lanCables(units) {
+  const n = units.length;
+  return units
+    .map((u, j) => {
+      const start = [u.s * -46 + u.t[0], u.s * -18 + u.t[1]];
+      const py = portY(j, n);
+      const mx = SWITCH.x - 4 - j * 1.8;
+      const pts =
+        Math.abs(py - start[1]) < 0.5
+          ? [start, [SWITCH.x + 3, py]]
+          : [start, [mx, start[1]], [mx, py], [SWITCH.x + 3, py]];
+      return cableOnBench(pts, 0.8);
+    })
+    .join('');
 }
 
 // ---------- cables lying on the bench ----------
@@ -1344,8 +1665,11 @@ export const STEPS = ['family', 'model', 'hw', 'ram', 'recipe', 'engine', 'ctx',
  * numbers change.
  */
 export function buildBench(c, { purposeLabel = '', height = HEIGHT, fitWidth = WIDTH } = {}) {
-  P = projectionFor(height, fitWidth);
-  cellBox = null;
+  const lay = layoutOf(c);
+  setDepth(lay.extra);
+  const frame = projectionFor(height, fitWidth, lay.extra);
+  P = frame;
+  cellHulls = [];
   const v = c.values;
   const hw = c.hw;
   const decided = STEPS.map((s) => v[s] != null && v[s] !== false);
@@ -1354,11 +1678,26 @@ export function buildBench(c, { purposeLabel = '', height = HEIGHT, fitWidth = W
   add('bench', 0, bench(c, decided));
   add(`purpose:${v.purpose ?? '-'}`, 1, purposePlate(c, purposeLabel));
   if (hw) {
-    if (hw.memory === 'unified') add(`board:${hw.id}`, 10, unifiedBoard(c));
+    const server = (hw.gpusPerMachine ?? 1) > 1;
+    if (lay.units) {
+      // Identical machines, each a smaller copy holding the whole model, back to front.
+      add(`lan:${lay.units.length}`, 9, lanCables(lay.units));
+      const order = [...lay.units].sort((a, b) => depth2(a.centre) - depth2(b.centre));
+      order.forEach((u, rank) => {
+        P = unitProjection(frame, u.s, u.t);
+        const opts = { headers: false, unit: u.i };
+        const body = server ? serverUnit(c, opts) : unifiedBoard(c, opts);
+        P = frame;
+        add(`unit:${hw.id}:${u.i}`, 10 + rank * 0.01, `<g data-accent-for="count">${body}</g>`);
+      });
+      add('switch', 11, switchBox(lay.units.length));
+    } else if (hw.memory === 'unified') add(`board:${hw.id}`, 10, unifiedBoard(c));
+    else if (server) add(`board:${hw.id}`, 10, serverUnit(c));
     else {
       add(`board:${hw.id}`, 10, motherboard(c));
       if (hw.ramGb != null) add(`ram:${hw.ramGb}`, 15, dimms(c));
-      add(`gpu:${hw.id}`, 20, gpuCard(c));
+      for (let i = 0; i < lay.cards; i++)
+        add(`gpu:${hw.id}:${i}`, 20 + i * 0.01, gpuCard(c, i, lay.cards));
     }
   }
   if (c.engine) {
@@ -1385,7 +1724,7 @@ export function buildBench(c, { purposeLabel = '', height = HEIGHT, fitWidth = W
     add('shuttle:front', 34, '');
   }
   parts.sort((a, b) => a.order - b.order);
-  return { parts, shuttle, bays: baysOf(c) };
+  return { parts, shuttle, bays: baysOf(c), extra: lay.extra };
 }
 
 /** Convex hull of screen points (monotone chain), as a closed path. */
@@ -1420,16 +1759,57 @@ function baysOf(c) {
   const v = c.values;
   const hw = c.hw;
   const bays = [];
-  const add = (id, slots, shape) => bays.push({ id, slots, d: shape.d, top: shape.top });
+  const add = (id, slots, shape, unit = null) =>
+    bays.push({ id, slots, d: shape.d, top: shape.top, unit });
   if (!hw) add('hw', ['hw'], bayShape(BENCH, 0, 0));
-  else add('hw', ['hw'], bayShape(BOARD_ZONE, 0, hw.memory === 'unified' ? 24 : 50));
+  else {
+    const tall = hw.memory === 'unified' ? 24 : (hw.gpusPerMachine ?? 1) > 1 ? 34 : 50;
+    add('hw', ['hw'], bayShape(ZONE, 0, tall));
+  }
   if (hw?.memory === 'dedicated' && hw.ramConfigurable)
     add(
       'ram',
       ['ram'],
       bayShape({ x: DIMM_X - 4, y: -86, w: DIMM_W + 8, d: 36, r: 2 }, 0, hw.ramGb != null ? 36 : 8),
     );
-  if (cellBox) add('ctx', ['ctx'], bayShape(cellBox.plan, cellBox.z0, cellBox.z1));
+  // The memory cells: one bay per card or machine when there are several (its own share).
+  const byUnit = new Map();
+  for (const h of cellHulls) byUnit.set(h.unit, [...(byUnit.get(h.unit) ?? []), ...h.pts]);
+  for (const [unit, pts] of byUnit)
+    add(`ctx:${unit}`, ['ctx'], hullPath(pts), byUnit.size > 1 ? unit : null);
+  // How many: the next PCIe slot in front of the last card, or a pad beside the machines. It is
+  // offered whenever the machine can have more than one (the count step is optional otherwise).
+  if (hw && hw.countMax > 1) {
+    const gpus = hw.countUnit === 'gpu';
+    const n = gpus ? hw.gpus : (hw.machines ?? 1);
+    const more = n < hw.countMax;
+    let plan;
+    let z = 0;
+    if (gpus) {
+      const slotY = PCIE.y + SLOT_PITCH * n;
+      plan = { x: PCIE.x - 2, y: slotY - 16, w: 118, d: 22, r: 3 };
+      if (slotY + 5 <= MB.y + MB.d) z = MB_TOP;
+    } else plan = COUNT_PAD;
+    const shape = bayShape(plan, z, z);
+    const cx = plan.x + plan.w / 2;
+    const cy = plan.y + plan.d / 2;
+    const mark = more
+      ? k.lineOnTop([cx - 4, cy], [cx + 4, cy], z, P) +
+        k.lineOnTop([cx, cy - 4], [cx, cy + 4], z, P)
+      : '';
+    const word = gpus ? 'GPU' : hw.word;
+    bays.push({
+      id: 'count',
+      slots: ['count'],
+      d: shape.d,
+      top: shape.top,
+      unit: null,
+      always: true,
+      empty: more,
+      mark,
+      label: n > 1 ? `Units: ${n}, change` : `Add another ${word}`,
+    });
+  }
   let dockTop = 0;
   if (c.model) {
     const g = plateGeometry(c.model, c.chosen ? c.chosen.bits : 8);
@@ -1452,18 +1832,35 @@ export function lapSeconds(tps) {
 const gb1 = (n) => (n >= 100 ? Math.round(n).toString() : n.toFixed(1));
 const tok = (tps) => (tps >= 100 ? Math.round(tps) : tps >= 10 ? tps.toFixed(0) : tps.toFixed(1));
 
-/** Bottom-right readout: true numbers only (estimates say so). */
+/** The count in words: GPUs in one machine, or identical machines each holding a full copy. */
+export function countText(hw) {
+  if (!hw) return '';
+  if (hw.countUnit === 'gpu' && hw.gpus > 1)
+    return `${hw.gpus} × ${hw.short} in one ${hw.word}${hw.split ? '' : ' (this engine uses one of them)'}`;
+  if ((hw.machines ?? 1) > 1) return `${hw.machines} × ${hw.short}, each a full copy`;
+  return '';
+}
+
+/** Bottom readout: true numbers only (estimates say so). */
 export function readoutOf(c) {
   const ch = c.chosen;
   const hw = c.hw;
+  const machines = hw?.machines ?? 1;
+  const gpus = hw?.countUnit === 'gpu' ? hw.gpus : 1;
   if (ch) {
     if (!ch.fits) return `needs ${gb1(ch.totalGb)} GB est. · does not fit`;
     const speed = ch.tps ? ` · ~${tok(ch.tps)} tok/s est.` : '';
-    if (ch.offloaded) return `${gb1(ch.gpuGb)} GB GPU + ${gb1(ch.ramGb)} GB RAM${speed}`;
-    return `${gb1(ch.gpuGb)} / ${Math.round(ch.capacityGb)} GB${speed}`;
+    if (ch.offloaded)
+      return `${gb1(ch.gpuGb)} GB ${gpus > 1 ? `on ${gpus} GPUs` : 'GPU'} + ${gb1(ch.ramGb)} GB RAM${speed}`;
+    const used = `${gb1(ch.gpuGb)} / ${Math.round(ch.capacityGb)} GB`;
+    if (machines > 1) return `${machines} × ${used}${speed} each`;
+    if (gpus > 1) return `${used} on ${gpus} GPUs${speed}`;
+    return `${used}${speed}`;
   }
   if (hw) {
-    const mem = `${Math.round(hw.capacityGb)} GB ${hw.memory === 'unified' ? 'unified' : 'VRAM'}`;
+    let mem = `${Math.round(hw.capacityGb)} GB ${hw.memory === 'unified' ? 'unified' : 'VRAM'}`;
+    if (machines > 1) mem = `${machines} × ${mem}`;
+    else if (gpus > 1) mem += ` on ${gpus} GPUs`;
     return hw.ramGb != null ? `${mem} + ${hw.ramGb} GB RAM` : mem;
   }
   if (c.model) return `${c.model.name} · ${c.model.paramsB} B params`;
@@ -1475,7 +1872,10 @@ export function readoutOf(c) {
 export function describeBench(c, open) {
   const bits = [];
   const hw = c.hw;
-  if (hw) bits.push(`${hw.label}${hw.ramGb != null ? ` with ${hw.ramGb} GB system RAM` : ''}`);
+  if (hw)
+    bits.push(
+      `${countText(hw) || hw.label}${hw.ramGb != null ? ` with ${hw.ramGb} GB system RAM` : ''}`,
+    );
   if (c.model) bits.push(`model ${c.model.name}`);
   const ch = c.chosen;
   if (ch) {

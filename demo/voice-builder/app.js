@@ -198,10 +198,15 @@ function renderGauges() {
     concurrency: current.concurrency,
   });
   $('capmap-toggle').hidden = !base;
+  $('speedo').hidden = !base;
   if (!base) {
     $('capmap').hidden = true;
     $('capmap-toggle').setAttribute('aria-expanded', 'false');
-  } else if (!$('capmap').hidden) capmap.update(base, current);
+  } else if (!$('capmap').hidden) {
+    // Rows are the session counts the conversation offers, so a picked cell is always a valid choice.
+    const sessions = SLOT('concurrency')?.options(c) ?? [];
+    capmap.update(base, current, { concurrencies: sessions.map((o) => Number(o.value)) });
+  }
 }
 $('capmap-toggle').addEventListener('click', () => {
   const open = $('capmap').hidden;
@@ -332,6 +337,7 @@ function commit(input, actions, jev, before = state) {
   if (events.length) misses = 0;
   if (!replayOnly && text) lastReply = text;
   reply(text, { quietTurn: voiceEvent?.on === false });
+  pushFrame(input.text ?? '', text);
   turnNo += 1;
   record({
     type: 'turn',
@@ -724,7 +730,54 @@ $('voice-toggle').addEventListener('click', () => {
   }
   syncVoiceButton();
 });
-$('undo').addEventListener('click', () => onClick('undo'));
+// ---------- history ----------
+// Every committed turn leaves a frame: the state, what was said and the reply. ‹ Undo and Redo ›
+// (also ← / → and Ctrl+Z / Ctrl+Shift+Z) step through the frames and put the screen and the reply
+// text back as they were, without asking Jev or the voice again. A new turn taken from an earlier
+// frame drops the frames after it.
+const history = { frames: [], at: -1 };
+function pushFrame(said, replyText) {
+  history.frames = history.frames.slice(0, history.at + 1);
+  history.frames.push({ state, said, reply: replyText });
+  history.at = history.frames.length - 1;
+  syncHistory();
+}
+function goTo(index) {
+  if (index < 0 || index >= history.frames.length || index === history.at) return;
+  voice.stop();
+  history.at = index;
+  const frame = history.frames[index];
+  // The person's preferences (read options aloud, voice off) are not part of the build's history.
+  state = { ...frame.state, profile: state.profile, muted: state.muted, hints: {} };
+  showNote(null);
+  render();
+  orb.setReply(frame.reply);
+  orb.setTranscript(frame.said, '');
+  syncHistory();
+  record({ type: 'history', at: index, of: history.frames.length });
+}
+function syncHistory() {
+  $('undo').disabled = history.at <= 0;
+  $('redo').disabled = history.at >= history.frames.length - 1;
+  $('history-pos').textContent =
+    history.frames.length > 1 ? `${history.at + 1} / ${history.frames.length}` : '';
+}
+$('undo').addEventListener('click', () => goTo(history.at - 1));
+$('redo').addEventListener('click', () => goTo(history.at + 1));
+document.addEventListener('keydown', (e) => {
+  if (typing(e) || e.altKey || e.metaKey) return;
+  // Arrow keys only when nothing else on the page uses them (the option tiles and the map do).
+  const free = e.target === document.body || e.target.closest?.('.history');
+  const back =
+    (e.key === 'ArrowLeft' && free && !e.ctrlKey) ||
+    (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'z');
+  const forward =
+    (e.key === 'ArrowRight' && free && !e.ctrlKey) ||
+    (e.ctrlKey && ((e.shiftKey && e.key.toLowerCase() === 'z') || e.key.toLowerCase() === 'y'));
+  if (!back && !forward) return;
+  e.preventDefault();
+  goTo(history.at + (back ? -1 : 1));
+});
 $('reset').addEventListener('click', () => {
   transcript.committed = '';
   orb.setTranscript('', '');
@@ -755,3 +808,4 @@ function showSession() {
 showSession();
 $('coverage').textContent = phrases.say('ui.coverage', coverage());
 render();
+pushFrame('', '');

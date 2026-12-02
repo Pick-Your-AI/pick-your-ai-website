@@ -1286,8 +1286,8 @@
           {
             "value": 2,
             "n": 2,
-            "label": "2 units",
-            "spoken": "two units",
+            "label": "2 {hw.countUnit|phrase:count.units}",
+            "spoken": "two {hw.countUnit|phrase:count.units}",
             "describe": "Two of them",
             "disabled": [
               {
@@ -1303,8 +1303,8 @@
           {
             "value": 3,
             "n": 3,
-            "label": "3 units",
-            "spoken": "three units",
+            "label": "3 {hw.countUnit|phrase:count.units}",
+            "spoken": "three {hw.countUnit|phrase:count.units}",
             "describe": "Three of them",
             "disabled": [
               {
@@ -1320,8 +1320,8 @@
           {
             "value": 4,
             "n": 4,
-            "label": "4 units",
-            "spoken": "four units",
+            "label": "4 {hw.countUnit|phrase:count.units}",
+            "spoken": "four {hw.countUnit|phrase:count.units}",
             "describe": "Four of them",
             "disabled": [
               {
@@ -1337,8 +1337,8 @@
           {
             "value": 5,
             "n": 5,
-            "label": "5 units",
-            "spoken": "five units",
+            "label": "5 {hw.countUnit|phrase:count.units}",
+            "spoken": "five {hw.countUnit|phrase:count.units}",
             "describe": "Five of them",
             "disabled": [
               {
@@ -1354,8 +1354,8 @@
           {
             "value": 6,
             "n": 6,
-            "label": "6 units",
-            "spoken": "six units",
+            "label": "6 {hw.countUnit|phrase:count.units}",
+            "spoken": "six {hw.countUnit|phrase:count.units}",
             "describe": "Six of them",
             "disabled": [
               {
@@ -1371,8 +1371,8 @@
           {
             "value": 7,
             "n": 7,
-            "label": "7 units",
-            "spoken": "seven units",
+            "label": "7 {hw.countUnit|phrase:count.units}",
+            "spoken": "seven {hw.countUnit|phrase:count.units}",
             "describe": "Seven of them",
             "disabled": [
               {
@@ -1388,8 +1388,8 @@
           {
             "value": 8,
             "n": 8,
-            "label": "8 units",
-            "spoken": "eight units",
+            "label": "8 {hw.countUnit|phrase:count.units}",
+            "spoken": "eight {hw.countUnit|phrase:count.units}",
             "describe": "Eight of them",
             "disabled": [
               {
@@ -1419,6 +1419,11 @@
         {
           "type": "chips",
           "from": "options",
+          "where": {
+            "op": "lte",
+            "left": { "ref": { "scope": "item", "pointer": "/n" } },
+            "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
+          },
           "item": { "label": "{option.label}", "w": 100 }
         }
       ]
