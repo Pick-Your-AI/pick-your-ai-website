@@ -25,8 +25,8 @@
     "How much RAM does your {hw.word} have?",
     "How much system RAM is in your {hw.word}?"
   ],
-  "ask.wayout": "Do you want a different model, or plan bigger hardware?",
-  "ask.wayout.alt": "Do you want a different model, like {waysOut.alternative.spoken}, or plan bigger hardware?",
+  "ask.wayout": "Do you want a different model? Bigger hardware isn't in this demo yet; those cards only show what it would take.",
+  "ask.wayout.alt": "Do you want a different model, like {waysOut.alternative.spoken}? Bigger hardware isn't in this demo yet; those cards only show what it would take.",
   "ask.precision": "Any preference between quality and memory headroom?",
   "ask.recipe": [
     "Which version would you like: {options|where:tag|map:tag.purpose_item|list:or}?",
@@ -77,6 +77,7 @@
   "status.ctx.unified": "✓ within budget",
   "status.ctx.offload": "◐ spills {item.ramGb|fixed1} GB to RAM",
   "status.ctx.none": "✗ too big",
+  "status.ctx_too_long": "✗ over this model's {model.contextMax|int}-token limit",
   "status.likely": "? Likely fits · estimate",
   "status.likely_long": "? Likely fits: estimate, not verified",
 
@@ -91,6 +92,8 @@
 
   "tag.suggested.true": "SUGGESTED",
   "tag.suggested.false": "",
+  "tag.later.true": "NOT IN DEMO YET",
+  "tag.later.false": "",
   "tag.label.best": "BEST QUALITY",
   "tag.label.fastest": "FASTEST",
   "tag.label.headroom": "MOST HEADROOM",

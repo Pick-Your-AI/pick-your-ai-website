@@ -57,9 +57,22 @@ function buildCases(records) {
   const cases = [];
   let flaggedWithoutCorrection = 0;
   const lastReply = new Map(); // session → previous spoken reply (echo source for old recordings)
+  // Recordings made before `pending` was recorded: the previous turn's "did you mean …?" (a clarify
+  // action) is what a "Yes." answers.
+  const lastPending = new Map();
   for (const t of records) {
     const previous = lastReply.get(t.session);
+    const pending = lastPending.get(t.session) ?? null;
     if (t.type === 'turn' && t.reply) lastReply.set(t.session, t.reply);
+    if (t.type === 'turn') {
+      const clarify = (t.actions ?? []).find((a) => a.type === 'clarify');
+      lastPending.set(
+        t.session,
+        clarify
+          ? { slot: clarify.slot, values: clarify.values, heard: clarify.heard ?? null }
+          : null,
+      );
+    }
     if (!((t.type === 'turn' && t.input.kind !== 'click') || t.type === 'ignored')) continue;
     // An ignored utterance is labelled with `"turn": "ignored@<at>"`.
     const correction = corrections.get(t.type === 'turn' ? id(t) : `${t.session}#ignored@${t.at}`);
@@ -77,7 +90,7 @@ function buildCases(records) {
       id: t.type === 'turn' ? id(t) : `${t.session}#ignored@${t.at}`,
       raw: t.input.raw ?? t.input.text,
       echoSources,
-      before: t.before,
+      before: t.before && !('pending' in t.before) ? { ...t.before, pending } : t.before,
       expected: correction ? correction.expected : t.type === 'turn' ? t.after : t.before,
       source: correction
         ? `correction${correction.by ? ` (${correction.by})` : ''}`

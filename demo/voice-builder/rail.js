@@ -227,6 +227,7 @@ export function createRail(root, { onAction, tipLines }) {
     if (current) s += `<span class="mk mk-cur">${DOT}current</span>`;
     else if (item.tag && /suggest/i.test(item.tag))
       s += `<span class="mk mk-sugg">${STAR}${esc(item.tag.toLowerCase())}</span>`;
+    else if (item.tag) s += `<span class="mk mk-tag">${esc(item.tag.toLowerCase())}</span>`;
     return s;
   }
 

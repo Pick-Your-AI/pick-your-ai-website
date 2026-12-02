@@ -968,6 +968,7 @@
         "list": [
           {
             "value": "different_model",
+            "later": false,
             "label": "Different model",
             "icon": "model",
             "spoken": "a different model",
@@ -1008,6 +1009,7 @@
           },
           {
             "value": "more_gpus",
+            "later": true,
             "label": "More GPUs",
             "icon": "gpu",
             "spoken": "more GPUs",
@@ -1018,6 +1020,7 @@
           },
           {
             "value": "ram_server",
+            "later": true,
             "label": "Huge-RAM server",
             "icon": "ram",
             "spoken": "a huge-RAM server",
@@ -1028,6 +1031,7 @@
           },
           {
             "value": "server_rack",
+            "later": true,
             "label": "Server rack",
             "icon": "rack",
             "spoken": "a server rack",
@@ -1054,6 +1058,7 @@
           },
           {
             "value": "hosted_api",
+            "later": true,
             "label": "Hosted API",
             "icon": "cloud",
             "spoken": "a hosted API",
@@ -1087,7 +1092,8 @@
           "item": {
             "icon": "{option.icon}",
             "l1": "{option.label}",
-            "l2": "{option.sub}"
+            "l2": "{option.sub}",
+            "tag": "{option.later|phrase:tag.later}"
           }
         },
         {
@@ -1956,8 +1962,28 @@
             "big": "{item.label}",
             "l2": "+{item.kvGb|fixed1} GB · total {item.totalGb|fixed1} GB",
             "status": {
-              "tone": "{item.fit|phrase:tone.fit}",
-              "text": "{item.fit|phrase:status.ctx}"
+              "tone": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "item", "pointer": "/tooLong" } },
+                    "right": { "literal": true }
+                  },
+                  "text": "bad"
+                },
+                { "text": "{item.fit|phrase:tone.fit}" }
+              ],
+              "text": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "item", "pointer": "/tooLong" } },
+                    "right": { "literal": true }
+                  },
+                  "text": "{@status.ctx_too_long}"
+                },
+                { "text": "{item.fit|phrase:status.ctx}" }
+              ]
             }
           }
         }

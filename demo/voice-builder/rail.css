@@ -225,6 +225,9 @@
 .mk-sugg {
   color: var(--r-lit);
 }
+.mk-tag {
+  color: var(--r-muted);
+}
 .mk-cur {
   color: var(--r-accent);
 }

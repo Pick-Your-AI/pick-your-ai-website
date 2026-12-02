@@ -109,11 +109,18 @@ function timeTurn(t, calls, turn) {
 }
 
 // ---------- recording ----------
+// Everything that shapes how the next utterance is read, so eval.mjs can replay it exactly:
+// a pending "did you mean …?" decides whether "Yes." confirms something.
 const snap = (s) => ({
   values: s.values,
   focus: s.focus,
   inspect: s.inspect,
   compare: s.compare,
+  pending: s.pending,
+  notes: s.notes,
+  offTopic: s.offTopic,
+  profile: s.profile,
+  muted: s.muted,
   literacy: s.literacy,
   detailOverride: s.detailOverride,
   past: s.past,

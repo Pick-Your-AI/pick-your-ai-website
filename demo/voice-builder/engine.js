@@ -742,11 +742,16 @@ export function resolveAnswers(state, answers, request, partial) {
     //    to someone else in the room must not get an answer.
     const addressedP = answers.intent_addressed?.noul ?? 1;
     const actP = p(answers.intent_act);
-    const chatty =
-      addressedP >= CONVERSATION.confidentlyAddressed ||
-      (act === 'social' && actP >= CONVERSATION.confidentlyAddressed && addressedP >= 0.5);
-    const explain = top('intent_explain');
     const social = top('intent_social');
+    // A remark or question about the assistant itself ("So why did you even offer it?") counts as
+    // talking to it when the speech act is clearly social, or clearly a question with recognised
+    // small talk in it.
+    const aimedAtAssistant =
+      (act === 'social' || (act === 'ask' && social)) &&
+      actP >= CONVERSATION.confidentlyAddressed &&
+      addressedP >= 0.5;
+    const chatty = addressedP >= CONVERSATION.confidentlyAddressed || aimedAtAssistant;
+    const explain = top('intent_explain');
     const building = actions.some((a) =>
       ['set', 'unsupported', 'clear', 'focus', 'inspect', 'compare', 'fact', 'list'].includes(
         a.type,
