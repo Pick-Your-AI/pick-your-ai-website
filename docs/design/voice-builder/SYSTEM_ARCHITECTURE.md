@@ -1,0 +1,108 @@
+# Voice builder: system architecture
+
+How the local voice demo (`demo/voice-builder/`) is put together: which parts run where, which external services it calls, what data leaves the machine, and where state lives. For the slot engine's internals (schema, conditions, estimator, scaling limits) see [PICKER_ARCHITECTURE.md](PICKER_ARCHITECTURE.md); for conversation behaviour see [INTERACTION_MODEL.md](INTERACTION_MODEL.md); for where catalog facts come from see [DATA_SOURCES.md](DATA_SOURCES.md).
+
+**Scope.** This is a local demo, not part of the production site. Nothing under `demo/` is built into `dist/`, and the static production host is unaffected. The demo needs a small Node server only because the speech and interpretation services require API keys.
+
+## 1. Systems at a glance
+
+![Voice builder system architecture: browser, local server, local disk, external services and offline data sources, with numbered flows](system-architecture.svg)
+
+| Zone                | Runs                                         | Owns                                                                                      |
+| ------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Browser             | All conversation logic, as static ES modules | Turn loop, Jev questions, state, narration, the SVG stage, audio capture and playback     |
+| Local server        | `server.mjs` (Node), `127.0.0.1:5180` only   | Static files, the API keys, three proxied calls, writing recordings and the dictionary    |
+| Local disk          | Files next to the demo                       | `.env` (keys), `dictionary.json`, `sessions/*.jsonl` recordings                           |
+| External (internet) | ElevenLabs, TypeSafe, Tailscale              | Speech to text, interpretation, text to speech, tailnet HTTPS                             |
+| Offline sources     | Not called at runtime                        | Facts curated into `catalog.json` (Hugging Face, vendor spec pages, engine documentation) |
+
+## 2. One spoken turn
+
+![One spoken turn: speak, hear, clean, ask, interpret, resolve, apply, answer](turn-pipeline.svg)
+
+1. **Speak.** `mic-worklet.js` (an AudioWorklet) downsamples the microphone to 16 kHz PCM16. The browser's echo cancellation and noise suppression are on; push-to-talk (hold Space) sends silence unless the key is held.
+2. **Hear.** `stt.js` streams the audio to ElevenLabs realtime speech to text (`scribe_v2_realtime`) over a WebSocket opened with a single-use token. Recognizer hints (`keyterms`) come from the dictionary and the catalog. Partial transcripts arrive while the user talks; voice activity detection commits a segment after 0.7 s of silence.
+3. **Clean.** `hearing.js` drops what the microphone picked up from the assistant's own voice (echo), filler, and applies "heard → meant" replacements.
+4. **Ask.** `engine.js` builds one Jev request: the utterance, the labels on screen and the decided steps, plus about 30 multiple-choice questions generated from `schema.json` and the options in `catalog.json`. Requests over the token budget are routed first: a small Jev call picks the relevant steps, then the full request asks only about those.
+5. **Interpret.** The request goes through `POST /api/decide` to TypeSafe Jev (`/v1/systemone`), which returns a probability for every option of every question.
+6. **Resolve.** Thresholds and generic conflict rules turn the answers into actions (`set`, `inspect`, `compare`, `clarify`, `list`, `voice`, …). Unsure readings become "Did you mean …?" instead of a guess.
+7. **Apply.** `applyTurn` sets values, runs side effects (e.g. hardware implies on-premise hosting), derives the version from a precision preference, invalidates steps that no longer apply and keeps an undo history.
+8. **Answer.** `narrate` composes the reply from `phrasebook.json` templates (no generated text). `view.js` morphs the stage; `tts.js` speaks the reply through `POST /api/tts`.
+
+Partial transcripts run steps 3–6 as a preview only: matching options are highlighted, nothing changes. Clicks on the stage skip steps 1–6, because a card is already an action.
+
+## 3. Browser modules
+
+| Module                                           | Role                                                                                                 |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `index.html`                                     | Page shell, stage SVG, controls (mic, push-to-talk, typed input, voice on/off, undo, start over)     |
+| `app.js`                                         | Turn loop: partial previews, final turns, recording, dictionary form, voice state ("stop" / "go on") |
+| `mic-worklet.js`, `stt.js`                       | Audio capture and the realtime speech-to-text client                                                 |
+| `hearing.js`                                     | Transcript clean-up, echo filter, dictionary replacements, recognizer keyterms                       |
+| `engine.js`                                      | Jev request building, answer resolution, `applyTurn`, `narrate`, `viewModel`                         |
+| `domain.js`, `expressions.js`, `template.js`     | Slots from `schema.json`; conditions in the contract's rule-expression format; templated wording     |
+| `providers.js`, `estimator.js`                   | Options from `catalog.json`; fit, memory placement and tokens-per-second estimates; suggested builds |
+| `view.js`, `metrics.js`                          | SVG stage layout and motion (morph in place, staggered enter, reduced motion)                        |
+| `tts.js`                                         | Plays replies, stops on barge-in, remembers what was cut off for "go on"                             |
+| `schema.json`, `phrasebook.json`, `catalog.json` | The domain as data: steps and rules, all wording, the catalog with sources                           |
+
+The engine is generic: changing the domain means editing the JSON files, not the code.
+
+## 4. Local server (`server.mjs`)
+
+Listens on `127.0.0.1:5180` only (`npm run demo:voice`). Reads keys from `.env` at start.
+
+| Endpoint               | Purpose                                                          | Upstream                                                     |
+| ---------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET /`                | Static files of `demo/voice-builder/`                            | —                                                            |
+| `GET /api/config`      | Which services have keys, and the model names                    | —                                                            |
+| `GET /api/dictionary`  | Keyterms and "heard → meant" replacements                        | `dictionary.json`                                            |
+| `POST /api/stt-token`  | Single-use token for the speech-to-text WebSocket                | ElevenLabs `/v1/single-use-token/realtime_scribe`            |
+| `POST /api/decide`     | Forwards `{ state, questions }` to Jev, adds the round-trip time | TypeSafe `/v1/systemone` (`JEV_MODEL`, default `jev-latest`) |
+| `POST /api/tts`        | Text (1–1000 characters) to streamed mp3                         | ElevenLabs `/v1/text-to-speech/{voice}/stream` (Flash v2.5)  |
+| `POST /api/trace`      | Appends one JSON line per turn or correction                     | `sessions/<session>.jsonl`                                   |
+| `POST /api/dictionary` | Adds a "heard → meant" pair from the page                        | `dictionary.json`                                            |
+
+Every POST passes a same-origin check: the `Origin` header must match `Host`, or `X-Forwarded-Host` when the page comes through `tailscale serve`. Other sites cannot drive the proxy from a visitor's browser.
+
+## 5. External services
+
+| Service                         | Used for                                | Called by           | Auth                             | Data sent                                                 |
+| ------------------------------- | --------------------------------------- | ------------------- | -------------------------------- | --------------------------------------------------------- |
+| ElevenLabs realtime STT         | Live transcripts                        | Browser (WebSocket) | Single-use token from the server | Microphone audio (16 kHz PCM16), keyterms                 |
+| ElevenLabs single-use token API | Minting that token                      | Server              | `ELEVENLABS_API_KEY`             | —                                                         |
+| ElevenLabs text to speech       | Speaking replies                        | Server              | `ELEVENLABS_API_KEY`             | Reply text                                                |
+| TypeSafe Jev                    | Interpreting each utterance             | Server, `eval.mjs`  | `TYPESAFE_API_KEY`               | Utterance, labels on screen, decided steps, the questions |
+| Tailscale (`tailscale serve`)   | HTTPS access from phones on the tailnet | —                   | Tailnet membership               | Proxies the whole page; not exposed to the internet       |
+
+Tailnet access is optional: `tailscale serve --bg --https=5180 http://127.0.0.1:5180` exposes it, `tailscale serve --https=5180 off` removes it.
+
+## 6. Data and storage
+
+| Data                     | Where                                            | In git | Notes                                                              |
+| ------------------------ | ------------------------------------------------ | ------ | ------------------------------------------------------------------ |
+| API keys                 | `.env` (repo root)                               | No     | `.env.example` lists the names with empty values                   |
+| Catalog, schema, wording | `catalog.json`, `schema.json`, `phrasebook.json` | Yes    | Imported by the browser as JSON modules                            |
+| Dictionary               | `dictionary.json`                                | Yes    | Grows when the user saves a "heard → meant" pair                   |
+| Session recordings       | `sessions/*.jsonl`                               | No     | Speech transcripts, Jev answers, before/after state per turn       |
+| Review labels            | `sessions/review-labels.jsonl`                   | No     | Expected outcomes for replay evaluation                            |
+| Listener profile         | Browser `localStorage`                           | —      | Only "read the options aloud"; nothing else is kept between visits |
+
+## 7. Security and privacy
+
+- Keys stay on the server. The browser never receives them; the only token it sees is single-use and only opens one speech-to-text session.
+- The server binds to loopback; remote access goes through Tailscale, which keeps it inside the tailnet.
+- Recordings contain what people said and are gitignored. They are the raw material for evaluation, so delete them before sharing a machine or a checkout.
+- Audio goes to ElevenLabs and text to TypeSafe. Anyone demoing it should know that their speech leaves the machine.
+
+## 8. Development tooling
+
+- `npm run demo:voice` starts the server.
+- `npm run demo:voice:eval` (`eval.mjs`) replays every recorded turn through the current hearing layer, engine and Jev, and scores the result against review labels or what the UI did. It calls Jev directly with the key from `.env`. Run it after changing `schema.json`, `phrasebook.json`, `catalog.json`, `engine.js`, `hearing.js` or `dictionary.json`.
+- The repo's own checks (`format:check`, `lint`, `typecheck`, `test`, `build`, `test:e2e`) cover `demo/` only through formatting and linting; the production build ignores it.
+
+## 9. Known limits
+
+- Speech that overlaps the assistant's own voice can be dropped as echo; headphones or push-to-talk avoid it.
+- Fit, memory and speed are formula estimates (labelled "est."), and decode speed is a memory-bandwidth upper bound that reads high for mixture-of-experts models.
+- Interpretation depends on a paid external service per utterance; offline use is not possible.
