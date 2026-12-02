@@ -1,0 +1,632 @@
+{
+  "about": "Household (residential) electricity prices per kWh, from official statistics only, for the comparison strip's running costs (compare.js, electricity.js). Residential, not commercial or industrial: businesses usually pay less per kWh. A region without a sourced price is shown as unknown, never guessed. Time zones map to a region where one zone means one place; the browser's language only breaks ties between candidates.",
+  "checked": "2026-12-02",
+  "default": "US",
+  "sources": [
+    {
+      "id": "eia",
+      "name": "EIA",
+      "title": "U.S. Energy Information Administration, Electric Power Monthly, Table 5.6.A (Average Price of Electricity to Ultimate Customers by End-Use Sector, by State), residential column",
+      "url": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_06_a",
+      "released": "2026-11-24",
+      "period": "September 2026",
+      "periodShort": "Sep 2026",
+      "sector": "residential",
+      "taxes": "average revenue per kWh sold to residential customers, as reported on Form EIA-861M",
+      "note": "One month (September 2026, preliminary); monthly prices move with the season.",
+      "currency": "USD",
+      "unit": "US cents per kWh",
+      "scale": 0.01,
+      "entries": [
+        {
+          "id": "US",
+          "label": "United States (average)",
+          "price": 18.17
+        },
+        {
+          "id": "US-CT",
+          "label": "Connecticut",
+          "price": 27.09
+        },
+        {
+          "id": "US-ME",
+          "label": "Maine",
+          "price": 31.29
+        },
+        {
+          "id": "US-MA",
+          "label": "Massachusetts",
+          "price": 30.97
+        },
+        {
+          "id": "US-NH",
+          "label": "New Hampshire",
+          "price": 29.17
+        },
+        {
+          "id": "US-RI",
+          "label": "Rhode Island",
+          "price": 29.93
+        },
+        {
+          "id": "US-VT",
+          "label": "Vermont",
+          "price": 24.83
+        },
+        {
+          "id": "US-NJ",
+          "label": "New Jersey",
+          "price": 24.64
+        },
+        {
+          "id": "US-NY",
+          "label": "New York",
+          "price": 28.42
+        },
+        {
+          "id": "US-PA",
+          "label": "Pennsylvania",
+          "price": 22.2
+        },
+        {
+          "id": "US-IL",
+          "label": "Illinois",
+          "price": 19.14
+        },
+        {
+          "id": "US-IN",
+          "label": "Indiana",
+          "price": 17.05
+        },
+        {
+          "id": "US-MI",
+          "label": "Michigan",
+          "price": 23.17
+        },
+        {
+          "id": "US-OH",
+          "label": "Ohio",
+          "price": 19.09
+        },
+        {
+          "id": "US-WI",
+          "label": "Wisconsin",
+          "price": 19.42
+        },
+        {
+          "id": "US-IA",
+          "label": "Iowa",
+          "price": 14.99
+        },
+        {
+          "id": "US-KS",
+          "label": "Kansas",
+          "price": 15.83
+        },
+        {
+          "id": "US-MN",
+          "label": "Minnesota",
+          "price": 17.37
+        },
+        {
+          "id": "US-MO",
+          "label": "Missouri",
+          "price": 16.01
+        },
+        {
+          "id": "US-NE",
+          "label": "Nebraska",
+          "price": 13.87
+        },
+        {
+          "id": "US-ND",
+          "label": "North Dakota",
+          "price": 14.29
+        },
+        {
+          "id": "US-SD",
+          "label": "South Dakota",
+          "price": 16.31
+        },
+        {
+          "id": "US-DE",
+          "label": "Delaware",
+          "price": 18.89
+        },
+        {
+          "id": "US-DC",
+          "label": "District of Columbia",
+          "price": 25.82
+        },
+        {
+          "id": "US-FL",
+          "label": "Florida",
+          "price": 14.74
+        },
+        {
+          "id": "US-GA",
+          "label": "Georgia",
+          "price": 16.27
+        },
+        {
+          "id": "US-MD",
+          "label": "Maryland",
+          "price": 21.54
+        },
+        {
+          "id": "US-NC",
+          "label": "North Carolina",
+          "price": 15.41
+        },
+        {
+          "id": "US-SC",
+          "label": "South Carolina",
+          "price": 16.5
+        },
+        {
+          "id": "US-VA",
+          "label": "Virginia",
+          "price": 17.74
+        },
+        {
+          "id": "US-WV",
+          "label": "West Virginia",
+          "price": 16.23
+        },
+        {
+          "id": "US-AL",
+          "label": "Alabama",
+          "price": 16.64
+        },
+        {
+          "id": "US-KY",
+          "label": "Kentucky",
+          "price": 13.54
+        },
+        {
+          "id": "US-MS",
+          "label": "Mississippi",
+          "price": 14.47
+        },
+        {
+          "id": "US-TN",
+          "label": "Tennessee",
+          "price": 13.29
+        },
+        {
+          "id": "US-AR",
+          "label": "Arkansas",
+          "price": 14.54
+        },
+        {
+          "id": "US-LA",
+          "label": "Louisiana",
+          "price": 13.33
+        },
+        {
+          "id": "US-OK",
+          "label": "Oklahoma",
+          "price": 15.22
+        },
+        {
+          "id": "US-TX",
+          "label": "Texas",
+          "price": 15.91
+        },
+        {
+          "id": "US-AZ",
+          "label": "Arizona",
+          "price": 14.92
+        },
+        {
+          "id": "US-CO",
+          "label": "Colorado",
+          "price": 17.88
+        },
+        {
+          "id": "US-ID",
+          "label": "Idaho",
+          "price": 14.39
+        },
+        {
+          "id": "US-MT",
+          "label": "Montana",
+          "price": 15.69
+        },
+        {
+          "id": "US-NV",
+          "label": "Nevada",
+          "price": 13.25
+        },
+        {
+          "id": "US-NM",
+          "label": "New Mexico",
+          "price": 16.96
+        },
+        {
+          "id": "US-UT",
+          "label": "Utah",
+          "price": 13.41
+        },
+        {
+          "id": "US-WY",
+          "label": "Wyoming",
+          "price": 14.96
+        },
+        {
+          "id": "US-CA",
+          "label": "California",
+          "price": 30.86
+        },
+        {
+          "id": "US-OR",
+          "label": "Oregon",
+          "price": 15.73
+        },
+        {
+          "id": "US-WA",
+          "label": "Washington",
+          "price": 15
+        },
+        {
+          "id": "US-AK",
+          "label": "Alaska",
+          "price": 28
+        },
+        {
+          "id": "US-HI",
+          "label": "Hawaii",
+          "price": 48.31
+        }
+      ]
+    },
+    {
+      "id": "eurostat",
+      "name": "Eurostat",
+      "title": "Eurostat nrg_pc_204, electricity prices for household consumers, band DC (2,500–4,999 kWh a year), all taxes and levies included, EUR",
+      "url": "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_204/default/table?lang=en",
+      "data": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_pc_204?format=JSON&lang=EN&siec=E7000&nrg_cons=KWH2500-4999&unit=KWH&tax=I_TAX&currency=EUR&lastTimePeriod=1",
+      "released": "2026-10-19",
+      "period": "first half of 2026 (2026-S1)",
+      "periodShort": "H1 2026",
+      "sector": "residential",
+      "taxes": "all taxes and levies included",
+      "note": "Prices in euro as published by Eurostat (converted by Eurostat for countries outside the euro area).",
+      "currency": "EUR",
+      "unit": "EUR per kWh",
+      "scale": 1,
+      "entries": [
+        {
+          "id": "EU",
+          "label": "European Union (average of 27)",
+          "price": 0.2832
+        },
+        {
+          "id": "EA",
+          "label": "Euro area (average)",
+          "price": 0.2851
+        },
+        {
+          "id": "BE",
+          "label": "Belgium",
+          "price": 0.3575
+        },
+        {
+          "id": "BG",
+          "label": "Bulgaria",
+          "price": 0.1341
+        },
+        {
+          "id": "CZ",
+          "label": "Czechia",
+          "price": 0.2884
+        },
+        {
+          "id": "DK",
+          "label": "Denmark",
+          "price": 0.2375
+        },
+        {
+          "id": "DE",
+          "label": "Germany",
+          "price": 0.3618
+        },
+        {
+          "id": "EE",
+          "label": "Estonia",
+          "price": 0.2118
+        },
+        {
+          "id": "IE",
+          "label": "Ireland",
+          "price": 0.3871
+        },
+        {
+          "id": "GR",
+          "label": "Greece",
+          "price": 0.2401
+        },
+        {
+          "id": "ES",
+          "label": "Spain",
+          "price": 0.2509
+        },
+        {
+          "id": "FR",
+          "label": "France",
+          "price": 0.2485
+        },
+        {
+          "id": "HR",
+          "label": "Croatia",
+          "price": 0.1816
+        },
+        {
+          "id": "IT",
+          "label": "Italy",
+          "price": 0.3142
+        },
+        {
+          "id": "CY",
+          "label": "Cyprus",
+          "price": 0.2688
+        },
+        {
+          "id": "LV",
+          "label": "Latvia",
+          "price": 0.2415
+        },
+        {
+          "id": "LT",
+          "label": "Lithuania",
+          "price": 0.2162
+        },
+        {
+          "id": "LU",
+          "label": "Luxembourg",
+          "price": 0.2023
+        },
+        {
+          "id": "HU",
+          "label": "Hungary",
+          "price": 0.1139
+        },
+        {
+          "id": "MT",
+          "label": "Malta",
+          "price": 0.1268,
+          "flag": "provisional"
+        },
+        {
+          "id": "NL",
+          "label": "Netherlands",
+          "price": 0.244
+        },
+        {
+          "id": "AT",
+          "label": "Austria",
+          "price": 0.326
+        },
+        {
+          "id": "PL",
+          "label": "Poland",
+          "price": 0.2999,
+          "flag": "provisional"
+        },
+        {
+          "id": "PT",
+          "label": "Portugal",
+          "price": 0.2367
+        },
+        {
+          "id": "RO",
+          "label": "Romania",
+          "price": 0.2836
+        },
+        {
+          "id": "SI",
+          "label": "Slovenia",
+          "price": 0.2118
+        },
+        {
+          "id": "SK",
+          "label": "Slovakia",
+          "price": 0.1985
+        },
+        {
+          "id": "FI",
+          "label": "Finland",
+          "price": 0.2694
+        },
+        {
+          "id": "SE",
+          "label": "Sweden",
+          "price": 0.3062
+        },
+        {
+          "id": "IS",
+          "label": "Iceland",
+          "price": 0.2076
+        },
+        {
+          "id": "LI",
+          "label": "Liechtenstein",
+          "price": 0.2988
+        },
+        {
+          "id": "NO",
+          "label": "Norway",
+          "price": 0.1993
+        },
+        {
+          "id": "BA",
+          "label": "Bosnia and Herzegovina",
+          "price": 0.0995
+        },
+        {
+          "id": "ME",
+          "label": "Montenegro",
+          "price": 0.1039
+        },
+        {
+          "id": "MD",
+          "label": "Moldova",
+          "price": 0.1872
+        },
+        {
+          "id": "MK",
+          "label": "North Macedonia",
+          "price": 0.1168
+        },
+        {
+          "id": "GE",
+          "label": "Georgia",
+          "price": 0.0731
+        },
+        {
+          "id": "AL",
+          "label": "Albania",
+          "price": 0.119,
+          "flag": "estimated"
+        },
+        {
+          "id": "RS",
+          "label": "Serbia",
+          "price": 0.1197
+        },
+        {
+          "id": "TR",
+          "label": "Türkiye",
+          "price": 0.0657
+        },
+        {
+          "id": "XK",
+          "label": "Kosovo",
+          "price": 0.0869
+        }
+      ]
+    },
+    {
+      "id": "ofgem",
+      "name": "Ofgem",
+      "title": "Ofgem energy price cap, average electricity unit rate for Direct Debit customers in England, Scotland and Wales",
+      "url": "https://www.ofgem.gov.uk/your-energy-supply/your-energy-bill/energy-price-cap-unit-rates-and-standing-charges",
+      "sector": "residential",
+      "taxes": "no VAT on electricity from 1 October 2026 to 30 June 2027 (Ofgem); the daily standing charge is not included",
+      "note": "The cap on the unit rate of standard variable tariffs; fixed tariffs differ. Northern Ireland is not covered.",
+      "currency": "GBP",
+      "unit": "pence per kWh",
+      "scale": 0.01,
+      "entries": [
+        {
+          "id": "GB",
+          "label": "Great Britain (price cap)",
+          "price": 26.32,
+          "from": "2026-10-01",
+          "to": "2026-12-31",
+          "period": "1 October to 31 December 2026",
+          "periodShort": "Oct–Dec 2026"
+        },
+        {
+          "id": "GB",
+          "label": "Great Britain (price cap)",
+          "price": 32.69,
+          "from": "2027-01-01",
+          "to": "2027-03-31",
+          "period": "1 January to 31 March 2027",
+          "periodShort": "Jan–Mar 2027"
+        }
+      ]
+    }
+  ],
+  "zones": {
+    "America/New_York": ["US"],
+    "America/Chicago": ["US"],
+    "America/Denver": ["US"],
+    "America/Los_Angeles": ["US"],
+    "US/Eastern": ["US"],
+    "US/Central": ["US"],
+    "US/Mountain": ["US"],
+    "US/Pacific": ["US"],
+    "America/Phoenix": ["US-AZ"],
+    "US/Arizona": ["US-AZ"],
+    "Pacific/Honolulu": ["US-HI"],
+    "US/Hawaii": ["US-HI"],
+    "America/Anchorage": ["US-AK"],
+    "America/Juneau": ["US-AK"],
+    "America/Sitka": ["US-AK"],
+    "America/Yakutat": ["US-AK"],
+    "America/Nome": ["US-AK"],
+    "America/Metlakatla": ["US-AK"],
+    "America/Adak": ["US-AK"],
+    "US/Alaska": ["US-AK"],
+    "America/Boise": ["US-ID"],
+    "America/Detroit": ["US-MI"],
+    "America/Menominee": ["US-MI"],
+    "US/Michigan": ["US-MI"],
+    "America/Indiana/Indianapolis": ["US-IN"],
+    "America/Indianapolis": ["US-IN"],
+    "America/Fort_Wayne": ["US-IN"],
+    "US/East-Indiana": ["US-IN"],
+    "America/Indiana/Knox": ["US-IN"],
+    "America/Indiana/Marengo": ["US-IN"],
+    "America/Indiana/Petersburg": ["US-IN"],
+    "America/Indiana/Tell_City": ["US-IN"],
+    "America/Indiana/Vevay": ["US-IN"],
+    "America/Indiana/Vincennes": ["US-IN"],
+    "America/Indiana/Winamac": ["US-IN"],
+    "America/Kentucky/Louisville": ["US-KY"],
+    "America/Louisville": ["US-KY"],
+    "America/Kentucky/Monticello": ["US-KY"],
+    "America/North_Dakota/Center": ["US-ND"],
+    "America/North_Dakota/New_Salem": ["US-ND"],
+    "America/North_Dakota/Beulah": ["US-ND"],
+    "Europe/London": ["GB"],
+    "Europe/Dublin": ["IE"],
+    "Europe/Vienna": ["AT"],
+    "Europe/Brussels": ["BE", "NL", "LU"],
+    "Europe/Amsterdam": ["NL"],
+    "Europe/Luxembourg": ["LU"],
+    "Europe/Sofia": ["BG"],
+    "Europe/Prague": ["CZ"],
+    "Europe/Copenhagen": ["DK"],
+    "Europe/Berlin": ["DE", "DK", "NO", "SE"],
+    "Europe/Busingen": ["DE"],
+    "Europe/Tallinn": ["EE"],
+    "Europe/Athens": ["GR"],
+    "Europe/Madrid": ["ES"],
+    "Africa/Ceuta": ["ES"],
+    "Atlantic/Canary": ["ES"],
+    "Europe/Paris": ["FR"],
+    "Europe/Zagreb": ["HR"],
+    "Europe/Rome": ["IT"],
+    "Asia/Nicosia": ["CY"],
+    "Asia/Famagusta": ["CY"],
+    "Europe/Nicosia": ["CY"],
+    "Europe/Riga": ["LV"],
+    "Europe/Vilnius": ["LT"],
+    "Europe/Budapest": ["HU"],
+    "Europe/Malta": ["MT"],
+    "Europe/Warsaw": ["PL"],
+    "Europe/Lisbon": ["PT"],
+    "Atlantic/Madeira": ["PT"],
+    "Atlantic/Azores": ["PT"],
+    "Europe/Bucharest": ["RO"],
+    "Europe/Ljubljana": ["SI"],
+    "Europe/Bratislava": ["SK"],
+    "Europe/Helsinki": ["FI"],
+    "Europe/Stockholm": ["SE"],
+    "Atlantic/Reykjavik": ["IS"],
+    "Europe/Vaduz": ["LI"],
+    "Europe/Oslo": ["NO"],
+    "Europe/Sarajevo": ["BA"],
+    "Europe/Podgorica": ["ME"],
+    "Europe/Chisinau": ["MD"],
+    "Europe/Skopje": ["MK"],
+    "Asia/Tbilisi": ["GE"],
+    "Europe/Tirane": ["AL"],
+    "Europe/Belgrade": ["RS", "XK", "BA", "HR", "ME", "MK", "SI"],
+    "Europe/Istanbul": ["TR"],
+    "Asia/Istanbul": ["TR"]
+  }
+}

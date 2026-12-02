@@ -1,0 +1,412 @@
+/* Comparison strip (compare.js): a panel of build cards that scrolls and swipes sideways. Cards
+   share one row grid (subgrid), so the same figure sits at the same height on every card. On
+   phones and portrait screens it sits in the page flow above the figure; on wide landscape
+   screens it lies over the stage beside the options, and the figure moves out of its way
+   (bench.avoid in app.js). Colours come from the page palette in index.html. */
+.cmp {
+  --cmp-card: min(288px, calc(100vw - 84px));
+  --cmp-gap: 12px;
+  --cmp-pad: 14px;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 12px;
+  padding: 12px 0 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 24px 60px -24px var(--shadow);
+  color: var(--fg);
+  font:
+    13px/1.35 system-ui,
+    sans-serif;
+}
+.cmp[hidden] {
+  display: none;
+}
+
+/* ----- header: title, what is held equal, electricity price, navigation ----- */
+.cmp-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 2px 12px;
+  padding: 0 var(--cmp-pad) 8px;
+}
+.cmp-title {
+  grid-column: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.cmp-sub {
+  grid-column: 1;
+  margin: 0;
+  color: var(--muted);
+}
+.cmp-nav {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.cmp-pos {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cmp-next svg {
+  transform: scaleX(-1);
+}
+.cmp-elec {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: var(--text);
+}
+.cmp-elec b {
+  color: var(--ink);
+}
+.cmp a,
+.cmp-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cmp-link {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font-size: inherit;
+}
+.cmp-elec-form {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--well);
+}
+.cmp-elec-form[hidden] {
+  display: none;
+}
+.cmp-elec-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cmp-elec-form select,
+.cmp-elec-form input {
+  min-height: 32px;
+  max-width: min(320px, calc(100vw - 80px));
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+.cmp-elec-form input {
+  width: 7em;
+}
+.cmp-elec-form select:focus-visible,
+.cmp a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cmp-or {
+  align-self: center;
+  color: var(--muted);
+}
+.cmp-hint {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ----- the track: cards side by side, snapping, with faded edges where more is hidden ----- */
+.cmp-scroller {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--cmp-pad);
+  padding: 2px var(--cmp-pad) 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--fade-l),
+    #000 calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+}
+.cmp[data-more-left='true'] .cmp-scroller {
+  --fade-l: 24px;
+}
+.cmp[data-more-right='true'] .cmp-scroller {
+  --fade-r: 36px;
+}
+.cmp-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--cmp-card);
+  grid-template-rows: repeat(var(--cmp-rows, 12), auto);
+  column-gap: var(--cmp-gap);
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cmp-card {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  min-width: 0;
+  padding: 10px 12px 10px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+  scroll-snap-align: start;
+}
+.cmp-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Your build: outlined in the lit accent and named in words ("Your build"). */
+.cmp-yours {
+  box-shadow: 0 0 0 1.5px var(--lit);
+}
+.cmp-thumb {
+  height: 64px;
+  margin: -4px -6px 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cmp-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cmp-card-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.cmp-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.cmp-yours .cmp-kicker {
+  color: var(--lit);
+  font-weight: 650;
+}
+.cmp-card-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cmp-status {
+  margin: 6px 0 4px;
+  font-weight: 600;
+}
+.cmp-status[data-tone='ok'] {
+  color: var(--ok);
+}
+.cmp-status[data-tone='bad'] {
+  color: var(--bad);
+}
+.cmp-status[data-tone='unknown'] {
+  color: var(--warn);
+}
+.cmp-ram {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.cmp-ram button {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 12.5px;
+}
+.cmp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.cmp-k {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cmp-est {
+  color: var(--muted);
+  font-size: 10.5px;
+  text-decoration: none;
+}
+.cmp-v {
+  color: var(--text);
+}
+.cmp-v b {
+  color: var(--ink);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-v small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cmp-u {
+  color: var(--muted);
+  font-style: italic;
+}
+/* Differences: the words say faster/slower, cheaper/dearer; the colour only repeats them. */
+.cmp-d {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.cmp-d[data-tone='good'] {
+  color: var(--ok);
+}
+.cmp-d[data-tone='bad'] {
+  color: var(--bad);
+}
+.cmp-d[data-tone='same'] {
+  color: var(--muted);
+}
+.cmp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 8px;
+}
+.cmp-switch {
+  flex: 1;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cmp-switch:hover {
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: var(--accent);
+}
+.cmp-pin {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The "+" card: more machines to compare. It does not size the shared rows (contain: size); its
+   list scrolls inside the height the build cards give it. */
+.cmp-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  contain: size;
+  overflow-y: auto;
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed var(--border-strong);
+}
+.cmp-plus {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+}
+.cmp-add h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cmp-add-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cmp-add-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+.cmp-add-list small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Wider screens: your build stays pinned at the left while the others slide past it. */
+@media (min-width: 900px) {
+  .cmp-yours {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow:
+      0 0 0 1.5px var(--lit),
+      12px 0 18px -10px var(--shadow);
+  }
+  .cmp-scroller {
+    scroll-padding-inline-start: calc(var(--cmp-card) + var(--cmp-gap) + var(--cmp-pad));
+  }
+  .cmp[data-more-left='true'] .cmp-scroller {
+    --fade-l: 0px;
+  }
+}
+
+/* Wide landscape: over the stage, between the speedometer's column and the options, leaving the
+   figure a column of its own beside the strip (it moves there). */
+@media (min-width: 1200px) and (orientation: landscape) {
+  .stage > .cmp {
+    --cmp-card: 248px;
+    position: absolute;
+    top: 16px;
+    left: calc(var(--speedo-col) + 24px);
+    max-width: calc(100% - var(--speedo-col) - min(340px, 26vw) - 80px - max(340px, 22%));
+    max-height: calc(100% - 32px);
+    margin: 0;
+  }
+}

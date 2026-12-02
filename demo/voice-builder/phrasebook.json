@@ -223,8 +223,7 @@
   "solutions.sheet": "Data sheet",
   "inspect.solutions": "{item.count} {item.hwShort} with {item.engineName}: about {item.perStreamTps|int} tokens per second for each session and {item.aggregateTps|int} in total, as estimates.",
   "status.meets": "? Meets it · estimate",
-  "sheet.print": "Data sheet · print or PDF",
-  "sheet.svg": "Data sheet · SVG",
+  "sheet.open": "Data sheet",
   "sheet.brand": "PickYour.AI · Build data sheet",
   "sheet.title": "Data sheet: {name}",
   "sheet.untitled": "Untitled build",
@@ -369,7 +368,7 @@
   "chip.also_fits": "Also fits: {@recipe.name}",
   "chip.start_over": "Start over",
 
-  "summary.open_zero": "Open questions: 0",
+  "summary.title": "{model.short} on your {hw.word}",
   "summary.memory": "{hw.memory|phrase:word.memory_short}: {chosen.gpuGb|fixed1} of {chosen.poolGb|fixed1} GB usable",
   "summary.kept_free": "{assumptions.reserveGb} GB kept free for you",
   "summary.unified": "Unified memory: model and apps share one pool",

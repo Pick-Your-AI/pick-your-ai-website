@@ -7,6 +7,7 @@ import { CATALOG, coverage } from './providers.js';
 import { capacityOf } from './capacity.js';
 import { createSpeedometer } from './gauge.js';
 import { createCapacityMap } from './capacity-map.js';
+import { createCompare } from './compare.js';
 import {
   applyTurn,
   context,
@@ -150,6 +151,7 @@ const rail = createRail($('rail'), {
   // Overview: one tile per decided part; selecting one moves the figure to that part.
   onOverview: () => {
     overviewOpen = true;
+    compare.close();
     rail.showOverview(partDescriptions(context(state)));
   },
   onOverviewClose: () => {
@@ -179,6 +181,31 @@ const capmap = createCapacityMap($('capmap'), {
     commit({ kind: 'click', action: `pick:${contextTokens}:${concurrency}` }, actions, null);
   },
 });
+// Comparison strip: your build beside builds made from click actions ("set:hw:m5max") applied
+// to it through the pure engine: no turn, no Jev, no voice, and the history stays where it is.
+// "Switch to this build" commits the same actions as a click turn.
+const clickActions = (actions) => actions.flatMap((a) => parseAction(state, a));
+const compare = createCompare($('compare'), {
+  current: () => context(state),
+  build: (actions) => context(applyTurn(state, clickActions(actions)).state),
+  onSwitch: (actions) => {
+    compare.close();
+    if (actions.length === 1) onClick(actions[0]);
+    else commit({ kind: 'click', action: actions.join(' ') }, clickActions(actions), null);
+  },
+  onLayout: () => syncAvoid(true),
+});
+// The strip, the capacity map and the overview take the same room: opening one closes the others.
+function openCompare(actions) {
+  $('capmap').hidden = true;
+  syncMapToggle();
+  if (overviewOpen) {
+    rail.showOverview(null);
+    overviewOpen = false;
+    bench.focusPart(null);
+  }
+  compare.add(actions);
+}
 function capacityBase(values) {
   if (!values.model || !values.hw) return null;
   return {
@@ -224,13 +251,14 @@ function renderGauges() {
   syncAvoid();
 }
 // Panels that need room push the figure out of the way (it moves and turns to stay whole).
-let avoiding = false;
+let avoiding = '';
 let overviewOpen = false;
 function syncAvoid(force = false) {
-  const open = !$('capmap').hidden;
-  if (open === avoiding && !force) return;
-  avoiding = open;
-  requestAnimationFrame(() => bench.avoid(open ? [$('capmap').getBoundingClientRect()] : []));
+  const open = ['capmap', 'compare'].filter((id) => !$(id).hidden);
+  const key = open.join();
+  if (key === avoiding && !force) return;
+  avoiding = key;
+  requestAnimationFrame(() => bench.avoid(open.map((id) => $(id).getBoundingClientRect())));
 }
 addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
 function syncMapToggle() {
@@ -242,6 +270,7 @@ function syncMapToggle() {
 }
 $('capmap-toggle').addEventListener('click', () => {
   $('capmap').hidden = !$('capmap').hidden;
+  if (!$('capmap').hidden) compare.close();
   syncMapToggle();
   renderGauges();
   syncAvoid();
@@ -300,6 +329,7 @@ function render() {
   bench.update(context(state), arrivals ? { from: arrivals } : undefined);
   arrivals = null;
   renderGauges();
+  compare.update();
   $('notes').replaceChildren(
     ...(state.notes ?? []).map((n) =>
       Object.assign(document.createElement('li'), { textContent: n }),
@@ -425,6 +455,8 @@ function commit(input, actions, jev, before = state) {
 function onClick(action, fromRect) {
   showError('');
   const [verb, slot] = action.split(':');
+  // "compare:hw:m5max": show that build beside yours; nothing is committed.
+  if (verb === 'compare') return openCompare([`set:${action.slice(verb.length + 1)}`]);
   if (verb === 'set' && fromRect) arrivals = { [slot]: fromRect };
   commit({ kind: 'click', action }, parseAction(state, action), null);
 }

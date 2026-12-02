@@ -240,7 +240,7 @@ export function capacityOf(input) {
     hardwareUsd: priceOf(hw),
     hardwareUsdSource: hw.price?.source ?? null,
     hardwareUsdNote: hw.price
-      ? `${hw.price.basis}${hw.price.scope === 'gpu' ? ' (graphics cards only)' : ''}, ${hw.price.date}`
+      ? `${hw.price.basis}${hw.price.scope === 'gpu' && !/graphics card/.test(hw.price.basis) ? ' (graphics cards only)' : ''}, ${hw.price.date}`
       : null,
   };
 

@@ -2774,7 +2774,7 @@
             {
               "cls": "t b",
               "size": 18,
-              "text": "{@summary.open_zero}"
+              "text": "{@summary.title}"
             },
             {
               "cls": "warn",
@@ -2864,8 +2864,7 @@
         {
           "type": "datasheet",
           "items": [
-            { "key": "print", "label": "{@sheet.print}", "format": "print", "build": "{values}" },
-            { "key": "svg", "label": "{@sheet.svg}", "format": "svg", "build": "{values}" }
+            { "key": "sheet", "label": "{@sheet.open}", "format": "print", "build": "{values}" }
           ]
         },
         {
@@ -2874,17 +2873,9 @@
           "limit": 2,
           "item": {
             "label": "Compare with {each.label}",
-            "action": "set:hw:{each.id}",
+            "action": "compare:hw:{each.id}",
             "w": 270
-          },
-          "items": [
-            {
-              "key": "reset",
-              "label": "{@chip.start_over}",
-              "action": "reset",
-              "w": 120
-            }
-          ]
+          }
         }
       ]
     }
