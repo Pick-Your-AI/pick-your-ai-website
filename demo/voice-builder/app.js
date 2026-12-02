@@ -43,6 +43,54 @@ let dictionary = { keyterms: [], replacements: [] };
 // A reply (or the rest of one) not spoken because the assistant was told to be quiet; "go on" says it.
 let unheard = '';
 
+// ---------- timings ----------
+// Per spoken turn, in performance.now() ms: when speech was heard (first and last partial
+// transcript), the final transcript, the Jev round trips, local work, and the reply starting to
+// play. Shown under the Jev line and recorded as a `timing` line next to the turn.
+// `voice`: the last microphone chunk above the voice level (stt.js); `last`: the last partial.
+const speech = { first: null, last: null, voice: null };
+let spoken = null; // promise of the reply's playback timings, set by reply()
+
+function timeTurn(t, calls, turn) {
+  const sum = (k) => calls.reduce((a, c) => a + c[k], 0);
+  const jev = sum('ms');
+  const out = {
+    kind: t.kind,
+    // The end of speech is the last loud microphone chunk; without it, the last partial transcript,
+    // which arrives 0.7–1.2 s after the words were said (so the gaps below read too short).
+    endOfSpeech: t.voiceLast != null ? 'mic level' : t.heardLast != null ? 'last partial' : null,
+    speechMs: t.heardFirst != null ? t.heardLast - t.heardFirst : null,
+    finalTranscript: t.heardLast != null ? t.final - t.heardLast : null,
+    partialLag: t.voiceLast != null && t.partialLast != null ? t.partialLast - t.voiceLast : null,
+    queued: t.start - t.final,
+    jev,
+    jevUpstream: sum('upstream'),
+    jevCalls: calls.length,
+    local: t.done - t.start - jev,
+  };
+  const playing = spoken ?? Promise.resolve(null);
+  spoken = null;
+  playing.then((v) => {
+    if (v)
+      Object.assign(out, {
+        ttsFirstByte: v.firstByte,
+        ttsDownloaded: v.downloaded,
+        voice: v.playing,
+      });
+    out.total = (v ? v.at : t.done) - (t.heardLast ?? t.final);
+    for (const [k, x] of Object.entries(out)) if (typeof x === 'number') out[k] = Math.round(x);
+    const parts = [
+      out.finalTranscript != null && `final transcript ${out.finalTranscript}`,
+      `Jev ${out.jev} (${out.jevUpstream} at TypeSafe${out.jevCalls > 1 ? `, ${out.jevCalls} calls` : ''})`,
+      `local ${out.local}`,
+      v && `voice ${out.voice} (mp3 ready ${out.ttsDownloaded})`,
+    ].filter(Boolean);
+    $('latency').textContent =
+      `Last turn: ${out.total} ms from ${t.heardLast != null ? 'end of speech' : 'sending'} to ${v ? 'voice' : 'reply'} · ${parts.join(' · ')} (ms)`;
+    record({ type: 'timing', turn, ...out });
+  });
+}
+
 // ---------- recording ----------
 const snap = (s) => ({
   values: s.values,
@@ -118,7 +166,10 @@ function reply(text, { quietTurn = false } = {}) {
     if (!quietTurn) unheard = text; // "Okay, I'll be quiet" itself is not worth saying later
     return;
   }
-  voice.say(text).catch((error) => showError(error.message));
+  spoken = voice.say(text).catch((error) => {
+    showError(error.message);
+    return null;
+  });
 }
 
 // ---------- turns ----------
@@ -313,6 +364,9 @@ function onPartial(raw) {
   if (!raw.trim()) return;
   const heard = hear(raw, 'speech');
   if (!heard.text) return; // only our own voice (or filler) so far: no barge-in
+  const now = performance.now();
+  speech.first ??= now;
+  speech.last = now;
   if (heard.text.split(/\s+/).length >= 2) voice.stop(); // barge-in: the user is talking
   transcript.partial = heard.text;
   view.setTranscript(transcript.committed, heard.text);
@@ -321,6 +375,16 @@ function onPartial(raw) {
 }
 
 function onFinal(raw, kind) {
+  const heardLast = speech.voice ?? speech.last;
+  const t = {
+    kind,
+    heardFirst: speech.first,
+    heardLast,
+    voiceLast: speech.voice,
+    partialLast: speech.last,
+    final: performance.now(),
+  };
+  speech.first = speech.last = speech.voice = null;
   transcript.partial = '';
   utterance += 1;
   if (!raw.trim()) return;
@@ -348,11 +412,19 @@ function onFinal(raw, kind) {
         'Jev is disabled: add TYPESAFE_API_KEY to .env and restart the demo server.',
       );
     try {
+      t.start = performance.now();
+      const calls = [];
+      const timedDecide = async (body) => {
+        const sent = performance.now();
+        const data = await decide(body);
+        calls.push({ ms: performance.now() - sent, upstream: data.ms ?? 0 });
+        return data;
+      };
       const { actions, hints, addressed, data, request, routed } = await interpret(
         state,
         heard.text,
         vm,
-        decide,
+        timedDecide,
         {
           glossary: dictionary.glossary ?? [],
         },
@@ -373,9 +445,13 @@ function onFinal(raw, kind) {
         record({ type: 'ignored', reason: 'not addressed', input, jev, before: snap(state) });
         return;
       }
+      const turnBefore = turnNo;
+      spoken = null;
       commit(input, actions, jev);
       state = { ...state, hints };
       render();
+      t.done = performance.now();
+      if (turnNo > turnBefore) timeTurn(t, calls, turnNo);
     } catch (error) {
       showError(error.message);
     }
@@ -485,6 +561,7 @@ micBtn.addEventListener('click', async () => {
       onError: showError,
       keyterms: keyterms(dictionary, derivedTerms()),
       gated: pushToTalk(),
+      onVoice: (at) => (speech.voice = at),
     });
   } catch (error) {
     showError(error.message);

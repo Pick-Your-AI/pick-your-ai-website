@@ -69,6 +69,9 @@ export function createVoice({ onState }) {
     controller = new AbortController();
     speaking = text;
     onState('thinking');
+    // Timings in ms from the request: response headers, whole mp3 downloaded, audio playing; `at`
+    // is the performance.now() when playback started.
+    const t0 = performance.now();
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
@@ -76,15 +79,19 @@ export function createVoice({ onState }) {
         body: JSON.stringify({ text }),
         signal: controller.signal,
       });
+      const firstByte = performance.now() - t0;
       if (!res.ok)
         throw new Error((await res.json()).error ?? `Text to speech failed (${res.status})`);
       const blob = await res.blob();
+      const downloaded = performance.now() - t0;
       url = URL.createObjectURL(blob);
       audio.src = url;
       await audio.play();
       onState('speaking');
+      const at = performance.now();
+      return { firstByte, downloaded, playing: at - t0, at };
     } catch (error) {
-      if (error.name === 'AbortError') return;
+      if (error.name === 'AbortError') return null;
       speaking = '';
       onState('idle');
       throw error;

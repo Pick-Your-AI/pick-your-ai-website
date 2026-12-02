@@ -100,8 +100,27 @@ Tailnet access is optional: `tailscale serve --bg --https=5180 http://127.0.0.1:
 - `npm run demo:voice` starts the server.
 - `npm run demo:voice:eval` (`eval.mjs`) replays every recorded turn through the current hearing layer, engine and Jev, and scores the result against review labels or what the UI did. It calls Jev directly with the key from `.env`. Run it after changing `schema.json`, `phrasebook.json`, `catalog.json`, `engine.js`, `hearing.js` or `dictionary.json`.
 - The repo's own checks (`format:check`, `lint`, `typecheck`, `test`, `build`, `test:e2e`) cover `demo/` only through formatting and linting; the production build ignores it.
+- `npm run demo:voice:timings` (`timings.mjs`) prints p50/p90/max per stage of a spoken turn from the recordings.
 
-## 9. Known limits
+## 9. Latency
+
+Every spoken or typed turn records a `timing` line next to the turn, and the page shows the last turn under the Jev line ("Last turn: … ms from end of speech to voice · …"). The end of speech is the last microphone chunk above −40 dBFS (`stt.js`); the last partial transcript is not used for it, because it arrives 0.7–1.2 s after the words.
+
+Measured on 2026-12-02 (local PC, home connection). Speech to text: five sentences synthesised as 16 kHz PCM and streamed in real time with the demo's settings. The rest: five typed turns in the live page.
+
+| Stage                                   | Measured        | Notes                                                                                |
+| --------------------------------------- | --------------- | ------------------------------------------------------------------------------------ |
+| End of speech → final transcript        | 1,093–1,357 ms  | 0.7 s of this is the silence the recognizer waits for (`vad_silence_threshold_secs`) |
+| End of speech → last partial transcript | 736–1,158 ms    | why partials only preview                                                            |
+| Jev, browser round trip                 | 245–276 ms      | 240–271 ms of it at TypeSafe; p50 159 ms, p90 242 ms over 100 earlier recorded turns |
+| Local work (engine, narration, render)  | 23–37 ms        |                                                                                      |
+| Text to speech, request → playing       | 326–697 ms      | first byte after 163–275 ms; the rest is waiting for the whole mp3 before playing    |
+| **Typed: send → voice**                 | **607–995 ms**  |                                                                                      |
+| **Spoken: end of speech → voice** (sum) | **≈ 1.7–2.4 s** | final transcript + Jev + local + text to speech                                      |
+
+Where the time goes, and what would shorten it: the recognizer's silence wait (a shorter `vad_silence_threshold_secs` answers sooner but cuts people off mid-pause), and playing the speech while it streams instead of after the whole mp3 has arrived (about 0.15–0.4 s per reply).
+
+## 10. Known limits
 
 - Speech that overlaps the assistant's own voice can be dropped as echo; headphones or push-to-talk avoid it.
 - Fit, memory and speed are formula estimates (labelled "est."), and decode speed is a memory-bandwidth upper bound that reads high for mixture-of-experts models.

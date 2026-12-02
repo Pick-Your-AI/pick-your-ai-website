@@ -22,6 +22,14 @@ function toBase64(buffer) {
   return btoa(binary);
 }
 
+const VOICE_LEVEL = 0.01; // RMS of a 16-bit chunk, about -40 dBFS
+function rms(buffer) {
+  const s = new Int16Array(buffer);
+  let e = 0;
+  for (const v of s) e += (v / 32768) ** 2;
+  return Math.sqrt(e / Math.max(1, s.length));
+}
+
 export async function startStt({
   onPartial,
   onCommitted,
@@ -29,6 +37,7 @@ export async function startStt({
   onError,
   keyterms = [],
   gated = false,
+  onVoice = () => {}, // called with performance.now() for each chunk above the voice level
 }) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
@@ -72,6 +81,9 @@ export async function startStt({
     if (!ready || ws.readyState !== WebSocket.OPEN) return;
     // While the push-to-talk gate is closed, send silence so VAD still commits the last segment.
     const pcm = open ? event.data : new ArrayBuffer(event.data.byteLength);
+    // Timing only: the last chunk above -40 dBFS marks the end of speech far better than the last
+    // partial transcript, which arrives 0.7–1.2 s after the words were said.
+    if (open && rms(event.data) > VOICE_LEVEL) onVoice(performance.now());
     ws.send(
       JSON.stringify({
         message_type: 'input_audio_chunk',
