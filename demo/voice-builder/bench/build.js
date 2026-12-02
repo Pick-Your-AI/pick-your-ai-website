@@ -3,6 +3,8 @@
 // shuttle's track, so Node can render any build offline and bench.js only animates.
 import * as k from './iso-kit.js';
 
+// The frame is WIDTH wide; its height comes from the layout (340 for the card, taller when the
+// figure fills the left of a wide screen). The bench is re-fitted to every frame.
 export const WIDTH = 800;
 export const HEIGHT = 340;
 
@@ -18,21 +20,26 @@ const OUT_ZONE = { x: 142, y: -24, w: 60, d: 74, r: 4 };
 const STRIP_Y = 70;
 
 // Fit to the bench and the tallest things that can stand on it (DIMMs, the GPU, the engine, the screen).
-export const P = k.fitProjection(
-  [
-    ...k.boxCorners(BENCH, -BENCH_H - FOOT_H, 0),
-    [-126, -82, 36],
-    [-36, -82, 36],
-    [-196, 20, 48],
-    [146, -88, 20],
-    [198, -88, 20],
-    [146, 9, 57],
-    [200, 9, 57],
-  ],
-  WIDTH,
-  HEIGHT,
-  { pad: 14, azimuth: 58 },
-);
+const FIT_POINTS = [
+  ...k.boxCorners(BENCH, -BENCH_H - FOOT_H, 0),
+  [-126, -82, 36],
+  [-36, -82, 36],
+  [-196, 20, 48],
+  [146, -88, 20],
+  [198, -88, 20],
+  [146, 9, 57],
+  [200, 9, 57],
+];
+const projections = new Map();
+/** The projection that fits the bench into a WIDTH × height frame. */
+export function projectionFor(height) {
+  if (!projections.has(height))
+    projections.set(height, k.fitProjection(FIT_POINTS, WIDTH, height, { pad: 14, azimuth: 58 }));
+  return projections.get(height);
+}
+// The projection of the frame being drawn, set by buildBench for its frame (it runs synchronously,
+// so every helper below draws into the same frame).
+let P = projectionFor(HEIGHT);
 const V = [k.cameraOf(P).cosA, k.cameraOf(P).sinA];
 
 const at = (point) => k.iso(point, P);
@@ -1287,10 +1294,12 @@ function purposePlate(c, label) {
 export const STEPS = ['family', 'model', 'hw', 'ram', 'recipe', 'engine', 'ctx', 'usage'];
 
 /**
- * Parts of the bench for a context, painted in `order`. Keys change only when what the part
- * stands for changes, so a part keeps its node (and morphs) while its numbers change.
+ * Parts of the bench for a context in a WIDTH × `height` frame, painted in `order`. Keys change
+ * only when what the part stands for changes, so a part keeps its node (and morphs) while its
+ * numbers change.
  */
-export function buildBench(c, { purposeLabel = '' } = {}) {
+export function buildBench(c, { purposeLabel = '', height = HEIGHT } = {}) {
+  P = projectionFor(height);
   const v = c.values;
   const hw = c.hw;
   const decided = STEPS.map((s) => v[s] != null && v[s] !== false);
@@ -1401,13 +1410,13 @@ export const DEFS =
   '</defs>';
 
 /** The whole figure as one still SVG (the reduced-motion frame; also used for offline renders). */
-export function staticSvg(c, { label = '', accent = '', purposeLabel = '' } = {}) {
-  const { parts, shuttle } = buildBench(c, { purposeLabel });
+export function staticSvg(c, { label = '', accent = '', purposeLabel = '', height = HEIGHT } = {}) {
+  const { parts, shuttle } = buildBench(c, { purposeLabel, height });
   const body = parts
     .map((p) => {
       if (p.key === 'shuttle:front' && shuttle) return `<g class="bench-part">${shuttle.svg}</g>`;
       return `<g class="bench-part" data-key="${esc(p.key)}">${p.svg}</g>`;
     })
     .join('');
-  return `<svg class="iso-svg bench-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${esc(label)}" data-accent="${accent}">${DEFS}${body}</svg>`;
+  return `<svg class="iso-svg bench-svg" viewBox="0 0 ${WIDTH} ${height}" role="img" aria-label="${esc(label)}" data-accent="${accent}">${DEFS}${body}</svg>`;
 }

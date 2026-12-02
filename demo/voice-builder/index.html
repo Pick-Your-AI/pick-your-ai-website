@@ -205,8 +205,13 @@
         opacity: 0.5;
         cursor: not-allowed;
       }
-      #type-input {
-        min-width: 360px;
+      #type-form {
+        flex: 1 1 320px;
+      }
+      #type-input,
+      #correction-note {
+        flex: 1 1 240px;
+        min-width: 0;
         border-color: var(--border);
       }
       .status {
@@ -237,8 +242,118 @@
         padding: 4px 14px 12px;
         margin-top: 10px;
       }
-      #correction-note {
-        min-width: 320px;
+      .strip p {
+        margin: 4px;
+      }
+      .drawer {
+        margin-top: 12px;
+      }
+      .drawer > summary {
+        cursor: pointer;
+      }
+      /* Wide landscape screens (WIDE_QUERY in bench.js): the whole viewport is the build's
+         playground. The figure fills the left, the voice builder floats in a panel on the right,
+         and the controls are docked along the bottom; everything else sits in a strip above the
+         controls or in the drawer. */
+      @media (min-width: 1200px) and (orientation: landscape) {
+        :root {
+          --bg: #0d0d0f;
+          --fg: #ece9e2;
+          --muted: #a6a29a;
+          --border: #3a3a40;
+          --surface: #17171b;
+          --accent: #5fc49a;
+          --ok: #6fd08e;
+          --warn: #e0b052;
+          --bad: #ff8a80;
+          --fill: #5fc49a;
+          color-scheme: dark;
+        }
+        main.shell {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) clamp(720px, calc(100vw - 640px), 1000px);
+          grid-template-rows: minmax(0, 1fr) auto;
+          max-width: none;
+          height: 100vh;
+          margin: 0;
+          padding: 0;
+        }
+        #bench {
+          grid-column: 1;
+          grid-row: 1;
+          min-height: 0;
+        }
+        .panel {
+          grid-column: 2;
+          grid-row: 1;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-start;
+          min-height: 0;
+          margin: 16px 16px 8px 0;
+          padding: 8px 12px;
+          overflow-y: auto;
+          border-radius: 18px;
+          background: rgba(23, 23, 27, 0.92);
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+        }
+        .dock {
+          grid-column: 1 / -1;
+          grid-row: 2;
+          position: relative;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          column-gap: 28px;
+          padding: 6px 24px 12px 32px;
+          border-top: 1px solid var(--border);
+          background: rgba(13, 13, 15, 0.94);
+        }
+        .dock > .controls {
+          margin-top: 6px;
+        }
+        .dock > .strip + .controls {
+          flex: 1 1 100%;
+        }
+        .strip {
+          display: flex;
+          flex-wrap: wrap;
+          flex-basis: calc(100% - 300px);
+          gap: 0 22px;
+        }
+        .strip p {
+          margin: 2px 0;
+          font-size: 12px;
+        }
+        .strip p:empty {
+          display: none;
+        }
+        .dock > .correction {
+          flex-basis: 100%;
+        }
+        .drawer {
+          position: absolute;
+          top: 6px;
+          right: 24px;
+          margin: 0;
+        }
+        .drawer > summary {
+          font-size: 12px;
+        }
+        .drawer[open] > .drawer-body {
+          position: absolute;
+          right: 0;
+          bottom: calc(100% + 18px);
+          width: min(760px, 70vw);
+          max-height: 70vh;
+          overflow-y: auto;
+          padding: 4px 18px 12px;
+          border-radius: 14px;
+          background: var(--surface);
+          box-shadow:
+            0 0 0 1px var(--border),
+            0 24px 60px -20px #000;
+        }
       }
       p.note {
         color: var(--muted);
@@ -264,243 +379,260 @@
     <link rel="stylesheet" href="bench/bench.css" />
   </head>
   <body>
-    <main>
+    <main class="shell">
       <figure id="bench" class="bench" aria-label="Your build so far"></figure>
-      <svg id="stage" viewBox="0 0 1000 600" role="group" aria-labelledby="svg-title">
-        <title id="svg-title">
-          Voice builder: decided choices on the left, open questions on the right
-        </title>
-        <defs>
-          <symbol
-            id="i-model"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          >
-            <rect x="5" y="2" width="14" height="20" rx="3" />
-            <rect x="8" y="5" width="8" height="6" rx="1.5" />
-            <path d="M8 18v2M11 18v2M14 18v2M17 18v2" />
-          </symbol>
-          <symbol
-            id="i-gpu"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-          >
-            <rect x="1.5" y="6" width="21" height="11" rx="3" />
-            <circle cx="8" cy="11.5" r="3" />
-            <circle cx="16" cy="11.5" r="3" />
-            <path d="M7 17v2h8v-2" />
-          </symbol>
-          <symbol
-            id="i-cpu"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          >
-            <rect x="6" y="6" width="12" height="12" rx="2" />
-            <path
-              d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"
-            />
-          </symbol>
-          <symbol
-            id="i-ram"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-          >
-            <rect x="2" y="7" width="20" height="9" rx="2" />
-            <path d="M5 10h3v3H5zM10.5 10h3v3h-3zM16 10h3v3h-3zM5 16v2M9 16v2M15 16v2M19 16v2" />
-          </symbol>
-          <symbol
-            id="i-server"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          >
-            <rect x="6" y="2" width="12" height="20" rx="3" />
-            <path d="M9 7h6M9 11h6" />
-            <circle cx="10" cy="17" r="1" />
-          </symbol>
-          <symbol
-            id="i-rack"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-          >
-            <rect x="3" y="2" width="18" height="20" rx="2" />
-            <path d="M3 7.5h18M3 12h18M3 16.5h18" />
-          </symbol>
-          <symbol
-            id="i-cloud"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          >
-            <path d="M7 19h10a4.5 4.5 0 0 0 .5-9a6 6 0 0 0-11.3-1A5 5 0 0 0 7 19z" />
-          </symbol>
-          <symbol
-            id="i-shield"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          >
-            <path d="M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5z" />
-          </symbol>
-          <symbol
-            id="i-code"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M8 7l-5 5l5 5M16 7l5 5l-5 5M14 4l-4 16" />
-          </symbol>
-          <symbol
-            id="i-ctx"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          >
-            <rect x="4" y="2" width="16" height="20" rx="2" />
-            <path d="M8 7h8M8 11h8M8 15h5" />
-          </symbol>
-          <symbol
-            id="i-engine"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-          >
-            <rect x="2" y="8" width="20" height="12" rx="4" />
-            <rect x="8" y="4" width="8" height="4" rx="1" />
-            <circle cx="7" cy="14" r="1.5" />
-          </symbol>
-          <symbol
-            id="i-chat"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          >
-            <path d="M4 4h16v12H9l-5 4z" />
-          </symbol>
-        </defs>
+      <section class="panel" aria-label="Voice builder">
+        <svg id="stage" viewBox="0 0 1000 600" role="group" aria-labelledby="svg-title">
+          <title id="svg-title">
+            Voice builder: decided choices on the left, open questions on the right
+          </title>
+          <defs>
+            <symbol
+              id="i-model"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            >
+              <rect x="5" y="2" width="14" height="20" rx="3" />
+              <rect x="8" y="5" width="8" height="6" rx="1.5" />
+              <path d="M8 18v2M11 18v2M14 18v2M17 18v2" />
+            </symbol>
+            <symbol
+              id="i-gpu"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <rect x="1.5" y="6" width="21" height="11" rx="3" />
+              <circle cx="8" cy="11.5" r="3" />
+              <circle cx="16" cy="11.5" r="3" />
+              <path d="M7 17v2h8v-2" />
+            </symbol>
+            <symbol
+              id="i-cpu"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            >
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+              <path
+                d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"
+              />
+            </symbol>
+            <symbol
+              id="i-ram"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <rect x="2" y="7" width="20" height="9" rx="2" />
+              <path d="M5 10h3v3H5zM10.5 10h3v3h-3zM16 10h3v3h-3zM5 16v2M9 16v2M15 16v2M19 16v2" />
+            </symbol>
+            <symbol
+              id="i-server"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            >
+              <rect x="6" y="2" width="12" height="20" rx="3" />
+              <path d="M9 7h6M9 11h6" />
+              <circle cx="10" cy="17" r="1" />
+            </symbol>
+            <symbol
+              id="i-rack"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <rect x="3" y="2" width="18" height="20" rx="2" />
+              <path d="M3 7.5h18M3 12h18M3 16.5h18" />
+            </symbol>
+            <symbol
+              id="i-cloud"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            >
+              <path d="M7 19h10a4.5 4.5 0 0 0 .5-9a6 6 0 0 0-11.3-1A5 5 0 0 0 7 19z" />
+            </symbol>
+            <symbol
+              id="i-shield"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            >
+              <path d="M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5z" />
+            </symbol>
+            <symbol
+              id="i-code"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M8 7l-5 5l5 5M16 7l5 5l-5 5M14 4l-4 16" />
+            </symbol>
+            <symbol
+              id="i-ctx"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            >
+              <rect x="4" y="2" width="16" height="20" rx="2" />
+              <path d="M8 7h8M8 11h8M8 15h5" />
+            </symbol>
+            <symbol
+              id="i-engine"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <rect x="2" y="8" width="20" height="12" rx="4" />
+              <rect x="8" y="4" width="8" height="4" rx="1" />
+              <circle cx="7" cy="14" r="1.5" />
+            </symbol>
+            <symbol
+              id="i-chat"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            >
+              <path d="M4 4h16v12H9l-5 4z" />
+            </symbol>
+          </defs>
 
-        <text x="24" y="34" font-size="16" class="t b">Pick Your AI · voice builder</text>
-        <text x="236" y="34" font-size="12" class="m">local demo</text>
-        <text id="detail" x="976" y="34" font-size="12" class="m" text-anchor="end"></text>
-        <text x="24" y="66" class="m tag">DECIDED · click to remove</text>
-        <text x="356" y="66" class="m tag">OPEN · say it or click it</text>
-        <line x1="340" y1="50" x2="340" y2="526" stroke="var(--border)" stroke-dasharray="4 4" />
+          <text x="24" y="34" font-size="16" class="t b">Pick Your AI · voice builder</text>
+          <text x="236" y="34" font-size="12" class="m">local demo</text>
+          <text id="detail" x="976" y="34" font-size="12" class="m" text-anchor="end"></text>
+          <text x="24" y="66" class="m tag">DECIDED · click to remove</text>
+          <text x="356" y="66" class="m tag">OPEN · say it or click it</text>
+          <line x1="340" y1="50" x2="340" y2="526" stroke="var(--border)" stroke-dasharray="4 4" />
 
-        <g id="items"></g>
-        <g id="tip" class="item" style="opacity: 0; pointer-events: none"></g>
+          <g id="items"></g>
+          <g id="tip" class="item" style="opacity: 0; pointer-events: none"></g>
 
-        <rect x="20" y="540" width="960" height="44" rx="22" class="bg" />
-        <text x="44" y="567" font-size="14" aria-live="polite">
-          <tspan id="tx-committed" class="t"></tspan>
-          <tspan id="tx-partial" class="m"></tspan>
-        </text>
-        <circle id="mic-dot" cx="952" cy="562" r="11" />
-      </svg>
+          <rect x="20" y="540" width="960" height="44" rx="22" class="bg" />
+          <text x="44" y="567" font-size="14" aria-live="polite">
+            <tspan id="tx-committed" class="t"></tspan>
+            <tspan id="tx-partial" class="m"></tspan>
+          </text>
+          <circle id="mic-dot" cx="952" cy="562" r="11" />
+        </svg>
 
-      <p id="reply" class="reply" aria-live="polite"></p>
-      <section id="notes-box" class="status" hidden aria-labelledby="notes-title">
-        <h2 id="notes-title" style="font-size: 14px; margin: 0">
-          Noted, not used in the build yet
-        </h2>
-        <ul id="notes"></ul>
+        <p id="reply" class="reply" aria-live="polite"></p>
+        <section id="notes-box" class="status" hidden aria-labelledby="notes-title">
+          <h2 id="notes-title" style="font-size: 14px; margin: 0">
+            Noted, not used in the build yet
+          </h2>
+          <ul id="notes"></ul>
+        </section>
       </section>
-      <div class="controls">
-        <button id="mic" type="button" aria-pressed="false">Start talking</button>
-        <span id="mic-status" class="status">Mic off</span>
-        <label class="status"><input id="ptt" type="checkbox" /> Push to talk (hold Space)</label>
-        <form id="type-form" class="controls" style="margin: 0">
-          <label for="type-input" class="status">or type</label>
-          <input
-            id="type-input"
-            type="text"
-            autocomplete="off"
-            placeholder="I want to run the new Qwen model at home"
-          />
-          <button type="submit">Send</button>
-        </form>
-      </div>
-      <div class="controls">
-        <button id="voice-toggle" type="button" aria-pressed="true">Voice on</button>
-        <span id="voice-status" class="status"></span>
-        <button id="undo" type="button">Undo</button>
-        <button id="less-detail" type="button">Simpler</button>
-        <button id="more-detail" type="button">More detail</button>
-        <button id="flag" type="button" class="flag">That's wrong</button>
-        <button id="reset" type="button">Start over</button>
-      </div>
-      <div id="correction" class="correction" hidden>
-        <p>
-          Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
-          before that turn. Say or click what should have happened, then save. If a word was
-          misheard, add it to the dictionary below.
-        </p>
-        <div class="controls">
-          <label for="correction-note" class="status">Note (optional)</label>
-          <input
-            id="correction-note"
-            type="text"
-            autocomplete="off"
-            placeholder="e.g. 'the 4-bit one' meant the fastest card"
-          />
-          <button id="correction-save" type="button">Save correction</button>
-          <button id="correction-cancel" type="button">Cancel</button>
+      <div class="dock">
+        <div class="strip">
+          <p id="error" role="alert"></p>
+          <p id="heard" class="status" aria-live="polite"></p>
+          <p id="jev-status" class="status"></p>
+          <p id="latency" class="status"></p>
         </div>
+        <div class="controls">
+          <button id="mic" type="button" aria-pressed="false">Start talking</button>
+          <span id="mic-status" class="status">Mic off</span>
+          <label class="status"><input id="ptt" type="checkbox" /> Push to talk (hold Space)</label>
+          <form id="type-form" class="controls" style="margin: 0">
+            <label for="type-input" class="status">or type</label>
+            <input
+              id="type-input"
+              type="text"
+              autocomplete="off"
+              placeholder="I want to run the new Qwen model at home"
+            />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+        <div class="controls">
+          <button id="voice-toggle" type="button" aria-pressed="true">Voice on</button>
+          <span id="voice-status" class="status"></span>
+          <button id="undo" type="button">Undo</button>
+          <button id="less-detail" type="button">Simpler</button>
+          <button id="more-detail" type="button">More detail</button>
+          <button id="flag" type="button" class="flag">That's wrong</button>
+          <button id="reset" type="button">Start over</button>
+        </div>
+        <div id="correction" class="correction" hidden>
+          <p>
+            Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
+            before that turn. Say or click what should have happened, then save. If a word was
+            misheard, add it to the dictionary below.
+          </p>
+          <div class="controls">
+            <label for="correction-note" class="status">Note (optional)</label>
+            <input
+              id="correction-note"
+              type="text"
+              autocomplete="off"
+              placeholder="e.g. 'the 4-bit one' meant the fastest card"
+            />
+            <button id="correction-save" type="button">Save correction</button>
+            <button id="correction-cancel" type="button">Cancel</button>
+          </div>
+        </div>
+        <details class="drawer">
+          <summary class="status">Session, dictionary and diagnostics</summary>
+          <div class="drawer-body">
+            <p id="session" class="status"></p>
+            <p id="coverage" class="status"></p>
+            <details>
+              <summary class="status">Dictionary (misheard words and recognizer hints)</summary>
+              <ul id="dictionary-list" class="status"></ul>
+              <form id="dictionary-form" class="controls">
+                <label for="dictionary-heard" class="status">Heard</label>
+                <input id="dictionary-heard" type="text" autocomplete="off" placeholder="coin" />
+                <label for="dictionary-meant" class="status">Meant</label>
+                <input
+                  id="dictionary-meant"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Qwen"
+                  required
+                />
+                <button type="submit">Add</button>
+              </form>
+              <p id="dictionary-terms" class="status"></p>
+            </details>
+            <details>
+              <summary class="status">Last Jev answers</summary>
+              <pre id="jev-log"></pre>
+            </details>
+            <p class="note">
+              Local demo. Model facts and file sizes from the Hugging Face API (checked 2026-12-01).
+              Fit, memory and speed are formula estimates (file size + KV cache + 1 GB engine
+              overhead; 8 GB RAM for the OS; Mac GPU share 75% is an assumption) and stay "estimate,
+              not verified". Intelligence Index pending an Artificial Analysis snapshot. Speech:
+              ElevenLabs Scribe realtime. Decisions: TypeSafe Jev.
+            </p>
+          </div>
+        </details>
       </div>
-      <p id="error" role="alert"></p>
-      <p id="heard" class="status" aria-live="polite"></p>
-      <p id="jev-status" class="status"></p>
-      <p id="latency" class="status"></p>
-      <p id="session" class="status"></p>
-      <p id="coverage" class="status"></p>
-      <details>
-        <summary class="status">Dictionary (misheard words and recognizer hints)</summary>
-        <ul id="dictionary-list" class="status"></ul>
-        <form id="dictionary-form" class="controls">
-          <label for="dictionary-heard" class="status">Heard</label>
-          <input id="dictionary-heard" type="text" autocomplete="off" placeholder="coin" />
-          <label for="dictionary-meant" class="status">Meant</label>
-          <input id="dictionary-meant" type="text" autocomplete="off" placeholder="Qwen" required />
-          <button type="submit">Add</button>
-        </form>
-        <p id="dictionary-terms" class="status"></p>
-      </details>
-      <details>
-        <summary class="status">Last Jev answers</summary>
-        <pre id="jev-log"></pre>
-      </details>
-      <p class="note">
-        Local demo. Model facts and file sizes from the Hugging Face API (checked 2026-12-01). Fit,
-        memory and speed are formula estimates (file size + KV cache + 1 GB engine overhead; 8 GB
-        RAM for the OS; Mac GPU share 75% is an assumption) and stay "estimate, not verified".
-        Intelligence Index pending an Artificial Analysis snapshot. Speech: ElevenLabs Scribe
-        realtime. Decisions: TypeSafe Jev.
-      </p>
     </main>
     <script type="module" src="app.js"></script>
   </body>

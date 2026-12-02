@@ -227,6 +227,69 @@
     max-width: calc(100% - 36px);
   }
 }
+/* Tablets and small laptops (stacked): keep the figure to under half the screen height so the
+   voice builder below it starts in view. */
+@media (min-width: 561px) {
+  .bench-view .iso-svg {
+    max-height: 46vh;
+  }
+}
+
+/* Wide landscape screens (WIDE_QUERY in bench.js): the card becomes the playground filling the
+   left of the viewport; the drawing takes the region's shape (bench.js re-fits the projection). */
+@media (min-width: 1200px) and (orientation: landscape) {
+  .bench {
+    height: 100%;
+    margin: 0;
+  }
+  .bench-plate {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    margin: 0;
+    padding: 52px 32px 52px;
+    border-radius: 0;
+    box-shadow: none;
+    background: radial-gradient(
+      60% 55% at 50% 48%,
+      rgba(255, 255, 255, 0.03),
+      rgba(0, 0, 0, 0) 70%
+    );
+  }
+  .bench-view {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .bench-view .iso-svg {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    max-height: none;
+  }
+  .bench-corner[data-corner='fig'],
+  .bench-corner[data-corner='title'] {
+    top: 24px;
+  }
+  .bench-corner[data-corner='fig'] {
+    left: 32px;
+  }
+  .bench-corner[data-corner='title'] {
+    right: 32px;
+  }
+  .bench-corner[data-corner='hint'],
+  .bench-corner[data-corner='readout'] {
+    bottom: 22px;
+    font-size: 11.5px;
+  }
+  .bench-corner[data-corner='hint'] {
+    left: 32px;
+  }
+  .bench-corner[data-corner='readout'] {
+    right: 32px;
+  }
+}
 
 /* ---------- parts of the bench ---------- */
 .bench-well {

@@ -18,6 +18,8 @@ import { frontier, optionsOf } from './engine.js';
 const NS = 'http://www.w3.org/2000/svg';
 const ACCENT_ORDER = [...STEPS, 'purpose'];
 const TWEEN = ['x', 'y', 'width', 'height'];
+/** Wide landscape screens: the figure fills the left of the viewport (index.html uses the same query). */
+export const WIDE_QUERY = '(min-width: 1200px) and (orientation: landscape)';
 
 const swatch = (fill, extra = '') =>
   `<svg viewBox="0 0 12 9" aria-hidden="true"><rect x="0.5" y="0.5" width="11" height="8" rx="1" style="fill:${fill};stroke:var(--anatomy-lo);stroke-width:1px"${extra}/></svg>`;
@@ -43,7 +45,7 @@ export function createBench(root) {
     `<div class="iso bench-plate">` +
     `<span class="bench-corner" data-corner="fig" aria-hidden="true">Fig. 1</span>` +
     `<span class="bench-corner" data-corner="title" aria-hidden="true">Your build</span>` +
-    `<svg class="iso-svg bench-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img">${DEFS}<g class="bench-parts"></g></svg>` +
+    `<div class="bench-view"><svg class="iso-svg bench-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img">${DEFS}<g class="bench-parts"></g></svg></div>` +
     `<p class="bench-legend">${LEGEND.map(([fill, label]) => `<span>${swatch(fill)}${esc(label)}</span>`).join('')}</p>` +
     `<span class="bench-corner" data-corner="hint" aria-hidden="true"></span>` +
     `<span class="bench-corner" data-corner="readout" aria-hidden="true"></span>` +
@@ -57,6 +59,12 @@ export function createBench(root) {
   let previous = null; // values at the last update, to find what changed
   const sources = new Map(); // key → the svg it was drawn from
   let accent = '';
+  // Frame height of the drawing: the card's 340 when stacked; on a wide screen the figure fills
+  // the left of the viewport and the frame takes that region's shape (the bench is re-fitted).
+  let frameH = HEIGHT;
+  let lastContext = null;
+  const view = root.querySelector('.bench-view');
+  const wide = matchMedia(WIDE_QUERY);
 
   // ---------- fills: tween rect geometry so memory fills and drains ----------
   let tweens = [];
@@ -209,7 +217,7 @@ export function createBench(root) {
       shuttle = { el, data };
       phase = 0;
       placeShuttle();
-      enter(el, delay);
+      if (delay >= 0) enter(el, delay);
     } else shuttle.data = data;
     svg.querySelector('.bench-plate[data-hot]')?.removeAttribute('data-hot');
     hot = -1;
@@ -218,7 +226,8 @@ export function createBench(root) {
   }
 
   // ---------- update ----------
-  function update(c) {
+  function update(c, { instant = false } = {}) {
+    lastContext = c;
     const values = c.values;
     if (previous) {
       const changed = ACCENT_ORDER.filter(
@@ -231,7 +240,10 @@ export function createBench(root) {
     previous = { ...values };
     svg.dataset.accent = accent;
 
-    const { parts, shuttle: track } = buildBench(c, { purposeLabel: purposeLabel(c) });
+    const { parts, shuttle: track } = buildBench(c, {
+      purposeLabel: purposeLabel(c),
+      height: frameH,
+    });
     const keys = new Set(parts.map((p) => p.key));
     for (const [key, g] of nodes) {
       if (keys.has(key)) continue;
@@ -254,8 +266,8 @@ export function createBench(root) {
         sources.set(part.key, part.svg);
         // The bench itself is there from the start; everything else drops in, one after another.
         const delay = part.key === 'bench' ? 0 : 60 + entering++ * 90;
-        if (part.key !== 'bench') enter(g, delay);
-        fillIn(g, delay + 260);
+        if (!instant && part.key !== 'bench') enter(g, delay);
+        if (!instant) fillIn(g, delay + 260);
       } else if (sources.get(part.key) !== part.svg) {
         sources.set(part.key, part.svg);
         const next = document.createElementNS(NS, 'g');
@@ -265,7 +277,7 @@ export function createBench(root) {
       }
       before = g;
     }
-    setShuttle(track, 60 + entering * 90);
+    setShuttle(track, instant ? -1 : 60 + entering * 90);
 
     const open = frontier(c).map((s) => s.label);
     hintEl.textContent = open.length
@@ -274,6 +286,35 @@ export function createBench(root) {
     readoutEl.textContent = readoutOf(c);
     svg.setAttribute('aria-label', describeBench(c, open));
   }
+
+  /** Re-fit the drawing to its region: redraw every part at once, without entrances. */
+  function measure() {
+    let height = HEIGHT;
+    if (wide.matches && view.clientWidth > 0 && view.clientHeight > 0) {
+      const raw = (WIDTH * view.clientHeight) / view.clientWidth;
+      height = Math.max(300, Math.min(1400, Math.round(raw / 10) * 10));
+    }
+    if (height === frameH) return;
+    frameH = height;
+    svg.setAttribute('viewBox', `0 0 ${WIDTH} ${frameH}`);
+    if (shuttle) shuttle.el.remove();
+    shuttle = null;
+    for (const g of nodes.values()) g.remove();
+    nodes.clear();
+    sources.clear();
+    if (lastContext) update(lastContext, { instant: true });
+  }
+  let measuring = 0;
+  const schedule = () => {
+    if (!measuring)
+      measuring = requestAnimationFrame(() => {
+        measuring = 0;
+        measure();
+      });
+  };
+  new ResizeObserver(schedule).observe(view);
+  wide.addEventListener('change', schedule);
+  measure();
 
   return { update };
 }
