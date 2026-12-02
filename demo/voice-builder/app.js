@@ -1,5 +1,5 @@
 // Voice builder demo: live mic → ElevenLabs realtime STT → hearing (echo + dictionary) → Jev → slot
-// engine → SVG view + spoken reply. Speech and clicks produce the same engine actions. Every turn is
+// engine → build figure, option rail and voice band + spoken reply. Speech and clicks produce the same engine actions. Every turn is
 // recorded (raw and cleaned transcript, Jev answers, what the UI did) so wrong turns can be corrected
 // by demonstration and replayed by eval.mjs.
 import { SLOT, hearingTerms, phrases } from './domain.js';
@@ -15,10 +15,11 @@ import {
   visibleOptions,
 } from './engine.js';
 import { clean, keyterms } from './hearing.js';
-import { startStt } from './stt.js';
+import { levelOf, startStt } from './stt.js';
 import { createVoice } from './tts.js';
 import { createBench } from './bench.js';
-import { createView } from './view.js';
+import { createRail } from './rail.js';
+import { createOrb } from './orb.js';
 
 const $ = (id) => document.getElementById(id);
 // One recording file per conversation: a new id on page load and after every "start over".
@@ -112,9 +113,12 @@ function record(entry) {
   }).catch((error) => showError(`Could not save the recording: ${error.message}`));
 }
 
-// ---------- view ----------
-const view = createView($('stage'), {
-  onAction: (action) => onClick(action),
+// ---------- view: build figure (centre), option rail (right), voice band (bottom) ----------
+// A part picked in the rail flies from its tile into the figure: `arrivals` carries the tile's rect
+// to the next render.
+let arrivals = null;
+const rail = createRail($('rail'), {
+  onAction: (action, fromRect) => onClick(action, fromRect),
   tipLines: (tip) => {
     const [slotId, value] = tip.split(':');
     const slot = SLOT(slotId);
@@ -122,13 +126,32 @@ const view = createView($('stage'), {
     return slot.facts(context(state), value).map(([k, v], i) => (i === 0 ? v : `${k}: ${v}`));
   },
 });
+const bench = createBench($('bench'), { onAction: (action) => onClick(action) });
+let micRaw = 0;
+const orb = createOrb($('orb'), {
+  micLevel: () => levelOf(micRaw),
+  voiceLevel: () => voice.level(),
+});
 
-const bench = createBench($('bench'));
+// The band's mode: the voice speaking or preparing, Jev thinking, the mic listening, else idle.
+const mode = { voice: 'idle', jev: false, mic: false };
+function syncMode() {
+  orb.setMode(
+    mode.voice === 'speaking'
+      ? 'speaking'
+      : mode.jev || mode.voice === 'thinking'
+        ? 'thinking'
+        : mode.mic
+          ? 'listening'
+          : 'idle',
+  );
+}
 
 function render() {
   vm = viewModel(state);
-  view.update({ ...vm, note });
-  bench.update(context(state));
+  rail.update({ ...vm, note });
+  bench.update(context(state), arrivals ? { from: arrivals } : undefined);
+  arrivals = null;
   $('notes').replaceChildren(
     ...(state.notes ?? []).map((n) =>
       Object.assign(document.createElement('li'), { textContent: n }),
@@ -147,12 +170,15 @@ function showHeard(message) {
 
 // ---------- voice ----------
 const voice = createVoice({
-  onState: (s) =>
-    ($('voice-status').textContent = {
+  onState: (s) => {
+    $('voice-status').textContent = {
       idle: '',
       thinking: 'Voice: preparing…',
       speaking: 'Voice: speaking',
-    }[s]),
+    }[s];
+    mode.voice = s;
+    syncMode();
+  },
 });
 
 function syncVoiceButton() {
@@ -161,7 +187,7 @@ function syncVoiceButton() {
 }
 
 function reply(text, { quietTurn = false } = {}) {
-  $('reply').textContent = text;
+  orb.setReply(text);
   syncVoiceButton();
   if (!config.tts || !text) return;
   if (state.muted) {
@@ -244,8 +270,10 @@ function commit(input, actions, jev, before = state) {
   }
 }
 
-function onClick(action) {
+function onClick(action, fromRect) {
   showError('');
+  const [verb, slot] = action.split(':');
+  if (verb === 'set' && fromRect) arrivals = { [slot]: fromRect };
   commit({ kind: 'click', action }, parseAction(state, action), null);
 }
 
@@ -371,7 +399,7 @@ function onPartial(raw) {
   speech.last = now;
   if (heard.text.split(/\s+/).length >= 2) voice.stop(); // barge-in: the user is talking
   transcript.partial = heard.text;
-  view.setTranscript(transcript.committed, heard.text);
+  orb.setTranscript(transcript.committed, heard.text);
   lexicalHints(heard.text);
   if (config.jev && heard.text.split(/\s+/).length >= 3) runPartial(heard.text);
 }
@@ -403,10 +431,10 @@ function onFinal(raw, kind) {
   if (!heard.text) {
     showHeard(`Ignored (my own voice): "${raw}"`);
     record({ type: 'ignored', reason: 'echo', input, before: snap(state) });
-    return view.setTranscript(transcript.committed, '');
+    return orb.setTranscript(transcript.committed, '');
   }
   transcript.committed = heard.text;
-  view.setTranscript(heard.text, '');
+  orb.setTranscript(heard.text, '');
   showHeard(heard.echo || heard.replaced.length ? `Heard "${raw}" → "${heard.text}"` : '');
   finalQueue = finalQueue.then(async () => {
     if (!config.jev)
@@ -415,6 +443,8 @@ function onFinal(raw, kind) {
       );
     try {
       t.start = performance.now();
+      mode.jev = true;
+      syncMode();
       const calls = [];
       const timedDecide = async (body) => {
         const sent = performance.now();
@@ -431,6 +461,8 @@ function onFinal(raw, kind) {
           glossary: dictionary.glossary ?? [],
         },
       );
+      mode.jev = false;
+      syncMode();
       showJev(data, heard.text, false, request, routed);
       const jev = {
         model: data.model,
@@ -455,6 +487,8 @@ function onFinal(raw, kind) {
       t.done = performance.now();
       if (turnNo > turnBefore) timeTurn(t, calls, turnNo);
     } catch (error) {
+      mode.jev = false;
+      syncMode();
       showError(error.message);
     }
   });
@@ -541,7 +575,8 @@ function setMicStatus(status) {
       connecting: 'Connecting…',
       stopped: 'Mic off',
     }[status] ?? status;
-  $('mic-dot').classList.toggle('live', status === 'listening');
+  mode.mic = status === 'listening';
+  syncMode();
   if (status === 'stopped') {
     stt = null;
     micBtn.textContent = 'Start talking';
@@ -564,6 +599,7 @@ micBtn.addEventListener('click', async () => {
       keyterms: keyterms(dictionary, derivedTerms()),
       gated: pushToTalk(),
       onVoice: (at) => (speech.voice = at),
+      onLevel: (rms) => (micRaw = rms),
     });
   } catch (error) {
     showError(error.message);
@@ -607,7 +643,7 @@ $('voice-toggle').addEventListener('click', () => {
 $('undo').addEventListener('click', () => onClick('undo'));
 $('reset').addEventListener('click', () => {
   transcript.committed = '';
-  view.setTranscript('', '');
+  orb.setTranscript('', '');
   onClick('reset');
 });
 $('less-detail').addEventListener('click', () => onClick('detail:-1'));

@@ -8,13 +8,13 @@ How the local voice demo (`demo/voice-builder/`) is put together: which parts ru
 
 ![Voice builder system architecture: browser, local server, local disk, external services and offline data sources, with numbered flows](system-architecture.svg)
 
-| Zone                | Runs                                         | Owns                                                                                      |
-| ------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Browser             | All conversation logic, as static ES modules | Turn loop, Jev questions, state, narration, the SVG stage, audio capture and playback     |
-| Local server        | `server.mjs` (Node), `127.0.0.1:5180` only   | Static files, the API keys, three proxied calls, writing recordings and the dictionary    |
-| Local disk          | Files next to the demo                       | `.env` (keys), `dictionary.json`, `sessions/*.jsonl` recordings                           |
-| External (internet) | ElevenLabs, TypeSafe, Tailscale              | Speech to text, interpretation, text to speech, tailnet HTTPS                             |
-| Offline sources     | Not called at runtime                        | Facts curated into `catalog.json` (Hugging Face, vendor spec pages, engine documentation) |
+| Zone                | Runs                                         | Owns                                                                                                                 |
+| ------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Browser             | All conversation logic, as static ES modules | Turn loop, Jev questions, state, narration, the build figure, option rail and voice band, audio capture and playback |
+| Local server        | `server.mjs` (Node), `127.0.0.1:5180` only   | Static files, the API keys, three proxied calls, writing recordings and the dictionary                               |
+| Local disk          | Files next to the demo                       | `.env` (keys), `dictionary.json`, `sessions/*.jsonl` recordings                                                      |
+| External (internet) | ElevenLabs, TypeSafe, Tailscale              | Speech to text, interpretation, text to speech, tailnet HTTPS                                                        |
+| Offline sources     | Not called at runtime                        | Facts curated into `catalog.json` (Hugging Face, vendor spec pages, engine documentation)                            |
 
 ## 2. One spoken turn
 
@@ -27,24 +27,27 @@ How the local voice demo (`demo/voice-builder/`) is put together: which parts ru
 5. **Interpret.** The request goes through `POST /api/decide` to TypeSafe Jev (`/v1/systemone`), which returns a probability for every option of every question.
 6. **Resolve.** Thresholds and generic conflict rules turn the answers into actions (`set`, `inspect`, `compare`, `clarify`, `list`, `voice`, …). Unsure readings become "Did you mean …?" instead of a guess.
 7. **Apply.** `applyTurn` sets values, runs side effects (e.g. hardware implies on-premise hosting), derives the version from a precision preference, invalidates steps that no longer apply and keeps an undo history.
-8. **Answer.** `narrate` composes the reply from `phrasebook.json` templates (no generated text). `view.js` morphs the stage; `tts.js` speaks the reply through `POST /api/tts`.
+8. **Answer.** `narrate` composes the reply from `phrasebook.json` templates (no generated text). The build figure (`bench.js`) adds or moves parts, the option rail (`rail.js`) shows the next question's options, the voice band (`orb.js`) shows the reply, and `tts.js` speaks it through `POST /api/tts`.
 
-Partial transcripts run steps 3–6 as a preview only: matching options are highlighted, nothing changes. Clicks on the stage skip steps 1–6, because a card is already an action.
+Partial transcripts run steps 3–6 as a preview only: matching options are highlighted, nothing changes. Clicks skip steps 1–6, because a tile in the rail or a bay of the figure is already an action (`set:…`, `focus:…`).
 
 ## 3. Browser modules
 
-| Module                                           | Role                                                                                                 |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `index.html`                                     | Page shell, stage SVG, controls (mic, push-to-talk, typed input, voice on/off, undo, start over)     |
-| `app.js`                                         | Turn loop: partial previews, final turns, recording, dictionary form, voice state ("stop" / "go on") |
-| `mic-worklet.js`, `stt.js`                       | Audio capture and the realtime speech-to-text client                                                 |
-| `hearing.js`                                     | Transcript clean-up, echo filter, dictionary replacements, recognizer keyterms                       |
-| `engine.js`                                      | Jev request building, answer resolution, `applyTurn`, `narrate`, `viewModel`                         |
-| `domain.js`, `expressions.js`, `template.js`     | Slots from `schema.json`; conditions in the contract's rule-expression format; templated wording     |
-| `providers.js`, `estimator.js`                   | Options from `catalog.json`; fit, memory placement and tokens-per-second estimates; suggested builds |
-| `view.js`, `metrics.js`                          | SVG stage layout and motion (morph in place, staggered enter, reduced motion)                        |
-| `tts.js`                                         | Plays replies, stops on barge-in, remembers what was cut off for "go on"                             |
-| `schema.json`, `phrasebook.json`, `catalog.json` | The domain as data: steps and rules, all wording, the catalog with sources                           |
+| Module                                           | Role                                                                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`                                     | One dark playground: build figure, option rail, voice band, input row, diagnostics drawer                                                         |
+| `app.js`                                         | Turn loop: partial previews, final turns, recording, dictionary form, voice state ("stop" / "go on")                                              |
+| `mic-worklet.js`, `stt.js`                       | Audio capture and the realtime speech-to-text client                                                                                              |
+| `hearing.js`                                     | Transcript clean-up, echo filter, dictionary replacements, recognizer keyterms                                                                    |
+| `engine.js`                                      | Jev request building, answer resolution, `applyTurn`, `narrate`, `viewModel`                                                                      |
+| `domain.js`, `expressions.js`, `template.js`     | Slots from `schema.json`; conditions in the contract's rule-expression format; templated wording                                                  |
+| `providers.js`, `estimator.js`                   | Options from `catalog.json`; fit, memory placement and tokens-per-second estimates; suggested builds                                              |
+| `bench.js`, `bench/build.js`, `bench/iso-kit.js` | Isometric build figure: parts per decided step, clickable bays (`focus:<slot>`), parts fly in from the rail, hover captions with the memory split |
+| `rail.js`                                        | Option rail: the open question's options as drawn tiles, details on demand, Remove/Close for a revisited step                                     |
+| `orb.js`                                         | Voice band: reply and live transcript over a rainbow glow that follows the mic (listening) and the reply audio (speaking)                         |
+| `metrics.js`                                     | How many open questions the screen planner shows at once                                                                                          |
+| `tts.js`                                         | Plays replies, stops on barge-in, remembers what was cut off for "go on"                                                                          |
+| `schema.json`, `phrasebook.json`, `catalog.json` | The domain as data: steps and rules, all wording, the catalog with sources                                                                        |
 
 The engine is generic: changing the domain means editing the JSON files, not the code.
 

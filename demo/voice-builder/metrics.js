@@ -1,6 +1,5 @@
-// Section heights shared by the layout (view.js) and the screen planner (engine.js),
-// so the planner knows how many open questions fit on screen at once. Card sections wrap into
-// rows across the right column, so their height grows with the number of options.
+// Section heights for the screen planner (engine.js), so it knows how many open questions to show
+// at once. Card sections wrap into rows, so their height grows with the number of options.
 export const RIGHT_TOP = 80;
 export const RIGHT_BOTTOM = 520;
 export const RIGHT_WIDTH = 616;

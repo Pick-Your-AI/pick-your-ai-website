@@ -18,6 +18,7 @@ const DOCK_H = 5;
 const ENGINE_ZONE = { x: 142, y: -90, w: 60, d: 40, r: 4 };
 const OUT_ZONE = { x: 142, y: -24, w: 60, d: 74, r: 4 };
 const STRIP_Y = 70;
+const PURPOSE_PLATE = { x: -200, y: STRIP_Y + 1, w: 62, d: 14, r: 1.4 };
 
 // Fit to the bench and the tallest things that can stand on it (DIMMs, the GPU, the engine, the screen).
 const FIT_POINTS = [
@@ -31,15 +32,21 @@ const FIT_POINTS = [
   [200, 9, 57],
 ];
 const projections = new Map();
-/** The projection that fits the bench into a WIDTH × height frame. */
-export function projectionFor(height) {
-  if (!projections.has(height))
-    projections.set(height, k.fitProjection(FIT_POINTS, WIDTH, height, { pad: 14, azimuth: 58 }));
-  return projections.get(height);
+/**
+ * The projection that fits the bench into the left `fitWidth` of a WIDTH × height frame (the rest
+ * of the frame's width is left for the option rail floating over it on wide screens).
+ */
+export function projectionFor(height, fitWidth = WIDTH) {
+  const key = `${height}:${fitWidth}`;
+  if (!projections.has(key))
+    projections.set(key, k.fitProjection(FIT_POINTS, fitWidth, height, { pad: 14, azimuth: 58 }));
+  return projections.get(key);
 }
 // The projection of the frame being drawn, set by buildBench for its frame (it runs synchronously,
 // so every helper below draws into the same frame).
 let P = projectionFor(HEIGHT);
+// The memory cells' box, recorded by whichever board draws them (a hit region for the context).
+let cellBox = null;
 const V = [k.cameraOf(P).cosA, k.cameraOf(P).sinA];
 
 const at = (point) => k.iso(point, P);
@@ -149,6 +156,38 @@ function memoryBands(c) {
       { kind: 'oh', gb: oh },
     ],
     reserved,
+  };
+}
+
+/**
+ * The GPU-addressable memory in GB (estimates): what holds the model, its KV cache and the engine,
+ * what is kept for the system, what is free; and on desktops the system RAM with its spill.
+ */
+export function memoryOf(c) {
+  if (!c.hw) return null;
+  const { bands, reserved } = memoryBands(c);
+  const gb = (kind) => bands.find((b) => b.kind === kind)?.gb ?? 0;
+  const capacity = c.hw.capacityGb;
+  const kept = reserved.reduce((n, r) => n + r.gb, 0);
+  const used = gb('w') + gb('kv') + gb('oh');
+  const ram =
+    c.hw.memory === 'dedicated' && c.hw.ramGb != null
+      ? {
+          total: c.hw.ramGb,
+          os: c.assumptions.osRamGb,
+          spill: c.chosen?.fits ? c.chosen.ramGb : 0,
+        }
+      : null;
+  return {
+    unified: c.hw.memory === 'unified',
+    capacity,
+    weights: gb('w'),
+    kv: gb('kv'),
+    overhead: gb('oh'),
+    kept,
+    free: Math.max(0, capacity - used - kept),
+    loaded: Boolean(c.chosen?.fits),
+    ram,
   };
 }
 
@@ -444,6 +483,11 @@ function gpuCard(c) {
   const wells = [];
   const fills = [];
   const chipAt = (i) => [chipsX + (i % perRow) * (chipW + gap), rowZ[Math.floor(i / perRow)]];
+  cellBox = {
+    plan: { x: chipsX - 1.5, y: face, w: perRow * (chipW + gap) - gap + 3, d: 1.2, r: 0.3 },
+    z0: rowZ[rows - 1] - 1.5,
+    z1: rowZ[0] + chipH + 1.5,
+  };
   for (let i = 0; i < cells.count; i++) {
     const [x, z] = chipAt(i);
     chipSolids.push(
@@ -796,6 +840,7 @@ function unifiedBoard(c) {
     cellPlans.push({ x, y, w: cw, d: cd, r: 0.5 });
   }
   const cz = zTop + 1.4;
+  cellBox = { plan: k.insetPlan(sub, -3), z0: MB_TOP, z1: cz };
   for (const p of byDepth(cellPlans.map((p) => [p.x + p.w / 2, p.y + p.d / 2, p])).map((q) => q[2]))
     out.push(S(slab(p, zTop, 1.4, 1), { tone: 'mid', crease: 'lo' }));
   const wells = [];
@@ -1254,7 +1299,7 @@ function output(c) {
 }
 
 function purposePlate(c, label) {
-  const plan = { x: -200, y: STRIP_Y + 1, w: 62, d: 14, r: 1.4 };
+  const plan = PURPOSE_PLATE;
   const out = [S(slab(plan, 0, 0.9, 3, 0.3), { tone: 'lo', crease: 'none' })];
   out.push(L(k.planOutline(k.insetPlan(plan, 1.6), 0.9, P, 2), { tone: 'faint' }));
   out.push(
@@ -1298,8 +1343,9 @@ export const STEPS = ['family', 'model', 'hw', 'ram', 'recipe', 'engine', 'ctx',
  * only when what the part stands for changes, so a part keeps its node (and morphs) while its
  * numbers change.
  */
-export function buildBench(c, { purposeLabel = '', height = HEIGHT } = {}) {
-  P = projectionFor(height);
+export function buildBench(c, { purposeLabel = '', height = HEIGHT, fitWidth = WIDTH } = {}) {
+  P = projectionFor(height, fitWidth);
+  cellBox = null;
   const v = c.values;
   const hw = c.hw;
   const decided = STEPS.map((s) => v[s] != null && v[s] !== false);
@@ -1339,7 +1385,61 @@ export function buildBench(c, { purposeLabel = '', height = HEIGHT } = {}) {
     add('shuttle:front', 34, '');
   }
   parts.sort((a, b) => a.order - b.order);
-  return { parts, shuttle };
+  return { parts, shuttle, bays: baysOf(c) };
+}
+
+/** Convex hull of screen points (monotone chain), as a closed path. */
+function hullPath(points) {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const out = [];
+    for (const q of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
+      out.push(q);
+    }
+    return out.slice(0, -1);
+  };
+  const hull = [...half(p), ...half([...p].reverse())];
+  return { d: k.pathOf(hull, true), top: hull.reduce((a, q) => (q[1] < a[1] ? q : a), hull[0]) };
+}
+
+/** The screen outline of a bay: its floor plan raised to `h` (a flat border when empty). */
+function bayShape(plan, z0, z1) {
+  const ring = k.roundedPlan(plan, 4);
+  const pts = ring.flatMap(([x, y]) => [at([x, y, z0]), ...(z1 > z0 ? [at([x, y, z1])] : [])]);
+  return hullPath(pts);
+}
+
+/**
+ * Hit regions of the bench, one per bay, lowest first (a later bay sits over an earlier one): its
+ * outline (the floor border when empty, the outside of what stands in it when filled), the slots
+ * it can stand for, and the point its caption hangs from.
+ */
+function baysOf(c) {
+  const v = c.values;
+  const hw = c.hw;
+  const bays = [];
+  const add = (id, slots, shape) => bays.push({ id, slots, d: shape.d, top: shape.top });
+  if (!hw) add('hw', ['hw'], bayShape(BENCH, 0, 0));
+  else add('hw', ['hw'], bayShape(BOARD_ZONE, 0, hw.memory === 'unified' ? 24 : 50));
+  if (hw?.memory === 'dedicated' && hw.ramConfigurable)
+    add(
+      'ram',
+      ['ram'],
+      bayShape({ x: DIMM_X - 4, y: -86, w: DIMM_W + 8, d: 36, r: 2 }, 0, hw.ramGb != null ? 36 : 8),
+    );
+  if (cellBox) add('ctx', ['ctx'], bayShape(cellBox.plan, cellBox.z0, cellBox.z1));
+  let dockTop = 0;
+  if (c.model) {
+    const g = plateGeometry(c.model, c.chosen ? c.chosen.bits : 8);
+    dockTop = PLATES_Z + g.h + 2.2 + (c.chosen && !c.chosen.fits ? 16 : 0);
+  } else if (v.family) dockTop = PLATES_Z + 10;
+  add('dock', ['family', 'model', 'recipe'], bayShape(DOCK, 0, dockTop));
+  add('engine', ['engine'], bayShape(ENGINE_ZONE, 0, c.engine ? 20 : 0));
+  add('usage', ['usage'], bayShape(OUT_ZONE, 0, v.usage === 'chat' ? 57 : v.usage ? 17 : 0));
+  add('purpose', ['purpose'], bayShape(PURPOSE_PLATE, 0, 1));
+  return bays;
 }
 
 /** Lap time of the token shuttle: faster builds run faster laps, on a log scale (estimate). */

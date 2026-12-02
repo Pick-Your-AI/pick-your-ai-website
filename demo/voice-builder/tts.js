@@ -6,11 +6,14 @@
 // Playback streams: where MediaSource takes mp3 (Chrome, Edge, Firefox) the audio starts with the
 // first bytes while the rest downloads. Elsewhere (Safari, iOS), or when streaming fails before the
 // audio starts, the whole mp3 is downloaded and then played.
+import { levelOf } from './stt.js';
+
 const ECHO_TAIL_MS = 500; // a segment that starts this soon after playback ended may still be echo
 const LATENCY_WORDS = 8; // the recognizer reports words some time after they were played
 const MP3_BYTES_PER_SECOND = 64000 / 8; // server.mjs asks ElevenLabs for mp3_44100_64
 const STREAMING = Boolean(globalThis.MediaSource?.isTypeSupported?.('audio/mpeg'));
 const STREAM_START_MS = 2500; // no sound by then: fall back to the downloaded file
+const AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 
 const timeout = (ms, message) =>
   new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms));
@@ -22,6 +25,70 @@ export function createVoice({ onState }) {
   let bytes = 0; // mp3 bytes received for the current utterance
   let recent = { text: '', until: 0 };
   let url = null;
+
+  // Playback level for the voice animation: an AnalyserNode on what the element plays. Where the
+  // element can be captured (Chrome, Edge) the analyser listens to a copy and the sound itself is
+  // untouched; elsewhere (Safari, Firefox) the element is routed through the analyser, but only
+  // once the context runs, so a context the browser keeps suspended never silences the voice.
+  // The context is made on the first say() and resumed on the next user gesture.
+  let meter = null; // false: no analyser in this browser
+  const capture = typeof audio.captureStream === 'function';
+
+  function meterContext() {
+    if (meter !== null) return meter;
+    meter = false;
+    if (!AudioCtx) return meter;
+    try {
+      const ctx = new AudioCtx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      const data = new Float32Array(analyser.fftSize);
+      meter = { ctx, analyser, data, routed: false, captured: null, track: null, input: null };
+      ctx.addEventListener?.('statechange', attachMeter);
+    } catch {
+      meter = false;
+    }
+    return meter;
+  }
+
+  function wakeMeter() {
+    if (meter && meter.ctx.state !== 'running') meter.ctx.resume().catch(() => {});
+  }
+
+  function attachMeter() {
+    if (!meter || meter.ctx.state !== 'running' || audio.paused) return;
+    try {
+      if (capture) {
+        meter.captured ??= audio.captureStream();
+        const [track] = meter.captured.getAudioTracks();
+        if (!track || track === meter.track) return;
+        meter.input?.disconnect();
+        meter.input = meter.ctx.createMediaStreamSource(new MediaStream([track]));
+        meter.input.connect(meter.analyser);
+        meter.track = track;
+      } else if (!meter.routed) {
+        meter.ctx.createMediaElementSource(audio).connect(meter.analyser);
+        meter.analyser.connect(meter.ctx.destination);
+        meter.routed = true;
+      }
+    } catch {
+      // No level then; playback is unaffected.
+    }
+  }
+
+  for (const type of ['pointerdown', 'keydown', 'touchend'])
+    globalThis.addEventListener?.(type, wakeMeter, { capture: true, passive: true });
+  audio.addEventListener('playing', attachMeter);
+
+  /** Current playback loudness 0..1 (0 when silent, paused, or no analyser is available). */
+  function level() {
+    if (!meter || !speaking || audio.paused || meter.ctx.state !== 'running') return 0;
+    if (!meter.routed && !meter.track) return 0;
+    meter.analyser.getFloatTimeDomainData(meter.data);
+    let e = 0;
+    for (const v of meter.data) e += v * v;
+    return levelOf(Math.sqrt(e / meter.data.length));
+  }
 
   // While streaming, the element does not know the duration yet: estimate it from the bytes so far.
   function playedWords() {
@@ -134,6 +201,8 @@ export function createVoice({ onState }) {
     stop();
     unplayed = '';
     if (!text) return null;
+    meterContext();
+    wakeMeter();
     const ctl = new AbortController();
     controller = ctl;
     speaking = text;
@@ -206,5 +275,5 @@ export function createVoice({ onState }) {
     return out;
   }
 
-  return { say, stop, echoSources, unplayed: () => unplayed, streaming: STREAMING };
+  return { say, stop, echoSources, level, unplayed: () => unplayed, streaming: STREAMING };
 }

@@ -78,8 +78,8 @@
   <text class="s" x="326" y="480">curated offline (9)</text>
 
   <rect class="box" x="40" y="498" width="400" height="44" rx="8"/>
-  <text class="h" x="52" y="516"><tspan class="mono">view.js · metrics.js</tspan> → SVG stage</text>
-  <text class="s" x="52" y="532">decided pills, open question, cards and tips · morph in place</text>
+  <text class="h" x="52" y="516"><tspan class="mono">bench.js · rail.js · orb.js</tspan> → screen</text>
+  <text class="s" x="52" y="532">build figure · option tiles · voice band reacting to the audio</text>
 
   <rect class="box" x="40" y="552" width="400" height="44" rx="8"/>
   <text class="h" x="52" y="570"><tspan class="mono">tts.js</tspan> → speaker</text>

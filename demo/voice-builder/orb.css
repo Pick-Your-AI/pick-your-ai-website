@@ -1,0 +1,176 @@
+/* Voice band (orb.js): reply and live transcript over drifting rainbow swells. Always dark, like
+   the bench figure. Text sits on a feathered dark backdrop so it keeps ≥ 4.5:1 over any glow. */
+.orb {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: clamp(150px, 20vh, 210px);
+  padding: 22px 16px 18px;
+  overflow: hidden;
+  color: #f1efe9;
+  background: #0d0d0f;
+  color-scheme: dark;
+}
+.orb-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  /* Fade into the page above and at the sides: the band floats rather than ending in an edge. */
+  mask-image:
+    linear-gradient(to top, #000 45%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.orb-text {
+  max-width: min(64ch, 100%);
+  max-height: min(34vh, 240px);
+  overflow-y: auto;
+  padding: 10px 20px 12px;
+  border-radius: 18px;
+  text-align: center;
+  background: rgba(10, 10, 12, 0.74);
+  box-shadow: 0 0 36px 22px rgba(10, 10, 12, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  scrollbar-width: thin;
+}
+.orb-text[data-empty='true'] {
+  visibility: hidden;
+}
+.orb-text:focus-visible {
+  outline: 2px solid #f1efe9;
+  outline-offset: 3px;
+}
+.orb-text p {
+  margin: 0;
+}
+.orb-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9c5bd;
+}
+.orb-mode:has(.orb-mode-label:empty):has(.orb-meter[hidden]) {
+  display: none;
+}
+.orb-mode + .orb-reply:not(:empty),
+.orb-mode + .orb-reply + .orb-heard {
+  margin-top: 4px;
+}
+.orb-reply {
+  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.2rem);
+  line-height: 1.45;
+  color: #f1efe9;
+  text-wrap: pretty;
+}
+.orb-reply:empty {
+  display: none;
+}
+.orb-reply.orb-in {
+  animation: orb-in 360ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.orb-heard {
+  margin-top: 6px !important;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: #dcd8cf;
+}
+.orb-partial {
+  color: #bdb8ae;
+  font-style: italic;
+}
+.orb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Reduced-motion level meter: five bars, stepped, never animated. */
+.orb-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.orb-meter[hidden] {
+  display: none;
+}
+.orb-meter i {
+  width: 3px;
+  border-radius: 1px;
+  background: #5b5852;
+}
+.orb-meter i:nth-child(1) {
+  height: 4px;
+}
+.orb-meter i:nth-child(2) {
+  height: 6px;
+}
+.orb-meter i:nth-child(3) {
+  height: 8px;
+}
+.orb-meter i:nth-child(4) {
+  height: 10px;
+}
+.orb-meter i:nth-child(5) {
+  height: 12px;
+}
+.orb-meter i.on {
+  background: #f1efe9;
+}
+@keyframes orb-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (max-width: 560px) {
+  .orb {
+    min-height: 132px;
+    padding: 26px 10px 22px;
+  }
+  .orb-canvas {
+    mask-image:
+      linear-gradient(to top, #000 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+  }
+  .orb-text {
+    padding: 6px 12px 8px;
+    max-height: 30vh;
+    box-shadow: 0 0 20px 10px rgba(10, 10, 12, 0.45);
+  }
+  .orb-reply {
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+  .orb-heard {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-reply.orb-in {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .orb-canvas {
+    display: none;
+  }
+  .orb-text {
+    background: Canvas;
+    box-shadow: none;
+  }
+}

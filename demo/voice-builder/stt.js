@@ -30,6 +30,12 @@ function rms(buffer) {
   return Math.sqrt(e / Math.max(1, s.length));
 }
 
+// An RMS (0..1 of full scale) as a 0..1 loudness for animation: -50 dBFS → 0, -8 dBFS → 1.
+export function levelOf(value) {
+  if (!(value > 0)) return 0;
+  return Math.min(1, Math.max(0, (20 * Math.log10(value) + 50) / 42));
+}
+
 export async function startStt({
   onPartial,
   onCommitted,
@@ -38,6 +44,7 @@ export async function startStt({
   keyterms = [],
   gated = false,
   onVoice = () => {}, // called with performance.now() for each chunk above the voice level
+  onLevel = () => {}, // called with the RMS (0..1) of each 100 ms chunk, 0 while gated
 }) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
@@ -78,12 +85,14 @@ export async function startStt({
   let stopped = false;
   let open = !gated;
   worklet.port.onmessage = (event) => {
+    const level = open ? rms(event.data) : 0;
+    onLevel(level);
     if (!ready || ws.readyState !== WebSocket.OPEN) return;
     // While the push-to-talk gate is closed, send silence so VAD still commits the last segment.
     const pcm = open ? event.data : new ArrayBuffer(event.data.byteLength);
     // Timing only: the last chunk above -40 dBFS marks the end of speech far better than the last
     // partial transcript, which arrives 0.7–1.2 s after the words were said.
-    if (open && rms(event.data) > VOICE_LEVEL) onVoice(performance.now());
+    if (level > VOICE_LEVEL) onVoice(performance.now());
     ws.send(
       JSON.stringify({
         message_type: 'input_audio_chunk',
@@ -129,6 +138,7 @@ export async function startStt({
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close();
       stream.getTracks().forEach((t) => t.stop());
       ctx.close();
+      onLevel(0);
     },
   };
 }

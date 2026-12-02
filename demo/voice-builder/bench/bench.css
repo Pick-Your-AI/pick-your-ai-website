@@ -145,7 +145,7 @@
 .bench-plate {
   position: relative;
   margin: 0 0 8px;
-  padding: 40px 18px 44px;
+  padding: 40px 18px 40px;
   border-radius: 14px;
   background:
     radial-gradient(70% 60% at 50% 45%, rgba(255, 255, 255, 0.024), rgba(0, 0, 0, 0) 70%),
@@ -169,74 +169,52 @@
 .bench-corner[data-corner='fig'] {
   top: 16px;
   left: 18px;
-  color: var(--anatomy-text);
-}
-.bench-corner[data-corner='title'] {
-  top: 16px;
-  right: 18px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.bench-corner[data-corner='hint'] {
-  bottom: 16px;
-  left: 18px;
-  max-width: 46%;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 .bench-corner[data-corner='readout'] {
   bottom: 16px;
-  right: 18px;
-  max-width: 52%;
+  left: 18px;
+  max-width: calc(100% - 36px);
   color: var(--anatomy-strong);
   font-variant-numeric: tabular-nums;
 }
-.bench-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-  margin: 6px 0 0;
-  color: var(--anatomy-muted);
-  font-family: var(--anatomy-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
+/* The rail width the bench makes room for, resolved to px (set --rail-width on the root). */
+.bench-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: var(--rail-width, 0px);
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
-.bench-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.bench-legend svg {
-  width: 12px;
-  height: 9px;
+.bench-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 @media (max-width: 560px) {
   .bench-plate {
-    padding: 36px 6px 58px;
+    padding: 36px 6px 40px;
   }
   .bench-plate .iso-svg {
     width: 116%;
     margin: 0 -8%;
   }
-  .bench-corner[data-corner='hint'] {
-    bottom: 34px;
-    max-width: calc(100% - 36px);
-  }
-  .bench-corner[data-corner='readout'] {
-    max-width: calc(100% - 36px);
-  }
 }
-/* Tablets and small laptops (stacked): keep the figure to under half the screen height so the
-   voice builder below it starts in view. */
+/* Tablets and small laptops (stacked): keep the figure to under half the screen height. */
 @media (min-width: 561px) {
   .bench-view .iso-svg {
     max-height: 46vh;
   }
 }
 
-/* Wide landscape screens (WIDE_QUERY in bench.js): the card becomes the playground filling the
-   left of the viewport; the drawing takes the region's shape (bench.js re-fits the projection). */
+/* Wide landscape screens (WIDE_QUERY in bench.js): the figure is the playground, filling its
+   root; the drawing takes the region's shape and the bench is centred in what the rail leaves. */
 @media (min-width: 1200px) and (orientation: landscape) {
   .bench {
     height: 100%;
@@ -248,11 +226,11 @@
     box-sizing: border-box;
     height: 100%;
     margin: 0;
-    padding: 52px 32px 52px;
+    padding: 48px 32px 44px;
     border-radius: 0;
     box-shadow: none;
     background: radial-gradient(
-      60% 55% at 50% 48%,
+      55% 55% at 45% 48%,
       rgba(255, 255, 255, 0.03),
       rgba(0, 0, 0, 0) 70%
     );
@@ -268,27 +246,88 @@
     height: 100%;
     max-height: none;
   }
-  .bench-corner[data-corner='fig'],
-  .bench-corner[data-corner='title'] {
-    top: 24px;
-  }
   .bench-corner[data-corner='fig'] {
+    top: 22px;
     left: 32px;
   }
-  .bench-corner[data-corner='title'] {
-    right: 32px;
-  }
-  .bench-corner[data-corner='hint'],
   .bench-corner[data-corner='readout'] {
-    bottom: 22px;
+    bottom: 18px;
+    left: 32px;
     font-size: 11.5px;
   }
-  .bench-corner[data-corner='hint'] {
-    left: 32px;
-  }
-  .bench-corner[data-corner='readout'] {
-    right: 32px;
-  }
+}
+
+/* ---------- bays: each step's place on the bench is a button ---------- */
+.bench-bay {
+  cursor: pointer;
+  outline: none;
+}
+.bench-bay .bay-hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+/* The bay's outside border: faint while empty, hidden around a filled part; on hover or focus it
+   brightens and thickens (the change is not carried by colour alone). */
+.bench-bay .bay-edge {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 0.65px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition:
+    stroke 0.35s var(--anatomy-ease),
+    stroke-width 0.35s var(--anatomy-ease);
+}
+.bench-bay[data-empty] .bay-edge {
+  stroke: var(--anatomy-faint);
+}
+.bench-bay:hover .bay-edge,
+.bench-bay:focus-visible .bay-edge {
+  stroke: var(--anatomy-hi);
+  stroke-width: 1.5px;
+}
+.bench-caption {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 3px;
+  max-width: 300px;
+  padding: 8px 11px 9px;
+  border-radius: 10px;
+  background: rgba(20, 20, 23, 0.97);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 16px 40px -16px #000;
+  color: var(--anatomy-text);
+  font-family: var(--anatomy-mono);
+  font-size: 11px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.bench-caption[hidden] {
+  display: none;
+}
+.bench-caption strong {
+  color: var(--anatomy-strong);
+  font-weight: 600;
+}
+.bench-caption-sub {
+  color: var(--anatomy-muted);
+}
+.bench-caption-row {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 7px;
+}
+.bench-caption-row svg {
+  width: 12px;
+  height: 9px;
+}
+.bench-caption-row span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--anatomy-strong);
 }
 
 /* ---------- parts of the bench ---------- */
@@ -416,7 +455,8 @@
 @media (prefers-reduced-motion: reduce) {
   .bench-part,
   .bench-part.entering,
-  .bench-part.leaving {
+  .bench-part.leaving,
+  .bench-bay .bay-edge {
     transition: none;
   }
 }
