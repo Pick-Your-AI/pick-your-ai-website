@@ -48,10 +48,37 @@
         display: block;
         font-family: system-ui, sans-serif;
       }
+      /* Motion: items glide to new positions, enter after a short stagger, leave quickly and
+         upwards so old and new content never overlap; changed text and highlights cross-fade. */
       .item {
         transition:
-          transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
-          opacity 0.4s ease;
+          transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.35s ease;
+      }
+      .item.leaving {
+        pointer-events: none;
+        transition:
+          transform 0.22s ease-in,
+          opacity 0.18s ease-in;
+      }
+      .item .card,
+      .item .chip,
+      .item .pill {
+        transition:
+          fill 0.3s ease,
+          stroke 0.3s ease,
+          stroke-width 0.3s ease;
+      }
+      text.swap {
+        animation: swap 0.35s ease;
+      }
+      @keyframes swap {
+        from {
+          opacity: 0.15;
+        }
+        to {
+          opacity: 1;
+        }
       }
       .fill {
         transform-box: fill-box;
@@ -219,8 +246,15 @@
       }
       @media (prefers-reduced-motion: reduce) {
         .item,
+        .item.leaving,
+        .item .card,
+        .item .chip,
+        .item .pill,
         .fill {
           transition: none;
+        }
+        text.swap {
+          animation: none;
         }
         #mic-dot.live {
           animation: none;
@@ -440,6 +474,7 @@
       <p id="heard" class="status" aria-live="polite"></p>
       <p id="jev-status" class="status"></p>
       <p id="session" class="status"></p>
+      <p id="coverage" class="status"></p>
       <details>
         <summary class="status">Dictionary (misheard words and recognizer hints)</summary>
         <ul id="dictionary-list" class="status"></ul>

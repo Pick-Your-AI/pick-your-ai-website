@@ -49,6 +49,8 @@ export function createPhrasebook(book, { seed = 'seed' } = {}) {
     shortMonth: (v) => date(v, 'short'),
     lower: (v) => String(v).toLowerCase(),
     upper: (v) => String(v).toUpperCase(),
+    // {optionsSpoken|upto:3} keeps the first three entries (long lists are read as examples)
+    upto: (v, n) => (v ?? []).slice(0, Number(n)),
     list: (v, conj) => andList(v, conj),
     count: (v) => (Array.isArray(v) ? v.length : 0),
     // {options|where:tag} keeps entries whose item has a truthy "tag"

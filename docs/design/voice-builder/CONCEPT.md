@@ -246,6 +246,7 @@ How it works:
 - `mic-worklet.js` + `stt.js`: microphone → 16 kHz PCM16 → ElevenLabs realtime speech to text with background-audio filtering, a minimum speech length and recognizer hints from the dictionary. Model from `ELEVENLABS_STT_MODEL`. `hearing.js` removes the assistant's own voice and applies the dictionary.
 - Domain as data: `catalog.json` (models, hardware, assumptions), `schema.json` (decisions, conditions, layout, prompts), `phrasebook.json` (every sentence, with variants), `dictionary.json` (hints, corrections, glossary). Generic code: `domain.js`, `engine.js`, `template.js`, `expressions.js`; numbers from `providers.js` + `estimator.js` (the formula of DATA_SOURCES.md §5). See [INTERACTION_MODEL.md](INTERACTION_MODEL.md).
 - The "Last Jev answers" panel shows every typed answer with its probability, the round-trip time and the request size.
+- Scale and data model: the catalog covers 20 models, 116 downloadable versions, 9 machines and 5 engines (24,169 runnable builds, 14,510 that fit by estimate); recipe cards show an upper-bound tokens-per-second estimate. See [PICKER_ARCHITECTURE.md](PICKER_ARCHITECTURE.md).
 
 ## 12. Future idea: a spec sheet for everything
 

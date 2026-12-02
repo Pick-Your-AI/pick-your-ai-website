@@ -61,10 +61,17 @@ async function readJson(req) {
   }
 }
 
-// Browsers send Origin on POST; refuse other sites driving this local proxy.
+// Browsers send Origin on POST; refuse other sites driving this local proxy. Behind an HTTPS
+// proxy on the same machine (`tailscale serve`), the page's host arrives as X-Forwarded-Host.
 function isSameOrigin(req) {
   const origin = req.headers.origin;
-  return !origin || origin === `http://${req.headers.host}`;
+  if (!origin) return true;
+  const hosts = [req.headers.host, req.headers['x-forwarded-host']].filter(Boolean);
+  try {
+    return hosts.includes(new URL(origin).host);
+  } catch {
+    return false;
+  }
 }
 
 async function createSttToken(res) {

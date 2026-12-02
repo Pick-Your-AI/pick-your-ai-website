@@ -475,7 +475,12 @@ export function resolveAnswers(state, answers, request, partial) {
   }
 
   const setSlots = new Set();
-  for (const slot of SLOTS) {
+  // Steps that do not apply yet are read last: a step that this utterance's other answers make
+  // relevant ("the new Qwen model" opens the Qwen models) is read with the normal threshold.
+  const early = (slot) => request.early?.has(slot.id);
+  const ordered = [...SLOTS.filter((s) => !early(s)), ...SLOTS.filter(early)];
+  let opened = null;
+  for (const slot of ordered) {
     const name = `slot_${slot.id}`;
     const a = answers[name];
     if (!a) continue;
@@ -489,8 +494,18 @@ export function resolveAnswers(state, answers, request, partial) {
     const prob = p(a);
     const mapped = request.keys[name]?.[a.choice];
     if (!mapped) continue;
+    if (early(slot) && !opened) {
+      const values = { ...state.values };
+      for (const x of actions)
+        if (x.type === 'set' && x.value !== undefined) values[x.slot] = x.value;
+      opened = makeContext(values);
+    }
     const threshold =
-      slot.id === request.asked ? T.asked : request.early?.has(slot.id) ? T.early : T.take;
+      slot.id === request.asked
+        ? T.asked
+        : early(slot) && !slot.relevant(opened)
+          ? T.early
+          : T.take;
     if (prob >= threshold) {
       if (mapped.unsupported) {
         if (!partial) actions.push({ type: 'unsupported', slot: slot.id });
@@ -528,7 +543,13 @@ export function resolveAnswers(state, answers, request, partial) {
       p(answers[name]) >= T.take ? { value: answers[name].choice, p: p(answers[name]) } : null;
     const act = top('intent_act')?.value ?? 'decide';
     let focus = act === 'navigate' ? top('intent_focus') : null;
-    const inspectAnswer = act === 'ask' ? top('intent_inspect') : null;
+    // A glossary term the question fits better ("Why llama.cpp?") wins over inspecting an option.
+    const glossaryAnswer = top('intent_explain');
+    const inspectCandidate = act === 'ask' ? top('intent_inspect') : null;
+    const inspectAnswer =
+      inspectCandidate && !(glossaryAnswer && glossaryAnswer.p > inspectCandidate.p)
+        ? inspectCandidate
+        : null;
     let inspected = inspectAnswer
       ? request.visible.find((o) => o.key === inspectAnswer.value)
       : null;
@@ -677,7 +698,13 @@ export function resolveAnswers(state, answers, request, partial) {
       yes('intent_confirm') &&
       !setSlots.has(state.pending.slot)
     ) {
-      actions.push({ type: 'set', slot: state.pending.slot, value: state.pending.values[0] });
+      // A confirmed mishearing is offered to the dictionary ("chatter up" → "Chat app").
+      actions.push({
+        type: 'set',
+        slot: state.pending.slot,
+        value: state.pending.values[0],
+        ...(state.pending.heard ? { learn: state.pending.heard } : {}),
+      });
       setSlots.add(state.pending.slot);
     }
     // 12. Unsure instead of silent: ask about the likeliest readings of a step that was not decided —
@@ -702,8 +729,17 @@ export function resolveAnswers(state, answers, request, partial) {
         answers.sounds_like?.type === 'choice' &&
         p(answers.sounds_like) >= T.sounds
       ) {
+        // Clearly the same words ("API." for "API from my code"): take it; otherwise ask.
         const heardAs = request.sounds[answers.sounds_like.choice];
-        if (heardAs) actions.push({ type: 'clarify', slot: heardAs.slot, values: [heardAs.value] });
+        if (heardAs && p(answers.sounds_like) >= T.yes)
+          actions.push({ type: 'set', slot: heardAs.slot, value: heardAs.value });
+        else if (heardAs)
+          actions.push({
+            type: 'clarify',
+            slot: heardAs.slot,
+            values: [heardAs.value],
+            heard: request.text,
+          });
       }
     }
     // A clarifying question replaces small talk read into the same words ("Chat up." is not "hi").
@@ -790,6 +826,17 @@ const matches = (option, match) =>
 function derive(prev, next, events, explicit) {
   const setNow = new Set(events.filter((e) => e.type === 'set').map((e) => e.slot));
   for (const slot of SLOTS) {
+    // A step with exactly one possible answer is answered ("only one engine runs this version").
+    if (slot.autoSingle) {
+      const c = context(next);
+      if (!slot.relevant(c) || next.values[slot.id] != null) continue;
+      const enabled = slot.options(c).filter((o) => !o.disabled);
+      if (enabled.length === 1) {
+        next.values[slot.id] = enabled[0].value;
+        events.push({ type: 'derived', slot: slot.id, value: enabled[0].value, single: true });
+      }
+      continue;
+    }
     if (!slot.derive) continue;
     const c = context(next);
     const prefSlot = SLOT(slot.derive.preference);
@@ -900,6 +947,14 @@ export function applyTurn(state, actions) {
           next.values[a.slot] = opt.value;
           touched.add(a.slot);
           events.push({ type: 'set', slot: a.slot, value: opt.value });
+          if (a.learn)
+            events.push({
+              type: 'learn',
+              heard: a.learn,
+              slot: a.slot,
+              value: opt.value,
+              label: opt.label,
+            });
           queue.push(
             ...slot
               .onSet(c, opt.value)
@@ -939,7 +994,7 @@ export function applyTurn(state, actions) {
         next.notes = [...next.notes, a.text].slice(-CONVERSATION.maxNotes);
         events.push(a);
       } else if (a.type === 'clarify') {
-        next.pending = { slot: a.slot, values: a.values };
+        next.pending = { slot: a.slot, values: a.values, heard: a.heard ?? null };
         next.focus = a.slot; // its options on screen, and the lower on-screen threshold applies
         events.push(a);
         navigated = true;
@@ -1036,14 +1091,14 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
       if (g) parts.push(say('reply.explain', { text: c.detail >= 3 ? g.technical : g.simple }));
     }
   }
-  say1('derived', (e) =>
+  say1('derived', (e) => {
+    const spoken = findOption(SLOT(e.slot), c, e.value)?.spoken;
     parts.push(
-      say('reply.derived', {
-        because: e.because,
-        spoken: findOption(SLOT(e.slot), c, e.value)?.spoken,
-      }),
-    ),
-  );
+      e.single
+        ? say('reply.only_option', { spoken })
+        : say('reply.derived', { because: e.because, spoken }),
+    );
+  });
   const changedSlots = new Set(
     SLOTS.filter((s) => String(pc.values[s.id]) !== String(c.values[s.id])).map((s) => s.id),
   );

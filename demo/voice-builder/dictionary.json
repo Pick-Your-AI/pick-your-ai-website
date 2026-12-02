@@ -20,7 +20,8 @@
   ],
   "replacements": [
     { "heard": ["quen", "kwen", "coin", "queen", "quinn", "qwin", "quan"], "meant": "Qwen" },
-    { "heard": ["recoder"], "meant": "Coder" }
+    { "heard": ["recoder"], "meant": "Coder" },
+    { "heard": ["vlm", "v l l m", "v-l-l-m"], "meant": "vLLM" }
   ],
   "glossary": [
     {

@@ -84,6 +84,8 @@ Emits contract `ResourceEstimate` records with `estimator_id: "pyai-formula"`, a
 
 `decode tokens/s ≤ effective_bandwidth / bytes_read_per_token`, where bytes per token ≈ active weights (MoE: active share) + KV read. Shown as a ceiling or a relative word until calibrated against LocalScore / #61 measurements.
 
+As implemented in the demo (`estimator.js`): active bytes = artifact file size × active ÷ total parameters; the share placed in system RAM is read at `systemRamBandwidthGBs` (DDR5-5600 dual channel, 89.6 GB/s, assumption), the rest at the machine's vendor-stated memory bandwidth; the result is multiplied by `decodeEfficiency` (0.6, assumption). KV-cache reads are ignored, so the figure is an upper bound for short conversations and is labelled "up to … est." everywhere.
+
 **Headroom ("I still want to use my computer")**
 
 A reservation of GPU/unified memory, RAM and CPU threads; default values are product assumptions, shown and adjustable.

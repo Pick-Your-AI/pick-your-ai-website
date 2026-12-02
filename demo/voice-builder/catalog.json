@@ -1,5 +1,5 @@
 {
-  "about": "Demo catalog. Model facts and file sizes from the Hugging Face API, checked 2026-12-01; sizes are total file sizes in GB (10^9 bytes). Hardware from the research catalog proposal (RTX 5090) and Apple tech specs (M5 Max). See docs/design/voice-builder/DATA_SOURCES.md.",
+  "about": "Demo catalog. Model facts and file sizes from the Hugging Face API (model info with blobs, config.json and model cards), checked 2026-12-02; sizes are total file sizes in GB (10^9 bytes), summing every shard of one quantization (GGUF vision projectors and MTP draft files excluded). Hardware memory and bandwidth from vendor spec pages (NVIDIA, Apple, AMD), checked 2026-12-02; the AMD figure is the vendor-stated 256 GB/s. Engines from each project's documentation. Every model, hardware and engine entry lists its own sources. See docs/design/voice-builder/DATA_SOURCES.md.",
   "families": [
     {
       "id": "qwen",
@@ -7,6 +7,48 @@
       "spoken": "Qwen models",
       "describe": "Qwen, or a Qwen model",
       "example": "the new Qwen model"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI models",
+      "spoken": "OpenAI models",
+      "describe": "gpt-oss, OpenAI's open-weight models, or an OpenAI model",
+      "example": "the big OpenAI model"
+    },
+    {
+      "id": "gemma",
+      "name": "Gemma models",
+      "spoken": "Gemma models",
+      "describe": "Gemma, Google's Gemma, or a Gemma model",
+      "example": "the new Gemma model"
+    },
+    {
+      "id": "llama",
+      "name": "Llama models",
+      "spoken": "Llama models",
+      "describe": "Llama, Meta's Llama, or a Llama model",
+      "example": "the new Llama model"
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral models",
+      "spoken": "Mistral models",
+      "describe": "Mistral, Mistral AI's models, or a Mistral model",
+      "example": "the new Mistral model"
+    },
+    {
+      "id": "phi",
+      "name": "Phi models",
+      "spoken": "Phi models",
+      "describe": "Phi, Microsoft's Phi, or a Phi model",
+      "example": "the Phi model"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek models",
+      "spoken": "DeepSeek models",
+      "describe": "DeepSeek, or a DeepSeek model",
+      "example": "the new DeepSeek model"
     }
   ],
   "models": [
@@ -18,49 +60,65 @@
       "l2": "2.4T-A95B",
       "created": "2026-08-08",
       "params": "2,446 B",
+      "paramsB": 2446.2,
+      "activeParamsB": 95,
+      "activeSource": "card",
       "paramsSpoken": "2.4 trillion",
       "licence": "other",
       "notes": ["Mixture of experts, ~95 B active (from name)"],
       "spoken": "Qwen 3.8, the 2.4 trillion parameter model",
       "describe": "Qwen3.8 2.4T-A95B: the newest and by far the largest Qwen model, 2.4 trillion parameters",
+      "contextMax": 262144,
       "kv": null,
       "artifacts": [
         {
           "q": "BF16",
           "bits": 16,
           "gb": 4892.4,
-          "repo": "Qwen/Qwen3.8-2.4T-A95B"
+          "repo": "Qwen/Qwen3.8-2.4T-A95B",
+          "format": "safetensors"
         },
         {
           "q": "FP8",
           "bits": 8,
           "gb": 2496.1,
-          "repo": "Qwen/Qwen3.8-2.4T-A95B-FP8"
+          "repo": "Qwen/Qwen3.8-2.4T-A95B-FP8",
+          "format": "safetensors"
         },
         {
           "q": "NVFP4",
           "bits": 4,
           "gb": 1444.5,
-          "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4"
+          "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+          "format": "safetensors"
         },
         {
           "q": "UD-IQ4_XS",
           "bits": 4,
           "gb": 1311,
-          "repo": "unsloth/Qwen3.8-2.4T-A95B-GGUF"
+          "repo": "unsloth/Qwen3.8-2.4T-A95B-GGUF",
+          "format": "gguf"
         },
         {
           "q": "UD-IQ2_XXS",
           "bits": 2,
           "gb": 657,
-          "repo": "unsloth/Qwen3.8-2.4T-A95B-GGUF"
+          "repo": "unsloth/Qwen3.8-2.4T-A95B-GGUF",
+          "format": "gguf"
         },
         {
           "q": "UD-Q1_0",
           "bits": 1,
           "gb": 397,
-          "repo": "unsloth/Qwen3.8-2.4T-A95B-GGUF"
+          "repo": "unsloth/Qwen3.8-2.4T-A95B-GGUF",
+          "format": "gguf"
         }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B",
+        "https://huggingface.co/api/models/Qwen/Qwen3.8-2.4T-A95B",
+        "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/blob/main/config.json",
+        "https://huggingface.co/unsloth/Qwen3.8-2.4T-A95B-GGUF"
       ]
     },
     {
@@ -71,11 +129,15 @@
       "l2": "35B-A3B",
       "created": "2026-06-22",
       "params": "34.7 B",
+      "paramsB": 34.7,
+      "activeParamsB": 3,
+      "activeSource": "card",
       "paramsSpoken": "34.7 billion",
       "licence": "Apache-2.0",
       "notes": ["256 experts, 8 active per token", "74 quantized versions on Hugging Face"],
       "spoken": "Qwen AgentWorld 35B",
       "describe": "Qwen-AgentWorld 35B-A3B: the 35B one, 35 billion parameters, mixture of experts with 3 billion active",
+      "contextMax": 262144,
       "kv": {
         "layers": 10,
         "kvHeads": 2,
@@ -87,32 +149,58 @@
           "q": "BF16",
           "bits": 16,
           "gb": 69.37,
-          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF"
+          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q8_0",
           "bits": 8,
           "gb": 36.9,
-          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF"
+          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF",
+          "format": "gguf"
         },
         {
           "q": "UD-Q6_K",
           "bits": 6,
           "gb": 29.3,
-          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF"
+          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF",
+          "format": "gguf"
         },
         {
           "q": "UD-Q4_K_M",
           "bits": 4,
           "gb": 22.13,
-          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF"
+          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF",
+          "format": "gguf"
         },
         {
           "q": "UD-Q3_K_XL",
           "bits": 3,
           "gb": 16.8,
-          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF"
+          "repo": "unsloth/Qwen-AgentWorld-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "bf16",
+          "bits": 16,
+          "gb": 69.32,
+          "repo": "mlx-community/Qwen-AgentWorld-35B-A3B-bf16",
+          "format": "mlx"
+        },
+        {
+          "q": "oQ4",
+          "bits": 4,
+          "gb": 20.37,
+          "repo": "mlx-community/Qwen-AgentWorld-35B-A3B-oQ4",
+          "format": "mlx"
         }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B",
+        "https://huggingface.co/api/models/Qwen/Qwen-AgentWorld-35B-A3B",
+        "https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B/blob/main/config.json",
+        "https://huggingface.co/unsloth/Qwen-AgentWorld-35B-A3B-GGUF",
+        "https://huggingface.co/mlx-community/Qwen-AgentWorld-35B-A3B-oQ4"
       ]
     },
     {
@@ -123,11 +211,15 @@
       "l2": "Next",
       "created": "2026-01-30",
       "params": "79.7 B",
+      "paramsB": 79.7,
+      "activeParamsB": 3,
+      "activeSource": "card",
       "paramsSpoken": "79.7 billion",
       "licence": "Apache-2.0",
       "notes": ["Coding model"],
       "spoken": "Qwen 3 Coder Next",
       "describe": "Qwen3-Coder-Next: the coding model, 80 billion parameters",
+      "contextMax": 262144,
       "kv": {
         "layers": 12,
         "kvHeads": 2,
@@ -139,32 +231,65 @@
           "q": "F16",
           "bits": 16,
           "gb": 159.46,
-          "repo": "Qwen/Qwen3-Coder-Next-GGUF"
+          "repo": "Qwen/Qwen3-Coder-Next-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q8_0",
           "bits": 8,
           "gb": 84.8,
-          "repo": "Qwen/Qwen3-Coder-Next-GGUF"
+          "repo": "Qwen/Qwen3-Coder-Next-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q6_K",
           "bits": 6,
           "gb": 65.5,
-          "repo": "Qwen/Qwen3-Coder-Next-GGUF"
+          "repo": "Qwen/Qwen3-Coder-Next-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q5_K_M",
           "bits": 5,
           "gb": 56.7,
-          "repo": "Qwen/Qwen3-Coder-Next-GGUF"
+          "repo": "Qwen/Qwen3-Coder-Next-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q4_K_M",
           "bits": 4,
           "gb": 48.4,
-          "repo": "Qwen/Qwen3-Coder-Next-GGUF"
+          "repo": "Qwen/Qwen3-Coder-Next-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 84.66,
+          "repo": "mlx-community/Qwen3-Coder-Next-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "6bit",
+          "bits": 6,
+          "gb": 64.75,
+          "repo": "mlx-community/Qwen3-Coder-Next-6bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 44.84,
+          "repo": "mlx-community/Qwen3-Coder-Next-4bit",
+          "format": "mlx"
         }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3-Coder-Next",
+        "https://huggingface.co/api/models/Qwen/Qwen3-Coder-Next",
+        "https://huggingface.co/Qwen/Qwen3-Coder-Next/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen3-Coder-Next-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3-Coder-Next-4bit"
       ]
     },
     {
@@ -175,11 +300,15 @@
       "l2": "80B-A3B",
       "created": "2025-09-09",
       "params": "81.3 B",
+      "paramsB": 81.3,
+      "activeParamsB": 3,
+      "activeSource": "card",
       "paramsSpoken": "81.3 billion",
       "licence": "Apache-2.0",
       "notes": ["General chat model"],
       "spoken": "Qwen 3 Next 80B",
       "describe": "Qwen3-Next 80B-A3B Instruct: the general chat model, 80 billion parameters, 3 billion active",
+      "contextMax": 262144,
       "kv": {
         "layers": 12,
         "kvHeads": 2,
@@ -191,32 +320,1253 @@
           "q": "unquantized",
           "bits": 16,
           "gb": 159.46,
-          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF"
+          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q8_0",
           "bits": 8,
           "gb": 84.8,
-          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF"
+          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q6_K",
           "bits": 6,
           "gb": 65.5,
-          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF"
+          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q5_K_M",
           "bits": 5,
           "gb": 56.7,
-          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF"
+          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF",
+          "format": "gguf"
         },
         {
           "q": "Q4_K_M",
           "bits": 4,
           "gb": 48.4,
-          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF"
+          "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 84.66,
+          "repo": "mlx-community/Qwen3-Next-80B-A3B-Instruct-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "6bit",
+          "bits": 6,
+          "gb": 64.75,
+          "repo": "mlx-community/Qwen3-Next-80B-A3B-Instruct-6bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 44.84,
+          "repo": "mlx-community/Qwen3-Next-80B-A3B-Instruct-4bit",
+          "format": "mlx"
         }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+        "https://huggingface.co/api/models/Qwen/Qwen3-Next-80B-A3B-Instruct",
+        "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3-Next-80B-A3B-Instruct-4bit"
+      ]
+    },
+    {
+      "id": "q27",
+      "family": "qwen",
+      "repo": "Qwen/Qwen3.8-27B",
+      "l1": "Qwen3.8",
+      "l2": "27B",
+      "created": "2026-08-05",
+      "params": "27.8 B",
+      "paramsB": 27.8,
+      "activeParamsB": 27.8,
+      "activeSource": "config",
+      "paramsSpoken": "27.8 billion",
+      "licence": "Apache-2.0",
+      "notes": ["Dense model", "48 of 64 layers use linear attention"],
+      "spoken": "Qwen 3.8 27B",
+      "describe": "Qwen3.8 27B: the dense 27 billion parameter Qwen3.8 model, also \"Qwen 27B\" or \"the 27B Qwen\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 16,
+        "kvHeads": 4,
+        "headDim": 256,
+        "note": "16 of 64 layers use full attention; the rest are linear attention with a small fixed state"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 55.56,
+          "repo": "Qwen/Qwen3.8-27B",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 30.87,
+          "repo": "Qwen/Qwen3.8-27B-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 29.05,
+          "repo": "unsloth/Qwen3.8-27B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_M",
+          "bits": 4,
+          "gb": 16.56,
+          "repo": "unsloth/Qwen3.8-27B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 29.5,
+          "repo": "mlx-community/Qwen3.8-27B-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 16.05,
+          "repo": "mlx-community/Qwen3.8-27B-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3.8-27B",
+        "https://huggingface.co/api/models/Qwen/Qwen3.8-27B",
+        "https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen3.8-27B-FP8",
+        "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3.8-27B-8bit",
+        "https://huggingface.co/mlx-community/Qwen3.8-27B-4bit"
+      ]
+    },
+    {
+      "id": "qflash",
+      "family": "qwen",
+      "repo": "Qwen/Qwen3.8-Flash-Next",
+      "l1": "Qwen3.8",
+      "l2": "Flash-Next",
+      "created": "2026-08-24",
+      "params": "180.0 B",
+      "paramsB": 180,
+      "activeParamsB": 6,
+      "activeSource": "card",
+      "paramsSpoken": "180 billion",
+      "licence": "other (qwen-community-1.0)",
+      "notes": [
+        "Card: 125B with 6B activated, plus 51B n-gram embedding and 4B MTP",
+        "512 experts, 10 routed + 1 shared active per token"
+      ],
+      "spoken": "Qwen 3.8 Flash Next",
+      "describe": "Qwen3.8-Flash-Next: the fast Qwen3.8 mixture of experts, 180 billion parameters with 6 billion active, also \"Qwen Flash\" or \"Flash Next\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 12,
+        "kvHeads": 2,
+        "headDim": 256,
+        "note": "12 of 48 layers use full attention; the rest are linear attention with a small fixed state"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 360,
+          "repo": "Qwen/Qwen3.8-Flash-Next",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 185.52,
+          "repo": "Qwen/Qwen3.8-Flash-Next-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 188.23,
+          "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 111.33,
+          "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 79.58,
+          "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 111.52,
+          "repo": "mlx-community/Qwen3.8-Flash-Next-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+        "https://huggingface.co/api/models/Qwen/Qwen3.8-Flash-Next",
+        "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8",
+        "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3.8-Flash-Next-4bit"
+      ]
+    },
+    {
+      "id": "q36",
+      "family": "qwen",
+      "repo": "Qwen/Qwen3.6-35B-A3B",
+      "l1": "Qwen3.6",
+      "l2": "35B-A3B",
+      "created": "2026-04-15",
+      "params": "36.0 B",
+      "paramsB": 36,
+      "activeParamsB": 3,
+      "activeSource": "card",
+      "paramsSpoken": "36 billion",
+      "licence": "Apache-2.0",
+      "notes": ["256 experts, 8 routed + 1 shared active per token"],
+      "spoken": "Qwen 3.6 35B",
+      "describe": "Qwen3.6 35B-A3B: the general Qwen3.6 mixture of experts, 35 billion parameters with 3 billion active, also \"Qwen 3.6\" or \"Qwen 35B\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 10,
+        "kvHeads": 2,
+        "headDim": 256,
+        "note": "10 of 40 layers use full attention; the rest are linear attention with a small fixed state"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 71.9,
+          "repo": "Qwen/Qwen3.6-35B-A3B",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 37.46,
+          "repo": "Qwen/Qwen3.6-35B-A3B-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 36.9,
+          "repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_M",
+          "bits": 4,
+          "gb": 22.13,
+          "repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 37.72,
+          "repo": "mlx-community/Qwen3.6-35B-A3B-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 20.4,
+          "repo": "mlx-community/Qwen3.6-35B-A3B-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
+        "https://huggingface.co/api/models/Qwen/Qwen3.6-35B-A3B",
+        "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen3.6-35B-A3B-FP8",
+        "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit",
+        "https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-4bit"
+      ]
+    },
+    {
+      "id": "q9",
+      "family": "qwen",
+      "repo": "Qwen/Qwen3.5-9B",
+      "l1": "Qwen3.5",
+      "l2": "9B",
+      "created": "2026-02-27",
+      "params": "9.7 B",
+      "paramsB": 9.7,
+      "activeParamsB": 9.7,
+      "activeSource": "config",
+      "paramsSpoken": "9.7 billion",
+      "licence": "Apache-2.0",
+      "notes": ["Dense model", "Small enough for most laptops"],
+      "spoken": "Qwen 3.5 9B",
+      "describe": "Qwen3.5 9B: the small dense Qwen3.5 model, 9 billion parameters, also \"Qwen 9B\" or \"the small Qwen\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 8,
+        "kvHeads": 4,
+        "headDim": 256,
+        "note": "8 of 32 layers use full attention; the rest are linear attention with a small fixed state"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 19.31,
+          "repo": "Qwen/Qwen3.5-9B",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 9.53,
+          "repo": "unsloth/Qwen3.5-9B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 5.68,
+          "repo": "unsloth/Qwen3.5-9B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 10.43,
+          "repo": "mlx-community/Qwen3.5-9B-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 5.95,
+          "repo": "mlx-community/Qwen3.5-9B-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3.5-9B",
+        "https://huggingface.co/api/models/Qwen/Qwen3.5-9B",
+        "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/config.json",
+        "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3.5-9B-8bit",
+        "https://huggingface.co/mlx-community/Qwen3.5-9B-4bit"
+      ]
+    },
+    {
+      "id": "q122",
+      "family": "qwen",
+      "repo": "Qwen/Qwen3.5-122B-A10B",
+      "l1": "Qwen3.5",
+      "l2": "122B-A10B",
+      "created": "2026-02-24",
+      "params": "125.1 B",
+      "paramsB": 125.1,
+      "activeParamsB": 10,
+      "activeSource": "card",
+      "paramsSpoken": "125 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "Card says 122B total; the Hugging Face weight count is 125.1B",
+        "256 experts, 8 routed + 1 shared active per token"
+      ],
+      "spoken": "Qwen 3.5 122B",
+      "describe": "Qwen3.5 122B-A10B: the large Qwen3.5 mixture of experts, 122 billion parameters with 10 billion active, also \"Qwen 122B\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 12,
+        "kvHeads": 2,
+        "headDim": 256,
+        "note": "12 of 48 layers use full attention; the rest are linear attention with a small fixed state"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 250.17,
+          "repo": "Qwen/Qwen3.5-122B-A10B",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 127.16,
+          "repo": "Qwen/Qwen3.5-122B-A10B-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 129.87,
+          "repo": "unsloth/Qwen3.5-122B-A10B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 76.54,
+          "repo": "unsloth/Qwen3.5-122B-A10B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 130.65,
+          "repo": "mlx-community/Qwen3.5-122B-A10B-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 69.59,
+          "repo": "mlx-community/Qwen3.5-122B-A10B-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3.5-122B-A10B",
+        "https://huggingface.co/api/models/Qwen/Qwen3.5-122B-A10B",
+        "https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen3.5-122B-A10B-FP8",
+        "https://huggingface.co/unsloth/Qwen3.5-122B-A10B-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3.5-122B-A10B-8bit",
+        "https://huggingface.co/mlx-community/Qwen3.5-122B-A10B-4bit"
+      ]
+    },
+    {
+      "id": "gptoss20",
+      "family": "openai",
+      "repo": "openai/gpt-oss-20b",
+      "l1": "gpt-oss",
+      "l2": "20b",
+      "created": "2025-08-04",
+      "params": "20.9 B",
+      "paramsB": 20.9,
+      "activeParamsB": 3.6,
+      "activeSource": "card",
+      "paramsSpoken": "20.9 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "32 experts, 4 active per token",
+        "Released with the expert weights in MXFP4",
+        "GGUF Q4 to Q8 builds stay near 12 GB because the experts remain MXFP4"
+      ],
+      "spoken": "gpt-oss 20B",
+      "describe": "OpenAI gpt-oss-20b: OpenAI's smaller open-weight model, 21 billion parameters with 3.6 billion active, also \"GPT OSS 20B\" or \"the small OpenAI model\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 12,
+        "kvHeads": 8,
+        "headDim": 64,
+        "note": "12 of 24 layers use full attention; the other 12 use a 128-token sliding window"
+      },
+      "artifacts": [
+        {
+          "q": "MXFP4",
+          "bits": 4,
+          "gb": 13.76,
+          "repo": "openai/gpt-oss-20b",
+          "format": "safetensors"
+        },
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 41.83,
+          "repo": "unsloth/gpt-oss-20b-BF16",
+          "format": "safetensors"
+        },
+        {
+          "q": "MXFP4",
+          "bits": 4,
+          "gb": 12.11,
+          "repo": "ggml-org/gpt-oss-20b-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "MXFP4-Q8",
+          "bits": 4,
+          "gb": 12.08,
+          "repo": "mlx-community/gpt-oss-20b-MXFP4-Q8",
+          "format": "mlx"
+        },
+        {
+          "q": "MXFP4-Q4",
+          "bits": 4,
+          "gb": 11.18,
+          "repo": "mlx-community/gpt-oss-20b-MXFP4-Q4",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/openai/gpt-oss-20b",
+        "https://huggingface.co/api/models/openai/gpt-oss-20b",
+        "https://huggingface.co/openai/gpt-oss-20b/blob/main/config.json",
+        "https://huggingface.co/unsloth/gpt-oss-20b-BF16",
+        "https://huggingface.co/ggml-org/gpt-oss-20b-GGUF",
+        "https://huggingface.co/mlx-community/gpt-oss-20b-MXFP4-Q8",
+        "https://huggingface.co/mlx-community/gpt-oss-20b-MXFP4-Q4"
+      ]
+    },
+    {
+      "id": "gptoss120",
+      "family": "openai",
+      "repo": "openai/gpt-oss-120b",
+      "l1": "gpt-oss",
+      "l2": "120b",
+      "created": "2025-08-04",
+      "params": "116.8 B",
+      "paramsB": 116.8,
+      "activeParamsB": 5.1,
+      "activeSource": "card",
+      "paramsSpoken": "116.8 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "128 experts, 4 active per token",
+        "Released with the expert weights in MXFP4; card says it fits a single 80 GB GPU"
+      ],
+      "spoken": "gpt-oss 120B",
+      "describe": "OpenAI gpt-oss-120b: OpenAI's larger open-weight model, 117 billion parameters with 5.1 billion active, also \"GPT OSS 120B\" or \"the big OpenAI model\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 18,
+        "kvHeads": 8,
+        "headDim": 64,
+        "note": "18 of 36 layers use full attention; the other 18 use a 128-token sliding window"
+      },
+      "artifacts": [
+        {
+          "q": "MXFP4",
+          "bits": 4,
+          "gb": 65.25,
+          "repo": "openai/gpt-oss-120b",
+          "format": "safetensors"
+        },
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 233.66,
+          "repo": "unsloth/gpt-oss-120b-BF16",
+          "format": "safetensors"
+        },
+        {
+          "q": "MXFP4",
+          "bits": 4,
+          "gb": 63.39,
+          "repo": "ggml-org/gpt-oss-120b-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "MXFP4-Q8",
+          "bits": 4,
+          "gb": 63.39,
+          "repo": "mlx-community/gpt-oss-120b-MXFP4-Q8",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 65.77,
+          "repo": "mlx-community/gpt-oss-120b-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/openai/gpt-oss-120b",
+        "https://huggingface.co/api/models/openai/gpt-oss-120b",
+        "https://huggingface.co/openai/gpt-oss-120b/blob/main/config.json",
+        "https://huggingface.co/unsloth/gpt-oss-120b-BF16",
+        "https://huggingface.co/ggml-org/gpt-oss-120b-GGUF",
+        "https://huggingface.co/mlx-community/gpt-oss-120b-MXFP4-Q8",
+        "https://huggingface.co/mlx-community/gpt-oss-120b-4bit"
+      ]
+    },
+    {
+      "id": "gemma31",
+      "family": "gemma",
+      "repo": "google/gemma-4-31B-it",
+      "l1": "Gemma 4",
+      "l2": "31B",
+      "created": "2026-03-11",
+      "params": "31.3 B",
+      "paramsB": 31.3,
+      "activeParamsB": 31.3,
+      "activeSource": "config",
+      "paramsSpoken": "31.3 billion",
+      "licence": "Apache-2.0",
+      "notes": ["Dense model", "Google also publishes an official quantization-aware Q4_0 GGUF"],
+      "spoken": "Gemma 4 31B",
+      "describe": "Google Gemma 4 31B: the largest dense Gemma 4 model, 31 billion parameters, also \"Gemma 31B\" or \"the big Gemma\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 10,
+        "kvHeads": 4,
+        "headDim": 512,
+        "note": "10 of 60 layers use full attention (4 KV heads x 512); the other 50 use a 1,024-token sliding window. Config sets attention_k_eq_v, so keys may double as values and the real cache could be smaller"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 62.55,
+          "repo": "google/gemma-4-31B-it",
+          "format": "safetensors"
+        },
+        {
+          "q": "QAT Q4_0",
+          "bits": 4,
+          "gb": 17.65,
+          "repo": "google/gemma-4-31B-it-qat-q4_0-gguf",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 32.64,
+          "repo": "unsloth/gemma-4-31B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 18.32,
+          "repo": "unsloth/gemma-4-31B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 33.76,
+          "repo": "mlx-community/gemma-4-31b-it-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 18.41,
+          "repo": "mlx-community/gemma-4-31b-it-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/google/gemma-4-31B-it",
+        "https://huggingface.co/api/models/google/gemma-4-31B-it",
+        "https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json",
+        "https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf",
+        "https://huggingface.co/unsloth/gemma-4-31B-it-GGUF",
+        "https://huggingface.co/mlx-community/gemma-4-31b-it-8bit",
+        "https://huggingface.co/mlx-community/gemma-4-31b-it-4bit"
+      ]
+    },
+    {
+      "id": "gemma26",
+      "family": "gemma",
+      "repo": "google/gemma-4-26B-A4B-it",
+      "l1": "Gemma 4",
+      "l2": "26B-A4B",
+      "created": "2026-03-11",
+      "params": "25.8 B",
+      "paramsB": 25.8,
+      "activeParamsB": 3.8,
+      "activeSource": "card",
+      "paramsSpoken": "25.8 billion",
+      "licence": "Apache-2.0",
+      "notes": ["128 experts, 8 active + 1 shared per token"],
+      "spoken": "Gemma 4 26B",
+      "describe": "Google Gemma 4 26B-A4B: the Gemma 4 mixture of experts, 26 billion parameters with about 4 billion active, also \"Gemma 26B\" or \"the Gemma MoE\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 5,
+        "kvHeads": 2,
+        "headDim": 512,
+        "note": "5 of 30 layers use full attention (2 KV heads x 512); the other 25 use a 1,024-token sliding window. Config sets attention_k_eq_v, so keys may double as values and the real cache could be smaller"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 51.61,
+          "repo": "google/gemma-4-26B-A4B-it",
+          "format": "safetensors"
+        },
+        {
+          "q": "QAT Q4_0",
+          "bits": 4,
+          "gb": 14.44,
+          "repo": "google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 26.86,
+          "repo": "unsloth/gemma-4-26B-A4B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_M",
+          "bits": 4,
+          "gb": 16.95,
+          "repo": "unsloth/gemma-4-26B-A4B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 27.95,
+          "repo": "mlx-community/gemma-4-26b-a4b-it-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 15.34,
+          "repo": "mlx-community/gemma-4-26b-a4b-it-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/google/gemma-4-26B-A4B-it",
+        "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it",
+        "https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json",
+        "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
+        "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF",
+        "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-8bit",
+        "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit"
+      ]
+    },
+    {
+      "id": "gemmae4",
+      "family": "gemma",
+      "repo": "google/gemma-4-E4B-it",
+      "l1": "Gemma 4",
+      "l2": "E4B",
+      "created": "2026-03-02",
+      "params": "8.0 B",
+      "paramsB": 8,
+      "activeParamsB": 4.5,
+      "activeSource": "card",
+      "paramsSpoken": "8 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "Card: 4.5B effective parameters, 8B with embeddings",
+        "Built for phones and laptops"
+      ],
+      "spoken": "Gemma 4 E4B",
+      "describe": "Google Gemma 4 E4B: the small on-device Gemma 4 model, about 4 billion effective parameters, also \"Gemma E4B\", \"small Gemma\" or \"Gemma 4B\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 4,
+        "kvHeads": 2,
+        "headDim": 512,
+        "note": "7 of 42 layers use full attention, but the last 18 layers reuse earlier caches, leaving 4 full-attention caches; the rest use a 512-token sliding window. Full-attention KV heads are not set in config, so the 2 general KV heads are assumed"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 15.99,
+          "repo": "google/gemma-4-E4B-it",
+          "format": "safetensors"
+        },
+        {
+          "q": "QAT Q4_0",
+          "bits": 4,
+          "gb": 5.15,
+          "repo": "google/gemma-4-E4B-it-qat-q4_0-gguf",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 8.19,
+          "repo": "unsloth/gemma-4-E4B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 4.98,
+          "repo": "unsloth/gemma-4-E4B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 8.88,
+          "repo": "mlx-community/gemma-4-e4b-it-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 5.15,
+          "repo": "mlx-community/gemma-4-e4b-it-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/google/gemma-4-E4B-it",
+        "https://huggingface.co/api/models/google/gemma-4-E4B-it",
+        "https://huggingface.co/google/gemma-4-E4B-it/blob/main/config.json",
+        "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf",
+        "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF",
+        "https://huggingface.co/mlx-community/gemma-4-e4b-it-8bit",
+        "https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit"
+      ]
+    },
+    {
+      "id": "llama70",
+      "family": "llama",
+      "repo": "meta-llama/Llama-3.3-70B-Instruct",
+      "l1": "Llama 3.3",
+      "l2": "70B",
+      "created": "2024-11-26",
+      "params": "70.6 B",
+      "paramsB": 70.6,
+      "activeParamsB": 70.6,
+      "activeSource": "config",
+      "paramsSpoken": "70.6 billion",
+      "licence": "Llama 3.3 Community License",
+      "notes": ["Dense model", "Gated on Hugging Face; config read from the unsloth mirror"],
+      "spoken": "Llama 3.3 70B",
+      "describe": "Meta Llama 3.3 70B Instruct: the dense 70 billion parameter Llama, also \"Llama 70B\" or \"Llama 3.3\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 80,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "All 80 layers use full attention"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 141.11,
+          "repo": "meta-llama/Llama-3.3-70B-Instruct",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 74.98,
+          "repo": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q6_K",
+          "bits": 6,
+          "gb": 57.89,
+          "repo": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 42.52,
+          "repo": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 74.96,
+          "repo": "mlx-community/Llama-3.3-70B-Instruct-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 39.69,
+          "repo": "mlx-community/Llama-3.3-70B-Instruct-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct",
+        "https://huggingface.co/api/models/meta-llama/Llama-3.3-70B-Instruct",
+        "https://huggingface.co/unsloth/Llama-3.3-70B-Instruct/blob/main/config.json",
+        "https://huggingface.co/unsloth/Llama-3.3-70B-Instruct",
+        "https://huggingface.co/bartowski/Llama-3.3-70B-Instruct-GGUF",
+        "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-8bit",
+        "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit"
+      ]
+    },
+    {
+      "id": "scout",
+      "family": "llama",
+      "repo": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+      "l1": "Llama 4 Scout",
+      "l2": "17B-16E",
+      "created": "2025-04-02",
+      "params": "108.6 B",
+      "paramsB": 108.6,
+      "activeParamsB": 17,
+      "activeSource": "card",
+      "paramsSpoken": "108.6 billion",
+      "licence": "other (Llama 4 Community License)",
+      "notes": [
+        "16 experts, 1 active per token plus a shared expert",
+        "Gated on Hugging Face; config and card read from the unsloth mirror"
+      ],
+      "spoken": "Llama 4 Scout",
+      "describe": "Meta Llama 4 Scout 17B-16E: the Llama 4 mixture of experts, 109 billion parameters with 17 billion active and a 10 million token context, also \"Scout\" or \"Llama 4\"",
+      "contextMax": 10485760,
+      "kv": {
+        "layers": 12,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "12 of 48 layers are global attention without RoPE; the other 36 use chunked attention in 8,192-token chunks"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 217.28,
+          "repo": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 114.53,
+          "repo": "unsloth/Llama-4-Scout-17B-16E-Instruct-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 65.36,
+          "repo": "unsloth/Llama-4-Scout-17B-16E-Instruct-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 115.43,
+          "repo": "mlx-community/Llama-4-Scout-17B-16E-Instruct-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 61.12,
+          "repo": "mlx-community/Llama-4-Scout-17B-16E-Instruct-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct",
+        "https://huggingface.co/api/models/meta-llama/Llama-4-Scout-17B-16E-Instruct",
+        "https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct/blob/main/config.json",
+        "https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct",
+        "https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct-GGUF",
+        "https://huggingface.co/mlx-community/Llama-4-Scout-17B-16E-Instruct-8bit",
+        "https://huggingface.co/mlx-community/Llama-4-Scout-17B-16E-Instruct-4bit"
+      ]
+    },
+    {
+      "id": "mistral24",
+      "family": "mistral",
+      "repo": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+      "l1": "Mistral Small 3.2",
+      "l2": "24B",
+      "created": "2025-06-19",
+      "params": "24.0 B",
+      "paramsB": 24,
+      "activeParamsB": 24,
+      "activeSource": "config",
+      "paramsSpoken": "24 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "Dense model",
+        "Repo also ships a duplicate consolidated file; only the model shards are counted"
+      ],
+      "spoken": "Mistral Small 24B",
+      "describe": "Mistral Small 3.2 24B Instruct: the dense 24 billion parameter Mistral, also \"Mistral Small\" or \"Mistral 24B\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 40,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "All 40 layers use full attention"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 48.02,
+          "repo": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 25.05,
+          "repo": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 14.33,
+          "repo": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 25.05,
+          "repo": "mlx-community/Mistral-Small-3.2-24B-Instruct-2506-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 13.26,
+          "repo": "mlx-community/Mistral-Small-3.2-24B-Instruct-2506-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+        "https://huggingface.co/api/models/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+        "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/blob/main/config.json",
+        "https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+        "https://huggingface.co/mlx-community/Mistral-Small-3.2-24B-Instruct-2506-8bit",
+        "https://huggingface.co/mlx-community/Mistral-Small-3.2-24B-Instruct-2506-4bit"
+      ]
+    },
+    {
+      "id": "mistral119",
+      "family": "mistral",
+      "repo": "mistralai/Mistral-Small-4-119B-2603",
+      "l1": "Mistral Small 4",
+      "l2": "119B",
+      "created": "2026-01-23",
+      "params": "119.4 B",
+      "paramsB": 119.4,
+      "activeParamsB": 6.5,
+      "activeSource": "card",
+      "paramsSpoken": "119.4 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "128 experts, 4 active + 1 shared per token",
+        "Released in FP8",
+        "Card states a 256K context; config allows 1,048,576 positions"
+      ],
+      "spoken": "Mistral Small 4",
+      "describe": "Mistral Small 4 119B: the Mistral mixture of experts, 119 billion parameters with 6.5 billion active, also \"Mistral Small 4\" or \"Mistral 119B\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 36,
+        "kvHeads": 1,
+        "headDim": 160,
+        "note": "Multi-head latent attention: each of 36 layers caches a 256-value latent plus a 64-value RoPE key (320 values per token), written here as 1 head x 160 so K+V adds up to 320"
+      },
+      "artifacts": [
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 120.92,
+          "repo": "mistralai/Mistral-Small-4-119B-2603",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 126.47,
+          "repo": "unsloth/Mistral-Small-4-119B-2603-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_M",
+          "bits": 4,
+          "gb": 73.76,
+          "repo": "unsloth/Mistral-Small-4-119B-2603-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 127.24,
+          "repo": "mlx-community/Mistral-Small-4-119B-2603-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 67.75,
+          "repo": "mlx-community/Mistral-Small-4-119B-2603-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+        "https://huggingface.co/api/models/mistralai/Mistral-Small-4-119B-2603",
+        "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/blob/main/config.json",
+        "https://huggingface.co/unsloth/Mistral-Small-4-119B-2603-GGUF",
+        "https://huggingface.co/mlx-community/Mistral-Small-4-119B-2603-8bit",
+        "https://huggingface.co/mlx-community/Mistral-Small-4-119B-2603-4bit"
+      ]
+    },
+    {
+      "id": "phi4",
+      "family": "phi",
+      "repo": "microsoft/phi-4",
+      "l1": "Phi-4",
+      "l2": "14B",
+      "created": "2024-12-11",
+      "params": "14.7 B",
+      "paramsB": 14.7,
+      "activeParamsB": 14.7,
+      "activeSource": "config",
+      "paramsSpoken": "14.7 billion",
+      "licence": "MIT",
+      "notes": ["Dense model", "Short 16K context"],
+      "spoken": "Phi 4",
+      "describe": "Microsoft Phi-4: the dense 14 billion parameter Phi model, also \"Phi\", \"Phi 4\" or \"Microsoft's model\"",
+      "contextMax": 16384,
+      "kv": {
+        "layers": 40,
+        "kvHeads": 10,
+        "headDim": 128,
+        "note": "All 40 layers use full attention; head size from hidden size 5,120 / 40 heads"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 29.32,
+          "repo": "microsoft/phi-4",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 15.58,
+          "repo": "unsloth/phi-4-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 8.89,
+          "repo": "unsloth/phi-4-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 15.58,
+          "repo": "mlx-community/phi-4-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 8.25,
+          "repo": "mlx-community/phi-4-4bit",
+          "format": "mlx"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/microsoft/phi-4",
+        "https://huggingface.co/api/models/microsoft/phi-4",
+        "https://huggingface.co/microsoft/phi-4/blob/main/config.json",
+        "https://huggingface.co/unsloth/phi-4-GGUF",
+        "https://huggingface.co/mlx-community/phi-4-8bit",
+        "https://huggingface.co/mlx-community/phi-4-4bit"
+      ]
+    },
+    {
+      "id": "dsflash",
+      "family": "deepseek",
+      "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "l1": "DeepSeek-V4.1",
+      "l2": "Flash-1017",
+      "created": "2026-10-17",
+      "params": "763.2 B",
+      "paramsB": 763.2,
+      "activeParamsB": 16,
+      "activeSource": "card",
+      "paramsSpoken": "763 billion",
+      "licence": "MIT",
+      "notes": [
+        "Card: 552B backbone plus a 196B Engram memory; 8B active in prefill, 16B in decode",
+        "384 experts, 6 routed + 1 shared active per token",
+        "Released in FP8 and INT8; the GGUF 4-bit build is barely smaller",
+        "Compressed sparse attention with per-layer compression and an FP4 KV cache; not expressible as layers x heads x head size"
+      ],
+      "spoken": "DeepSeek V4.1 Flash",
+      "describe": "DeepSeek-V4.1-Flash-1017: DeepSeek's large mixture of experts, 763 billion parameters with 16 billion active, also \"DeepSeek\", \"DeepSeek Flash\" or \"DeepSeek V4\"",
+      "contextMax": 1048576,
+      "kv": null,
+      "artifacts": [
+        {
+          "q": "FP8+INT8",
+          "bits": 8,
+          "gb": 510.3,
+          "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "format": "safetensors"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 500.71,
+          "repo": "unsloth/DeepSeek-V4.1-Flash-1017-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 334.79,
+          "repo": "unsloth/DeepSeek-V4.1-Flash-1017-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-IQ1_S",
+          "bits": 1,
+          "gb": 232.98,
+          "repo": "unsloth/DeepSeek-V4.1-Flash-1017-GGUF",
+          "format": "gguf"
+        }
+      ],
+      "sources": [
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json",
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+        "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF"
       ]
     }
   ],
@@ -234,10 +1584,16 @@
       "memory": "dedicated",
       "vramGb": 32,
       "ramConfigurable": true,
-      "cpu": "16-core CPU (demo default)",
+      "gpuBandwidthGBs": 1792,
+      "backends": ["CUDA"],
       "backend": "CUDA",
-      "bandwidth": "~1,792 GB/s (secondary sources)",
-      "bandwidthSpoken": "about 1,800 gigabytes per second"
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "1,792 GB/s",
+      "bandwidthSpoken": "about 1,800 gigabytes per second",
+      "sources": [
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/"
+      ]
     },
     {
       "id": "m5max",
@@ -252,10 +1608,172 @@
       "memory": "unified",
       "unifiedGb": 128,
       "ramConfigurable": false,
-      "cpu": "18-core CPU, 40-core GPU",
+      "gpuBandwidthGBs": 614,
+      "backends": ["Metal"],
       "backend": "Metal",
+      "cpu": "18-core CPU, 40-core GPU",
       "bandwidth": "614 GB/s",
-      "bandwidthSpoken": "614 gigabytes per second"
+      "bandwidthSpoken": "614 gigabytes per second",
+      "sources": ["https://www.apple.com/macbook-pro/specs/"]
+    },
+    {
+      "id": "desktop4090",
+      "label": "Desktop · RTX 4090",
+      "short": "RTX 4090",
+      "spoken": "an RTX 4090 desktop",
+      "word": "desktop",
+      "describe": "A desktop PC with an NVIDIA GeForce RTX 4090 graphics card, or simply \"a 4090\"",
+      "sub": "24 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 24,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 1008,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "1,008 GB/s",
+      "bandwidthSpoken": "about 1,000 gigabytes per second",
+      "sources": [
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4090/",
+        "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf"
+      ]
+    },
+    {
+      "id": "desktop5080",
+      "label": "Desktop · RTX 5080",
+      "short": "RTX 5080",
+      "spoken": "an RTX 5080 desktop",
+      "word": "desktop",
+      "describe": "A desktop PC with an NVIDIA GeForce RTX 5080 graphics card, or simply \"a 5080\"",
+      "sub": "16 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 16,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 960,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "960 GB/s",
+      "bandwidthSpoken": "960 gigabytes per second",
+      "sources": [
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5080/"
+      ]
+    },
+    {
+      "id": "pro6000",
+      "label": "Workstation · RTX PRO 6000",
+      "short": "RTX PRO 6000",
+      "spoken": "an RTX PRO 6000 workstation",
+      "word": "workstation",
+      "describe": "A workstation with an NVIDIA RTX PRO 6000 Blackwell Workstation Edition card (96 GB), or \"a PRO 6000\" or \"a Blackwell workstation\"",
+      "sub": "96 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 96,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 1792,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "1,792 GB/s",
+      "bandwidthSpoken": "about 1,800 gigabytes per second",
+      "sources": [
+        "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
+      ]
+    },
+    {
+      "id": "studiom5u",
+      "label": "Mac Studio · M5 Ultra",
+      "short": "M5 Ultra",
+      "spoken": "a Mac Studio with the M5 Ultra",
+      "word": "Mac",
+      "describe": "A Mac Studio with an Apple M5 Ultra chip (80-core GPU, 512 GB unified memory), or \"a Mac Studio\" or \"an Ultra\"",
+      "sub": "512 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 512,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 1200,
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "36-core CPU, 80-core GPU",
+      "bandwidth": "1.2 TB/s",
+      "bandwidthSpoken": "1.2 terabytes per second",
+      "sources": ["https://www.apple.com/mac-studio/specs/"]
+    },
+    {
+      "id": "minim5pro",
+      "label": "Mac mini · M5 Pro",
+      "short": "M5 Pro",
+      "spoken": "a Mac mini with the M5 Pro",
+      "word": "Mac",
+      "describe": "A Mac mini with an Apple M5 Pro chip (64 GB unified memory), or \"a Mac mini\"",
+      "sub": "64 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 64,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 307,
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "15-core CPU, 16-core GPU",
+      "bandwidth": "307 GB/s",
+      "bandwidthSpoken": "307 gigabytes per second",
+      "sources": ["https://www.apple.com/mac-mini/specs/"]
+    },
+    {
+      "id": "strixhalo",
+      "label": "Mini PC · Ryzen AI Max+ 395",
+      "short": "Ryzen AI Max+",
+      "spoken": "a Ryzen AI Max+ 395 mini PC",
+      "word": "mini PC",
+      "describe": "A mini PC with an AMD Ryzen AI Max+ 395 and 128 GB unified memory, or \"Strix Halo\", \"a Ryzen AI Max\" or \"an AMD mini PC\"",
+      "sub": "128 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 128,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 256,
+      "gpuShare": 0.75,
+      "backends": ["ROCm", "Vulkan"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU, Radeon 8060S (40 GPU cores)",
+      "bandwidth": "256 GB/s",
+      "bandwidthSpoken": "256 gigabytes per second",
+      "sources": [
+        "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html",
+        "https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-395-processor-breakthrough-ai-.html"
+      ]
+    },
+    {
+      "id": "dgxspark",
+      "label": "NVIDIA DGX Spark",
+      "short": "DGX Spark",
+      "spoken": "an NVIDIA DGX Spark",
+      "word": "mini PC",
+      "describe": "An NVIDIA DGX Spark with the GB10 Grace Blackwell chip and 128 GB unified memory, or \"a Spark\" or \"a DGX\"",
+      "sub": "128 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 128,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 273,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "20-core Arm CPU, Blackwell GPU",
+      "bandwidth": "273 GB/s",
+      "bandwidthSpoken": "273 gigabytes per second",
+      "sources": ["https://www.nvidia.com/en-us/products/workstations/dgx-spark/"]
     }
   ],
   "ram": [
@@ -266,7 +1784,13 @@
       "gb": 64
     },
     {
+      "gb": 96
+    },
+    {
       "gb": 128
+    },
+    {
+      "gb": 192
     }
   ],
   "contexts": [
@@ -275,6 +1799,12 @@
       "label": "32K",
       "thousands": 32,
       "describe": "32K tokens, short conversations, or the default"
+    },
+    {
+      "tokens": 65536,
+      "label": "64K",
+      "thousands": 64,
+      "describe": "64K tokens, long chats or medium documents"
     },
     {
       "tokens": 131072,
@@ -289,10 +1819,93 @@
       "describe": "256K or 262K tokens, the maximum"
     }
   ],
-  "engine": {
-    "name": "llama.cpp",
-    "server": "llama-server"
-  },
+  "engines": [
+    {
+      "id": "llamacpp",
+      "name": "llama.cpp",
+      "server": "llama-server",
+      "spoken": "llama.cpp",
+      "describe": "llama.cpp, \"llama c p p\", or \"the llama server\": the C++ engine that runs GGUF files on almost any GPU or CPU",
+      "formats": ["gguf"],
+      "backends": ["CUDA", "Metal", "Vulkan", "ROCm", "CPU"],
+      "api": "openai",
+      "chatUi": true,
+      "sources": [
+        "https://github.com/ggml-org/llama.cpp",
+        "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+        "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
+      ]
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "server": "ollama serve",
+      "spoken": "Ollama",
+      "describe": "Ollama, \"oh llama\": the one-command model runner with its own model library and desktop chat app",
+      "formats": ["gguf", "safetensors"],
+      "backends": ["CUDA", "Metal", "ROCm", "Vulkan"],
+      "api": "openai",
+      "chatUi": true,
+      "sources": [
+        "https://docs.ollama.com/gpu",
+        "https://docs.ollama.com/import",
+        "https://docs.ollama.com/api/openai-compatibility",
+        "https://ollama.com/blog/new-app"
+      ]
+    },
+    {
+      "id": "mlx",
+      "name": "MLX (mlx-lm)",
+      "server": "mlx_lm.server",
+      "spoken": "MLX",
+      "describe": "MLX or mlx-lm, \"M L X\": Apple's machine learning framework for Apple silicon Macs, runs MLX-format models",
+      "formats": ["mlx"],
+      "backends": ["Metal"],
+      "api": "openai",
+      "chatUi": false,
+      "sources": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md"
+      ]
+    },
+    {
+      "id": "vllm",
+      "offload": false,
+      "offloadNote": "Runs the model in GPU memory; this demo does not model vLLM's CPU offload option",
+      "name": "vLLM",
+      "server": "vllm serve",
+      "spoken": "vLLM",
+      "describe": "vLLM, \"v L L M\": the high-throughput serving engine for NVIDIA and AMD GPUs, runs the original safetensors releases (FP8, MXFP4, NVFP4); GGUF support is experimental",
+      "formats": ["safetensors", "gguf"],
+      "backends": ["CUDA", "ROCm"],
+      "api": "openai",
+      "chatUi": false,
+      "sources": [
+        "https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html",
+        "https://docs.vllm.ai/en/latest/features/quantization/gguf.html"
+      ]
+    },
+    {
+      "id": "lmstudio",
+      "name": "LM Studio",
+      "server": "lms server start",
+      "spoken": "LM Studio",
+      "describe": "LM Studio, \"L M Studio\": the desktop chat app that runs GGUF files through llama.cpp and, on Macs, MLX models",
+      "formats": ["gguf", "mlx"],
+      "backends": ["CUDA", "Metal", "Vulkan"],
+      "runtimes": [
+        { "formats": ["gguf"], "backends": ["CUDA", "Metal", "Vulkan"] },
+        { "formats": ["mlx"], "backends": ["Metal"] }
+      ],
+      "api": "openai",
+      "chatUi": true,
+      "sources": [
+        "https://lmstudio.ai/docs/app",
+        "https://lmstudio.ai/docs/developer/openai-compat",
+        "https://lmstudio.ai/docs/cli/serve/server-start"
+      ]
+    }
+  ],
   "assumptions": {
     "engineOverheadGb": 1,
     "osRamGb": 8,
@@ -308,6 +1921,10 @@
       "name": "96 GB GPUs",
       "gb": 96
     },
-    "fullPrecisionBits": 16
+    "fullPrecisionBits": 16,
+    "systemRamBandwidthGBs": 89.6,
+    "systemRamBandwidthNote": "DDR5-5600 dual channel: 5600 MT/s × 8 bytes × 2 channels (assumption for desktops)",
+    "decodeEfficiency": 0.6,
+    "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating"
   }
 }

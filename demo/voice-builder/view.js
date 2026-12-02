@@ -1,6 +1,14 @@
 // SVG renderer for the voice builder. Takes a view model and lays it out as keyed items, so
 // existing items glide to new positions, new items fade in, and removed items fade out.
-import { RIGHT_TOP, TABLE_ROW, sectionHeight, summaryHeight, tableHeight } from './metrics.js';
+import {
+  RIGHT_TOP,
+  TABLE_ROW,
+  chipLayout,
+  gridOf,
+  sectionHeight,
+  summaryHeight,
+  tableHeight,
+} from './metrics.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RIGHT_X = 356;
@@ -85,6 +93,10 @@ function machine(m) {
     s += `<rect x="14" y="30" width="102" height="66" rx="8" class="bg" stroke="var(--fg)"/>`;
     s += `<path d="M6 104h118l-8 14H14z" class="bg" stroke="var(--fg)" stroke-linejoin="round"/>`;
     s += `<g transform="translate(48,46)">${icon('cpu', 0, 0, 34)}</g>`;
+  } else if (m.drawing === 'box') {
+    s += `<rect x="14" y="44" width="102" height="62" rx="12" class="bg" stroke="var(--fg)"/>`;
+    s += `<line x1="26" y1="94" x2="104" y2="94" class="bg" stroke="var(--fg)"/>`;
+    s += `<g transform="translate(48,52)">${icon('cpu', 0, 0, 34)}</g>`;
   } else {
     s += `<rect x="12" y="12" width="106" height="146" rx="8" class="bg"/>`;
     s += `<g transform="translate(22,22)">${icon('cpu', 0, 0, 34)}</g>`;
@@ -124,22 +136,27 @@ export function layout(vm) {
     if (sec.type === 'heading') add(sec.key, RIGHT_X, y + 14, txt(0, 0, sec.text, 't b', 13));
     else if (sec.type === 'text')
       add(sec.key, RIGHT_X, y + 12, txt(0, 0, sec.text, sec.cls ?? 'm', 11));
-    else if (sec.type === 'models')
-      sec.items.forEach((m, i) => add(`M-${m.key}`, RIGHT_X + i * 156, y, modelCard(m)));
-    else if (sec.type === 'cards') {
-      const w = sec.w ?? 118;
-      sec.items.forEach((c, i) => add(c.key, RIGHT_X + i * (w + 6), y, smallCard(c, w)));
+    else if (['models', 'cards', 'recipes', 'options'].includes(sec.type)) {
+      // Cards wrap into rows; the planner reserves the same height (metrics.js).
+      const g = gridOf(sec);
+      const draw = {
+        models: modelCard,
+        cards: (c) => smallCard(c, g.w),
+        recipes: recipeCard,
+        options: optionCard,
+      }[sec.type];
+      sec.items.forEach((c, i) =>
+        add(
+          sec.type === 'models' ? `M-${c.key}` : c.key,
+          RIGHT_X + (i % g.perRow) * (g.w + g.gap),
+          y + Math.floor(i / g.perRow) * (g.h + g.gap),
+          draw(c),
+        ),
+      );
     } else if (sec.type === 'chips') {
-      let x = RIGHT_X;
-      for (const c of sec.items) {
-        add(c.key, x, y, chip(c));
-        x += c.w + 10;
-      }
-    } else if (sec.type === 'recipes')
-      sec.items.forEach((r, i) => add(r.key, RIGHT_X + i * 208, y, recipeCard(r)));
-    else if (sec.type === 'options')
-      sec.items.forEach((o, i) => add(o.key, RIGHT_X + i * 206, y, optionCard(o)));
-    else if (sec.type === 'summary') {
+      const { at } = chipLayout(sec.items);
+      sec.items.forEach((c, i) => add(c.key, RIGHT_X + at[i].x, y + at[i].y, chip(c)));
+    } else if (sec.type === 'summary') {
       let ly = 34;
       let body = '';
       for (const [cls, text, size = 13] of sec.lines) {
@@ -211,29 +228,84 @@ export function createView(svg, { onAction, tipLines }) {
     });
   }
 
+  /**
+   * Update a drawn item in place: same structure → attributes and text change where they are, so
+   * bars slide from their old length and changed words cross-fade; a different structure is
+   * replaced.
+   */
+  function morph(a, b) {
+    const ac = [...a.childNodes];
+    const bc = [...b.childNodes];
+    if (ac.length !== bc.length || ac.some((n, i) => n.nodeName !== bc[i].nodeName)) {
+      a.replaceChildren(...bc);
+      return true;
+    }
+    ac.forEach((n, i) => {
+      const m = bc[i];
+      if (n.nodeType === Node.TEXT_NODE) {
+        if (n.data !== m.data) n.data = m.data;
+        return;
+      }
+      for (const { name, value } of [...m.attributes]) {
+        // A bar keeps its current length; grow() moves it to the new one.
+        if (name === 'style' && n.classList.contains('fill')) continue;
+        if (n.getAttribute(name) !== value) n.setAttribute(name, value);
+      }
+      for (const { name } of [...n.attributes])
+        if (!m.hasAttribute(name) && name !== 'style') n.removeAttribute(name);
+      if (n.nodeName === 'text') {
+        if (n.textContent !== m.textContent) {
+          n.textContent = m.textContent;
+          n.classList.remove('swap');
+          n.getBBox(); // restart the cross-fade
+          n.classList.add('swap');
+        }
+      } else morph(n, m);
+    });
+    return false;
+  }
+
   function update(vm) {
     detailEl.textContent = 'detail ' + '●'.repeat(vm.detail) + '○'.repeat(5 - vm.detail);
-    const seen = new Set();
-    for (const it of layout(vm)) {
-      seen.add(it.key);
+    const items = layout(vm);
+    const keys = new Set(items.map((it) => it.key));
+    // Leave first and fast, upwards; entering items wait for that, then come in one by one.
+    let leaving = 0;
+    for (const [key, node] of nodes) {
+      if (keys.has(key)) continue;
+      nodes.delete(key);
+      leaving += 1;
+      node.g.classList.add('leaving');
+      node.g.style.opacity = 0;
+      place(node.g, node.x, node.y - 8);
+      setTimeout(() => node.g.remove(), reduce ? 0 : 260);
+    }
+    let entering = 0;
+    for (const it of items) {
       let node = nodes.get(it.key);
       if (!node) {
         const g = document.createElementNS(NS, 'g');
         g.classList.add('item');
         g.style.opacity = 0;
-        place(g, it.x, it.y + 12);
+        place(g, it.x, it.y + 14);
         g.innerHTML = it.html;
         layer.appendChild(g);
         node = { g, html: it.html, x: it.x, y: it.y };
         nodes.set(it.key, node);
+        if (!reduce)
+          g.style.transitionDelay = `${(leaving ? 140 : 0) + Math.min(entering, 10) * 35}ms`;
+        entering += 1;
         g.getBoundingClientRect(); // commit the start state so the transition runs
         g.style.opacity = 1;
         place(g, it.x, it.y);
         grow(g);
+        setTimeout(() => (g.style.transitionDelay = ''), 900);
         continue;
       }
       if (node.html !== it.html) {
-        node.g.innerHTML = it.html;
+        const next = document.createElementNS(NS, 'g');
+        next.innerHTML = it.html;
+        morph(node.g, next);
         node.html = it.html;
         node.g.getBoundingClientRect();
         grow(node.g);
@@ -242,12 +314,6 @@ export function createView(svg, { onAction, tipLines }) {
       node.y = it.y;
       node.g.style.opacity = 1;
       place(node.g, it.x, it.y);
-    }
-    for (const [key, node] of nodes) {
-      if (seen.has(key)) continue;
-      nodes.delete(key);
-      node.g.style.opacity = 0;
-      setTimeout(() => node.g.remove(), reduce ? 0 : 450);
     }
     if (!vm.sections.some((s) => s.type === 'models')) hideTip();
   }

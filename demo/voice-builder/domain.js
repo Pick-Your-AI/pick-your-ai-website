@@ -80,8 +80,9 @@ function slotScope(slot, c, extra = {}) {
   return {
     ...c,
     options,
-    optionsSpoken: options.map((o) => o.spoken),
-    optionLabels: options.map((o) => o.label),
+    // What can be said aloud as choices: only options that can actually be picked.
+    optionsSpoken: options.filter((o) => !o.disabled).map((o) => o.spoken),
+    optionLabels: options.filter((o) => !o.disabled).map((o) => o.label),
     selected,
     option: selected,
     item: selected?.item,
@@ -91,6 +92,7 @@ function slotScope(slot, c, extra = {}) {
 
 function renderItems(slot, sec, c, r, scope) {
   const items = [];
+  let hidden = [];
   (sec.items ?? []).forEach((spec, i) => {
     const item = resolve(spec, scope, envOf(c, scope));
     if (item) items.push({ key: `${slot.id}-${spec.key ?? i}`, ...item });
@@ -98,7 +100,14 @@ function renderItems(slot, sec, c, r, scope) {
   if (sec.from === 'options') {
     let options = scope.options;
     if (sec.where) options = options.filter((o) => holds(sec.where, envOf(c, { item: o.item })));
-    if (sec.limit) options = options.slice(0, sec.limit);
+    if (sec.limit && options.length > sec.limit) {
+      // Highlighted or chosen options always stay on screen; the rest are named in a note.
+      const keep = options.filter((o) => r.hl(slot.id, o.value));
+      const rest = options.filter((o) => !keep.includes(o));
+      const shown = new Set([...keep, ...rest.slice(0, Math.max(0, sec.limit - keep.length))]);
+      hidden = options.filter((o) => !shown.has(o));
+      options = options.filter((o) => shown.has(o));
+    }
     for (const o of options) {
       const s = { ...scope, item: o.item, option: o };
       const fields = resolve(sec.item, s, envOf(c, s));
@@ -114,15 +123,17 @@ function renderItems(slot, sec, c, r, scope) {
     }
   }
   if (sec.each) {
-    get(c, sec.each).forEach((each, i) => {
-      const s = { ...scope, each };
-      items.push({ key: `${slot.id}-${sec.each}-${i}`, ...resolve(sec.item, s, envOf(c, s)) });
-    });
+    get(c, sec.each)
+      .slice(0, sec.limit ?? Infinity)
+      .forEach((each, i) => {
+        const s = { ...scope, each };
+        items.push({ key: `${slot.id}-${sec.each}-${i}`, ...resolve(sec.item, s, envOf(c, s)) });
+      });
   }
   // Status is drawn as [tone, text].
   for (const it of items)
     if (it.status && !Array.isArray(it.status)) it.status = [it.status.tone, it.status.text];
-  return items;
+  return { items, hidden };
 }
 
 export function renderSections(slot, specs, c, r, scope) {
@@ -141,7 +152,12 @@ export function renderSections(slot, specs, c, r, scope) {
         .filter((l) => l[1]);
       out.push({ type: 'summary', key, lines });
     } else {
-      out.push({ type: sec.type, key, w: sec.w, items: renderItems(slot, sec, c, r, scope) });
+      const { items, hidden } = renderItems(slot, sec, c, r, scope);
+      out.push({ type: sec.type, key, w: sec.w, items });
+      if (hidden.length && sec.more) {
+        const s = { ...scope, count: hidden.length, hidden: hidden.map((o) => o.label) };
+        out.push({ type: 'text', key: `${key}-more`, text: resolve(sec.more, s, envOf(c, s)) });
+      }
     }
   });
   return out;
@@ -175,6 +191,7 @@ function buildSlot(spec) {
     label: spec.label,
     topic: spec.topic ?? spec.label,
     plural: spec.plural ?? spec.label,
+    autoSingle: Boolean(spec.autoSingle),
     icon: spec.icon,
     kind: spec.kind,
     static: Boolean(spec.static),

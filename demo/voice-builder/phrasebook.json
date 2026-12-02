@@ -21,8 +21,8 @@
   ],
   "ask.model.fit": ["Which model would you like?", "Which of these models would you like?"],
   "ask.hw": [
-    "What hardware do you have: {optionsSpoken|list:or}?",
-    "Which computer will run it: {optionsSpoken|list:or}?"
+    "What hardware do you have? For example {optionsSpoken|upto:3|list:or}.",
+    "Which computer will run it? For example {optionsSpoken|upto:3|list:or}."
   ],
   "ask.ram": [
     "How much RAM does your {hw.word} have?",
@@ -106,20 +106,58 @@
   "tag.purpose.headroom": "the most headroom",
 
   "recipe.name": [
-    { "text": "{item.bits}-bit", "maxDetail": 2 },
-    { "text": "{item.bits}-bit · {item.q}", "minDetail": 3, "maxDetail": 3 },
-    { "text": "{item.q} ({item.gb|gb} GB)", "minDetail": 4 }
+    { "text": "{item.bits}-bit {item.format|phrase:format.short} {item.variant}", "maxDetail": 2 },
+    {
+      "text": "{item.bits}-bit · {item.q} · {item.format|phrase:format.short}",
+      "minDetail": 3,
+      "maxDetail": 3
+    },
+    { "text": "{item.q} {item.format|phrase:format.short} ({item.gb|gb} GB)", "minDetail": 4 }
   ],
   "recipe.name_word.true": "full-precision",
   "recipe.name_word.false": "{item.bits}-bit",
-  "recipe.spoken": "the {item.full|phrase:recipe.name_word} version",
+  "recipe.spoken": "the {item.full|phrase:recipe.name_word} {item.format|phrase:format.spoken} version",
   "recipe.precision.true": "full-precision (16-bit, BF16, F16 or unquantized)",
   "recipe.precision.false": "{item.bits}-bit",
-  "recipe.describe": "the {item.full|phrase:recipe.precision} one ({item.q}), {item.fit|phrase:placement}",
-  "recipe.too_big": "The {item.full|phrase:recipe.name_word} version needs about {item.totalGb|gb} gigabytes, more than your {hw.word} can hold {hw.ramConfigurable|phrase:recipe.too_big_where}.",
+  "recipe.describe": "the {item.full|phrase:recipe.precision} {item.format|phrase:format.short} one ({item.q}), {item.fit|phrase:placement}",
+  "recipe.too_big": "The {item.full|phrase:recipe.name_word} {item.format|phrase:format.spoken} version needs about {item.totalGb|gb} gigabytes, more than your {hw.word} can hold {hw.ramConfigurable|phrase:recipe.too_big_where}.",
   "recipe.too_big_where.true": "in GPU memory plus RAM",
   "recipe.too_big_where.false": "",
-  "recipe.tagged": "{item.bits}-bit for {item.tag|phrase:tag.purpose}",
+  "recipe.no_engine": "No engine in this demo runs {item.format|phrase:format.spoken} files that way on the {hw.short}.",
+  "recipe.tagged": "{item.bits}-bit {item.format|phrase:format.spoken} for {item.tag|phrase:tag.purpose}",
+  "recipe.speed_tps": "up to ~{item.tps|int} tok/s · est.",
+  "format.short.gguf": "GGUF",
+  "format.short.mlx": "MLX",
+  "format.short.safetensors": "safetensors",
+  "format.spoken.gguf": "GGUF",
+  "format.spoken.mlx": "MLX",
+  "format.spoken.safetensors": "original",
+  "format.long.gguf": "GGUF (llama.cpp family)",
+  "format.long.mlx": "MLX (Apple silicon)",
+  "format.long.safetensors": "safetensors (original weights)",
+  "fact.tps": "up to ~{item.tps|int} (bandwidth estimate, short context)",
+  "fact.tps_spoken": "up to about {item.tps|int} tokens per second, as an estimate from memory bandwidth; long conversations are slower",
+  "ask.engine": [
+    "Which engine should run it: {optionsSpoken|list:or}?",
+    "What should run it: {optionsSpoken|list:or}?"
+  ],
+  "heading.engine": "Which engine runs it?",
+  "engine.incompatible": "{item.name} doesn't run this version on the {hw.short}.",
+  "engine.api": "OpenAI-compatible",
+  "engine.no_api": "none built in",
+  "engine.chat": "built in",
+  "engine.no_chat": "none built in",
+  "unsupported.engine": "This demo covers {optionLabels|list:or}.",
+  "ctx.too_long": "{model.name} supports up to {model.contextMax|int} tokens of context.",
+  "usage.no_chat": "{engine.name} has no built-in chat app; use the API or pick another engine.",
+  "usage.no_api": "{engine.name} has no built-in API; use its chat app or pick another engine.",
+  "reply.only_option": [
+    "That leaves {spoken}: it's the only option that works here.",
+    "Only {spoken} works here, so I picked it."
+  ],
+  "consequence.speed": "It should generate up to about {chosen.tps|int} tokens per second, as an estimate.",
+  "ui.coverage": "This demo covers {models} models ({artifacts} downloads) × {hardware} machines × {engines} engines: {builds|int} builds, {fitting|int} of them fit (estimates).",
+  "ui.more_models": "{count} more: {hidden|list}. Say a name to pick one.",
 
   "inspect.model": "{item.spoken} was released in {item.created|month}, has {item.paramsSpoken} parameters, and its smallest file is {item.smallestGb|gb} gigabytes.",
   "inspect.model_fit": "On your {hw.word}, it {item.fit|phrase:spoken.fit}.",
@@ -130,6 +168,11 @@
   "inspect.recipe_where.unified": "of unified memory",
   "inspect.recipe_where.offload": ", plus {item.ramGb|gb} gigabytes in system RAM, which is slower",
   "inspect.recipe_where.none": ", more than fits",
+  "inspect.engine": "{item.name} runs {item.formats|map:format.spoken_item|list} files on {item.backends|list}. {item.chatUi|phrase:inspect.engine_chat} {item.api|phrase:inspect.engine_api}",
+  "format.spoken_item": "{item|phrase:format.spoken}",
+  "inspect.engine_chat.true": "It has a built-in chat app.",
+  "inspect.engine_chat.false": "It has no built-in chat app.",
+  "inspect.engine_api.openai": "It serves an OpenAI-compatible API.",
 
   "spoken.reserve": "keeping {assumptions.reserveGb} gigabytes free for your other apps",
   "pill.reserve": "Keep {assumptions.reserveGb} GB free for me",
@@ -214,6 +257,7 @@
   "reply.flag": "Sorry about that. I put things back. Show me what should have happened, by voice or by clicking, then press Save correction.",
   "reply.nothing_to_correct": "There is nothing to correct yet.",
   "reply.correction_saved": "Thanks, I saved that correction.",
+  "app.learn": "Was \"{heard}\" a mishearing of \"{meant}\"? Press Add in the dictionary to remember it.",
 
   "offtopic.1": [
     "Happy to chat for a moment, though I'm really here for AI setups.",

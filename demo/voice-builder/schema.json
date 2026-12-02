@@ -10,7 +10,8 @@
   "hearing": {
     "keyterms": [
       { "slot": "model", "fields": ["item.l1", "item.l2"] },
-      { "slot": "hw", "fields": ["item.short"] }
+      { "slot": "hw", "fields": ["item.short"] },
+      { "slot": "engine", "fields": ["item.name"] }
     ]
   },
   "conversation": {
@@ -57,7 +58,7 @@
   },
   "prompts": {
     "scope": " Judge only speaker_said; options_on_screen and already_decided explain references such as \"that one\".",
-    "decides": " Count it only when the speaker decides on it; asking about an option or comparing options is not deciding.",
+    "decides": " Count it only when the speaker decides on it or states it; asking about an option or comparing options is not deciding, and a value implied by another choice (for example a machine's built-in memory) is not stated.",
     "none": "Not mentioned or not chosen",
     "noneShort": "None",
     "the": "The {label}",
@@ -279,7 +280,23 @@
           "value": "newest",
           "describe": "The new, newest or latest model, without naming one or asking for one that fits",
           "resolve": {
-            "index": 0
+            "first": {
+              "op": "any",
+              "args": [
+                {
+                  "op": "not",
+                  "arg": {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "answer", "slot": "family" } }
+                  }
+                },
+                {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/family" } },
+                  "right": { "ref": { "scope": "answer", "slot": "family" } }
+                }
+              ]
+            }
           }
         },
         {
@@ -287,9 +304,31 @@
           "describe": "The newest or best model that fits their hardware, without naming one",
           "resolve": {
             "first": {
-              "op": "in",
-              "left": { "ref": { "scope": "item", "pointer": "/fit" } },
-              "right": { "literal": ["gpu", "unified", "offload"] }
+              "op": "all",
+              "args": [
+                {
+                  "op": "in",
+                  "left": { "ref": { "scope": "item", "pointer": "/fit" } },
+                  "right": { "literal": ["gpu", "unified", "offload"] }
+                },
+                {
+                  "op": "any",
+                  "args": [
+                    {
+                      "op": "not",
+                      "arg": {
+                        "op": "exists",
+                        "value": { "ref": { "scope": "answer", "slot": "family" } }
+                      }
+                    },
+                    {
+                      "op": "eq",
+                      "left": { "ref": { "scope": "item", "pointer": "/family" } },
+                      "right": { "ref": { "scope": "answer", "slot": "family" } }
+                    }
+                  ]
+                }
+              ]
             }
           }
         }
@@ -387,6 +426,30 @@
         {
           "type": "models",
           "from": "options",
+          "limit": 8,
+          "more": "{@ui.more_models}",
+          "where": {
+            "op": "any",
+            "args": [
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "answer", "slot": "family" } }
+                }
+              },
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/family" } },
+                "right": { "ref": { "scope": "answer", "slot": "family" } }
+              },
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/id" } },
+                "right": { "ref": { "scope": "answer", "slot": "model" } }
+              }
+            ]
+          },
           "item": {
             "tip": true,
             "l1": "{item.l1}",
@@ -978,7 +1041,7 @@
       "options": {
         "from": "placements",
         "item": {
-          "value": "{item.q}",
+          "value": "{item.key}",
           "label": "{@recipe.name}",
           "spoken": "{@recipe.spoken}",
           "describe": [
@@ -1002,29 +1065,38 @@
             {
               "when": {
                 "op": "eq",
-                "left": {
-                  "ref": {
-                    "scope": "item",
-                    "pointer": "/fits"
-                  }
-                },
-                "right": {
-                  "literal": false
-                }
+                "left": { "ref": { "scope": "item", "pointer": "/fits" } },
+                "right": { "literal": false }
               },
               "text": "{@recipe.too_big}"
+            },
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/runnable" } },
+                "right": { "literal": false }
+              },
+              "text": "{@recipe.no_engine}"
             }
           ]
         }
       },
       "pill": {
-        "label": "{@recipe.name} · {engine.name} · {item.fit|phrase:placement}",
+        "label": "{@recipe.name} · {item.fit|phrase:placement}",
         "icon": "engine"
       },
       "facts": [
         {
           "label": "Quantization",
           "value": "{item.q}"
+        },
+        {
+          "label": "Format",
+          "value": "{item.format|phrase:format.long}"
+        },
+        {
+          "label": "Engines",
+          "value": "{item.engineNames|list:or}"
         },
         {
           "label": "File size",
@@ -1102,12 +1174,30 @@
         },
         {
           "label": "Tokens per second",
-          "value": "{@fact.unmeasured}",
-          "spoken": "{@fact.unmeasured_spoken}"
+          "value": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/tps" } }
+              },
+              "text": "{@fact.tps}"
+            },
+            { "text": "{@fact.unmeasured}" }
+          ],
+          "spoken": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/tps" } }
+              },
+              "text": "{@fact.tps_spoken}"
+            },
+            { "text": "{@fact.unmeasured_spoken}" }
+          ]
         },
         {
-          "label": "Engine",
-          "value": "{engine.name} ({hw.backend})"
+          "label": "Backend",
+          "value": "{hw.backend}"
         },
         {
           "label": "Source",
@@ -1140,7 +1230,7 @@
                 "left": {
                   "ref": {
                     "scope": "item",
-                    "pointer": "/fits"
+                    "pointer": "/usable"
                   }
                 },
                 "right": {
@@ -1166,10 +1256,10 @@
                     "literal": "offload"
                   }
                 },
-                "text": "{engine.name} · {item.ramGb|fixed1} GB in RAM"
+                "text": "{item.gb|gb} GB file · {item.ramGb|fixed1} GB in RAM"
               },
               {
-                "text": "{engine.name} · {item.fit|phrase:placement}"
+                "text": "{item.gb|gb} GB file · {item.fit|phrase:placement}"
               }
             ],
             "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB",
@@ -1258,7 +1348,16 @@
               }
             ],
             "ramFrac": "{item.ramFrac}",
-            "speed": "{item.fit|phrase:speed} · est.",
+            "speed": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/tps" } }
+                },
+                "text": "{@recipe.speed_tps}"
+              },
+              { "text": "{item.fit|phrase:speed} · est." }
+            ],
             "status": {
               "tone": "warn",
               "text": "{@status.likely}"
@@ -1335,7 +1434,7 @@
                 "left": {
                   "ref": {
                     "scope": "item",
-                    "pointer": "/fits"
+                    "pointer": "/usable"
                   }
                 },
                 "right": {
@@ -1376,6 +1475,95 @@
       ]
     },
     {
+      "id": "engine",
+      "label": "inference engine",
+      "topic": "which engine runs it",
+      "plural": "Inference engines (software that runs the model)",
+      "icon": "engine",
+      "kind": "choice",
+      "static": true,
+      "autoSingle": true,
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "context", "pointer": "/chosen" } }
+      },
+      "required": true,
+      "question": "{@ask.engine}",
+      "jev": "Which inference engine or app does the speaker want to run the model with, if they say?",
+      "options": {
+        "from": "engines",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.name}",
+          "spoken": "{item.spoken}",
+          "describe": "{item.describe}",
+          "sub": "{item.formats|list}",
+          "icon": "engine",
+          "disabled": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/compatible" } },
+                "right": { "literal": false }
+              },
+              "text": "{@engine.incompatible}"
+            }
+          ]
+        }
+      },
+      "unsupported": {
+        "describe": "A different inference engine or app not listed",
+        "say": "{@unsupported.engine}"
+      },
+      "pill": { "label": "Engine: {option.label}", "icon": "engine" },
+      "say": "{@inspect.engine}",
+      "facts": [
+        { "label": "Formats", "value": "{item.formats|list}" },
+        { "label": "Backends", "value": "{item.backends|list}" },
+        {
+          "label": "API",
+          "value": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/api" } }
+              },
+              "text": "{@engine.api}"
+            },
+            { "text": "{@engine.no_api}" }
+          ]
+        },
+        {
+          "label": "Chat app",
+          "value": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/chatUi" } },
+                "right": { "literal": true }
+              },
+              "text": "{@engine.chat}"
+            },
+            { "text": "{@engine.no_chat}" }
+          ]
+        }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.engine} {revisiting}" },
+        {
+          "type": "cards",
+          "w": 196,
+          "from": "options",
+          "where": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/compatible" } },
+            "right": { "literal": true }
+          },
+          "item": { "icon": "engine", "l1": "{item.name}", "l2": "{item.formats|list}" }
+        }
+      ]
+    },
+    {
       "id": "ctx",
       "label": "context length",
       "topic": "the context length",
@@ -1401,7 +1589,17 @@
           "value": "{item.tokens}",
           "label": "Context {item.label}",
           "spoken": "{item.thousands} thousand tokens of context",
-          "describe": "{item.describe}"
+          "describe": "{item.describe}",
+          "disabled": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/tooLong" } },
+                "right": { "literal": true }
+              },
+              "text": "{@ctx.too_long}"
+            }
+          ]
         }
       },
       "pill": {
@@ -1470,6 +1668,7 @@
       "icon": "code",
       "kind": "choice",
       "static": true,
+      "autoSingle": true,
       "relevant": {
         "op": "exists",
         "value": {
@@ -1490,7 +1689,17 @@
             "sub": "type and talk",
             "icon": "chat",
             "spoken": "a chat app",
-            "describe": "Chatting with it in an app or a web chat UI"
+            "describe": "Chatting with it in an app or a web chat UI",
+            "disabled": [
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "context", "pointer": "/engine/chatUi" } },
+                  "right": { "literal": false }
+                },
+                "text": "{@usage.no_chat}"
+              }
+            ]
           },
           {
             "value": "api",
@@ -1498,7 +1707,28 @@
             "sub": "OpenAI-compatible",
             "icon": "code",
             "spoken": "the API from your code",
-            "describe": "Calling it from their own code, scripts, an API, or an app they build"
+            "describe": "Calling it from their own code, scripts, an API, or an app they build",
+            "disabled": [
+              {
+                "when": {
+                  "op": "all",
+                  "args": [
+                    {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "context", "pointer": "/engine" } }
+                    },
+                    {
+                      "op": "not",
+                      "arg": {
+                        "op": "exists",
+                        "value": { "ref": { "scope": "context", "pointer": "/engine/api" } }
+                      }
+                    }
+                  ]
+                },
+                "text": "{@usage.no_api}"
+              }
+            ]
           }
         ]
       },
@@ -1794,6 +2024,7 @@
         {
           "type": "chips",
           "each": "otherHardware",
+          "limit": 2,
           "item": {
             "label": "Compare with {each.label}",
             "action": "set:hw:{each.id}",
@@ -1912,6 +2143,23 @@
         ]
       },
       "say": "{chosen.offloaded|phrase:consequence.uses}"
+    },
+    {
+      "when": {
+        "op": "all",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/chosen/tps" } } },
+          {
+            "op": "any",
+            "args": [
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "recipe" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "hw" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "model" } } }
+            ]
+          }
+        ]
+      },
+      "say": "{@consequence.speed}"
     }
   ]
 }

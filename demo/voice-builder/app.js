@@ -3,6 +3,7 @@
 // recorded (raw and cleaned transcript, Jev answers, what the UI did) so wrong turns can be corrected
 // by demonstration and replayed by eval.mjs.
 import { SLOT, hearingTerms, phrases } from './domain.js';
+import { coverage } from './providers.js';
 import {
   applyTurn,
   context,
@@ -111,6 +112,15 @@ function commit(input, actions, jev, before = state) {
       .map((e) => e.text)
       .join(' ') || null;
   render();
+  // A confirmed mishearing ("chatter up" → "Chat app"): pre-fill the dictionary form, the user decides.
+  const learned = events.find((e) => e.type === 'learn');
+  if (learned) {
+    $('dictionary-heard').value = learned.heard.replace(/[.,!?]+$/, '');
+    $('dictionary-meant').value = learned.label;
+    showHeard(
+      phrases.say('app.learn', { heard: $('dictionary-heard').value, meant: learned.label }),
+    );
+  }
   let text;
   if (replayOnly) text = lastReply;
   else if (!events.length && input.kind === 'click')
@@ -507,4 +517,5 @@ function showSession() {
     `Recording this conversation to demo/voice-builder/sessions/${session}.jsonl`;
 }
 showSession();
+$('coverage').textContent = phrases.say('ui.coverage', coverage());
 render();

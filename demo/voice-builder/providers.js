@@ -1,10 +1,11 @@
 // Derived context and computed collections for schema.json. This is the only code that knows the
-// catalog's shape; it computes numbers (estimates) and never produces user-facing text.
+// catalog's shape; it computes numbers (estimates, compatibility) and never produces user-facing text.
 import catalog from './catalog.json' with { type: 'json' };
 import {
   capacityGb,
   modelFit,
   placeArtifact,
+  placements,
   recipeTags,
   totalMemoryGb,
   waysOut,
@@ -12,18 +13,60 @@ import {
 
 export const CATALOG = catalog;
 const A = catalog.assumptions;
+const ENGINES = catalog.engines ?? [];
 
-/** Placement enriched with the fractions the view draws. */
-function placed(p, hw) {
+const backendsOf = (hw) => hw.backends ?? [hw.backend];
+const formatOf = (artifact) => artifact.format ?? 'gguf';
+
+/**
+ * Compatibility is a relation, not a product: an engine lists runtimes, each a set of file
+ * formats it runs on a set of backends (LM Studio runs GGUF on CUDA, but MLX only on Metal).
+ */
+const runtimesOf = (e) => e.runtimes ?? [{ formats: e.formats, backends: e.backends }];
+const runs = (e, format, hw) =>
+  runtimesOf(e).some(
+    (r) => r.formats.includes(format) && r.backends.some((b) => backendsOf(hw).includes(b)),
+  );
+
+/** Engines that run this artifact on this machine (and can spill to RAM if the placement needs it). */
+export function enginesFor(hw, artifact, p) {
+  return ENGINES.filter(
+    (e) => runs(e, formatOf(artifact), hw) && !(p?.ramGb > 0 && e.offload === false),
+  );
+}
+const usable = (hw) => (p) => !ENGINES.length || enginesFor(hw, p.artifact, p).length > 0;
+
+/** A stable key per artifact: its quantization name, made unique within the model by format. */
+function artifactKey(model, artifact) {
+  const first = model.artifacts.find((a) => a.q === artifact.q);
+  return first === artifact ? artifact.q : `${artifact.q} (${formatOf(artifact)})`;
+}
+
+/** Placement enriched with what the view draws and the slots compare. */
+function placed(model, p, hw) {
   const cap = capacityGb(hw);
+  const engines = enginesFor(hw, p.artifact, p);
   return {
+    key: artifactKey(model, p.artifact),
     q: p.artifact.q,
     bits: p.artifact.bits,
     gb: p.artifact.gb,
     repo: p.artifact.repo,
+    format: formatOf(p.artifact),
+    // Named only when another version of this model has the same bits and format.
+    variant: model.artifacts.some(
+      (a) => a !== p.artifact && a.bits === p.artifact.bits && formatOf(a) === formatOf(p.artifact),
+    )
+      ? p.artifact.q
+      : '',
     full: p.artifact.bits >= A.fullPrecisionBits,
     fit: p.fit,
     fits: p.fit !== 'none',
+    runnable: !ENGINES.length || engines.length > 0,
+    engines: engines.map((e) => e.id),
+    engineNames: engines.map((e) => e.name),
+    usable: p.fit !== 'none' && (!ENGINES.length || engines.length > 0),
+    tps: p.tps,
     totalGb: p.totalGb,
     gpuGb: p.gpuGb,
     ramGb: p.ramGb,
@@ -39,10 +82,11 @@ function placed(p, hw) {
 
 function modelStatus(model, hw, opts) {
   if (!hw) return null;
-  const fit = modelFit(model, hw, opts);
+  const fit = modelFit(model, hw, opts, usable(hw));
   if (fit !== 'none' || !hw.ramConfigurable || hw.ramGb != null) return fit;
   const maxRam = Math.max(...catalog.ram.map((r) => r.gb));
-  return modelFit(model, { ...hw, ramGb: maxRam }, opts) !== 'none' ? 'depends_ram' : 'none';
+  const big = { ...hw, ramGb: maxRam };
+  return modelFit(model, big, opts, usable(big)) !== 'none' ? 'depends_ram' : 'none';
 }
 
 const withNames = (m) => ({
@@ -52,17 +96,21 @@ const withNames = (m) => ({
   smallestGb: Math.min(...m.artifacts.map((a) => a.gb)),
 });
 
+function hardwareFor(values) {
+  const base = catalog.hardware.find((h) => h.id === values.hw);
+  if (!base) return null;
+  const hw = {
+    ...base,
+    ramGb: base.ramConfigurable && values.ram != null ? Number(values.ram) : null,
+    capacityGb: capacityGb(base),
+  };
+  hw.totalGb = totalMemoryGb(hw);
+  return hw;
+}
+
 /** Everything templates and conditions can refer to, derived from the decided values. */
 export function deriveContext(values, detail = 2) {
-  const base = catalog.hardware.find((h) => h.id === values.hw);
-  const hw = base
-    ? {
-        ...base,
-        ramGb: base.ramConfigurable && values.ram != null ? Number(values.ram) : null,
-        capacityGb: capacityGb(base),
-      }
-    : null;
-  if (hw) hw.totalGb = totalMemoryGb(hw);
+  const hw = hardwareFor(values);
   const entry = catalog.models.find((m) => m.id === values.model);
   const model = entry ? withNames(entry) : null;
   const opts = {
@@ -70,9 +118,10 @@ export function deriveContext(values, detail = 2) {
     contextTokens: values.ctx != null ? Number(values.ctx) : A.defaultContextTokens,
   };
   const ready = Boolean(model && hw && (!hw.ramConfigurable || hw.ramGb != null));
-  const fit = ready ? modelFit(model, hw, opts) : null;
-  const artifact = model?.artifacts.find((a) => a.q === values.recipe);
-  const chosen = ready && artifact ? placed(placeArtifact(model, artifact, hw, opts), hw) : null;
+  const fit = ready ? modelFit(model, hw, opts, usable(hw)) : null;
+  const artifact = model?.artifacts.find((a) => artifactKey(model, a) === String(values.recipe));
+  const chosen =
+    ready && artifact ? placed(model, placeArtifact(model, artifact, hw, opts), hw) : null;
   return {
     values,
     detail,
@@ -83,11 +132,14 @@ export function deriveContext(values, detail = 2) {
     ready,
     fit,
     chosen,
-    waysOut: ready && fit === 'none' ? waysOut(model, hw, opts, catalog.models) : null,
+    engine: ENGINES.find((e) => e.id === values.engine) ?? null,
+    waysOut:
+      ready && fit === 'none'
+        ? waysOut(model, hw, opts, catalog.models, (m, p) => usable(hw)(p))
+        : null,
     contextLabel: catalog.contexts.find((x) => x.tokens === opts.contextTokens)?.label,
     otherHardware: catalog.hardware.filter((h) => h.id !== values.hw),
     assumptions: A,
-    engine: catalog.engine,
   };
 }
 
@@ -105,17 +157,69 @@ export const COLLECTIONS = {
       .map((bits) => ({ bits })),
   placements: (c) => {
     if (!c.model || !c.hw) return [];
-    const tags = recipeTags(c.model, c.hw, c.opts);
-    return c.model.artifacts.map((a) => ({
-      ...placed(placeArtifact(c.model, a, c.hw, c.opts), c.hw),
-      tag: tags.get(a.q) ?? null,
+    const tags = recipeTags(c.model, c.hw, c.opts, usable(c.hw));
+    return placements(c.model, c.hw, c.opts).map((p) => ({
+      ...placed(c.model, p, c.hw),
+      tag: tags.get(p.artifact) ?? null,
     }));
   },
   contexts: (c) =>
     catalog.contexts.map((x) => {
-      if (!c.chosen) return x;
-      const artifact = c.model.artifacts.find((a) => a.q === c.chosen.q);
+      const tooLong = Boolean(c.model?.contextMax && x.tokens > c.model.contextMax);
+      if (!c.chosen) return { ...x, tooLong };
+      const artifact = c.model.artifacts.find((a) => artifactKey(c.model, a) === c.chosen.key);
       const p = placeArtifact(c.model, artifact, c.hw, { ...c.opts, contextTokens: x.tokens });
-      return { ...placed(p, c.hw), ...x };
+      return { ...placed(c.model, p, c.hw), ...x, tooLong };
     }),
+  engines: (c) =>
+    ENGINES.map((e) => ({
+      ...e,
+      compatible: c.chosen
+        ? c.chosen.engines.includes(e.id)
+        : c.hw
+          ? runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(c.hw).includes(b)))
+          : true,
+    })),
 };
+
+/**
+ * How many complete builds the catalog describes, and how many of them fit (estimates):
+ * model × version × machine × RAM size (machines with separate RAM) × context × engine.
+ */
+export function coverage() {
+  let builds = 0;
+  let fitting = 0;
+  const fitsByHardware = {};
+  for (const m of catalog.models) {
+    for (const base of catalog.hardware) {
+      for (const ram of base.ramConfigurable ? catalog.ram : [null]) {
+        const hw = { ...base, ramGb: ram?.gb ?? null };
+        for (const ctx of catalog.contexts) {
+          if (m.contextMax && ctx.tokens > m.contextMax) continue;
+          for (const artifact of m.artifacts) {
+            const p = placeArtifact(m, artifact, hw, { reserve: false, contextTokens: ctx.tokens });
+            const engines = ENGINES.length ? enginesFor(hw, artifact, p).length : 1;
+            const all = ENGINES.length
+              ? ENGINES.filter((e) => runs(e, formatOf(artifact), hw)).length
+              : 1;
+            builds += all;
+            if (p.fit !== 'none') {
+              fitting += engines;
+              fitsByHardware[base.id] = (fitsByHardware[base.id] ?? 0) + engines;
+            }
+          }
+        }
+      }
+    }
+  }
+  return {
+    families: catalog.families.length,
+    models: catalog.models.length,
+    artifacts: catalog.models.reduce((n, m) => n + m.artifacts.length, 0),
+    hardware: catalog.hardware.length,
+    engines: ENGINES.length,
+    builds,
+    fitting,
+    fitsByHardware,
+  };
+}

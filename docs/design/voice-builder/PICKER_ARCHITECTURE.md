@@ -1,0 +1,136 @@
+# Agentic picker: data model and architecture (working proposal)
+
+Status: proposal derived from the local voice demo (`demo/voice-builder`). Companion to [INTERACTION_MODEL.md](INTERACTION_MODEL.md) (how talk becomes decisions), [DATA_SOURCES.md](DATA_SOURCES.md) (where facts and estimates come from) and [CONTRACT_PROPOSAL_DRAFT.md](CONTRACT_PROPOSAL_DRAFT.md). Contract terms below are the canonical ones from `contracts/v1`; nothing here changes the contract.
+
+## 1. What the demo covers now
+
+Counted by `coverage()` in `providers.js` over `catalog.json` (sources checked 2026-12-02). A build is model × version (file) × machine × RAM size (machines with separate RAM) × context × engine, counting only engine/format/backend combinations that exist.
+
+| Dimension        |  Count | Notes                                                            |
+| ---------------- | -----: | ---------------------------------------------------------------- |
+| Model families   |      7 | Qwen, OpenAI (gpt-oss), Gemma, Llama, Mistral, Phi, DeepSeek     |
+| Models           |     20 | 8 B to 2.4 T total parameters; dense and mixture-of-experts      |
+| Versions (files) |    116 | 54 GGUF, 37 MLX, 25 safetensors, sizes from the Hugging Face API |
+| Machines         |      9 | 4 GPU desktops/workstations, 3 Macs, 2 unified-memory mini PCs   |
+| Engines          |      5 | llama.cpp, Ollama, MLX, vLLM, LM Studio                          |
+| Builds           | 24,169 | that some engine can run                                         |
+| Builds that fit  | 14,510 | estimates (memory formula, DATA_SOURCES.md §5)                   |
+
+Speech decisions on top of a build (usage, purpose, precision preference, keep-memory-free) multiply this further without adding catalog data.
+
+**The key property:** the number of builds grows as a product of the dimensions, but the conversation only ever deals with a sum. Jev is asked one question per decision with that decision's options (here 7 + 2 + 20 + 9 + 5 + … ≈ 90 options in ~30 questions, about 9.3k tokens per request), never with the build space. The build space is searched by the estimator and rules, in code, in milliseconds.
+
+## 2. Data model
+
+```mermaid
+erDiagram
+  FAMILY ||--o{ MODEL : groups
+  MODEL ||--|{ ARTIFACT : "is published as"
+  ARTIFACT }o--|| FORMAT : "has"
+  ENGINE ||--|{ RUNTIME : "offers"
+  RUNTIME }o--o{ FORMAT : "loads"
+  RUNTIME }o--o{ BACKEND : "on"
+  MACHINE }o--|{ BACKEND : "provides"
+  MACHINE ||--o{ RAM_OPTION : "may take"
+  BUILD }o--|| ARTIFACT : uses
+  BUILD }o--|| MACHINE : "runs on"
+  BUILD }o--|| ENGINE : "runs with"
+  BUILD }o--|| CONTEXT_POLICY : "with"
+  BUILD ||--o{ ESTIMATE : "is evaluated by"
+```
+
+| Demo entity                   | Contract kind (tier)                                                | Fields the demo needs                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| purpose                       | `workload` (T0)                                                     | workload type                                                                                                              |
+| hosting                       | `deployment_mode` (T0)                                              | mode (on-premise only in the demo)                                                                                         |
+| family                        | grouping over `model` / `model_provider` (T1)                       | display name, spoken name                                                                                                  |
+| model                         | `model` (T1)                                                        | total and active parameters, context window, KV-cache shape (full-attention layers, KV heads, head size), licence, sources |
+| version (artifact)            | not a kind yet: `model_formats` on `model` + a selection            | format, nominal bits, file size, repository — proposal: a first-class artifact record (§6)                                 |
+| context                       | `context_policy` (T1)                                               | requested context tokens                                                                                                   |
+| machine: GPU / unified memory | `accelerator` (T2)                                                  | memory size, memory bandwidth, backends, GPU-usable share of unified memory                                                |
+| machine: system RAM           | `compute_profile` (T2)                                              | RAM size (a selection on desktops)                                                                                         |
+| engine                        | `inference_engine` (T2)                                             | runtimes (format × backend), API, chat UI, RAM offload support                                                             |
+| usage (chat app / API)        | `deployment_target` / `integration` (T6 / T4)                       | target type                                                                                                                |
+| fit and speed                 | `ResourceEstimate` evaluated by the ruleset (pass / fail / unknown) | memory placement, upper-bound tokens per second, confidence "estimated"                                                    |
+
+Lessons the wider catalog forced into the model:
+
+- **Compatibility is a relation, not a product.** LM Studio runs GGUF on CUDA, Metal and Vulkan, but MLX only on Metal. Engines therefore list runtimes, each a set of formats on a set of backends; a flat "formats × backends" list made MLX look runnable on an RTX 5090.
+- **A version is identified by more than its quantization name.** `BF16` exists as GGUF and as safetensors for the same model, and gpt-oss has three different "4-bit" files. Versions get a stable key (quantization name, plus format when needed) and a display name that adds the variant only when two versions would otherwise read the same.
+- **Parameter counts from names are not enough.** Several models differ from their names (Qwen3.5-122B weighs 125.1 B; a "Flash" model is 180 B with 6 B active). Total and active parameters are separate fields with a source.
+- **The KV cache does not follow one formula.** Hybrid attention, sliding windows, MLA and compressed caches all appear in 20 models; the field stays optional and the estimate says so when it is missing.
+- **Unified memory needs a per-machine GPU share** where the vendor documents one (AMD: up to 96 of 128 GB); elsewhere an assumption, shown as such.
+
+## 3. Decision graph
+
+Each decision is a slot in `schema.json`. Its conditions use the contract's rule-expression format, so the same evaluator can run them:
+
+| Slot               | Relevant when                                 | Options come from                                                         | Answered by                                               |
+| ------------------ | --------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| family, model      | always (model once a family or model is said) | catalog families, models (newest first; display filtered by family)       | the speaker; aliases "the newest", "the newest that fits" |
+| hardware, RAM      | always; RAM when the machine has separate RAM | catalog machines, RAM sizes                                               | the speaker                                               |
+| precision, purpose | always (preferences)                          | lists + bit widths found in the catalog                                   | the speaker                                               |
+| way out            | the model fits nowhere on this machine        | computed alternatives                                                     | the speaker                                               |
+| version            | model and machine known, something fits       | placements of every file (fit, speed, engines)                            | the speaker, or derived from precision                    |
+| engine             | a version is chosen                           | engines with a runtime for that file here                                 | the speaker, or derived when only one fits                |
+| context, usage     | a version is chosen                           | catalog contexts (capped by the model), usage list (capped by the engine) | the speaker                                               |
+
+The order on screen is not fixed: the open questions are recomputed after every turn, and any static slot can be answered early ("I have a 5090 with 64 GB, I want the Qwen coder at full precision").
+
+## 4. Runtime architecture
+
+```mermaid
+flowchart LR
+  subgraph data [Data, versioned]
+    cat[Catalog snapshot + provenance]
+    sch[Decision schema]
+    ph[Phrasebook]
+    dict[Dictionary + glossary]
+  end
+  subgraph eval [Evaluation, deterministic]
+    prov[Providers: placements, compatibility, estimates]
+    rules[Rule expressions]
+  end
+  subgraph talk [Conversation]
+    hear[Hearing: echo, dictionary]
+    jev[Jev: per-slot questions]
+    res[Resolution rules]
+  end
+  ui[Planner + view]
+  say[Narration]
+  rec[Recordings + replay eval]
+  cat --> prov
+  sch --> rules
+  rules --> prov
+  hear --> jev --> res --> state[(Build state)]
+  prov --> state
+  state --> ui
+  state --> say
+  ph --> say
+  dict --> hear
+  state --> rec
+```
+
+- **Catalog**: a snapshot with sources per record (here a JSON file; in the product the research catalog). Adding a model, machine or engine is a data change.
+- **Evaluation**: pure functions from (state, catalog) to placements, compatibility and estimates. This is where the product evaluator and `ResourceEstimate` plug in; unknown stays unknown.
+- **Conversation**: Jev classifies each utterance against the current decision schema; generic resolution rules turn answers into actions; the hearing layer cleans speech before that.
+- **Planner and narration**: the open questions that fit on screen, and replies composed from phrase templates (seeded variants, never generated text).
+- **Recorder and evaluator**: every turn is recorded; corrections become regression cases.
+
+## 5. Scaling limits and how they are handled
+
+| Limit                                                                 | Where it bites                                                                             | Handling                                                                                                                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jev: 64k tokens per request, 32k per question, 255 options per choice | the model slot with hundreds of models; "tell me more / compare" over every visible option | per-slot candidate filtering by word overlap (`budget.maxOptionsPerQuestion`); two-pass routing above `budget.requestTokens`; the visible-option questions are the largest today (47 options) |
+| Screen: one right column                                              | 20 models, 9 machines, 7 families                                                          | grids and chips wrap; the model grid shows 8 (filtered by family) and names the rest                                                                                                          |
+| Estimator coverage                                                    | KV-cache shapes, unified-memory shares, engine overheads                                   | optional fields; missing data gives "unknown" or an explicit assumption                                                                                                                       |
+| Combinatorics                                                         | builds grow as a product                                                                   | never enumerated in the conversation; computed on demand per decision (`placements`) or in bulk (`coverage()`)                                                                                |
+
+## 6. Proposed next steps toward the product
+
+1. **Artifact as a record.** Promote "version" to a catalog record (format, bits, size, repository, licence, source) referenced by builds; propose it on research issue #40 rather than editing `contracts/v1`.
+2. **Engine runtimes in the contract.** Express `inference_engine` compatibility as runtimes (formats × backends, offload support) instead of independent lists.
+3. **Estimates as `ResourceEstimate`.** Emit the demo's memory placement and speed ceiling as contract estimates with assumptions listed, so the evaluator reports pass / fail / unknown.
+4. **Catalog from research data.** Generate `catalog.json` from the research catalog plus a Hugging Face snapshot instead of hand curation; keep per-record sources.
+5. **Measured speeds.** Replace the bandwidth ceiling with measurements where they exist (LocalScore, issue #61) and keep the ceiling as the fallback, labelled.
+6. **Cloud and multi-GPU.** The "way out" options are placeholders today; they are the next decisions to model (hosting platforms, device counts).
