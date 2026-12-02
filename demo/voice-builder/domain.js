@@ -71,6 +71,18 @@ function buildOptions(spec, c) {
       out.push(option);
     }
   }
+  // Recommendation: the first rule (in schema order) that an enabled option satisfies picks it.
+  for (const rule of spec.recommend ?? []) {
+    const pick = out.find((o) => !o.disabled && holds(rule.when, envOf(c, { item: o.item })));
+    if (!pick) continue;
+    pick.recommended = true;
+    pick.because = resolve(
+      rule.because,
+      { ...c, item: pick.item, option: pick },
+      envOf(c, { item: pick.item }),
+    );
+    break;
+  }
   return out;
 }
 
@@ -190,8 +202,10 @@ function buildSlot(spec) {
     id: spec.id,
     label: spec.label,
     topic: spec.topic ?? spec.label,
+    summary: spec.summary !== false,
     plural: spec.plural ?? spec.label,
     autoSingle: Boolean(spec.autoSingle),
+    priority: spec.priority ?? 0,
     icon: spec.icon,
     kind: spec.kind,
     static: Boolean(spec.static),

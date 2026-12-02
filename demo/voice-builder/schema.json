@@ -67,6 +67,9 @@
     "reset": "Does the speaker ask to start over or clear everything?",
     "flag": "Does the speaker say the app got it wrong, misunderstood them, or did the wrong thing?",
     "repeat": "Does the speaker ask the assistant to repeat what it just said?",
+    "listOptions": "Does the speaker ask to hear the options or choices read out or listed?",
+    "cannotSee": "Does the speaker say they cannot see or read the screen (for example they are blind, have low vision, or are driving)?",
+    "canSee": "Does the speaker say they can see the screen now, or ask to stop reading the options out?",
     "moreDetail": "Does the speaker ask for more detail or more technical information in general?",
     "lessDetail": "Does the speaker ask for simpler explanations or less detail?",
     "act": {
@@ -82,10 +85,11 @@
     },
     "focus": "Which part of the build does the speaker want to see again, revisit or change, without naming the new choice?",
     "clear": "Which earlier decision does the speaker want to remove without replacing it?",
-    "inspect": "Which option does the speaker want to hear more about, or ask a question about?",
+    "inspect": "Which option does the speaker want to hear more about, or ask a question about? An option they only say they have, use or want is not one they ask about.",
     "compareFirst": "If the speaker wants to compare options, which option do they name first?",
     "compareLast": "If the speaker wants to compare options, which option do they name last?",
     "compareSlot": "Which kind of options does the speaker want to compare?",
+    "listSlot": "Which kind of options does the speaker want listed or read out, if they name one?",
     "social": "Is the speaker chatting with the assistant itself? Which kind?",
     "explain": "Which term or concept does the speaker ask to have explained, if any?",
     "uncaptured": "Does the speaker state a requirement, preference, or fact about their situation that none of these topics covers: {topics}?",
@@ -214,6 +218,147 @@
         "icon": "server"
       },
       "render": []
+    },
+    {
+      "id": "advice",
+      "label": "a recommendation",
+      "topic": "a recommendation",
+      "icon": "model",
+      "kind": "boolean",
+      "static": true,
+      "ack": false,
+      "relevant": true,
+      "required": false,
+      "jev": "Does the speaker ask the assistant to recommend or suggest what to pick (not just which options exist)?",
+      "spoken": "{@spoken.advice}",
+      "render": []
+    },
+    {
+      "id": "bundle",
+      "priority": 1,
+      "label": "suggested build",
+      "topic": "one of the suggested builds",
+      "summary": false,
+      "plural": "Suggested complete builds",
+      "icon": "model",
+      "kind": "choice",
+      "relevant": {
+        "op": "all",
+        "args": [
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/hwReady" } },
+            "right": { "literal": true }
+          },
+          {
+            "op": "not",
+            "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "model" } } }
+          },
+          {
+            "op": "any",
+            "args": [
+              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "purpose" } } },
+              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "advice" } } }
+            ]
+          }
+        ]
+      },
+      "required": true,
+      "question": "{@ask.bundle}",
+      "jev": "Which of the suggested complete builds does the speaker pick, if any (the best-quality, the fastest, or the lightest one)?",
+      "options": {
+        "from": "bundles",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.name}",
+          "spoken": "{@bundle.spoken}",
+          "describe": "{@bundle.describe}",
+          "transient": true,
+          "effect": [
+            { "slot": "model", "value": "{item.model}" },
+            { "slot": "recipe", "value": "{item.recipe}" }
+          ]
+        }
+      },
+      "facts": [
+        { "label": "Model", "value": "{item.name}", "spoken": "{item.modelSpoken}" },
+        { "label": "Version", "value": "{@recipe.name}", "spoken": "{@recipe.spoken}" },
+        {
+          "label": "Memory",
+          "value": "{item.totalGb|fixed1} GB",
+          "spoken": "about {item.totalGb|gb} gigabytes"
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/tps" } } },
+          "label": "Tokens per second",
+          "value": "{@fact.tps}",
+          "spoken": "{@fact.tps_spoken}"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/goodForNote" } }
+          },
+          "label": "Good for",
+          "value": "{item.goodForNote}"
+        }
+      ],
+      "say": "{@inspect.bundle}",
+      "render": [
+        { "type": "heading", "text": "{@heading.bundle}" },
+        {
+          "type": "recipes",
+          "from": "options",
+          "item": {
+            "tag": "{item.id|phrase:bundle.tag}",
+            "title": "{item.name}",
+            "sub": "{@recipe.name} · {item.fit|phrase:placement}",
+            "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB",
+            "memFrac": "{item.memFrac}",
+            "ramLabel": [
+              {
+                "when": {
+                  "op": "all",
+                  "args": [
+                    {
+                      "op": "eq",
+                      "left": { "ref": { "scope": "context", "pointer": "/hw/ramConfigurable" } },
+                      "right": { "literal": true }
+                    },
+                    {
+                      "op": "gt",
+                      "left": { "ref": { "scope": "item", "pointer": "/ramGb" } },
+                      "right": { "literal": 0 }
+                    }
+                  ]
+                },
+                "text": "RAM +{item.ramGb|fixed1} GB of {hw.ramGb}"
+              },
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "context", "pointer": "/hw/ramConfigurable" } },
+                  "right": { "literal": true }
+                },
+                "text": "RAM: model not in RAM"
+              }
+            ],
+            "ramFrac": "{item.ramFrac}",
+            "speed": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/tps" } }
+                },
+                "text": "{@recipe.speed_tps}"
+              },
+              { "text": "{item.fit|phrase:speed} · est." }
+            ],
+            "status": { "tone": "warn", "text": "{@status.likely}" }
+          }
+        },
+        { "type": "text", "text": "{@note.bundle}" }
+      ]
     },
     {
       "id": "model",
@@ -385,6 +530,26 @@
           "spoken": "{item.fit|phrase:spoken.fit}"
         }
       ],
+      "recommend": [
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "in",
+                "left": { "ref": { "scope": "item", "pointer": "/fit" } },
+                "right": { "literal": ["gpu", "unified", "offload"] }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/goodFor" } },
+                "right": { "ref": { "scope": "answer", "slot": "purpose" } }
+              }
+            ]
+          },
+          "because": "{@why.model_purpose}"
+        }
+      ],
       "say": [
         {
           "when": {
@@ -452,6 +617,7 @@
           },
           "item": {
             "tip": true,
+            "tag": "{option.recommended|phrase:tag.suggested}",
             "l1": "{item.l1}",
             "l2": "{item.l2}",
             "meta": [
@@ -616,7 +782,9 @@
         {
           "label": "Backend",
           "value": "{item.backend}"
-        }
+        },
+        { "label": "Strengths", "value": "{item.pros|list}" },
+        { "label": "Limits", "value": "{item.cons|list}" }
       ],
       "say": [
         {
@@ -1038,6 +1206,16 @@
         "preference": "precision",
         "match": "match"
       },
+      "recommend": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/tag" } },
+            "right": { "literal": "best" }
+          },
+          "because": "{@why.recipe_best}"
+        }
+      ],
       "options": {
         "from": "placements",
         "item": {
@@ -1516,9 +1694,102 @@
         "say": "{@unsupported.engine}"
       },
       "pill": { "label": "Engine: {option.label}", "icon": "engine" },
+      "recommend": [
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/chosen/offloaded" } },
+                "right": { "literal": true }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/bestFor" } },
+                "right": { "literal": "ram_offload" }
+              }
+            ]
+          },
+          "because": "{@why.engine_offload}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "answer", "slot": "usage" } },
+                "right": { "literal": "chat" }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/bestFor" } },
+                "right": { "literal": "chat_app" }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/bestFor" } },
+                "right": { "literal": "easy_setup" }
+              }
+            ]
+          },
+          "because": "{@why.engine_chat}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/chosen/format" } },
+                "right": { "literal": "mlx" }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/bestFor" } },
+                "right": { "literal": "apple_silicon" }
+              }
+            ]
+          },
+          "because": "{@why.engine_mlx}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "answer", "slot": "usage" } },
+                "right": { "literal": "api" }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/bestFor" } },
+                "right": { "literal": "many_users" }
+              }
+            ]
+          },
+          "because": "{@why.engine_serving}"
+        },
+        {
+          "when": {
+            "op": "contains",
+            "left": { "ref": { "scope": "item", "pointer": "/bestFor" } },
+            "right": { "literal": "chat_app" }
+          },
+          "because": "{@why.engine_general}"
+        }
+      ],
       "say": "{@inspect.engine}",
       "facts": [
-        { "label": "Formats", "value": "{item.formats|list}" },
+        { "label": "Good at", "value": "{item.pros|list}", "spoken": "{item.pros|upto:2|list}" },
+        { "label": "Watch out", "value": "{item.cons|list}", "spoken": "{item.cons|upto:1|list}" },
+        {
+          "label": "Formats",
+          "value": "{item.formats|list}",
+          "spoken": "{item.formats|map:format.spoken_item|list}"
+        },
         { "label": "Backends", "value": "{item.backends|list}" },
         {
           "label": "API",
@@ -1559,7 +1830,12 @@
             "left": { "ref": { "scope": "item", "pointer": "/compatible" } },
             "right": { "literal": true }
           },
-          "item": { "icon": "engine", "l1": "{item.name}", "l2": "{item.formats|list}" }
+          "item": {
+            "icon": "engine",
+            "l1": "{item.name}",
+            "l2": "{item.formats|list}",
+            "tag": "{option.recommended|phrase:tag.suggested}"
+          }
         }
       ]
     },

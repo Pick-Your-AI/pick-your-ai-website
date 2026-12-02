@@ -139,6 +139,7 @@ export function deriveContext(values, detail = 2) {
         : null,
     contextLabel: catalog.contexts.find((x) => x.tokens === opts.contextTokens)?.label,
     otherHardware: catalog.hardware.filter((h) => h.id !== values.hw),
+    hwReady: Boolean(hw && (!hw.ramConfigurable || hw.ramGb != null)),
     assumptions: A,
   };
 }
@@ -180,7 +181,56 @@ export const COLLECTIONS = {
           ? runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(c.hw).includes(b)))
           : true,
     })),
+  bundles: (c) => bundles(c),
 };
+
+/**
+ * Three complete builds for the situation the speaker described, one per objective:
+ * quality (largest model at the highest precision that runs at a usable speed), speed (highest
+ * estimated tokens per second) and headroom (least memory used). Candidates respect what is
+ * already said: model family, purpose (models whose card names it, when any do) and context.
+ * Each objective takes a different model when possible, so the three differ.
+ */
+function bundles(c) {
+  if (!c.hw || (c.hw.ramConfigurable && c.hw.ramGb == null)) return [];
+  let models = catalog.models.filter((m) => !c.values.family || m.family === c.values.family);
+  const purpose = c.values.purpose;
+  if (purpose && models.some((m) => m.goodFor?.includes(purpose)))
+    models = models.filter((m) => m.goodFor?.includes(purpose));
+  const builds = models.flatMap((m) => {
+    if (m.contextMax && c.opts.contextTokens > m.contextMax) return [];
+    return placements(m, c.hw, c.opts)
+      .filter((p) => p.fit !== 'none' && usable(c.hw)(p))
+      .map((p) => ({ model: m, p: placed(m, p, c.hw) }));
+  });
+  const usableSpeed = (b) => (b.p.tps ?? 0) >= (A.minUsableTps ?? 0);
+  const objectives = [
+    {
+      id: 'quality',
+      pool: builds.filter(usableSpeed),
+      score: (b) => b.model.paramsB * Math.min(b.p.bits, 16),
+    },
+    { id: 'speed', pool: builds, score: (b) => b.p.tps ?? 0 },
+    { id: 'headroom', pool: builds.filter(usableSpeed), score: (b) => -b.p.totalGb },
+  ];
+  const used = new Set();
+  const out = [];
+  for (const o of objectives) {
+    const ranked = [...o.pool].sort((a, b) => o.score(b) - o.score(a));
+    const pick = ranked.find((b) => !used.has(b.model.id)) ?? ranked[0];
+    if (!pick) continue;
+    used.add(pick.model.id);
+    out.push({
+      ...withNames(pick.model),
+      ...pick.p,
+      id: o.id,
+      model: pick.model.id,
+      modelSpoken: pick.model.spoken,
+      recipe: pick.p.key,
+    });
+  }
+  return out;
+}
 
 /**
  * How many complete builds the catalog describes, and how many of them fit (estimates):

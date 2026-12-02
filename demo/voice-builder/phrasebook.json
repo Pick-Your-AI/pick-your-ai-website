@@ -20,10 +20,7 @@
     "These are the {family.name}, newest first. Which one would you like?"
   ],
   "ask.model.fit": ["Which model would you like?", "Which of these models would you like?"],
-  "ask.hw": [
-    "What hardware do you have? For example {optionsSpoken|upto:3|list:or}.",
-    "Which computer will run it? For example {optionsSpoken|upto:3|list:or}."
-  ],
+  "ask.hw": ["What hardware do you have?", "Which computer will run it?"],
   "ask.ram": [
     "How much RAM does your {hw.word} have?",
     "How much system RAM is in your {hw.word}?"
@@ -32,14 +29,11 @@
   "ask.wayout.alt": "Do you want a different model, like {waysOut.alternative.spoken}, or plan bigger hardware?",
   "ask.precision": "Any preference between quality and memory headroom?",
   "ask.recipe": [
-    "Here are the versions that fit: {options|where:tag|map:recipe.tagged|list}. Which one?",
-    "Versions that fit: {options|where:tag|map:recipe.tagged|list}. Which would you like?"
+    "Which version would you like: {options|where:tag|map:tag.purpose_item|list:or}?",
+    "Which version should it be, for {options|where:tag|map:tag.purpose_item|list:or}?"
   ],
   "ask.ctx": "How much context, or conversation memory, do you need? {options.0.item.thousands} thousand tokens is plenty for chat.",
-  "ask.usage": [
-    "How will you use it: {optionsSpoken|list:or}?",
-    "Will you use it in {optionsSpoken|list:or}?"
-  ],
+  "ask.usage": ["How will you use it?", "How will you use it: in an app, or from your own code?"],
   "ask.purpose": "What will you mainly use it for?",
 
   "unsupported.family": "Only {optionsSpoken|list} are in this demo.",
@@ -95,6 +89,8 @@
   "speed.offload": "Slower",
   "speed.none": "n/a",
 
+  "tag.suggested.true": "SUGGESTED",
+  "tag.suggested.false": "",
   "tag.label.best": "BEST QUALITY",
   "tag.label.fastest": "FASTEST",
   "tag.label.headroom": "MOST HEADROOM",
@@ -104,6 +100,7 @@
   "tag.purpose.best": "best quality",
   "tag.purpose.fastest": "speed",
   "tag.purpose.headroom": "the most headroom",
+  "tag.purpose_item": "{item.tag|phrase:tag.purpose}",
 
   "recipe.name": [
     { "text": "{item.bits}-bit {item.format|phrase:format.short} {item.variant}", "maxDetail": 2 },
@@ -137,10 +134,7 @@
   "format.long.safetensors": "safetensors (original weights)",
   "fact.tps": "up to ~{item.tps|int} (bandwidth estimate, short context)",
   "fact.tps_spoken": "up to about {item.tps|int} tokens per second, as an estimate from memory bandwidth; long conversations are slower",
-  "ask.engine": [
-    "Which engine should run it: {optionsSpoken|list:or}?",
-    "What should run it: {optionsSpoken|list:or}?"
-  ],
+  "ask.engine": ["Which engine should run it?", "What should run it?"],
   "heading.engine": "Which engine runs it?",
   "engine.incompatible": "{item.name} doesn't run this version on the {hw.short}.",
   "engine.api": "OpenAI-compatible",
@@ -168,13 +162,55 @@
   "inspect.recipe_where.unified": "of unified memory",
   "inspect.recipe_where.offload": ", plus {item.ramGb|gb} gigabytes in system RAM, which is slower",
   "inspect.recipe_where.none": ", more than fits",
-  "inspect.engine": "{item.name} runs {item.formats|map:format.spoken_item|list} files on {item.backends|list}. {item.chatUi|phrase:inspect.engine_chat} {item.api|phrase:inspect.engine_api}",
+  "inspect.engine": "{item.name}: good at {item.pros|upto:2|list}. On the other hand, {item.cons|upto:1|list}.",
   "format.spoken_item": "{item|phrase:format.spoken}",
   "inspect.engine_chat.true": "It has a built-in chat app.",
   "inspect.engine_chat.false": "It has no built-in chat app.",
   "inspect.engine_api.openai": "It serves an OpenAI-compatible API.",
 
   "spoken.reserve": "keeping {assumptions.reserveGb} gigabytes free for your other apps",
+  "spoken.advice": "a recommendation",
+  "reply.suggest": [
+    "I'd suggest {spoken}, because {because}.",
+    "My suggestion: {spoken}, since {because}."
+  ],
+  "reply.options": ["The options are {options|list:or}.", "You can choose {options|list:or}."],
+  "reply.nothing_to_list": "Everything is decided; there's nothing left to choose.",
+  "reply.options_for": [
+    "{topic}: {options|list:or}.",
+    "For {topic|lower}, you can choose {options|list:or}."
+  ],
+  "reply.profile.list_on": "Okay, I'll read the options out loud from now on.",
+  "reply.profile.list_off": "Okay, I'll stop reading every option.",
+  "ask.bundle": "Based on what you told me, here are three builds: {options|map:bundle.spoken_short|list}. Want one of these, or would you rather pick a model yourself?",
+  "heading.bundle": "Three builds for your situation on your {hw.word}",
+  "note.bundle": "Picked from what you said. Say \"the fastest one\", or pick a model yourself.",
+  "bundle.tag.quality": "BEST QUALITY",
+  "bundle.tag.speed": "FASTEST",
+  "bundle.tag.headroom": "LIGHTEST",
+  "bundle.tag_spoken.quality": "best-quality",
+  "bundle.tag_spoken.speed": "fastest",
+  "bundle.tag_spoken.headroom": "lightest",
+  "bundle.spoken_short": "for {item.id|phrase:bundle.goal} {item.modelSpoken}",
+  "bundle.goal.quality": "quality,",
+  "bundle.goal.speed": "speed,",
+  "bundle.goal.headroom": "the lightest load,",
+  "bundle.spoken": "the {item.id|phrase:bundle.tag_spoken} build, {item.modelSpoken} {@recipe.spoken}",
+  "bundle.describe": "The {item.id|phrase:bundle.tag_spoken} suggested build: {item.name}, {@recipe.name}",
+  "inspect.bundle": "The {item.id|phrase:bundle.tag_spoken} build is {item.modelSpoken}, {@recipe.spoken}, using about {item.totalGb|gb} gigabytes.",
+  "why.model_purpose": "its makers built it for {values.purpose|phrase:purpose.word}",
+  "purpose.word.coding": "coding",
+  "purpose.word.chat": "everyday chat",
+  "purpose.word.agents": "agents and tool use",
+  "purpose.word.documents": "working with documents",
+  "purpose.word.writing": "writing",
+  "purpose.word.post_training": "fine-tuning",
+  "why.recipe_best": "it's the highest quality that fits",
+  "why.engine_offload": "part of the model sits in system RAM and {item.name} can handle that",
+  "why.engine_chat": "it comes with a chat app and is easy to set up",
+  "why.engine_mlx": "this is an MLX version and {item.name} is made for Apple silicon",
+  "why.engine_serving": "it's built for high throughput when serving many requests",
+  "why.engine_general": "it runs this version and has both a chat app and an API",
   "pill.reserve": "Keep {assumptions.reserveGb} GB free for me",
   "pill.precision": "Prefer: {option.label}",
 

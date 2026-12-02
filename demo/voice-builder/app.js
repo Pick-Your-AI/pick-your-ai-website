@@ -24,7 +24,12 @@ const $ = (id) => document.getElementById(id);
 const newSession = () => new Date().toISOString().replace(/[:.]/g, '-');
 let session = newSession();
 
-let state = initialState();
+// The profile (e.g. "read the options out loud") is about the person, so it survives reloads.
+const PROFILE_KEY = 'voice-builder.profile';
+let state = {
+  ...initialState(),
+  profile: { ...initialState().profile, ...JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') },
+};
 let vm = viewModel(state);
 let note = null;
 let turnNo = 0;
@@ -106,6 +111,7 @@ function commit(input, actions, jev, before = state) {
   if (events.some((e) => e.type === 'flag')) return startCorrection('voice', input.text);
   const replayOnly = events.length > 0 && events.every((e) => e.type === 'repeat');
   state = next;
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile ?? {}));
   note =
     events
       .filter((e) => e.type === 'note')

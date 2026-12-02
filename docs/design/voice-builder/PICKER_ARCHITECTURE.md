@@ -126,6 +126,15 @@ flowchart LR
 | Estimator coverage                                                    | KV-cache shapes, unified-memory shares, engine overheads                                   | optional fields; missing data gives "unknown" or an explicit assumption                                                                                                                       |
 | Combinatorics                                                         | builds grow as a product                                                                   | never enumerated in the conversation; computed on demand per decision (`placements`) or in bulk (`coverage()`)                                                                                |
 
+## 5b. Recommendations
+
+Two layers, both driven by catalog facts and the evaluator, never by phrases:
+
+- **Per step:** `recommend` rules on a slot pick one option with a reason (engine: RAM offload → an engine that supports it; chat app wanted → an easy-setup app; MLX version → an Apple-silicon engine; API serving → a high-throughput server; else a general engine). The rule format is the contract's expression format over context and the option's catalog record.
+- **Whole builds:** `bundles` searches every (model, version) that fits and runs on the stated machine, filtered by what was said (family, purpose via model-card `goodFor`, context), and returns one build per objective: quality (largest model × precision with at least `minUsableTps`, an assumption), speed (highest estimated tokens per second) and lightest (least memory), each a different model when possible.
+
+In the product, objectives become evaluator rankings (DATA_SOURCES.md §4: AA index, then precision) and `minUsableTps` becomes a measured or user-set floor.
+
 ## 6. Proposed next steps toward the product
 
 1. **Artifact as a record.** Promote "version" to a catalog record (format, bits, size, repository, licence, source) referenced by builds; propose it on research issue #40 rather than editing `contracts/v1`.

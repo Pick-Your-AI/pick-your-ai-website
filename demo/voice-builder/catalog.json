@@ -114,6 +114,8 @@
           "format": "gguf"
         }
       ],
+      "goodFor": ["coding", "agents", "reasoning"],
+      "goodForNote": "Card: gains in coding, research and long multi-step agent tasks",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B",
         "https://huggingface.co/api/models/Qwen/Qwen3.8-2.4T-A95B",
@@ -195,6 +197,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["agents"],
+      "goodForNote": "Card: a world model that simulates environments for AI agents",
       "sources": [
         "https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B",
         "https://huggingface.co/api/models/Qwen/Qwen-AgentWorld-35B-A3B",
@@ -284,6 +288,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["coding", "agents"],
+      "goodForNote": "Card: built for coding agents and local development",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3-Coder-Next",
         "https://huggingface.co/api/models/Qwen/Qwen3-Coder-Next",
@@ -373,6 +379,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["chat", "documents"],
+      "goodForNote": "Card: instruct model, strong on very long inputs up to 256K",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
         "https://huggingface.co/api/models/Qwen/Qwen3-Next-80B-A3B-Instruct",
@@ -448,6 +456,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["coding", "agents", "reasoning", "vision"],
+      "goodForNote": "Card: coding and agent tasks, thinking mode, reads images and video",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.8-27B",
         "https://huggingface.co/api/models/Qwen/Qwen3.8-27B",
@@ -528,6 +538,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["vision"],
+      "goodForNote": "Card: experimental preview of the Qwen4 design; reads images",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
         "https://huggingface.co/api/models/Qwen/Qwen3.8-Flash-Next",
@@ -604,6 +616,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["coding", "agents", "vision"],
+      "goodForNote": "Card: focused on agentic coding and whole-repository work",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
         "https://huggingface.co/api/models/Qwen/Qwen3.6-35B-A3B",
@@ -674,6 +688,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "coding", "agents", "vision", "multilingual"],
+      "goodForNote": "Card: reads images, 201 languages, strong at code and agents",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.5-9B",
         "https://huggingface.co/api/models/Qwen/Qwen3.5-9B",
@@ -753,6 +769,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "coding", "agents", "vision", "multilingual"],
+      "goodForNote": "Card: reads images, 201 languages, strong at code and agents",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.5-122B-A10B",
         "https://huggingface.co/api/models/Qwen/Qwen3.5-122B-A10B",
@@ -827,6 +845,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "agents"],
+      "goodForNote": "Card: reasoning and agent tasks, for low latency and local use",
       "sources": [
         "https://huggingface.co/openai/gpt-oss-20b",
         "https://huggingface.co/api/models/openai/gpt-oss-20b",
@@ -900,6 +920,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "agents"],
+      "goodForNote": "Card: high reasoning and agent tasks, general purpose",
       "sources": [
         "https://huggingface.co/openai/gpt-oss-120b",
         "https://huggingface.co/api/models/openai/gpt-oss-120b",
@@ -977,6 +999,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "agents", "coding", "vision", "multilingual"],
+      "goodForNote": "Card: reasoning, agents, coding and images, over 140 languages",
       "sources": [
         "https://huggingface.co/google/gemma-4-31B-it",
         "https://huggingface.co/api/models/google/gemma-4-31B-it",
@@ -1054,6 +1078,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "agents", "coding", "vision", "multilingual"],
+      "goodForNote": "Card: reasoning, agents, coding and images, over 140 languages",
       "sources": [
         "https://huggingface.co/google/gemma-4-26B-A4B-it",
         "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it",
@@ -1134,6 +1160,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning", "agents", "coding", "vision", "multilingual"],
+      "goodForNote": "Card: on-device model for reasoning, coding and images",
       "sources": [
         "https://huggingface.co/google/gemma-4-E4B-it",
         "https://huggingface.co/api/models/google/gemma-4-E4B-it",
@@ -1211,6 +1239,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["chat", "multilingual"],
+      "goodForNote": "Card: tuned for multilingual assistant-style chat",
       "sources": [
         "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct",
         "https://huggingface.co/api/models/meta-llama/Llama-3.3-70B-Instruct",
@@ -1284,6 +1314,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["chat", "vision", "multilingual"],
+      "goodForNote": "Card: assistant chat and image reasoning in many languages",
       "sources": [
         "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct",
         "https://huggingface.co/api/models/meta-llama/Llama-4-Scout-17B-16E-Instruct",
@@ -1357,13 +1389,16 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["chat", "agents", "vision", "multilingual"],
+      "goodForNote": "Card: follows instructions, calls tools, reads images, many languages",
       "sources": [
         "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
         "https://huggingface.co/api/models/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
         "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/blob/main/config.json",
         "https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
         "https://huggingface.co/mlx-community/Mistral-Small-3.2-24B-Instruct-2506-8bit",
-        "https://huggingface.co/mlx-community/Mistral-Small-3.2-24B-Instruct-2506-4bit"
+        "https://huggingface.co/mlx-community/Mistral-Small-3.2-24B-Instruct-2506-4bit",
+        "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503"
       ]
     },
     {
@@ -1430,6 +1465,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["chat", "reasoning", "agents", "vision", "multilingual"],
+      "goodForNote": "Card: general assistant with reasoning mode, tools and images",
       "sources": [
         "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
         "https://huggingface.co/api/models/mistralai/Mistral-Small-4-119B-2603",
@@ -1499,6 +1536,8 @@
           "format": "mlx"
         }
       ],
+      "goodFor": ["reasoning"],
+      "goodForNote": "Card: small model for reasoning and logic, mainly English",
       "sources": [
         "https://huggingface.co/microsoft/phi-4",
         "https://huggingface.co/api/models/microsoft/phi-4",
@@ -1561,6 +1600,8 @@
           "format": "gguf"
         }
       ],
+      "goodFor": ["reasoning", "coding", "agents", "vision"],
+      "goodForNote": "Card: better reasoning, coding, agent tasks and image benchmarks",
       "sources": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
         "https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -1590,6 +1631,8 @@
       "cpu": "16-core CPU (demo default)",
       "bandwidth": "1,792 GB/s",
       "bandwidthSpoken": "about 1,800 gigabytes per second",
+      "pros": ["32 GB of very fast graphics memory", "CUDA, so vLLM and llama.cpp both run"],
+      "cons": ["models over 32 GB spill into slower system RAM"],
       "sources": [
         "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
         "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/"
@@ -1614,6 +1657,8 @@
       "cpu": "18-core CPU, 40-core GPU",
       "bandwidth": "614 GB/s",
       "bandwidthSpoken": "614 gigabytes per second",
+      "pros": ["128 GB unified memory holds large models", "runs MLX and llama.cpp on Metal"],
+      "cons": ["614 GB/s, about a third of an RTX 5090", "memory cannot be upgraded later"],
       "sources": ["https://www.apple.com/macbook-pro/specs/"]
     },
     {
@@ -1635,6 +1680,8 @@
       "cpu": "16-core CPU (demo default)",
       "bandwidth": "1,008 GB/s",
       "bandwidthSpoken": "about 1,000 gigabytes per second",
+      "pros": ["24 GB of fast graphics memory", "CUDA, so vLLM and llama.cpp both run"],
+      "cons": ["models over 24 GB spill into slower system RAM"],
       "sources": [
         "https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4090/",
         "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf"
@@ -1659,6 +1706,8 @@
       "cpu": "16-core CPU (demo default)",
       "bandwidth": "960 GB/s",
       "bandwidthSpoken": "960 gigabytes per second",
+      "pros": ["fast graphics memory at 960 GB/s", "CUDA, so vLLM and llama.cpp both run"],
+      "cons": ["only 16 GB of graphics memory", "models over 16 GB spill into slower system RAM"],
       "sources": [
         "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
         "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5080/"
@@ -1683,6 +1732,8 @@
       "cpu": "16-core CPU (demo default)",
       "bandwidth": "1,792 GB/s",
       "bandwidthSpoken": "about 1,800 gigabytes per second",
+      "pros": ["96 GB of very fast graphics memory", "large models fit fully on one card"],
+      "cons": ["models over 96 GB spill into slower system RAM"],
       "sources": [
         "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
       ]
@@ -1706,6 +1757,11 @@
       "cpu": "36-core CPU, 80-core GPU",
       "bandwidth": "1.2 TB/s",
       "bandwidthSpoken": "1.2 terabytes per second",
+      "pros": [
+        "512 GB unified memory for the largest models",
+        "fastest unified memory here, 1.2 TB/s"
+      ],
+      "cons": ["slower than an RTX 5090's graphics memory", "memory cannot be upgraded later"],
       "sources": ["https://www.apple.com/mac-studio/specs/"]
     },
     {
@@ -1727,6 +1783,8 @@
       "cpu": "15-core CPU, 16-core GPU",
       "bandwidth": "307 GB/s",
       "bandwidthSpoken": "307 gigabytes per second",
+      "pros": ["64 GB unified memory, twice the RTX 5090's", "runs MLX and llama.cpp on Metal"],
+      "cons": ["307 GB/s makes large models slow", "memory cannot be upgraded later"],
       "sources": ["https://www.apple.com/mac-mini/specs/"]
     },
     {
@@ -1749,6 +1807,12 @@
       "cpu": "16-core CPU, Radeon 8060S (40 GPU cores)",
       "bandwidth": "256 GB/s",
       "bandwidthSpoken": "256 gigabytes per second",
+      "pros": ["128 GB unified memory holds large models", "runs llama.cpp on Vulkan or ROCm"],
+      "cons": [
+        "256 GB/s, the slowest memory in this list",
+        "GPU can use about three quarters of memory",
+        "memory cannot be upgraded later"
+      ],
       "sources": [
         "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html",
         "https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-395-processor-breakthrough-ai-.html"
@@ -1773,6 +1837,8 @@
       "cpu": "20-core Arm CPU, Blackwell GPU",
       "bandwidth": "273 GB/s",
       "bandwidthSpoken": "273 gigabytes per second",
+      "pros": ["128 GB unified memory holds large models", "uses CUDA like NVIDIA graphics cards"],
+      "cons": ["273 GB/s makes large models slow", "memory cannot be upgraded later"],
       "sources": ["https://www.nvidia.com/en-us/products/workstations/dgx-spark/"]
     }
   ],
@@ -1830,10 +1896,19 @@
       "backends": ["CUDA", "Metal", "Vulkan", "ROCm", "CPU"],
       "api": "openai",
       "chatUi": true,
+      "pros": [
+        "runs on almost any GPU or CPU",
+        "can keep part of a model in system RAM",
+        "built-in chat app and OpenAI-style API",
+        "one-line installer or prebuilt downloads"
+      ],
+      "cons": ["only runs GGUF files", "other formats must be converted first"],
+      "bestFor": ["chat_app", "api", "ram_offload", "apple_silicon", "gguf"],
       "sources": [
         "https://github.com/ggml-org/llama.cpp",
         "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
-        "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
+        "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "https://github.com/ggml-org/llama.cpp/blob/master/docs/models.md"
       ]
     },
     {
@@ -1846,11 +1921,25 @@
       "backends": ["CUDA", "Metal", "ROCm", "Vulkan"],
       "api": "openai",
       "chatUi": true,
+      "pros": [
+        "one command downloads and runs a model",
+        "has its own model library",
+        "desktop chat app and OpenAI-style API",
+        "splits a model between GPU and system RAM"
+      ],
+      "cons": [
+        "chat app only for Mac and Windows",
+        "models from outside its library need a Modelfile"
+      ],
+      "bestFor": ["easy_setup", "chat_app", "api", "ram_offload", "apple_silicon", "gguf"],
       "sources": [
         "https://docs.ollama.com/gpu",
         "https://docs.ollama.com/import",
         "https://docs.ollama.com/api/openai-compatibility",
-        "https://ollama.com/blog/new-app"
+        "https://ollama.com/blog/new-app",
+        "https://docs.ollama.com/quickstart",
+        "https://docs.ollama.com/faq",
+        "https://github.com/ollama/ollama"
       ]
     },
     {
@@ -1863,9 +1952,22 @@
       "backends": ["Metal"],
       "api": "openai",
       "chatUi": false,
+      "pros": [
+        "made for Apple silicon Macs",
+        "uses the Mac's unified memory directly",
+        "thousands of ready models on Hugging Face",
+        "installs with one pip command"
+      ],
+      "cons": [
+        "only runs MLX-format models",
+        "chat runs in a terminal, no app",
+        "built-in server is not meant for production"
+      ],
+      "bestFor": ["apple_silicon", "api"],
       "sources": [
         "https://github.com/ml-explore/mlx-lm",
-        "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md"
+        "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+        "https://github.com/ml-explore/mlx"
       ]
     },
     {
@@ -1880,9 +1982,22 @@
       "backends": ["CUDA", "ROCm"],
       "api": "openai",
       "chatUi": false,
+      "pros": [
+        "very high throughput when serving many users",
+        "runs the original safetensors releases",
+        "OpenAI-compatible API server",
+        "supports FP8, MXFP4 and NVFP4 versions"
+      ],
+      "cons": [
+        "needs Linux; on Windows only through WSL",
+        "GGUF support is experimental and under-optimized",
+        "no built-in chat window"
+      ],
+      "bestFor": ["api", "many_users", "original_weights"],
       "sources": [
         "https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html",
-        "https://docs.vllm.ai/en/latest/features/quantization/gguf.html"
+        "https://docs.vllm.ai/en/latest/features/quantization/gguf.html",
+        "https://github.com/vllm-project/vllm"
       ]
     },
     {
@@ -1894,15 +2009,32 @@
       "formats": ["gguf", "mlx"],
       "backends": ["CUDA", "Metal", "Vulkan"],
       "runtimes": [
-        { "formats": ["gguf"], "backends": ["CUDA", "Metal", "Vulkan"] },
-        { "formats": ["mlx"], "backends": ["Metal"] }
+        {
+          "formats": ["gguf"],
+          "backends": ["CUDA", "Metal", "Vulkan"]
+        },
+        {
+          "formats": ["mlx"],
+          "backends": ["Metal"]
+        }
       ],
       "api": "openai",
       "chatUi": true,
+      "pros": [
+        "desktop chat app for Mac, Windows and Linux",
+        "search and download models inside the app",
+        "can keep part of a model in system RAM",
+        "OpenAI-compatible local server"
+      ],
+      "cons": ["MLX models only on Apple silicon Macs", "Intel Macs are not supported"],
+      "bestFor": ["chat_app", "easy_setup", "api", "ram_offload", "apple_silicon", "gguf"],
       "sources": [
         "https://lmstudio.ai/docs/app",
         "https://lmstudio.ai/docs/developer/openai-compat",
-        "https://lmstudio.ai/docs/cli/serve/server-start"
+        "https://lmstudio.ai/docs/cli/serve/server-start",
+        "https://lmstudio.ai/docs/app/basics",
+        "https://lmstudio.ai/docs/app/system-requirements",
+        "https://lmstudio.ai/docs/cli/local-models/load"
       ]
     }
   ],
@@ -1925,6 +2057,8 @@
     "systemRamBandwidthGBs": 89.6,
     "systemRamBandwidthNote": "DDR5-5600 dual channel: 5600 MT/s × 8 bytes × 2 channels (assumption for desktops)",
     "decodeEfficiency": 0.6,
-    "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating"
+    "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating",
+    "minUsableTps": 10,
+    "minUsableTpsNote": "[assumption] slowest estimated speed a suggested best-quality or lightest build may have"
   }
 }

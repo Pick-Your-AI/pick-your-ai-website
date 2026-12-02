@@ -37,23 +37,29 @@ function pill(p) {
   return p.action ? hit(p.action, `${p.label}. ${p.actionLabel ?? 'Remove'}`, inner) : inner;
 }
 
+// A suggested option carries a small tag in its top-left corner (text, never colour alone).
+const cornerTag = (tag) => (tag ? txt(10, 16, tag, 'a tag b', 9) : '');
+
 function modelCard(m) {
   const inner =
-    `<rect width="148" height="150" rx="16" class="card ${m.hl ? 'hl' : ''}"/>${icon('model', 50, 10, 48)}` +
+    `<rect width="148" height="150" rx="16" class="card ${m.hl ? 'hl' : ''}"/>${icon('model', 50, 14, 44)}` +
+    cornerTag(m.tag) +
     txt(74, 78, m.l1, 't b', 12, 'middle') +
     txt(74, 94, m.l2, 't b', 12, 'middle') +
     txt(74, 114, m.meta, 'm', 10, 'middle') +
     (m.status ? txt(74, 138, m.status[1], m.status[0], 11, 'middle') : '');
-  return hit(m.action, `${m.l1} ${m.l2}. ${m.status ? m.status[1] : ''}`, inner, m.tip);
+  const label = `${m.tag ? `${m.tag}: ` : ''}${m.l1} ${m.l2}. ${m.status ? m.status[1] : ''}`;
+  return hit(m.action, label, inner, m.tip);
 }
 
 function smallCard(c, w) {
   const inner =
     `<rect width="${w}" height="96" rx="14" class="card ${c.hl ? 'hl' : ''}"/>` +
-    icon(c.icon, w / 2 - 16, 10, 32) +
+    cornerTag(c.tag) +
+    icon(c.icon, w / 2 - 16, 14, 30) +
     txt(w / 2, 62, c.l1, 't b', 11, 'middle') +
     txt(w / 2, 80, c.l2, 'm', 10, 'middle');
-  return c.action ? hit(c.action, `${c.l1}. ${c.l2}`, inner) : inner;
+  return c.action ? hit(c.action, `${c.tag ? `${c.tag}: ` : ''}${c.l1}. ${c.l2}`, inner) : inner;
 }
 
 function chip(c) {
@@ -281,6 +287,8 @@ export function createView(svg, { onAction, tipLines }) {
       setTimeout(() => node.g.remove(), reduce ? 0 : 260);
     }
     let entering = 0;
+    // DOM order is reading order for screen readers: a new item goes right after the previous one.
+    let previous = null;
     for (const it of items) {
       let node = nodes.get(it.key);
       if (!node) {
@@ -289,8 +297,9 @@ export function createView(svg, { onAction, tipLines }) {
         g.style.opacity = 0;
         place(g, it.x, it.y + 14);
         g.innerHTML = it.html;
-        layer.appendChild(g);
+        layer.insertBefore(g, previous ? previous.nextSibling : layer.firstChild);
         node = { g, html: it.html, x: it.x, y: it.y };
+        previous = g;
         nodes.set(it.key, node);
         if (!reduce)
           g.style.transitionDelay = `${(leaving ? 140 : 0) + Math.min(entering, 10) * 35}ms`;
@@ -314,6 +323,7 @@ export function createView(svg, { onAction, tipLines }) {
       node.y = it.y;
       node.g.style.opacity = 1;
       place(node.g, it.x, it.y);
+      previous = node.g;
     }
     if (!vm.sections.some((s) => s.type === 'models')) hideTip();
   }

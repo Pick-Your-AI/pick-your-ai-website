@@ -42,6 +42,8 @@ export const initialState = () => ({
   offTopic: 0, // consecutive off-topic turns (conversation leeway)
   notes: [], // things the speaker said that no slot captures
   pending: null, // { slot, values } the assistant asked about ("Did you mean …?")
+  // About the person, not the build: kept across "start over" (and by the app across reloads).
+  profile: { listOptions: false }, // read options aloud (the speaker cannot see the screen)
 });
 
 export const detailOf = (state) =>
@@ -64,8 +66,11 @@ export function optionsOf(slot, c) {
 const findOption = (slot, c, value) =>
   optionsOf(slot, c).find((o) => String(o.value) === String(value));
 
+/** Open questions: relevant, required, unanswered; higher `priority` first, then schema order. */
 export function frontier(c) {
-  return SLOTS.filter((s) => s.relevant(c) && s.required(c) && c.values[s.id] == null);
+  return SLOTS.filter((s) => s.relevant(c) && s.required(c) && c.values[s.id] == null).sort(
+    (a, b) => b.priority - a.priority,
+  );
 }
 
 // ---------- screen planning ----------
@@ -190,10 +195,11 @@ export function viewModel(state) {
 }
 
 /**
- * Options the speaker can refer to right now: those of the displayed slots, plus every option of a
- * decided slot (so "compare it with the 8-bit" works after the 4-bit was chosen).
+ * Options the speaker can refer to right now: those of the displayed slots, every option of a
+ * decided slot (so "compare it with the 8-bit" works after the 4-bit was chosen), and options of
+ * any other step that the utterance names ("tell me about vLLM" before the engine step is open).
  */
-export function visibleOptions(state, vm) {
+export function visibleOptions(state, vm, text = '') {
   const c = context(state);
   const out = [];
   const seen = new Set();
@@ -215,7 +221,16 @@ export function visibleOptions(state, vm) {
     if (c.values[slot.id] == null || !slot.relevant(c)) continue;
     for (const o of optionsOf(slot, c)) add(slot, o);
   }
-  return out;
+  const said = new Set(wordsOf(text).filter((w) => w.length > 2 || /\d/.test(w)));
+  if (said.size) {
+    for (const slot of SLOTS) {
+      if (!slot.facts || slot.kind !== 'choice' || !(slot.relevant(c) || slot.static)) continue;
+      for (const o of slot.options(c)) {
+        if (wordsOf(`${o.label} ${o.spoken}`).some((w) => said.has(w))) add(slot, o);
+      }
+    }
+  }
+  return out.slice(0, BUDGET.maxOptionsPerQuestion);
 }
 
 // ---------- Jev questions ----------
@@ -254,7 +269,7 @@ function candidates(slot, options, text, state) {
 /** One Jev request for an utterance. `only` limits slot questions (second pass of routing). */
 export function jevRequest(state, text, vm, { glossary = [], only = null } = {}) {
   const c = context(state);
-  const visible = visibleOptions(state, vm);
+  const visible = visibleOptions(state, vm, text);
   const questions = {};
   const keys = {}; // question → { criterion key → value }
   const P = PROMPTS;
@@ -309,6 +324,9 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
   questions.intent_reset = noul(P.reset);
   questions.intent_flag = noul(P.flag);
   questions.intent_repeat = noul(P.repeat);
+  questions.intent_list = noul(P.listOptions);
+  questions.intent_cannot_see = noul(P.cannotSee);
+  questions.intent_can_see = noul(P.canSee);
   questions.intent_more_detail = noul(P.moreDetail);
   questions.intent_less_detail = noul(P.lessDetail);
   // The speech act gates every navigation intent: mentioning an option while stating a choice
@@ -341,6 +359,12 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
       none: P.noneShort,
     });
   }
+  // "What hardware can I pick from?": which step's options to read out.
+  const listable = SLOTS.filter((s) => s.kind === 'choice' && (s.relevant(c) || s.static));
+  questions.list_slot = choice(P.listSlot, {
+    ...Object.fromEntries(listable.map((s) => [s.id, s.plural])),
+    none: P.noneShort,
+  });
   if (visible.length >= 2) {
     // Two relative questions (first- and last-named option) instead of a yes/no per option:
     // relative choices are more reliable than independent absolute judgments.
@@ -472,6 +496,15 @@ export function resolveAnswers(state, answers, request, partial) {
     if (yes('intent_undo')) return { actions: [{ type: 'undo' }], hints, addressed };
     if (yes('intent_flag')) return { actions: [{ type: 'flag' }], hints, addressed };
     if (yes('intent_repeat')) actions.push({ type: 'repeat' });
+    if (yes('intent_list')) {
+      const named = answers.list_slot;
+      // Only a clearly named step is listed; otherwise the options of the current question.
+      const slot = named?.type === 'choice' && p(named) >= T.take ? named.choice : null;
+      actions.push(slot ? { type: 'list', slot } : { type: 'list' });
+    }
+    if (yes('intent_cannot_see')) actions.push({ type: 'profile', profile: { listOptions: true } });
+    else if (yes('intent_can_see'))
+      actions.push({ type: 'profile', profile: { listOptions: false } });
   }
 
   const setSlots = new Set();
@@ -683,14 +716,16 @@ export function resolveAnswers(state, answers, request, partial) {
     const explain = top('intent_explain');
     const social = top('intent_social');
     const building = actions.some((a) =>
-      ['set', 'unsupported', 'clear', 'focus', 'inspect', 'compare', 'fact'].includes(a.type),
+      ['set', 'unsupported', 'clear', 'focus', 'inspect', 'compare', 'fact', 'list'].includes(
+        a.type,
+      ),
     );
     if (explain && !inspected && !compare && !fact)
       actions.push({ type: 'explain', term: explain.value });
     else if (chatty && social && !building && (act === 'social' || act === 'ask'))
       actions.push({ type: 'social', kind: social.value });
     // 8. Something said about the situation that no step captures is kept as a note.
-    if (act === 'decide' && yes('intent_uncaptured'))
+    if (act === 'decide' && yes('intent_uncaptured') && !actions.some((a) => a.type === 'profile'))
       actions.push({ type: 'noted', text: request.text });
     // 11. Confirmation of what the assistant just asked ("Did you mean a chat app?" "Yes.").
     if (
@@ -905,6 +940,7 @@ export function applyTurn(state, actions) {
           ...initialState(),
           literacy: state.literacy,
           detailOverride: state.detailOverride,
+          profile: state.profile ?? initialState().profile,
         };
         events.push(a);
       } else if (a.type === 'undo') {
@@ -990,6 +1026,9 @@ export function applyTurn(state, actions) {
       } else if (a.type === 'detail') {
         next.detailOverride = Math.max(1, Math.min(5, detailOf(next) + a.delta));
         events.push(a);
+      } else if (a.type === 'profile') {
+        next.profile = { ...(next.profile ?? initialState().profile), ...a.profile };
+        events.push(a);
       } else if (a.type === 'noted') {
         next.notes = [...next.notes, a.text].slice(-CONVERSATION.maxNotes);
         events.push(a);
@@ -1021,6 +1060,19 @@ export function applyTurn(state, actions) {
   invalidate(next, events);
   derive(state, next, events, explicit);
   invalidate(next, events);
+  // "Best quality." both set the preference (which derived the version) and half-matched a version:
+  // the step is decided now, so asking about it again is moot.
+  const moot = events.findIndex(
+    (e) => e.type === 'clarify' && events.some((d) => d.type === 'derived' && d.slot === e.slot),
+  );
+  if (moot >= 0) {
+    const [dropped] = events.splice(moot, 1);
+    next.pending = null;
+    if (next.focus === dropped.slot) next.focus = null;
+    navigated = actions.some((a) =>
+      ['undo', 'focus', 'inspect', 'compare', 'close'].includes(a.type),
+    );
+  }
   // Leeway: count consecutive off-topic turns; anything on topic resets the count.
   const onTopic = events.some(
     (e) => !['offtopic', 'repeat', 'dropped', 'invalid'].includes(e.type),
@@ -1084,6 +1136,8 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
       parts.push(say(e.delta > 0 ? 'reply.detail.more' : 'reply.detail.less'));
     if (e.type === 'social')
       parts.push(phrases.render(CONVERSATION.social.find((s) => s.id === e.kind).say, c));
+    if (e.type === 'profile')
+      parts.push(say(e.profile.listOptions ? 'reply.profile.list_on' : 'reply.profile.list_off'));
     if (e.type === 'fact')
       parts.push(say('reply.fact', { label: e.label, value: e.value, of: e.of }));
     if (e.type === 'explain') {
@@ -1157,11 +1211,42 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   } else {
     // After several facts at once, say what is still missing before asking the next question.
     const filled = sets.length + events.filter((e) => e.type === 'derived').length;
-    if (filled >= 2 && open.length >= 2)
-      parts.push(say('reply.still_open', { topics: open.map((s) => s.topic) }));
+    // Alternatives offered instead of a step (suggested builds) are not "still open" steps.
+    const steps = open.filter((s) => s.summary);
+    if (filled >= 2 && steps.length >= 2)
+      parts.push(say('reply.still_open', { topics: steps.map((s) => s.topic) }));
     if (question) parts.push(question);
     // The finished build is summarised when it changed, not after every remark.
     else if (c.chosen && changedSlots.size) parts.push(completeSay(c));
+  }
+  // A suggestion when a step opens, and the options read aloud only when asked for or for someone
+  // who cannot see the screen (reading every option by default is tiring).
+  const enabledOf = (slot) => optionsOf(slot, c).filter((o) => !o.disabled);
+  const listedSlot = events.find((e) => e.type === 'list' && e.slot)?.slot;
+  if (listedSlot) {
+    const options = enabledOf(SLOT(listedSlot));
+    parts.push(
+      say('reply.options_for', {
+        topic: SLOT(listedSlot).plural,
+        options: options.map((o) => o.spoken),
+      }),
+    );
+  }
+  const asking = focus || (!inspect && !compare && !clarify && !offtopic && question);
+  const target = focus ? SLOT(focus.slot) : open[0];
+  if (asking && target?.kind === 'choice') {
+    const options = enabledOf(target);
+    const suggested = options.find((o) => o.recommended);
+    const opened = frontier(pc)[0]?.id !== target.id || focus;
+    if (suggested && opened)
+      parts.push(say('reply.suggest', { spoken: suggested.spoken, because: suggested.because }));
+    const listAll = events.some((e) => e.type === 'list' && !e.slot) || next.profile?.listOptions;
+    if (listAll && !listedSlot)
+      parts.push(
+        say('reply.options', { count: options.length, options: options.map((o) => o.spoken) }),
+      );
+  } else if (events.some((e) => e.type === 'list' && !e.slot) && !open.length) {
+    parts.push(say('reply.nothing_to_list'));
   }
   if (!sets.length && !events.length) parts.unshift(say('reply.miss'));
   return speakify(parts.filter(Boolean).join(' '));
