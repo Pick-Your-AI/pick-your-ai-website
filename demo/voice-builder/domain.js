@@ -2,10 +2,24 @@
 // Nothing here knows about models or hardware; that lives in catalog.json (facts), schema.json
 // (decisions, conditions, layout) and phrasebook.json (words). providers.js computes the numbers.
 import phrasebook from './phrasebook.json' with { type: 'json' };
-import schema from './schema.json' with { type: 'json' };
+import rawSchema from './schema.json' with { type: 'json' };
 import { holds } from './expressions.js';
 import { COLLECTIONS, deriveContext } from './providers.js';
 import { createPhrasebook, get } from './template.js';
+
+// Named conditions: "@needsPath" wherever a condition goes stands for schema.conditions.needsPath.
+const NAMED = rawSchema.conditions ?? {};
+function expandNamed(node) {
+  if (typeof node === 'string') {
+    const name = node.startsWith('@') ? node.slice(1) : null;
+    return name && name !== 'about' && name in NAMED ? expandNamed(NAMED[name]) : node;
+  }
+  if (Array.isArray(node)) return node.map(expandNamed);
+  if (node && typeof node === 'object')
+    return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, expandNamed(v)]));
+  return node;
+}
+const schema = expandNamed(rawSchema);
 
 export const phrases = createPhrasebook(phrasebook);
 export const PROMPTS = schema.prompts;
@@ -16,13 +30,14 @@ export const BUDGET = schema.budget;
  * Context for the decided values (all members of the repeatable group, group.js): `focus` is the
  * member the conversation is about, `view` the member whose answers are the plain fields.
  */
-export const makeContext = (values, detail = 2, focus = 0, view = focus) =>
-  deriveContext(values, detail, focus, view);
+export const makeContext = (values, detail = 2, focus = 0, view = focus, talk = {}) =>
+  deriveContext(values, detail, focus, view, talk);
 
 const envOf = (c, scope = {}, changed, changedAny) => ({
   answers: c.values,
   context: c,
   item: scope.item,
+  option: scope.option,
   changed,
   changedAny,
 });
@@ -104,6 +119,8 @@ function slotScope(slot, c, extra = {}) {
     optionsSpoken: options.filter((o) => !o.disabled).map((o) => o.spoken),
     optionLabels: options.filter((o) => !o.disabled).map((o) => o.label),
     selected,
+    // The option a `recommend` rule picked, for words that name it ("Here's my pick: …").
+    suggested: options.find((o) => o.recommended && !o.disabled),
     option: selected,
     item: selected?.item,
     ...extra,
@@ -134,11 +151,12 @@ function renderItems(slot, sec, c, r, scope) {
       };
     };
     let options = scope.options;
-    if (sec.where) options = options.filter((o) => holds(sec.where, envOf(c, { item: o.item })));
+    if (sec.where)
+      options = options.filter((o) => holds(sec.where, envOf(c, { item: o.item, option: o })));
     if (sec.limit && options.length > sec.limit) {
-      // Highlighted or chosen options always stay on screen; the rest are named in a note (and
-      // handed along as `more`, for a view that can unfold them).
-      const keep = options.filter((o) => r.hl(slot.id, o.value));
+      // Highlighted, chosen or suggested options always stay on screen; the rest are named in a
+      // note (and handed along as `more`, for a view that can unfold them).
+      const keep = options.filter((o) => r.hl(slot.id, o.value) || o.recommended);
       const rest = options.filter((o) => !keep.includes(o));
       const shown = new Set([...keep, ...rest.slice(0, Math.max(0, sec.limit - keep.length))]);
       hidden = options.filter((o) => !shown.has(o));
@@ -260,6 +278,11 @@ function buildSlot(spec) {
     ],
     derive: spec.derive ?? null,
     relevant: (c) => holds(spec.relevant, envOf(c)),
+    // Still asked while unanswered, or until `openUntil` holds: an answer that does not settle the
+    // step ("I only have a phone") is kept, and the step stays open.
+    open: (c) =>
+      c.values[spec.id] == null ||
+      (spec.openUntil !== undefined && !holds(spec.openUntil, envOf(c))),
     required: (c) => holds(spec.required, envOf(c)),
     options: (c) => buildOptions(spec, c),
     question: (c) => resolve(spec.question, slotScope(slot, c), envOf(c, slotScope(slot, c))),
@@ -361,6 +384,19 @@ export function completeSay(c) {
   const spec = schema.views.complete;
   return holds(spec.when, envOf(c)) ? resolve(spec.say, { ...c, item: c.chosen }, envOf(c)) : '';
 }
+
+/**
+ * Lines said once per conversation (`conversation.once`): the ids whose condition holds now and
+ * that were not said yet (`told`).
+ */
+export function onceDue(c, told = []) {
+  return (CONVERSATION.once ?? [])
+    .filter((x) => !told.includes(x.id) && holds(x.when, envOf(c)))
+    .map((x) => x.id);
+}
+
+export const onceSay = (id, c) =>
+  resolve(CONVERSATION.once.find((x) => x.id === id).say, c, envOf(c));
 
 /**
  * What changed in the build, said out loud after a turn. `changed`: steps of the model in view

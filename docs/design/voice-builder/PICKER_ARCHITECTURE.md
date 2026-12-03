@@ -65,15 +65,16 @@ Lessons the wider catalog forced into the model:
 
 Each decision is a slot in `schema.json`. Its conditions use the contract's rule-expression format, so the same evaluator can run them:
 
-| Slot               | Relevant when                                 | Options come from                                                         | Answered by                                               |
-| ------------------ | --------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- |
-| family, model      | always (model once a family or model is said) | catalog families, models (newest first; display filtered by family)       | the speaker; aliases "the newest", "the newest that fits" |
-| hardware, RAM      | always; RAM when the machine has separate RAM | catalog machines, RAM sizes                                               | the speaker                                               |
-| precision, purpose | always (preferences)                          | lists + bit widths found in the catalog                                   | the speaker                                               |
-| way out            | the model fits nowhere on this machine        | computed alternatives                                                     | the speaker                                               |
-| version            | model and machine known, something fits       | placements of every file (fit, speed, engines)                            | the speaker, or derived from precision                    |
-| engine             | a version is chosen                           | engines with a runtime for that file here                                 | the speaker, or derived when only one fits                |
-| context, usage     | a version is chosen                           | catalog contexts (capped by the model), usage list (capped by the engine) | the speaker                                               |
+| Slot               | Relevant when                                                                                      | Options come from                                                         | Answered by                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| needs, device      | the needs path: no family yet, and a newcomer, a request for a suggestion, or a stuck conversation | catalog `needs` (→ purpose, card tags), `devices` (→ a machine, RAM)      | the speaker; device stays open until a machine is set     |
+| family, model      | always (model once a family or model is said)                                                      | catalog families, models (newest first; display filtered by family)       | the speaker; aliases "the newest", "the newest that fits" |
+| hardware, RAM      | always; RAM when the machine has separate RAM                                                      | catalog machines, RAM sizes                                               | the speaker                                               |
+| precision, purpose | always (preferences)                                                                               | lists + bit widths found in the catalog                                   | the speaker                                               |
+| way out            | the model fits nowhere on this machine                                                             | computed alternatives                                                     | the speaker                                               |
+| version            | model and machine known, something fits                                                            | placements of every file (fit, speed, engines)                            | the speaker, or derived from precision                    |
+| engine             | a version is chosen                                                                                | engines with a runtime for that file here                                 | the speaker, or derived when only one fits                |
+| context, usage     | a version is chosen                                                                                | catalog contexts (capped by the model), usage list (capped by the engine) | the speaker                                               |
 
 The order on screen is not fixed: the open questions are recomputed after every turn, and any static slot can be answered early ("I have a 5090 with 64 GB, I want the Qwen coder at full precision").
 

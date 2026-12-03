@@ -896,6 +896,8 @@ function dimms(c) {
 // ---------- unified-memory machines ----------
 const UNIFIED_STYLE = {
   laptop: { w: 176, d: 84, fans: 2, notch: true, battery: true },
+  mbair5: { w: 160, d: 78, fans: 0, notch: true, battery: true }, // fanless (Apple spec page)
+  winlaptop16: { w: 170, d: 84, fans: 1, battery: true },
   studiom5u: { w: 168, d: 140, fans: 1, tower: true, chassis: true },
   minim5pro: { w: 132, d: 118, fans: 1, chassis: true },
   strixhalo: { w: 164, d: 120, fans: 2, chassis: true },
@@ -1035,10 +1037,13 @@ function unifiedBoard(c, { headers = true, unit = 0 } = {}) {
     out.push(S(slab(port, MB_TOP, 4.6, 3, 0.4), { tone: 'mid' }));
     out.push(L(k.planOutline(k.insetPlan(port, 2), MB_TOP + 4.6, P, 2), { tone: 'lo' }));
   }
-  // Cooling: fans in the column left of the package on a box, one at each end on a laptop.
+  // Cooling: fans in the column left of the package on a box, one at each end on a laptop (none
+  // on a fanless one).
   const fans = [];
-  if (style.notch) fans.push([plan.x + 19, plan.y + 21, 11], [plan.x + 158, plan.y + 41, 11]);
-  else if (style.fans) {
+  if (style.notch) {
+    if (style.fans)
+      fans.push([plan.x + 19, plan.y + 21, 11], [plan.x + plan.w - 18, plan.y + 41, 11]);
+  } else if (style.fans) {
     const r = Math.min(
       style.tower ? 20 : 18,
       (left.x1 - left.x0) / 2 - 1,

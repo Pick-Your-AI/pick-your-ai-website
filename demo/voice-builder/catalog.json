@@ -51,6 +51,120 @@
       "example": "the new DeepSeek model"
     }
   ],
+  "needs": [
+    {
+      "id": "writing",
+      "label": "Writing & emails",
+      "sub": "Letters, emails, messages",
+      "icon": "mail",
+      "spoken": "help with writing and emails",
+      "describe": "Help writing or improving emails, letters or messages",
+      "purpose": "writing",
+      "tags": ["chat", "multilingual"]
+    },
+    {
+      "id": "everyday",
+      "label": "Everyday questions",
+      "sub": "Recipes, plans, how-tos",
+      "icon": "chat",
+      "spoken": "everyday questions",
+      "describe": "Asking everyday questions, like a general assistant (recipes, plans, how to do things)",
+      "purpose": "chat",
+      "tags": ["chat"]
+    },
+    {
+      "id": "documents",
+      "label": "Documents & photos",
+      "sub": "Read, sum up, describe",
+      "icon": "photo",
+      "spoken": "documents and photos",
+      "describe": "Reading, summarising or asking about documents, or describing photos and pictures",
+      "purpose": "documents",
+      "tags": ["documents", "vision"]
+    },
+    {
+      "id": "learning",
+      "label": "Homework & learning",
+      "sub": "Explain, practise, check",
+      "icon": "book",
+      "spoken": "homework and learning",
+      "describe": "Homework, studying, learning something or having things explained",
+      "purpose": null,
+      "tags": ["reasoning", "multilingual"]
+    },
+    {
+      "id": "coding",
+      "label": "Coding",
+      "sub": "Write and fix code",
+      "icon": "code",
+      "spoken": "coding",
+      "describe": "Writing, fixing or learning computer code",
+      "purpose": "coding",
+      "tags": ["coding"]
+    },
+    {
+      "id": "private",
+      "label": "Private notes",
+      "sub": "Stays on your computer",
+      "icon": "lock",
+      "spoken": "private notes",
+      "describe": "Private notes, a diary or personal writing that should stay on their own computer",
+      "purpose": "writing",
+      "tags": ["chat"]
+    }
+  ],
+  "devices": [
+    {
+      "id": "phone",
+      "label": "Phone",
+      "sub": "iPhone or Android",
+      "icon": "phone",
+      "spoken": "a phone",
+      "describe": "Only a phone or tablet (iPhone, Android, iPad)",
+      "hw": null,
+      "ram": null
+    },
+    {
+      "id": "windows",
+      "label": "Windows laptop",
+      "sub": "An everyday PC laptop",
+      "icon": "laptop",
+      "spoken": "a Windows laptop",
+      "describe": "A Windows laptop or an ordinary PC laptop",
+      "hw": "winlaptop16",
+      "ram": null
+    },
+    {
+      "id": "mac",
+      "label": "Mac",
+      "sub": "MacBook or iMac",
+      "icon": "laptop",
+      "spoken": "a Mac",
+      "describe": "A Mac, MacBook or iMac, without saying which chip or how much memory",
+      "hw": "mbair5",
+      "ram": null
+    },
+    {
+      "id": "gaming",
+      "label": "Gaming PC",
+      "sub": "With a graphics card",
+      "icon": "gpu",
+      "spoken": "a gaming PC",
+      "describe": "A gaming PC or desktop with a graphics card, without naming the card",
+      "hw": "desktop5080",
+      "ram": 32
+    },
+    {
+      "id": "unsure",
+      "label": "Not sure",
+      "sub": "That's fine",
+      "icon": "help",
+      "spoken": "not sure",
+      "describe": "Not sure what computer they have, or doesn't know",
+      "hw": null,
+      "ram": null
+    }
+  ],
   "models": [
     {
       "id": "q24t",
@@ -2060,6 +2174,94 @@
         "basis": "not public: servers are built and priced by NVIDIA's partners",
         "date": "2026-12-02",
         "source": "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "mbair5",
+      "label": "MacBook Air · M5",
+      "short": "MacBook Air",
+      "spoken": "a MacBook Air with 16 GB",
+      "word": "Mac",
+      "describe": "A MacBook Air with an Apple M5 chip and 16 GB unified memory, or \"a MacBook Air\"",
+      "sub": "16 GB unified memory",
+      "icon": "cpu",
+      "drawing": "laptop",
+      "memory": "unified",
+      "unifiedGb": 16,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 153,
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "10-core CPU, 8-core GPU",
+      "bandwidth": "153 GB/s",
+      "bandwidthSpoken": "153 gigabytes per second",
+      "pros": ["silent, fanless laptop", "runs MLX and llama.cpp on Metal"],
+      "cons": ["16 GB holds only small models", "memory cannot be upgraded later"],
+      "sources": ["https://www.apple.com/macbook-air/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "Apple publishes no maximum power figure for MacBook Air; the 13-inch model ships with a 40 W power adapter (60 W max)",
+        "source": "https://www.apple.com/macbook-air/specs/"
+      },
+      "price": {
+        "usd": 1299,
+        "scope": "system",
+        "basis": "Apple online store, 13-inch, M5 10-core CPU / 8-core GPU, 16 GB, 512 GB",
+        "date": "2026-12-02",
+        "source": "https://www.apple.com/shop/buy-mac/macbook-air"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "winlaptop16",
+      "label": "Windows laptop · 16 GB",
+      "short": "Windows laptop",
+      "spoken": "a typical Windows laptop with 16 GB",
+      "word": "laptop",
+      "describe": "An everyday Windows laptop without a separate graphics card, with 16 GB of memory, or \"my laptop\" or \"a normal PC laptop\"",
+      "sub": "16 GB memory · typical, assumed",
+      "icon": "cpu",
+      "drawing": "laptop",
+      "memory": "unified",
+      "unifiedGb": 16,
+      "unifiedGbNote": "[assumption] a common memory size for an everyday laptop; check yours in Settings > System > About",
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 89.6,
+      "gpuBandwidthNote": "[assumption] DDR5-5600 dual channel, as assumptions.systemRamBandwidthGBs; laptops with slower memory are slower",
+      "gpuShare": 0.5,
+      "gpuShareNote": "[assumption] Windows lets integrated graphics use about half of system memory as shared GPU memory",
+      "backends": ["Vulkan", "CPU"],
+      "backend": "Vulkan",
+      "cpu": "laptop CPU with integrated graphics (assumed)",
+      "bandwidth": "about 90 GB/s (assumed)",
+      "bandwidthSpoken": "about 90 gigabytes per second, as an assumption",
+      "pros": [
+        "the computer many people already have",
+        "llama.cpp runs on integrated graphics through Vulkan"
+      ],
+      "cons": [
+        "only small models fit in 8 GB of shared graphics memory",
+        "slower than a graphics card or an Apple chip"
+      ],
+      "sources": ["https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "No single figure: integrated graphics differ by maker",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "Varies by maker and model; not modelled"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not one price: many makers and models",
+        "date": "2026-12-02"
       },
       "scaleOut": { "unit": "machine" },
       "checked": "2026-12-02"

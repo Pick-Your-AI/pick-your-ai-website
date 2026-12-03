@@ -41,6 +41,43 @@
     "leeway": 2,
     "confidentlyAddressed": 0.8,
     "maxNotes": 5,
+    "newcomer": {
+      "about": "Below this smoothed literacy score (0 = everyday words only … 4 = expert), the speaker is treated as new to AI: the needs-first questions open (what it is for, then which device). Wording at detail 1 (literacy below 0.5) avoids jargon.",
+      "literacyBelow": 0.75
+    },
+    "stall": {
+      "about": "Loop breaker: turns in a row that changed nothing. From `rephrase` on, the question changes to the needs tiles with other words; from `restart` on, a Start over chip is offered.",
+      "rephrase": 2,
+      "restart": 4
+    },
+    "once": [
+      {
+        "id": "scope_chat",
+        "about": "Honest scope, once per conversation: a newcomer who wants a general chat assistant hears that a ready-made app is simpler.",
+        "when": {
+          "op": "all",
+          "args": [
+            {
+              "op": "eq",
+              "left": { "ref": { "scope": "answer", "slot": "purpose" } },
+              "right": { "literal": "chat" }
+            },
+            {
+              "op": "any",
+              "args": [
+                {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "context", "pointer": "/talk/newcomer" } },
+                  "right": { "literal": true }
+                },
+                { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
+              ]
+            }
+          ]
+        },
+        "say": "{@scope.chat}"
+      }
+    ],
     "social": [
       {
         "id": "greeting",
@@ -142,7 +179,283 @@
       ]
     }
   },
+  "conditions": {
+    "about": "Named conditions: a string \"@name\" anywhere a condition goes stands for the condition here (domain.js expands them when the schema loads).",
+    "needsPath": {
+      "op": "all",
+      "args": [
+        {
+          "op": "not",
+          "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "family" } } }
+        },
+        {
+          "op": "any",
+          "args": [
+            { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+            { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "advice" } } },
+            {
+              "op": "eq",
+              "left": { "ref": { "scope": "context", "pointer": "/talk/newcomer" } },
+              "right": { "literal": true }
+            },
+            {
+              "op": "eq",
+              "left": { "ref": { "scope": "context", "pointer": "/talk/stuck" } },
+              "right": { "literal": true }
+            }
+          ]
+        }
+      ]
+    },
+    "familyShown": {
+      "op": "any",
+      "args": [
+        { "op": "not", "arg": "@needsPath" },
+        {
+          "op": "gte",
+          "left": { "ref": { "scope": "context", "pointer": "/detail" } },
+          "right": { "literal": 2 }
+        }
+      ]
+    }
+  },
   "slots": [
+    {
+      "id": "needs",
+      "priority": 3,
+      "label": "what you want help with",
+      "topic": "what you want help with",
+      "plural": "Things an AI can help with",
+      "icon": "chat",
+      "kind": "choice",
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+          {
+            "op": "all",
+            "args": [
+              "@needsPath",
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "answer", "slot": "model" } }
+                }
+              },
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "answer", "slot": "purpose" } }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/talk/restart" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.needs.restart}"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/talk/stuck" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.needs.again}"
+        },
+        { "text": "{@ask.needs}" }
+      ],
+      "jev": "What does the speaker want an AI to help them with in daily life, if they say (for example writing emails, everyday questions, documents or photos, homework, coding, or private notes)?",
+      "options": {
+        "from": "needs",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.spoken}",
+          "describe": "{item.describe}",
+          "effect": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/purpose" } }
+              },
+              "slot": "purpose",
+              "value": "{item.purpose}"
+            }
+          ]
+        }
+      },
+      "pill": {
+        "label": "For: {option.label}",
+        "icon": "{item.icon}"
+      },
+      "render": [
+        { "type": "heading", "text": "{@heading.needs}" },
+        {
+          "type": "cards",
+          "w": 190,
+          "from": "options",
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.label}",
+            "l2": "{item.sub}"
+          }
+        },
+        { "type": "text", "text": "{@hint.needs}" },
+        {
+          "type": "chips",
+          "items": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/talk/restart" } },
+                "right": { "literal": true }
+              },
+              "key": "restart",
+              "label": "{@chip.start_over}",
+              "action": "reset",
+              "solid": true,
+              "w": 150
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "device",
+      "priority": 2,
+      "label": "your computer",
+      "topic": "what computer you use",
+      "plural": "Devices you might use",
+      "icon": "laptop",
+      "kind": "choice",
+      "ack": false,
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "device" } } },
+          {
+            "op": "all",
+            "args": [
+              "@needsPath",
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "context", "pointer": "/hw" } }
+                }
+              },
+              {
+                "op": "not",
+                "arg": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "answer", "slot": "model" } }
+                }
+              },
+              {
+                "op": "any",
+                "args": [
+                  { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+                  {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "answer", "slot": "purpose" } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "required": true,
+      "openUntil": { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/hw" } } },
+      "question": [
+        {
+          "when": {
+            "op": "in",
+            "left": { "ref": { "scope": "answer", "slot": "device" } },
+            "right": { "literal": ["phone", "unsure"] }
+          },
+          "text": "{@ask.device.other}"
+        },
+        { "text": "{@ask.device}" }
+      ],
+      "jev": "Which kind of device does the speaker say they use or have (only a phone, a Windows laptop, a Mac, or a gaming PC), or do they say they are not sure?",
+      "options": {
+        "from": "devices",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.spoken}",
+          "describe": "{item.describe}",
+          "note": "{item.id|phrase:device.note}",
+          "effect": [
+            {
+              "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/hw" } } },
+              "slot": "hw",
+              "value": "{item.hw}"
+            },
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/ram" } }
+              },
+              "slot": "ram",
+              "value": "{item.ram}"
+            }
+          ]
+        }
+      },
+      "render": [
+        { "type": "heading", "text": "{@heading.device}" },
+        {
+          "type": "cards",
+          "w": 190,
+          "from": "options",
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.label}",
+            "l2": "{item.sub}"
+          }
+        },
+        {
+          "when": {
+            "op": "in",
+            "left": { "ref": { "scope": "answer", "slot": "device" } },
+            "right": { "literal": ["phone", "unsure"] }
+          },
+          "type": "chips",
+          "items": [
+            {
+              "key": "laptop-win",
+              "own": false,
+              "icon": "laptop",
+              "label": "{@chip.laptop_windows}",
+              "action": "set:device:windows",
+              "solid": true,
+              "w": 200
+            },
+            {
+              "key": "laptop-mac",
+              "own": false,
+              "icon": "laptop",
+              "label": "{@chip.laptop_mac}",
+              "action": "set:device:mac",
+              "solid": true,
+              "w": 200
+            }
+          ]
+        }
+      ]
+    },
     {
       "id": "family",
       "label": "model family",
@@ -186,10 +499,15 @@
       },
       "render": [
         {
+          "when": "@familyShown",
           "type": "heading",
-          "text": "{@heading.family}"
+          "text": [
+            { "when": "@needsPath", "text": "{@heading.family.or}" },
+            { "text": "{@heading.family}" }
+          ]
         },
         {
+          "when": "@familyShown",
           "type": "chips",
           "from": "options",
           "item": {
@@ -198,8 +516,23 @@
           }
         },
         {
+          "when": { "op": "not", "arg": "@needsPath" },
           "type": "text",
           "text": "{@hint.family}"
+        },
+        {
+          "when": { "op": "not", "arg": "@needsPath" },
+          "type": "chips",
+          "items": [
+            {
+              "key": "help-choose",
+              "label": "{@chip.help_choose}",
+              "icon": "help",
+              "toggle": false,
+              "action": "set:advice:true",
+              "w": 200
+            }
+          ]
         }
       ]
     },
@@ -291,13 +624,39 @@
             "op": "any",
             "args": [
               { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "purpose" } } },
-              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "advice" } } }
+              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "advice" } } },
+              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
             ]
           }
         ]
       },
       "required": true,
-      "question": "{@ask.bundle}",
+      "recommend": [
+        {
+          "when": {
+            "op": "contains",
+            "left": { "ref": { "scope": "item", "pointer": "/goodFor" } },
+            "right": { "ref": { "scope": "answer", "slot": "purpose" } }
+          },
+          "because": "{@why.bundle}"
+        },
+        {
+          "when": {
+            "op": "intersects",
+            "left": { "ref": { "scope": "item", "pointer": "/goodFor" } },
+            "right": { "ref": { "scope": "context", "pointer": "/need/tags" } }
+          },
+          "because": "{@why.bundle}"
+        },
+        { "when": true, "because": "{@why.bundle}" }
+      ],
+      "question": [
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+          "text": "{@ask.bundle.pick}"
+        },
+        { "text": "{@ask.bundle}" }
+      ],
       "jev": "Which of the suggested complete builds does the speaker pick, if any (the best-quality, the fastest, or the lightest one)?",
       "options": {
         "from": "bundles",
@@ -338,8 +697,24 @@
       ],
       "say": "{@inspect.bundle}",
       "render": [
-        { "type": "heading", "text": "{@heading.bundle}" },
         {
+          "type": "heading",
+          "text": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "answer", "slot": "needs" } }
+              },
+              "text": "{@heading.bundle.pick}"
+            },
+            { "text": "{@heading.bundle}" }
+          ]
+        },
+        {
+          "when": {
+            "op": "not",
+            "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
+          },
           "type": "recipes",
           "from": "options",
           "item": {
@@ -390,7 +765,43 @@
             "status": { "tone": "warn", "text": "{@status.likely}" }
           }
         },
-        { "type": "text", "text": "{@note.bundle}" }
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+          "type": "recipes",
+          "from": "options",
+          "limit": 1,
+          "item": {
+            "tag": "{option.recommended|phrase:tag.suggested}",
+            "title": "{item.name}",
+            "sub": "{@recipe.name} · {item.id|phrase:bundle.tag_plain}",
+            "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB · est.",
+            "memFrac": "{item.memFrac}",
+            "speed": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/tps" } }
+                },
+                "text": "{item.pace|phrase:pace.label} · est."
+              },
+              { "text": "{item.fit|phrase:speed} · est." }
+            ],
+            "status": { "tone": "warn", "text": "{@status.likely}" }
+          }
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+          "type": "text",
+          "text": "{@note.bundle_why}"
+        },
+        {
+          "when": {
+            "op": "not",
+            "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
+          },
+          "type": "text",
+          "text": "{@note.bundle}"
+        }
       ]
     },
     {
@@ -2666,6 +3077,10 @@
         ]
       },
       "pill": {
+        "when": {
+          "op": "not",
+          "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
+        },
         "label": "For: {option.label}",
         "icon": "chat"
       },
@@ -3032,7 +3447,27 @@
               },
               "key": "fit",
               "fit": "{mix.fit}",
-              "fitText": "{mix.fit|phrase:members.fit}",
+              "fitText": [
+                {
+                  "when": {
+                    "op": "all",
+                    "args": [
+                      {
+                        "op": "eq",
+                        "left": { "ref": { "scope": "context", "pointer": "/mixPending" } },
+                        "right": { "literal": true }
+                      },
+                      {
+                        "op": "eq",
+                        "left": { "ref": { "scope": "context", "pointer": "/mix/fit" } },
+                        "right": { "literal": "yes" }
+                      }
+                    ]
+                  },
+                  "text": "{@members.fit.partial}"
+                },
+                { "text": "{mix.fit|phrase:members.fit}" }
+              ],
               "weightsGb": "{mixMemory.weightsGb}",
               "reservedGb": "{mixMemory.reservedGb}",
               "busyGb": "{mixMemory.busyGb}",

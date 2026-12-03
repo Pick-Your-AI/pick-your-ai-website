@@ -63,6 +63,15 @@ function placed(model, p, hw) {
     memFrac: p.gpuGb / cap,
     poolFrac: p.poolGb / cap,
     ramFrac: hw.ramGb ? p.ramGb / hw.ramGb : 0,
+    // How fast it answers, in words a newcomer can use: against the stated speed assumptions.
+    pace:
+      p.tps == null
+        ? 'unknown'
+        : p.tps >= A.fastTps
+          ? 'fast'
+          : p.tps >= A.minUsableTps
+            ? 'steady'
+            : 'slow',
   };
 }
 
@@ -132,6 +141,8 @@ const withNames = (m) => ({
   name: `${m.l1} ${m.l2}`,
   short: m.repo.split('/')[1],
   smallestGb: Math.min(...m.artifacts.map((a) => a.gb)),
+  // The model card's own words, without the "Card:" lead-in, for a spoken reason.
+  card: m.goodForNote?.replace(/^Card:\s*/, '') ?? null,
 });
 
 /**
@@ -191,6 +202,8 @@ function deriveOne(values, detail) {
     hw,
     model,
     family: catalog.families.find((f) => f.id === (values.family ?? entry?.family)) ?? null,
+    need: catalog.needs?.find((n) => n.id === values.needs) ?? null,
+    device: catalog.devices?.find((d) => d.id === values.device) ?? null,
     opts,
     concurrency,
     count: Number(values.count ?? 1),
@@ -249,9 +262,10 @@ const BINDING_ORDER = ['swap', 'memory', 'bandwidth', 'compute'];
  * `focus` is the member (deployment) the conversation is about: its own answers become the plain
  * fields (`model`, `chosen`, `engine`, …), as with a single model. `members` lists every model on
  * the machine; `deployments` and `mix` (the load model, load.js) only exist once a mix does: more
- * than one model, or users stated for one.
+ * than one model, or users stated for one. `talk` is what the engine knows about the conversation
+ * (`newcomer`, `stalled`), passed through for conditions.
  */
-export function deriveContext(values, detail = 2, focus = 0, view = focus) {
+export function deriveContext(values, detail = 2, focus = 0, view = focus, talk = {}) {
   const own = deriveOne(project(values, view), detail);
   const defaults = GROUP?.defaults ?? {};
   const ks = [...new Set([...membersOf(values), focus])].sort((a, b) => a - b);
@@ -345,13 +359,20 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus) {
     mixBinding: binding,
     mixSwapped: members.filter((m) => m.status === 'swapped').map((m) => m.name),
     mixSize: ready.length,
+    // Another model on the machine has no model, version or engine yet: the verdict is "so far".
+    mixPending: members.length > 1 && ready.length < members.length,
+    memberCount: members.length,
     profiles: (catalog.usageProfiles ?? []).map((p) => ({ id: p.id, label: p.label })),
+    // About the conversation, not the build (engine.js): a newcomer's wording, turns without progress.
+    talk,
   };
 }
 
 /** Named collections that slot options are built from ("options": { "from": … }). */
 export const COLLECTIONS = {
   families: () => catalog.families,
+  needs: () => catalog.needs ?? [],
+  devices: () => catalog.devices ?? [],
   models: (c) =>
     catalog.models.map((m) => ({ ...withNames(m), fit: modelStatus(m, c.hw, c.opts) })),
   hardware: (c) => hardwareForModel(c),
@@ -398,21 +419,28 @@ export const COLLECTIONS = {
  * Three complete builds for the situation the speaker described, one per objective:
  * quality (largest model at the highest precision that runs at a usable speed), speed (highest
  * estimated tokens per second) and headroom (least memory used). Candidates respect what is
- * already said: model family, purpose (models whose card names it, when any do) and context.
- * Each objective takes a different model when possible, so the three differ.
+ * already said: model family and context, then purpose and everyday need (models whose card names
+ * them), each only when some model that runs here has it. Each objective takes a different model
+ * when possible, so the three differ.
  */
 function bundles(c) {
   if (!c.hw || (c.hw.ramConfigurable && c.hw.ramGb == null)) return [];
-  let models = catalog.models.filter((m) => !c.values.family || m.family === c.values.family);
-  const purpose = c.values.purpose;
-  if (purpose && models.some((m) => m.goodFor?.includes(purpose)))
-    models = models.filter((m) => m.goodFor?.includes(purpose));
-  const builds = models.flatMap((m) => {
+  const models = catalog.models.filter((m) => !c.values.family || m.family === c.values.family);
+  let builds = models.flatMap((m) => {
     if (m.contextMax && c.opts.contextTokens > m.contextMax) return [];
     return placements(m, c.hw, c.opts)
       .filter((p) => p.fit !== 'none' && usable(c.hw)(p))
       .map((p) => ({ model: m, p: placed(m, p, c.hw) }));
   });
+  const purpose = c.values.purpose;
+  const tags = c.need?.tags ?? [];
+  for (const prefers of [
+    (m) => Boolean(purpose) && Boolean(m.goodFor?.includes(purpose)),
+    (m) => tags.some((t) => m.goodFor?.includes(t)),
+  ]) {
+    const kept = builds.filter((b) => prefers(b.model));
+    if (kept.length) builds = kept;
+  }
   const usableSpeed = (b) => (b.p.tps ?? 0) >= (A.minUsableTps ?? 0);
   const objectives = [
     {

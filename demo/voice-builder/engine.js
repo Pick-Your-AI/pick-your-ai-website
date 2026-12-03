@@ -17,6 +17,8 @@ import {
   machineView,
   makeContext,
   membersView,
+  onceDue,
+  onceSay,
   phrases,
   prompt,
 } from './domain.js';
@@ -41,6 +43,28 @@ export const THRESHOLDS = {
   partial: { take: 0.8, asked: 0.7, early: 0.9, hint: 0.5, yes: 0.85 },
 };
 
+// Events that answer the speaker even when no decision changes (a fact, a list, a view, a
+// setting, small talk): a turn with one of them is not a stalled turn.
+const PROGRESS = new Set([
+  'focus',
+  'inspect',
+  'compare',
+  'clear',
+  'undo',
+  'reset',
+  'fact',
+  'list',
+  'explain',
+  'detail',
+  'profile',
+  'voice',
+  'clarify',
+  'addMember',
+  'member',
+  'dropMember',
+  'social',
+]);
+
 export const initialState = () => ({
   values: {}, // slot id → value
   past: [], // earlier values, for undo
@@ -54,9 +78,10 @@ export const initialState = () => ({
   notes: [], // things the speaker said that no slot captures
   pending: null, // { slot, values } the assistant asked about ("Did you mean …?")
   // About the person, not the build: kept across "start over" (and by the app across reloads).
-  profile: { listOptions: false }, // read options aloud (the speaker cannot see the screen)
   // The assistant was told to be quiet: replies are shown, not spoken, until asked to talk again.
   muted: false,
+  stalled: 0, // consecutive turns that changed nothing (the loop breaker, conversation.stall)
+  told: [], // lines said once per conversation (conversation.once)
 });
 
 export const detailOf = (state) =>
@@ -75,16 +100,31 @@ const lens = (state) =>
 const fullValues = (state) =>
   state.full ? embed(state.full, memberOf(state), state.values) : state.values;
 
+/**
+ * What conditions may know about the conversation: a newcomer (few technical words so far), and
+ * how many turns in a row changed nothing (`stuck`: ask differently; `restart`: offer to start over).
+ */
+const talkOf = (state) => {
+  const stalled = state.stalled ?? 0;
+  return {
+    literacy: state.literacy,
+    newcomer: state.literacy < CONVERSATION.newcomer.literacyBelow,
+    stalled,
+    stuck: stalled >= CONVERSATION.stall.rephrase,
+    restart: stalled >= CONVERSATION.stall.restart,
+  };
+};
+
 /** The context of the member the conversation is about: what every step and phrase sees. */
 export const context = (state) =>
-  makeContext(fullValues(state), detailOf(state), memberOf(state), memberOf(state));
+  makeContext(fullValues(state), detailOf(state), memberOf(state), memberOf(state), talkOf(state));
 /**
  * The build as a whole, seen from its first member (c.model, c.chosen, c.engine are member 0's),
  * with every member in c.members / c.deployments and the focused one named by c.focusDep: what
  * the figure draws.
  */
 export const buildContext = (state) =>
-  makeContext(fullValues(state), detailOf(state), memberOf(state), 0);
+  makeContext(fullValues(state), detailOf(state), memberOf(state), 0, talkOf(state));
 
 const keyOf = (slotId, value) => `${slotId}_${String(value)}`.replace(/[^A-Za-z0-9_]/g, '_');
 
@@ -102,9 +142,12 @@ export function optionsOf(slot, c) {
 const findOption = (slot, c, value) =>
   optionsOf(slot, c).find((o) => String(o.value) === String(value)) ?? slot.option?.(c, value);
 
-/** Open questions: relevant, required, unanswered; higher `priority` first, then schema order. */
+/**
+ * Open questions: relevant, required, not settled (unanswered, or `openUntil` does not hold yet);
+ * higher `priority` first, then schema order.
+ */
 export function frontier(c) {
-  return SLOTS.filter((s) => s.relevant(c) && s.required(c) && c.values[s.id] == null).sort(
+  return SLOTS.filter((s) => s.relevant(c) && s.required(c) && s.open(c)).sort(
     (a, b) => b.priority - a.priority,
   );
 }
@@ -207,6 +250,12 @@ export function viewModel(state) {
   }
 
   const open = frontier(c);
+  // The models on this machine: with the finished build, and whenever there are several. While
+  // one of them has no model yet (just added), the list comes first, so the new row is in view
+  // above its first question.
+  const members =
+    state.inspect || state.compare ? [] : membersView(c, !open.length && !state.focus);
+  if (c.mixPending) push(members);
   const order = [...new Set([state.focus, ...open.map((s) => s.id)].filter(Boolean))];
   for (const id of order) {
     const slot = SLOT(id);
@@ -220,8 +269,7 @@ export function viewModel(state) {
     displayed.push(id);
   }
   if (!open.length && !state.focus && !state.inspect && !state.compare) push(completeView(c));
-  // The models on this machine: with the finished build, and whenever there are several.
-  if (!state.inspect && !state.compare) push(membersView(c, !open.length && !state.focus));
+  if (!c.mixPending) push(members);
 
   return {
     detail: detailOf(state),
@@ -1179,12 +1227,19 @@ export function applyTurn(state, actions) {
         if (touched.has(a.slot) && String(next.values[a.slot]) === String(opt.value)) continue;
         if (!a.fromEffect) explicit.add(a.slot);
         if (slot.kind === 'choice')
-          queue.push(...slot.effects(c, opt).map((x) => ({ ...x, fromEffect: true })));
+          queue.push(
+            ...slot.effects(c, opt).map((x) => ({ ...x, fromEffect: true, cause: a.slot })),
+          );
         if (opt.note) events.push({ type: 'note', text: opt.note });
         if (!opt.transient) {
           next.values[a.slot] = opt.value;
           touched.add(a.slot);
-          events.push({ type: 'set', slot: a.slot, value: opt.value });
+          events.push({
+            type: 'set',
+            slot: a.slot,
+            value: opt.value,
+            ...(a.cause ? { cause: a.cause } : {}),
+          });
           if (a.learn)
             events.push({
               type: 'learn',
@@ -1348,6 +1403,17 @@ export function applyTurn(state, actions) {
     next.past = [...state.past, JSON.parse(before)].slice(-20);
   // Revisit / inspect / compare views are transient: any decision that changes the build closes them.
   if (changed && !navigated) next.focus = next.inspect = next.compare = null;
+  // Loop breaker: turns in a row that changed nothing (no decision, no view, no answer to a
+  // question) count up, so the next question can be asked differently (conversation.stall).
+  // "Say that again" neither helps nor stalls.
+  const answered = events.some((e) => PROGRESS.has(e.type));
+  if (!events.length || !events.every((e) => e.type === 'repeat'))
+    next.stalled = changed || navigated || answered ? 0 : (state.stalled ?? 0) + 1;
+  // Lines said once per conversation (the honest scope line), when their condition first holds.
+  for (const id of onceDue(context(next), next.told ?? [])) {
+    events.push({ type: 'once', id });
+    next.told = [...(next.told ?? []), id];
+  }
   return { state: next, events, changed };
 }
 
@@ -1384,11 +1450,13 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   const covered = new Set(
     SLOTS.filter((s) => s.derive && setNow.has(s.id)).map((s) => s.derive.preference),
   );
-  // One acknowledgement per step: its final value this turn.
+  // One acknowledgement per step: its final value this turn. A side effect of an answer that is
+  // itself acknowledged ("writing and emails" also sets what it is for) is not said again.
   const lastSet = new Map(events.filter((e) => e.type === 'set').map((e) => [e.slot, e]));
   const sets = [...lastSet.values()].filter(
     (e) =>
       SLOT(e.slot).ack &&
+      !(e.cause && SLOT(e.cause).ack && lastSet.has(e.cause)) &&
       String(c.values[e.slot]) === String(e.value) &&
       !covered.has(e.slot) &&
       !(SLOT(e.slot).relevant(pc) && !SLOT(e.slot).relevant(c)),
@@ -1408,7 +1476,11 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (e.type === 'detail')
       parts.push(say(e.delta > 0 ? 'reply.detail.more' : 'reply.detail.less'));
     if (e.type === 'social')
-      parts.push(phrases.render(CONVERSATION.social.find((s) => s.id === e.kind).say, c));
+      parts.push(
+        phrases.render(CONVERSATION.social.find((s) => s.id === e.kind).say, c, {
+          detail: c.detail,
+        }),
+      );
     if (e.type === 'profile')
       parts.push(say(e.profile.listOptions ? 'reply.profile.list_on' : 'reply.profile.list_off'));
     if (e.type === 'voice') parts.push(say(e.on ? 'reply.voice.on' : 'reply.voice.off'));
@@ -1448,6 +1520,7 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   parts.push(...consequences(c, changedSlots, changedAny));
   parts.push(...new Set(events.filter((e) => e.type === 'note').map((e) => e.text)));
   say1('noted', () => parts.push(say('reply.noted')));
+  say1('once', (e) => parts.push(onceSay(e.id, c)));
 
   const inspect = events.find((e) => e.type === 'inspect');
   const compare = events.find((e) => e.type === 'compare');
@@ -1560,6 +1633,8 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   } else if (events.some((e) => e.type === 'list' && !e.slot) && !open.length) {
     parts.push(say('reply.nothing_to_list'));
   }
-  if (!sets.length && !events.length) parts.unshift(say('reply.miss'));
+  // Nothing understood: after a few such turns, say so differently (the question changes too).
+  if (!sets.length && !events.length)
+    parts.unshift(say(c.talk.stuck ? 'reply.miss_again' : 'reply.miss'));
   return speakify(parts.filter(Boolean).join(' '));
 }

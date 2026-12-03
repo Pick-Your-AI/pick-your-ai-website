@@ -21,6 +21,15 @@ export const ICONS = {
     '<rect x="2" y="8" width="20" height="12" rx="4"/><rect x="8" y="4" width="8" height="4" rx="1"/><circle cx="7" cy="14" r="1.5"/>',
   chat: '<path d="M4 4h16v12H9l-5 4z"/>',
   sheet: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 12h7M9 15.5h7M9 19h4"/>',
+  // what an everyday user wants help with, and what they use
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
+  photo:
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="M3.5 17.5l5-5 4 4 3-3 5 5"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+  laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19l-2-3.5h-15z"/>',
+  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5M12 17.2v.3"/>',
   // ----- actions -----
   pick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',

@@ -13,27 +13,104 @@
   "word.memory_short.unified": "Memory",
   "word.memory_short.dedicated": "GPU",
 
-  "ask.family": "What would you like to run? You can say: {options.0.item.example}.",
+  "ask.family": [
+    {
+      "text": "Which kind of AI would you like? Tap a family, or tell me what you want help with, like: help me write emails.",
+      "maxDetail": 1
+    },
+    {
+      "text": "What would you like to run? You can say: {options.0.item.example}.",
+      "minDetail": 2
+    }
+  ],
   "ask.hosting": "Where do you want to run it?",
   "ask.model": [
-    "Here are the {family.name}, newest first. Which one?",
-    "These are the {family.name}, newest first. Which one would you like?"
+    {
+      "text": "Here are the {family.name}, newest first. Which one would you like?",
+      "maxDetail": 1
+    },
+    { "text": "Here are the {family.name}, newest first. Which one?", "minDetail": 2 },
+    {
+      "text": "These are the {family.name}, newest first. Which one would you like?",
+      "minDetail": 2
+    }
   ],
-  "ask.model.fit": ["Which model would you like?", "Which of these models would you like?"],
-  "ask.hw": ["What hardware do you have, or plan to get?", "Which computer will run it?"],
+  "ask.model.fit": [
+    { "text": "Which AI would you like?", "maxDetail": 1 },
+    { "text": "Which model would you like?", "minDetail": 2 },
+    { "text": "Which of these models would you like?", "minDetail": 2 }
+  ],
+  "ask.hw": [
+    { "text": "What computer do you have?", "maxDetail": 1 },
+    { "text": "What hardware do you have, or plan to get?", "minDetail": 2 },
+    { "text": "Which computer will run it?", "minDetail": 2 }
+  ],
   "ask.ram": [
-    "How much RAM does your {hw.word} have?",
-    "How much system RAM is in your {hw.word}?"
+    {
+      "text": "How much memory does your {hw.word} have? Your computer's settings show it, under About.",
+      "maxDetail": 1
+    },
+    { "text": "How much RAM does your {hw.word} have?", "minDetail": 2 },
+    { "text": "How much system RAM is in your {hw.word}?", "minDetail": 2 }
   ],
   "ask.wayout": "Do you want a different model? Bigger hardware isn't in this demo yet; those cards only show what it would take.",
   "ask.wayout.alt": "Do you want a different model, like {waysOut.alternative.spoken}? Bigger hardware isn't in this demo yet; those cards only show what it would take.",
   "ask.precision": "Any preference between quality and memory headroom?",
   "ask.recipe": [
-    "Which version would you like: {options|where:tag|map:tag.purpose_item|list:or}?",
-    "Which version should it be, for {options|where:tag|map:tag.purpose_item|list:or}?"
+    { "text": "Which version would you like? Smaller ones answer faster.", "maxDetail": 1 },
+    {
+      "text": "Which version would you like: {options|where:tag|map:tag.purpose_item|list:or}?",
+      "minDetail": 2
+    },
+    {
+      "text": "Which version should it be, for {options|where:tag|map:tag.purpose_item|list:or}?",
+      "minDetail": 2
+    }
   ],
-  "ask.ctx": "How much context, or conversation memory, do you need? {options.0.item.thousands} thousand tokens is plenty for chat.",
-  "ask.usage": ["How will you use it?", "How will you use it: in an app, or from your own code?"],
+  "ask.ctx": [
+    {
+      "text": "How long are your conversations with it? Short is fine for most people.",
+      "maxDetail": 1
+    },
+    {
+      "text": "How much context, or conversation memory, do you need? {options.0.item.thousands} thousand tokens is plenty for chat.",
+      "minDetail": 2
+    }
+  ],
+  "ask.usage": [
+    { "text": "Will you type to it in an app, or connect it to your own code?", "maxDetail": 1 },
+    { "text": "How will you use it?", "minDetail": 2 },
+    { "text": "How will you use it: in an app, or from your own code?", "minDetail": 2 }
+  ],
+  "ask.needs": [
+    "What do you want help with? Tap one, or say something like: help me write emails.",
+    "What would you like an AI to help you with? For example: help me write emails."
+  ],
+  "ask.needs.again": [
+    "Let's start with what it's for. Tap one of these, or say: help me write emails.",
+    "Let's try it another way: what would you like help with? Try: help me write emails."
+  ],
+  "ask.needs.restart": "We're going round in circles. Tap Start over to begin again, or tap what you'd like help with.",
+  "heading.needs": "What do you want help with?",
+  "hint.needs": [
+    { "text": "Or just say it, like: \"help me write emails\".", "maxDetail": 1 },
+    {
+      "text": "Or say it, like \"help me write emails\". Know the model you want? Say its name.",
+      "minDetail": 2
+    }
+  ],
+  "ask.device": "What do you use: a phone, a Windows laptop, a Mac, or a gaming PC?",
+  "ask.device.other": "Do you also have a laptop or a computer? Tap it, and I'll pick an AI that fits.",
+  "heading.device": "What do you use?",
+  "device.note.phone": "On a phone, a ready-made assistant app is the simplest way; I can't set one up there.",
+  "device.note.unsure": "That's fine. Most people start with the laptop or computer they already have.",
+  "device.note.windows": "If yours has more memory or a graphics card, you can change that later.",
+  "device.note.mac": "If your Mac has more memory, you can change that later.",
+  "device.note.gaming": "I assumed an RTX 5080 card and 32 GB of RAM; you can change both later.",
+  "chip.laptop_windows": "I have a Windows laptop",
+  "chip.laptop_mac": "I have a Mac",
+  "chip.help_choose": "Not sure? Help me choose",
+  "scope.chat": "If you just want to chat, a ready-made assistant app is the simplest; I help you run AI on your own computer, which keeps it private.",
   "ask.purpose": "What will you mainly use it for?",
 
   "unsupported.family": "Only {optionsSpoken|list} are in this demo.",
@@ -42,6 +119,7 @@
   "disabled.cloud": "Cloud hosting is not in this demo yet; local machines only.",
 
   "heading.family": "What would you like to run?",
+  "heading.family.or": "Or pick a family of models",
   "hint.family": "Try saying: \"I want to run {options.0.item.example} at home.\"",
   "heading.model": "{family.name}, newest first",
   "heading.model.fit": "{family.name}, newest first · fit on your {hw.word}",
@@ -116,7 +194,13 @@
   ],
   "recipe.name_word.true": "full-precision",
   "recipe.name_word.false": "{item.bits}-bit",
-  "recipe.spoken": "the {item.full|phrase:recipe.name_word} {item.format|phrase:format.spoken} version",
+  "recipe.spoken": [
+    { "text": "a download of about {item.gb|gb} GB", "maxDetail": 1 },
+    {
+      "text": "the {item.full|phrase:recipe.name_word} {item.format|phrase:format.spoken} version",
+      "minDetail": 2
+    }
+  ],
   "recipe.precision.true": "full-precision (16-bit, BF16, F16 or unquantized)",
   "recipe.precision.false": "{item.bits}-bit",
   "recipe.describe": "the {item.full|phrase:recipe.precision} {item.format|phrase:format.short} one ({item.q}), {item.fit|phrase:placement}",
@@ -137,7 +221,11 @@
   "format.long.safetensors": "safetensors (original weights)",
   "fact.tps": "up to ~{item.tps|int} (bandwidth estimate, short context)",
   "fact.tps_spoken": "up to about {item.tps|int} tokens per second, as an estimate from memory bandwidth; long conversations are slower",
-  "ask.engine": ["Which engine should run it?", "What should run it?"],
+  "ask.engine": [
+    { "text": "Which app should it use on your {hw.word}?", "maxDetail": 1 },
+    { "text": "Which engine should run it?", "minDetail": 2 },
+    { "text": "What should run it?", "minDetail": 2 }
+  ],
   "heading.engine": "Which engine runs it?",
   "engine.incompatible": "{item.name} doesn't run this version on the {hw.short}.",
   "engine.api": "OpenAI-compatible",
@@ -152,7 +240,13 @@
     "That leaves {spoken}: it's the only option that works here.",
     "Only {spoken} works here, so I picked it."
   ],
-  "consequence.speed": "It should generate up to about {chosen.tps|int} tokens per second, as an estimate.",
+  "consequence.speed": [
+    { "text": "{chosen.pace|phrase:pace.spoken}", "maxDetail": 1 },
+    {
+      "text": "It should generate up to about {chosen.tps|int} tokens per second, as an estimate.",
+      "minDetail": 2
+    }
+  ],
   "ui.coverage": "This demo covers {models} models ({artifacts} downloads) × {hardware} machines × {engines} engines: {builds|int} builds, {fitting|int} of them fit (estimates).",
   "ui.more_models": "{count} more: {hidden|list}. Say a name to pick one.",
 
@@ -188,8 +282,11 @@
   "reply.voice.off": "Okay, I'll be quiet. Say \"go on\" when you want me to talk again.",
   "reply.voice.on": ["Okay, I'm back.", "Sure, talking again."],
   "ask.bundle": "Based on what you told me, here are three builds: {options|map:bundle.spoken_short|list}. Want one of these, or would you rather pick a model yourself?",
+  "ask.bundle.pick": "Here's my pick for your {hw.word}. Tap it to use it.",
   "heading.bundle": "Three builds for your situation on your {hw.word}",
+  "heading.bundle.pick": "My pick for your {hw.word}",
   "note.bundle": "Picked from what you said. Say \"the fastest one\", or pick a model yourself.",
+  "note.bundle_why": "Why: {suggested.because}. The + tile shows other choices.",
   "bundle.tag.quality": "BEST QUALITY",
   "bundle.tag.speed": "FASTEST",
   "bundle.tag.headroom": "LIGHTEST",
@@ -200,7 +297,16 @@
   "bundle.goal.quality": "quality,",
   "bundle.goal.speed": "speed,",
   "bundle.goal.headroom": "the lightest load,",
-  "bundle.spoken": "the {item.id|phrase:bundle.tag_spoken} build, {item.modelSpoken} {@recipe.spoken}",
+  "bundle.spoken": [
+    { "text": "{item.modelSpoken}, {@recipe.spoken}", "maxDetail": 1 },
+    {
+      "text": "the {item.id|phrase:bundle.tag_spoken} build, {item.modelSpoken} {@recipe.spoken}",
+      "minDetail": 2
+    }
+  ],
+  "bundle.tag_plain.quality": "best quality",
+  "bundle.tag_plain.speed": "fastest",
+  "bundle.tag_plain.headroom": "lightest",
   "bundle.describe": "The {item.id|phrase:bundle.tag_spoken} suggested build: {item.name}, {@recipe.name}",
   "inspect.bundle": "The {item.id|phrase:bundle.tag_spoken} build is {item.modelSpoken}, {@recipe.spoken}, using about {item.totalGb|gb} gigabytes.",
   "ask.concurrency": "How many sessions should it serve at the same time?",
@@ -344,12 +450,42 @@
   "purpose.word.writing": "writing",
   "purpose.word.post_training": "fine-tuning",
   "why.recipe_best": "it's the highest quality that fits",
-  "why.engine_offload": "part of the model sits in system RAM and {item.name} can handle that",
+  "why.engine_offload": [
+    {
+      "text": "it can use your computer's memory when the graphics memory is full",
+      "maxDetail": 1
+    },
+    {
+      "text": "part of the model sits in system RAM and {item.name} can handle that",
+      "minDetail": 2
+    }
+  ],
   "why.engine_chat": "it comes with a chat app and is easy to set up",
   "why.engine_mlx": "this is an MLX version and {item.name} is made for Apple silicon",
   "why.engine_serving": "it's built for high throughput when serving many requests",
-  "why.engine_general": "it runs this version and has both a chat app and an API",
+  "why.engine_general": [
+    { "text": "it works with this version and comes with its own chat app", "maxDetail": 1 },
+    { "text": "it runs this version and has both a chat app and an API", "minDetail": 2 }
+  ],
   "why.hw_fastest": "of these machines it runs this model fastest, up to about {item.modelTps|int} tokens per second as an estimate",
+  "why.bundle": [
+    {
+      "text": "its makers describe it as: {item.card}; it should fit your {hw.word}, using about {item.totalGb|gb} GB of memory, as an estimate",
+      "maxDetail": 1
+    },
+    {
+      "text": "its model card says: {item.card}, and it fits your {hw.word} in about {item.totalGb|gb} GB (est.)",
+      "minDetail": 2
+    }
+  ],
+  "pace.label.fast": "Answers quickly",
+  "pace.label.steady": "Answers at a steady pace",
+  "pace.label.slow": "Answers slowly",
+  "pace.label.unknown": "Speed not known",
+  "pace.spoken.fast": "It should answer quickly, as an estimate.",
+  "pace.spoken.steady": "It should answer at a steady pace, as an estimate.",
+  "pace.spoken.slow": "It may answer slowly, as an estimate.",
+  "pace.spoken.unknown": "",
   "suggest_none.hw": "Tell me which model you'd like to run, and I'll suggest the machine that runs it fastest. It's fine if you don't have one yet.",
   "suggest_none.fits": "None of these machines can run this model; a smaller model would work on more of them.",
   "pill.reserve": "Keep {assumptions.reserveGb} GB free for me",
@@ -378,15 +514,37 @@
   "summary.run.api": "Serve with {engine.name} ({hw.backend}): {engine.server} gives an OpenAI-compatible API",
   "summary.verified_when": "Becomes \"verified\" once a measurement for this setup exists.",
 
-  "consequence.fit.none": "That model needs at least {waysOut.smallestGb|gb} gigabytes, and your {hw.word} has {waysOut.capacityGb}, so it doesn't fit.",
-  "consequence.fit.gpu": ["It fits on your GPU.", "That fits on your GPU."],
+  "consequence.fit.none": [
+    { "text": "That one is too big for your {hw.word}.", "maxDetail": 1 },
+    {
+      "text": "That model needs at least {waysOut.smallestGb|gb} gigabytes, and your {hw.word} has {waysOut.capacityGb}, so it doesn't fit.",
+      "minDetail": 2
+    }
+  ],
+  "consequence.fit.gpu": [
+    { "text": "It fits on your computer.", "maxDetail": 1 },
+    { "text": "It fits on your GPU.", "minDetail": 2 },
+    { "text": "That fits on your GPU.", "minDetail": 2 }
+  ],
   "consequence.fit.unified": [
     "It fits in your {hw.word}'s memory.",
     "That fits in your {hw.word}'s memory."
   ],
-  "consequence.fit.offload": "It fits, but part of it spills into system RAM, which is slower.",
-  "consequence.uses.true": "That uses about {chosen.gpuGb|gb} gigabytes plus {chosen.ramGb|gb} gigabytes of RAM.",
-  "consequence.uses.false": "That uses about {chosen.gpuGb|gb} gigabytes.",
+  "consequence.fit.offload": [
+    { "text": "It fits, but it will be slower.", "maxDetail": 1 },
+    { "text": "It fits, but part of it spills into system RAM, which is slower.", "minDetail": 2 }
+  ],
+  "consequence.uses.true": [
+    { "text": "It needs about {chosen.totalGb|gb} gigabytes of memory.", "maxDetail": 1 },
+    {
+      "text": "That uses about {chosen.gpuGb|gb} gigabytes plus {chosen.ramGb|gb} gigabytes of RAM.",
+      "minDetail": 2
+    }
+  ],
+  "consequence.uses.false": [
+    { "text": "It needs about {chosen.gpuGb|gb} gigabytes of memory.", "maxDetail": 1 },
+    { "text": "That uses about {chosen.gpuGb|gb} gigabytes.", "minDetail": 2 }
+  ],
 
   "reply.ack": [
     "Okay: {items|list}.",
@@ -435,6 +593,7 @@
   "members.fit.yes": "✓ Fits · est.",
   "members.fit.swap": "⇄ Swaps models in and out · est.",
   "members.fit.no": "✗ Doesn't fit · est.",
+  "members.fit.partial": "✓ Fits so far ({mixSize} of {memberCount} chosen) · est.",
   "members.fit.unknown": "? Fit unknown",
   "members.fit.invalid": "? Can't estimate: {mixProblem.kind|phrase:members.problem}",
   "members.problem.context": "{mixProblem.name} needs at least {mixProblem.needTokens|int} tokens of context for {mixProblem.profile|lower} use",
@@ -473,7 +632,7 @@
   "reply.detail.more": ["Sure, I'll show more detail.", "Okay, more detail from here on."],
   "reply.detail.less": ["Sure, I'll keep it simpler.", "Okay, I'll keep it simple."],
   "reply.miss": ["Sorry, I didn't catch a choice there.", "Sorry, I missed that."],
-  "reply.miss_short": ["Sorry, could you say that again?", "Say that once more?"],
+  "reply.miss_again": ["Sorry, I'm not getting it.", "Sorry, I still didn't catch that."],
   "reply.compare": "Comparing {names|list}.",
   "reply.compare_row": "{label}: {pairs|list}.",
   "reply.compare_pair": "{value} for {name}",
@@ -481,9 +640,10 @@
   "reply.fact": ["{label} for {of}: {value}.", "{label}: {value}, for {of}."],
   "reply.clarify": ["Did you mean {options|list:or}?", "Sorry, was that {options|list:or}?"],
   "reply.still_open": [
-    "Still open: {topics|list}.",
-    "What's left: {topics|list}.",
-    "Still to decide: {topics|list}."
+    { "text": "", "maxDetail": 1 },
+    { "text": "Still open: {topics|list}.", "minDetail": 2 },
+    { "text": "What's left: {topics|list}.", "minDetail": 2 },
+    { "text": "Still to decide: {topics|list}.", "minDetail": 2 }
   ],
   "reply.derived": [
     "Since you asked for {because}, I picked {spoken}.",
@@ -494,7 +654,16 @@
     "I noted that, but I can't use it for this build yet.",
     "Noted, though this demo can't use that yet."
   ],
-  "reply.complete": "That's everything. {model.spoken}, {@recipe.spoken}, should fit on your {hw.word}, as an estimate. {values.usage|phrase:reply.run}",
+  "reply.complete": [
+    {
+      "text": "That's it: {model.spoken} should work on your {hw.word}, as an estimate. You'd use it through {engine.name}.",
+      "maxDetail": 1
+    },
+    {
+      "text": "That's everything. {model.spoken}, {@recipe.spoken}, should fit on your {hw.word}, as an estimate. {values.usage|phrase:reply.run}",
+      "minDetail": 2
+    }
+  ],
   "reply.run.chat": "{engine.server} includes a web chat.",
   "reply.run.api": "{engine.server} gives you an OpenAI-compatible API.",
   "reply.explain": "{text}",
@@ -509,8 +678,12 @@
   "app.learn": "Was \"{heard}\" a mishearing of \"{meant}\"? Press Add in the dictionary to remember it.",
 
   "offtopic.1": [
-    "Happy to chat for a moment, though I'm really here for AI setups.",
-    "Fair enough! I'm mostly good at AI setups, though."
+    {
+      "text": "Happy to chat for a moment, though I'm here to help you find an AI for your computer.",
+      "maxDetail": 1
+    },
+    { "text": "Happy to chat for a moment, though I'm really here for AI setups.", "minDetail": 2 },
+    { "text": "Fair enough! I'm mostly good at AI setups, though.", "minDetail": 2 }
   ],
   "offtopic.2": [
     "I'd better stay on topic: I only know about models and hardware.",
@@ -520,7 +693,16 @@
   "social.greeting": ["Hi!", "Hello!", "Hey there!"],
   "social.thanks": ["You're welcome.", "Happy to help."],
   "social.how_are_you": ["Doing well, thanks for asking.", "All good here, thanks."],
-  "social.capabilities": "I help you pick a model, a version that fits your hardware, and how to run it. Talk to me or tap the cards, in any order.",
+  "social.capabilities": [
+    {
+      "text": "I help you find an AI that works on your own computer, so what you type stays private. Tap the tiles or just tell me what you need.",
+      "maxDetail": 1
+    },
+    {
+      "text": "I help you pick a model, a version that fits your hardware, and how to run it. Talk to me or tap the cards, in any order.",
+      "minDetail": 2
+    }
+  ],
   "social.identity": "I'm the Pick Your AI assistant. I turn what you say into a build you can check.",
   "social.praise": ["Thanks!", "Glad you like it."],
   "social.frustration": "Sorry about that. Say \"that's wrong\" and show me what you meant, so it gets fixed."

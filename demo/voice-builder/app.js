@@ -60,7 +60,6 @@ function showNote(text) {
 let turnNo = 0;
 let lastTurn = null; // { turn, before }
 let lastReply = '';
-let misses = 0; // consecutive addressed turns that changed nothing
 let correcting = null; // { turn } while the user demonstrates what should have happened
 let config = { stt: false, tts: false, jev: false };
 let dictionary = { keyterms: [], replacements: [] };
@@ -128,6 +127,8 @@ const snap = (s) => ({
   pending: s.pending,
   notes: s.notes,
   offTopic: s.offTopic,
+  stalled: s.stalled,
+  told: s.told,
   profile: s.profile,
   muted: s.muted,
   literacy: s.literacy,
@@ -464,7 +465,6 @@ function commit(input, actions, jev, before = state) {
   if (replayOnly) text = lastReply;
   else if (!events.length && input.kind === 'click')
     text = ''; // e.g. "Close": nothing to say
-  else if (!events.length && ++misses >= 2) text = phrases.say('reply.miss_short');
   else
     text = narrate(before, state, events, {
       seed: `${session}:${turnNo + 1}`,
@@ -477,7 +477,6 @@ function commit(input, actions, jev, before = state) {
       text = `${phrases.say('reply.voice.on')} ${unheard}`;
     unheard = '';
   }
-  if (events.length) misses = 0;
   if (!replayOnly && text) lastReply = text;
   reply(text, { quietTurn: voiceEvent?.on === false });
   pushFrame(input.text ?? '', text);

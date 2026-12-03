@@ -608,7 +608,8 @@ export function createRail(
     `<button type="button" class="ra ra-ic" ${attrs} aria-label="${esc(name)}" data-tip="${esc(tip)}">${iconSvg(glyphId, 18)}</button>`;
   function pillHtml({ key, action, label, sr = '', solid, glyphId, pressed }) {
     const attrs = `data-key="${esc(key)}" data-action="${esc(action)}"`;
-    if (ICON_ONLY.has(glyphId)) return toolHtml(attrs, glyphId, sr ? `${label} ${sr}` : label);
+    if (ICON_ONLY.has(glyphId) && !solid)
+      return toolHtml(attrs, glyphId, sr ? `${label} ${sr}` : label);
     return (
       `<button type="button" class="ra${solid ? ' is-solid' : ''}" ${attrs}${pressed != null ? ` aria-pressed="${pressed}"` : ''}>` +
       `${iconSvg(glyphId, 16)}` +
@@ -762,16 +763,19 @@ export function createRail(
         (it.focused ? `<span class="mk mk-cur">${DOT}in view</span>` : '') +
         `</span></button>` +
         `<div class="rm-ctl" data-key="${esc(`${it.key}-ctl`)}">` +
-        // How the users use it matters to the load model only, so it is offered once there is a mix.
-        (it.inMix
+        // How the users use it matters to the load model only, so it is offered once there is a mix,
+        // and only for a chosen model: a row just added stays one line until its model is picked.
+        (it.inMix && it.title
           ? `<label class="rm-prof"><span class="rail-sr">How ${esc(name)} is used</span>` +
             `<select data-set="profile@${esc(it.dep)}">${profiles}</select>${assumed(it.profileStated)}</label>`
           : '') +
-        `<span class="rm-users" role="group" aria-label="${esc(`Users of ${name}`)}">` +
-        step(down, '−', 'Fewer users') +
-        `<input type="number" inputmode="numeric" min="${USERS_MIN}" max="${USERS_MAX}" step="1" value="${users}" data-set="users@${esc(it.dep)}" aria-label="${esc(`Users of ${name}`)}">` +
-        step(up, '+', 'More users') +
-        `<span class="rm-u" aria-hidden="true">${users === 1 ? 'user' : 'users'}</span>${assumed(it.usersStated)}</span>` +
+        (it.title
+          ? `<span class="rm-users" role="group" aria-label="${esc(`Users of ${name}`)}">` +
+            step(down, '−', 'Fewer users') +
+            `<input type="number" inputmode="numeric" min="${USERS_MIN}" max="${USERS_MAX}" step="1" value="${users}" data-set="users@${esc(it.dep)}" aria-label="${esc(`Users of ${name}`)}">` +
+            step(up, '+', 'More users') +
+            `<span class="rm-u" aria-hidden="true">${users === 1 ? 'user' : 'users'}</span>${assumed(it.usersStated)}</span>`
+          : '') +
         (it.removable
           ? toolHtml(
               `data-key="${esc(`${it.key}-drop`)}" data-action="drop:${esc(it.dep)}"`,
@@ -848,7 +852,14 @@ export function createRail(
     const ownOf = (sec) =>
       sec.items.filter((it) => {
         const set = setParts(it.action);
-        return set && set.slot === slot && set.value !== 'true' && set.value !== 'false';
+        // An item marked `own: false` is an action button even though it answers this step.
+        return (
+          set &&
+          set.slot === slot &&
+          set.value !== 'true' &&
+          set.value !== 'false' &&
+          it.own !== false
+        );
       });
     let actions = sections
       .filter((sec) => sec.type === 'chips')
@@ -871,9 +882,11 @@ export function createRail(
     const words = [];
     for (const a of actions) {
       const set = setParts(a.action);
-      const toggle = set && (set.value === 'true' || set.value === 'false');
-      const glyphId = glyphFor(a.action, slot);
-      (ICON_ONLY.has(glyphId) && heading ? tools : words).push(
+      // An item may name its own icon and say it is not a toggle ("Not sure? Help me choose").
+      const toggle = a.toggle ?? Boolean(set && (set.value === 'true' || set.value === 'false'));
+      const glyphId = a.icon ?? glyphFor(a.action, slot);
+      // A solid action keeps its words even when its icon is a tool's ("Start over" when stuck).
+      (ICON_ONLY.has(glyphId) && heading && !a.solid ? tools : words).push(
         pillHtml({
           key: a.key,
           action: a.action,

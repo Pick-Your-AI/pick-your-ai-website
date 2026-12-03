@@ -128,7 +128,8 @@ const NAV = ['focus', 'inspect', 'compare'];
 
 // A difference counts only for a step that applies in at least one of the two builds: a stored
 // answer to a step that is hidden in both (e.g. the model family once a model is chosen) changes
-// nothing the user sees.
+// nothing the user sees. A label may also name the question that should be asked next (`asks`:
+// the first step on screen), for turns where what matters is where the conversation goes.
 function diff(got, expected, known) {
   const out = [];
   const gc = makeContext(got.values);
@@ -148,6 +149,10 @@ function diff(got, expected, known) {
   for (const n of NAV) {
     if (JSON.stringify(got[n] ?? null) !== JSON.stringify(expected[n] ?? null))
       out.push({ field: n, got: got[n] ?? null, expected: expected[n] ?? null });
+  }
+  if (expected.asks !== undefined) {
+    const asks = viewModel(got).displayed[0] ?? null;
+    if (asks !== expected.asks) out.push({ field: 'asks', got: asks, expected: expected.asks });
   }
   return out;
 }
