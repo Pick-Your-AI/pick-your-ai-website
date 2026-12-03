@@ -1,0 +1,423 @@
+{
+  "snapshot": "2026-12-02",
+  "market": "US",
+  "currency": "USD",
+  "rights": "EIA data are US government works (public domain), cited as: U.S. Energy Information Administration, Electric Power Monthly, Table 5.6.A. Uptime Institute and CBRE reports are © all rights reserved: one figure each is cited with attribution and a link; no tables or charts are reproduced. Colocation example from the provider’s own page.",
+  "research": "phase3/facility.json",
+  "electricity": {
+    "title": "Average price of electricity to ultimate customers by end-use sector, by state",
+    "citation": "U.S. Energy Information Administration, Electric Power Monthly, Table 5.6.A",
+    "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_a",
+    "checked": "2026-12-02",
+    "status": "sourced",
+    "month": "2026-09",
+    "released": "2026-11-24",
+    "nextRelease": "2026-12-23",
+    "unit": "US cents per kWh",
+    "preliminary": true,
+    "caveats": [
+      "average revenue per kWh for all customers in the sector, not a tariff",
+      "demand charges, time-of-use and contract rates are not represented",
+      "utilities may class a site as commercial or industrial differently",
+      "residential averages are for home use only, never a facility tariff",
+      "2026 values are preliminary"
+    ],
+    "rows": [
+      {
+        "code": "CT",
+        "area": "Connecticut",
+        "residential": 27.09,
+        "commercial": 20.34,
+        "industrial": 15.72
+      },
+      {
+        "code": "ME",
+        "area": "Maine",
+        "residential": 31.29,
+        "commercial": 20.32,
+        "industrial": 13.51
+      },
+      {
+        "code": "MA",
+        "area": "Massachusetts",
+        "residential": 30.97,
+        "commercial": 23.75,
+        "industrial": 19.05
+      },
+      {
+        "code": "NH",
+        "area": "New Hampshire",
+        "residential": 29.17,
+        "commercial": 20.96,
+        "industrial": 16.59
+      },
+      {
+        "code": "RI",
+        "area": "Rhode Island",
+        "residential": 29.93,
+        "commercial": 22.85,
+        "industrial": 20.55
+      },
+      {
+        "code": "VT",
+        "area": "Vermont",
+        "residential": 24.83,
+        "commercial": 21.36,
+        "industrial": 13.01
+      },
+      {
+        "code": "NJ",
+        "area": "New Jersey",
+        "residential": 24.64,
+        "commercial": 17.87,
+        "industrial": 14.31
+      },
+      {
+        "code": "NY",
+        "area": "New York",
+        "residential": 28.42,
+        "commercial": 23.09,
+        "industrial": 10.2
+      },
+      {
+        "code": "PA",
+        "area": "Pennsylvania",
+        "residential": 22.2,
+        "commercial": 13.74,
+        "industrial": 10.31
+      },
+      {
+        "code": "IL",
+        "area": "Illinois",
+        "residential": 19.14,
+        "commercial": 14.64,
+        "industrial": 12.01
+      },
+      {
+        "code": "IN",
+        "area": "Indiana",
+        "residential": 17.05,
+        "commercial": 14.37,
+        "industrial": 9.41
+      },
+      {
+        "code": "MI",
+        "area": "Michigan",
+        "residential": 23.17,
+        "commercial": 15.69,
+        "industrial": 9.43
+      },
+      {
+        "code": "OH",
+        "area": "Ohio",
+        "residential": 19.09,
+        "commercial": 12.82,
+        "industrial": 10.19
+      },
+      {
+        "code": "WI",
+        "area": "Wisconsin",
+        "residential": 19.42,
+        "commercial": 13.79,
+        "industrial": 10.35
+      },
+      {
+        "code": "IA",
+        "area": "Iowa",
+        "residential": 14.99,
+        "commercial": 11.57,
+        "industrial": 8.8
+      },
+      {
+        "code": "KS",
+        "area": "Kansas",
+        "residential": 15.83,
+        "commercial": 12.02,
+        "industrial": 8.46
+      },
+      {
+        "code": "MN",
+        "area": "Minnesota",
+        "residential": 17.37,
+        "commercial": 13.17,
+        "industrial": 9.89
+      },
+      {
+        "code": "MO",
+        "area": "Missouri",
+        "residential": 16.01,
+        "commercial": 12.42,
+        "industrial": 10.21
+      },
+      {
+        "code": "NE",
+        "area": "Nebraska",
+        "residential": 13.87,
+        "commercial": 8.94,
+        "industrial": 8.72
+      },
+      {
+        "code": "ND",
+        "area": "North Dakota",
+        "residential": 14.29,
+        "commercial": 7.79,
+        "industrial": 8.35
+      },
+      {
+        "code": "SD",
+        "area": "South Dakota",
+        "residential": 16.31,
+        "commercial": 12.14,
+        "industrial": 9.86
+      },
+      {
+        "code": "DE",
+        "area": "Delaware",
+        "residential": 18.89,
+        "commercial": 13.46,
+        "industrial": 10.43
+      },
+      {
+        "code": "DC",
+        "area": "District of Columbia",
+        "residential": 25.82,
+        "commercial": 23.09,
+        "industrial": 10.01
+      },
+      {
+        "code": "FL",
+        "area": "Florida",
+        "residential": 14.74,
+        "commercial": 11.28,
+        "industrial": 9.18
+      },
+      {
+        "code": "GA",
+        "area": "Georgia",
+        "residential": 16.27,
+        "commercial": 12.19,
+        "industrial": 8.81
+      },
+      {
+        "code": "MD",
+        "area": "Maryland",
+        "residential": 21.54,
+        "commercial": 16.74,
+        "industrial": 14.21
+      },
+      {
+        "code": "NC",
+        "area": "North Carolina",
+        "residential": 15.41,
+        "commercial": 11,
+        "industrial": 8.45
+      },
+      {
+        "code": "SC",
+        "area": "South Carolina",
+        "residential": 16.5,
+        "commercial": 11.99,
+        "industrial": 8.09
+      },
+      {
+        "code": "VA",
+        "area": "Virginia",
+        "residential": 17.74,
+        "commercial": 11.5,
+        "industrial": 9.86
+      },
+      {
+        "code": "WV",
+        "area": "West Virginia",
+        "residential": 16.23,
+        "commercial": 11.64,
+        "industrial": 8.18
+      },
+      {
+        "code": "AL",
+        "area": "Alabama",
+        "residential": 16.64,
+        "commercial": 14.67,
+        "industrial": 8.15
+      },
+      {
+        "code": "KY",
+        "area": "Kentucky",
+        "residential": 13.54,
+        "commercial": 12.12,
+        "industrial": 7.21
+      },
+      {
+        "code": "MS",
+        "area": "Mississippi",
+        "residential": 14.47,
+        "commercial": 13.43,
+        "industrial": 7.22
+      },
+      {
+        "code": "TN",
+        "area": "Tennessee",
+        "residential": 13.29,
+        "commercial": 13.12,
+        "industrial": 6.81
+      },
+      {
+        "code": "AR",
+        "area": "Arkansas",
+        "residential": 14.54,
+        "commercial": 11.33,
+        "industrial": 7.82
+      },
+      {
+        "code": "LA",
+        "area": "Louisiana",
+        "residential": 13.33,
+        "commercial": 11.39,
+        "industrial": 6.55
+      },
+      {
+        "code": "OK",
+        "area": "Oklahoma",
+        "residential": 15.22,
+        "commercial": 11,
+        "industrial": 8.39
+      },
+      {
+        "code": "TX",
+        "area": "Texas",
+        "residential": 15.91,
+        "commercial": 8.96,
+        "industrial": 6.99
+      },
+      {
+        "code": "AZ",
+        "area": "Arizona",
+        "residential": 14.92,
+        "commercial": 12.02,
+        "industrial": 7.95
+      },
+      {
+        "code": "CO",
+        "area": "Colorado",
+        "residential": 17.88,
+        "commercial": 14.32,
+        "industrial": 10.04
+      },
+      {
+        "code": "ID",
+        "area": "Idaho",
+        "residential": 14.39,
+        "commercial": 10.22,
+        "industrial": 8.69
+      },
+      {
+        "code": "MT",
+        "area": "Montana",
+        "residential": 15.69,
+        "commercial": 13.8,
+        "industrial": 7.3
+      },
+      {
+        "code": "NV",
+        "area": "Nevada",
+        "residential": 13.25,
+        "commercial": 9.87,
+        "industrial": 10.07
+      },
+      {
+        "code": "NM",
+        "area": "New Mexico",
+        "residential": 16.96,
+        "commercial": 12.71,
+        "industrial": 6.18
+      },
+      {
+        "code": "UT",
+        "area": "Utah",
+        "residential": 13.41,
+        "commercial": 10.57,
+        "industrial": 8.55
+      },
+      {
+        "code": "WY",
+        "area": "Wyoming",
+        "residential": 14.96,
+        "commercial": 9.84,
+        "industrial": 8.22
+      },
+      {
+        "code": "CA",
+        "area": "California",
+        "residential": 30.86,
+        "commercial": 30.38,
+        "industrial": 24.17
+      },
+      {
+        "code": "OR",
+        "area": "Oregon",
+        "residential": 15.73,
+        "commercial": 9.71,
+        "industrial": 8.51
+      },
+      {
+        "code": "WA",
+        "area": "Washington",
+        "residential": 15,
+        "commercial": 11.6,
+        "industrial": 7.59
+      },
+      {
+        "code": "AK",
+        "area": "Alaska",
+        "residential": 28,
+        "commercial": 23.3,
+        "industrial": 19.43
+      },
+      {
+        "code": "HI",
+        "area": "Hawaii",
+        "residential": 48.31,
+        "commercial": 45.06,
+        "industrial": 40.89
+      },
+      {
+        "code": "US",
+        "area": "U.S. Total",
+        "residential": 18.17,
+        "commercial": 14.27,
+        "industrial": 9.52
+      }
+    ]
+  },
+  "pue": {
+    "value": 1.52,
+    "source": "https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/UptimeInstitute.GlobalDataCenterSurvey.2026.pdf",
+    "checked": "2026-12-02",
+    "status": "sourced",
+    "note": "industry average annual PUE (self-reported survey mean, n=644), Uptime Institute Global Data Center Survey 2026; an assumption, not a property of any facility; small rooms and closets are not represented",
+    "citation": "Uptime Institute Global Data Center Survey 2026"
+  },
+  "colocation": {
+    "quoteRequired": true,
+    "note": "colocation is quote-based; there is no national public rate card",
+    "marketReference": {
+      "value": 196.25,
+      "source": "https://www.cbre.com/insights/books/north-america-data-center-trends-h2-2025",
+      "checked": "2026-12-02",
+      "status": "sourced",
+      "note": "average monthly asking rate for a 250–500 kW requirement in North American primary wholesale markets, H2 2025; broker market research, not an offer",
+      "unit": "USD per kW-month",
+      "citation": "CBRE, North America Data Center Trends H2 2025"
+    },
+    "examples": [
+      {
+        "value": "$600/month cabinet with 1 Gbps, Fremont CA",
+        "source": "https://he.net/colocation.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "promotion, one per customer; power allotment not stated, so not usable for GPU density",
+        "provider": "Hurricane Electric"
+      }
+    ]
+  }
+}

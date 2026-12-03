@@ -155,6 +155,22 @@ Answers "how many sessions, how fast, at what cost" for a build and "which build
 - **Not modelled:** prompt processing (prefill) and time to first token, speculative decoding, quantized KV caches, prefix caching, network between machines. All numbers are estimates (`estimate: true`, assumption keys listed) until calibrated against measurements.
 - **Several models at once:** `load.js` builds on these formulas for mixes of models, each with its own users (streams per user from a usage profile, models taking turns on bandwidth, prompt reading, engine memory allocation, swapping, max users): [LOAD_MODEL.md](LOAD_MODEL.md).
 
+## 5d. Teams, regulated data, servers and hybrids (phase 3)
+
+`providers.js` adds these on top of the route shortlists. The data comes from `offers.js` (`teamPlansFor`, `complianceFor`, `onpremFor`, `facilityCost`, `checklistFor`, `impliedRequirements`).
+
+- **Team plans:** these replace personal plans when an organisation, several seats, a requirement or a data class is stated. Candidates are split into three groups by the vendor's own statements: `c.shortlist` (2–3 confirmed, one per product), `c.notConfirmed` (with the `unresolved` requirement keys) and `c.excluded` (each with its reason). APIs and providers are split the same way once a hard requirement applies. Seats are billed in `license`; the peak is a separate `load` row that a vendor-run service carries.
+- **Evidence:** `c.evidence` is a list, never a verdict:
+  - `met`: requirements the vendor states, with source and date;
+  - `missing`: each with a reason (`not_offered`, `not_confirmed`, `signature` for an agreement that is available but not signed, `no_record` for rented machines, `own_controls` for servers the buyer runs);
+  - `checklist`: the buyer's questions for the data class.
+- **Servers:** `own_server` is the local build serving others. `buy_or_colo` sizes each system from `onpremFor`:
+  - with a catalog twin (`catalogHw`), the node count comes from `capacityOf`: the peak ÷ the sessions one node serves at a usable speed, plus `nodesSpare`;
+  - without a twin it comes from memory alone and is listed as not confirmed.
+  - `load.atTarget` and `load.withNodeDown` both come from `capacityOf` on N and N−1 replicas.
+  - `facility` is `facilityCost` at the stated or assumed tariff (residential only for "just me"), PUE (default 1.52) and state, with colocation shown as a market reference.
+- **Hybrid:** `legs` holds each leg as `route.dataClass.share`. A leg's candidate comes from its route's own logic (the own build, or the first of that route's shortlist, marked as an example), with traffic scaled to its share. `hybridTotal` adds the known leg costs and names the unknown ones (partial). `fallback` is always false. The step stays open until the shares add up to 100.
+
 ## 6. Proposed next steps toward the product
 
 1. **Artifact as a record.** Promote "version" to a catalog record (format, bits, size, repository, licence, source) referenced by builds; propose it on research issue #40 rather than editing `contracts/v1`.

@@ -438,6 +438,14 @@
 .bench-svg .iso-line[data-dashed] {
   stroke-dasharray: 2.4 1.8;
 }
+/* A spare server node: an outline only (dashed) over a faint fill, so it reads as held back. */
+.bench-spare {
+  fill: var(--anatomy-face);
+  fill-opacity: 0.35;
+}
+.bench-svg [data-accent-for='spare'] .iso-line[data-dashed] {
+  stroke-width: 1.1px;
+}
 .bench-ghost .iso-fill,
 .bench-ghost .iso-top,
 .bench-ghost .iso-shade {

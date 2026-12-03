@@ -1,0 +1,2203 @@
+{
+  "snapshot": "2026-12-02",
+  "market": "US",
+  "currency": "USD",
+  "rights": "Facts from vendor pricing, help-center, privacy, legal and trust pages, with attribution and the date checked. Certifications and agreements are what the vendor states, never a compliance verdict; null means not published on the fetched page (unknown, not \"no\"). FedRAMP status comes from the GSA marketplace data file (US government work).",
+  "research": "phase3/compliance.json",
+  "requirements": [
+    "sso",
+    "scim",
+    "audit_logs",
+    "retention_controls",
+    "residency_us",
+    "residency_eu",
+    "baa",
+    "no_training",
+    "dpa",
+    "fedramp_moderate"
+  ],
+  "fedramp": {
+    "source": "https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json",
+    "updated": "2026-05-19",
+    "note": "the GSA data file can lag the live marketplace"
+  },
+  "providers": [
+    {
+      "id": "openai-api",
+      "provider": "OpenAI",
+      "service": "OpenAI API Platform",
+      "subjects": ["openai"],
+      "facts": {
+        "baa": {
+          "value": "available with executed OpenAI Business Associate and Healthcare Addendum; API eligibility requires Modified Retention (or Safety/Private Retention variants) provisioning; HIPAA-eligible endpoints listed (/v1/responses, /v1/chat/completions, /v1/embeddings, /v1/audio/*, /v1/batches, etc.)",
+          "source": "https://help.openai.com/articles/20001069",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'ChatGPT Enterprise and API Platform' — FedRAMP Authorized, 20x Moderate, authorized 2026-01-09",
+          "source": "https://marketplace.fedramp.gov/products/FR2533155773",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "residency": {
+          "value": "storage at rest: US, Europe (EEA+CH), Australia, India, Japan, Canada, Singapore, South Korea, United Kingdom, UAE (contact sales); regional processing: US, Europe (EEA+CH), Australia, India, Japan, UAE; storage only no regional processing: Canada, Singapore, South Korea, United Kingdom; conditions: eligible orgs via sales; per-project region fixed at creation; 10% price uplift for models released on/after 2026-03-05; system data excluded; AU/IN/JP regional processing only for gpt-6-luna Standard tier",
+          "source": "https://developers.openai.com/api/docs/guides/data-residency",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "Zero Data Retention or Modified Abuse Monitoring by prior approval; default abuse-monitoring logs kept up to 30 days",
+          "source": "https://developers.openai.com/api/docs/guides/your-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — API data not used for training by default (opt-in available)",
+          "source": "https://openai.com/business-data/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type 2; ISO/IEC 27001, 27017, 27018 and 27701; CSA STAR (company level)",
+          "source": "https://openai.com/business-data/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero data retention or modified abuse monitoring by prior approval"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "eligible organizations through sales; set per project"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "needs the signed Business Associate and Healthcare Addendum and Modified Retention on the API organization"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "yes",
+          "fact": "fedramp",
+          "note": "listing 'ChatGPT Enterprise and API Platform', 20x Moderate"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.openai.com/",
+        "note": "Trust Portal returned HTTP 403 (bot challenge) to the fetcher on 2026-12-02; certification claims taken from openai.com/business-data/ and pricing page"
+      }
+    },
+    {
+      "id": "anthropic-api",
+      "provider": "Anthropic",
+      "service": "Claude API (Claude Platform)",
+      "subjects": ["anthropic"],
+      "facts": {
+        "baa": {
+          "value": "available for HIPAA-ready services, e.g. Claude API with HIPAA configuration enabled (not all API features covered; Covered Models need 30-day retention, unavailable with ZDR unless authorized); BAA also covers Claude in Microsoft Foundry",
+          "source": "https://privacy.claude.com/en/articles/8114513-business-associate-agreements-baa-for-commercial-customers",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "No Anthropic CSO found in FedRAMP Marketplace data file (searched csp/cso for 'Anthropic'); FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "inference geo: global (default), us; workspace geo at rest: us (only option); notes: inference_geo supported on Claude 4.6+ models; on Bedrock/Vertex region set by endpoint",
+          "source": "https://docs.claude.com/en/docs/build-with-claude/data-residency",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "ZDR arrangements subject to Anthropic approval for eligible APIs and Claude Code for Enterprise; default API retention: inputs/outputs deleted within 30 days (exceptions: Files API, usage-policy flags up to 2 years, legal)",
+          "source": "https://privacy.claude.com/en/articles/8956058-i-have-a-zero-data-retention-agreement-with-anthropic-what-products-does-it-apply-to",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "retention detail from https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data"
+        },
+        "no_training": {
+          "value": "yes (commercial terms)",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "pricing matrix 'Model training: None by default' for business plans; API covered by commercial terms"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://www.anthropic.com/legal/commercial-terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type I and Type II; ISO 27001:2022; ISO/IEC 42001:2023",
+          "source": "https://privacy.claude.com/en/articles/10015870-what-certifications-has-anthropic-obtained",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero data retention by approval"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "inference_geo us; workspace data is stored in the US"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "workspace data at rest: the US is the only option"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "HIPAA-ready configuration; not every API feature is covered"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.anthropic.com/",
+        "note": "Trust Portal is a JS app (no text content to fetcher); certification list from privacy.claude.com article dated 2026-10-30"
+      }
+    },
+    {
+      "id": "google-gemini-api",
+      "provider": "Google",
+      "service": "Gemini Developer API / Google AI Studio",
+      "subjects": ["google"],
+      "facts": {
+        "baa": {
+          "value": "not offered for this service on fetched terms; terms prohibit use in clinical practice, medical advice, or uses needing medical-device regulatory clearance",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "For HIPAA workloads Google directs to Google Cloud (Vertex/Agent Platform) under its BAA — see google-vertex record"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not stated for Gemini Developer API; FedRAMP authorizations are for Google Cloud services / Gemini for Government"
+        },
+        "residency": {
+          "value": "no residency choice: paid-service prompts/responses may be stored transiently or cached in any country where Google or agents have facilities",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "no ZDR stated: paid services log prompts and responses for a limited period for abuse detection; unpaid services used for product improvement with human review",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "paid: yes (not used to improve products); unpaid: no (used to improve products) except EEA/CH/UK where paid-service data terms apply to all",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Paid Services processed under Google Data Processing Addendum for Products Where Google is a Data Processor",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": null,
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not stated in Gemini API terms"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "no",
+          "fact": "retention_controls",
+          "note": "paid services log prompts for abuse detection; no zero retention stated"
+        },
+        "residency_us": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "no residency choice"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "no residency choice"
+        },
+        "baa": {
+          "outcome": "no",
+          "fact": "baa",
+          "note": "not offered for this service; the terms forbid clinical use"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training",
+          "note": "paid services only; unpaid use improves products"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa",
+          "note": "paid services"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://cloud.google.com/security/compliance",
+        "note": "Google Cloud compliance center"
+      }
+    },
+    {
+      "id": "google-vertex",
+      "provider": "Google Cloud",
+      "service": "Gemini Enterprise Agent Platform (formerly Vertex AI) — Generative AI",
+      "subjects": ["google-vertex"],
+      "facts": {
+        "baa": {
+          "value": "'Generative AI on Agent Platform' and 'Gemini Enterprise Agent Platform' listed among products covered by Google Cloud BAA",
+          "source": "https://cloud.google.com/security/compliance/hipaa",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "also requires using regional APIs/resource locations for PHI for some agent products"
+        },
+        "fedramp": {
+          "value": "Google Services (Google Cloud Platform Products and underlying Infrastructure) — FedRAMP High (authorized 2019-12-04); 'Gemini for Government' — FedRAMP 20x Low (FR2604952026, 2026-01-21). Service-level FedRAMP scope of Agent Platform not confirmed on fetched pages; Assured Workloads supported-products page lists 'Generative AI on Vertex AI (aiplatform.googleapis.com)'",
+          "source": "https://marketplace.fedramp.gov/products/FR1805751477",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "residency": {
+          "value": "regions seen on locations page: asia-east1, asia-east2, asia-northeast1, asia-northeast3, asia-south1, asia-southeast1, australia-southeast1, europe-central2, europe-north1, europe-southwest1, europe-west1, europe-west2, europe-west3, europe-west4, europe-west6, europe-west8, europe-west9, me-central1, me-central2, me-west1, northamerica-northeast1, southamerica-east1, us-central1, us-east1, us-east4, us-east5, us-south1, us-west1, us-west4; notes: regional endpoints plus a global endpoint; 'Endpoints don't guarantee data residency or in-region ML processing' — see data residency page",
+          "source": "https://cloud.google.com/vertex-ai/generative-ai/docs/learn/locations",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "achievable with customer actions: prompt logging for abuse monitoring (GCP ToS §4.3) applies unless exempted; disable session resumption; implicit caching on by default (can be disabled); Grounding with Google Search stores logs up to 3 days; some Advanced AI features may not allow ZDR",
+          "source": "https://cloud.google.com/vertex-ai/generative-ai/docs/data-governance",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — Training Restriction in Service Specific Terms: no training/fine-tuning on customer data without permission",
+          "source": "https://cloud.google.com/vertex-ai/generative-ai/docs/data-governance",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Cloud Data Processing Addendum",
+          "source": "https://cloud.google.com/terms/data-processing-addendum/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: ISO 27001, 27017 and 27018; SOC 1, 2 and 3; PCI DSS",
+          "source": "https://cloud.google.com/security/compliance/services-in-scope",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "needs customer actions: abuse-logging exemption, session resumption and caching off"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "not_confirmed",
+          "fact": "fedramp",
+          "note": "Google Cloud is FedRAMP High; Agent Platform’s own scope is not confirmed"
+        }
+      },
+      "trustCenter": {
+        "url": "https://cloud.google.com/security/compliance",
+        "note": "Google Cloud compliance resource center"
+      }
+    },
+    {
+      "id": "xai-api",
+      "provider": "SpaceXSI (formerly xAI)",
+      "service": "Grok API",
+      "subjects": ["xai"],
+      "facts": {
+        "baa": {
+          "value": "possible 'under some circumstances' — submit BAA Questionnaire; reviewed case by case",
+          "source": "https://x.ai/legal/faq-enterprise",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Grok for Government' — Agency In Process, High (not authorized)",
+          "source": "https://marketplace.fedramp.gov/products/FR2618542150",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "residency": {
+          "value": "global endpoint may route between regions; US regional endpoint https://us.api.x.ai/v1 keeps request handling and inference in the US (available to every team); not a comprehensive data-residency guarantee",
+          "source": "https://docs.x.ai/docs/regions",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "inputs/outputs auto-deleted within 30 days unless agreed in writing or legally required (e.g. flagged); ZDR offering not described on fetched page",
+          "source": "https://x.ai/legal/faq-enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — business data not used for training (free credits may be offered in exchange for training permission)",
+          "source": "https://x.ai/legal/faq-enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — DPA automatically incorporated into Enterprise Terms",
+          "source": "https://x.ai/legal/faq-enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; ISO 27001",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls",
+          "note": "deleted within 30 days; zero retention is not described"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "the US regional endpoint keeps processing in the US; not a full residency guarantee"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "case by case through a BAA questionnaire"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "'Grok for Government' is In Process, not authorized"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.x.ai/",
+        "note": "JS portal"
+      }
+    },
+    {
+      "id": "mistral-api",
+      "provider": "Mistral AI",
+      "service": "Mistral Studio API (La Plateforme)",
+      "subjects": ["mistral"],
+      "facts": {
+        "baa": {
+          "value": null,
+          "source": "https://help.mistral.ai/en/articles/347638-do-you-have-soc-2-or-iso-27001-certification",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no BAA/HIPAA statement on fetched pages (trust-center document list not text-fetchable)"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "no Mistral listing in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "EEA hosting by default; optional US API endpoint (inference in US); some features may transfer data outside EU to subprocessors",
+          "source": "https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "ZDR exists (DPA excludes abuse monitoring 'when zero data retention has been activated'); activation conditions not captured (help article URL redirected)",
+          "source": "https://legal.mistral.ai/terms/data-processing-addendum",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "pay-as-you-go: customers can opt out at any time; Free mode: [see help article]",
+          "source": "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "'Pay-as-you-go Customers retain full control over this processing and have the right to opt out at any time' — wording implies opt-out rather than default off"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://legal.mistral.ai/terms/data-processing-addendum",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; ISO 27001 and 27701",
+          "source": "https://help.mistral.ai/en/articles/347638-do-you-have-soc-2-or-iso-27001-certification",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls",
+          "note": "zero retention exists; activation terms were not captured"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "optional US endpoint for inference; storage location not stated"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "hosted in the EEA by default"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training",
+          "note": "pay-as-you-go customers can opt out; the default is not stated"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.mistral.ai/",
+        "note": "JS trust portal; documents on request"
+      }
+    },
+    {
+      "id": "deepseek-api",
+      "provider": "DeepSeek",
+      "service": "DeepSeek Open Platform API",
+      "subjects": ["deepseek"],
+      "facts": {
+        "baa": {
+          "value": null,
+          "source": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no BAA; privacy policy says services not designed to process sensitive personal data"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "personal data collected, processed and stored in the People's Republic of China",
+          "source": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": null,
+          "source": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no ZDR option published"
+        },
+        "no_training": {
+          "value": "no — training/improving models is a listed purpose; privacy policy lists a right to opt out of use for training",
+          "source": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": null,
+          "source": "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no DPA on fetched terms"
+        },
+        "certifications": {
+          "value": null,
+          "source": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "stored in the People’s Republic of China"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "stored in the People’s Republic of China"
+        },
+        "baa": {
+          "outcome": "no",
+          "fact": "baa",
+          "note": "no BAA; the privacy policy says the service is not designed for sensitive data"
+        },
+        "no_training": {
+          "outcome": "no",
+          "fact": "no_training",
+          "note": "training is a listed purpose; an opt-out right is listed"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": null
+    },
+    {
+      "id": "aws-bedrock",
+      "provider": "Amazon Web Services",
+      "service": "Amazon Bedrock (incl. Amazon Nova and third-party models)",
+      "subjects": ["amazon-nova", "amazon-bedrock"],
+      "facts": {
+        "baa": {
+          "value": "Amazon Bedrock and Bedrock AgentCore listed as HIPAA eligible services (requires AWS BAA)",
+          "source": "https://aws.amazon.com/compliance/hipaa-eligible-services-reference/",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "FedRAMP High authorized service in AWS GovCloud (US-West); Bedrock listed in AWS FedRAMP services-in-scope table (marked with '**' qualifier)",
+          "source": "https://aws.amazon.com/bedrock/security-compliance/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "AWS GovCloud FedRAMP High (F1603047866) and AWS US East/West Moderate (AGENCYAMAZONEW) per FedRAMP Marketplace data; scope page https://aws.amazon.com/compliance/services-in-scope/FedRAMP/"
+        },
+        "residency": {
+          "value": "per-AWS-Region deployment; model availability varies by Region (see Regional availability page); cross-Region inference profiles can route across Regions",
+          "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "[gap] region list not captured; models-regions page moved"
+        },
+        "retention_controls": {
+          "value": "per-Region/account/project data_retention_mode: none (ZDR; requests to models that require retention are blocked), default (model's retention policy; AWS may retain for abuse prevention), aws_review; model providers have no access to prompts/completions",
+          "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "model providers have no access to Bedrock logs or customer prompts/completions (model deployment accounts owned by AWS)",
+          "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "AWS GDPR DPA (referenced via GDPR Center); customers can use Bedrock in compliance with GDPR",
+          "source": "https://aws.amazon.com/bedrock/security-compliance/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: ISO, SOC and CSA STAR Level 2 (in scope)",
+          "source": "https://aws.amazon.com/bedrock/security-compliance/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "data_retention_mode none per Region, account or project"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "per AWS Region; cross-Region inference profiles can route across Regions"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "per AWS Region; cross-Region inference profiles can route across Regions"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "HIPAA eligible under the AWS BAA"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training",
+          "note": "model providers cannot see prompts; a training statement was not captured"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "yes",
+          "fact": "fedramp",
+          "note": "FedRAMP High in AWS GovCloud (US-West); AWS US East/West is Moderate; Bedrock is listed with a qualifier"
+        }
+      },
+      "trustCenter": {
+        "url": "https://aws.amazon.com/artifact/",
+        "note": "AWS Artifact (sign-in) hosts reports"
+      }
+    },
+    {
+      "id": "cohere-api",
+      "provider": "Cohere",
+      "service": "Cohere SaaS API / Model Vault",
+      "subjects": ["cohere"],
+      "facts": {
+        "baa": {
+          "value": "HIPAA listed in trust center compliance section; BAA for custom model development announced on official blog 2025-11-13; general API BAA conditions not stated",
+          "source": "https://trustcenter.cohere.com/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "blog: https://cohere.com/blog/hipaa-business-associate-agreements-for-custom-model-development (from search result, not fetched)"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "no Cohere listing in FedRAMP Marketplace data; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "trust center FAQ 'Location: USA' for SaaS hosting; private deployments and third-party cloud AI/ML platforms available for sensitive data",
+          "source": "https://trustcenter.cohere.com/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "SaaS logs prompts/generations and deletes after 30 days; ZDR only for enterprise customers who make additional usage commitments, by request to support@cohere.com",
+          "source": "https://cohere.com/enterprise-data-commitments",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "opt-in/opt-out via 'Data Controls'; default not stated on fetched page",
+          "source": "https://cohere.com/enterprise-data-commitments",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes for SaaS; not needed for private deployments / third-party cloud platforms",
+          "source": "https://cohere.com/enterprise-data-commitments",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; ISO 27001; ISO 42001; Cyber Essentials",
+          "source": "https://trustcenter.cohere.com/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero retention for enterprise customers with usage commitments, on request"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "SaaS hosted in the USA"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "HIPAA is listed on the trust center; API BAA conditions are not stated"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training",
+          "note": "opt-in or opt-out in Data Controls; the default is not stated"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trustcenter.cohere.com/",
+        "note": "reports on request after mNDA"
+      }
+    },
+    {
+      "id": "azure-openai-foundry",
+      "provider": "Microsoft",
+      "service": "Azure OpenAI in Microsoft Foundry ('Models sold by Azure')",
+      "subjects": ["azure"],
+      "facts": {
+        "baa": {
+          "value": "Azure is in scope of the Microsoft HIPAA BAA, offered by default via the Online Services DPA",
+          "source": "https://learn.microsoft.com/en-us/compliance/regulatory/offering-hipaa-hitech",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "in-scope list on page includes 'Azure and Azure Government'"
+        },
+        "fedramp": {
+          "value": "Azure OpenAI marked in Azure public audit scope (FedRAMP High, DoD IL2) and in Azure Government audit scope table",
+          "source": "https://learn.microsoft.com/en-us/azure/azure-government/compliance/azure-services-in-fedramp-auditscope",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "[INFERENCE] check-mark column mapping: Azure public table columns 'FedRAMP High, DoD IL2'; Azure Government table columns FedRAMP High/IL2/IL4/IL5WI/IL6 — Azure OpenAI row shows marks; verify column by column before publication"
+        },
+        "residency": {
+          "value": "standard or regional provisioned: processed within customer-specified Azure geography; data zone: US, EU, APAC; global: may be processed in any Azure region; at rest: data stored in designated geography",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/deployment-types",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "Modified Abuse Monitoring by approval removes storage/human review; continues for models made available before 2026-11-01 for existing approvals; changes for newer models announced (30 days' notice before unavailability)",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/openai/data-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — prompts/completions not available to OpenAI or other model providers, not used to train foundation models without permission",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/openai/data-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Microsoft Products and Services DPA",
+          "source": "https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: FedRAMP High P-ATO for Azure Commercial and Azure Government",
+          "source": "https://marketplace.fedramp.gov/products/F1209051525",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "modified abuse monitoring by approval"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "Data Zone US or a regional deployment"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "Data Zone EU or a regional deployment"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "Azure is in scope of the Microsoft BAA, offered by default through the DPA"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "not_confirmed",
+          "fact": "fedramp",
+          "note": "inferred from check marks in the audit-scope table; verify column by column"
+        }
+      },
+      "trustCenter": {
+        "url": "https://servicetrust.microsoft.com/",
+        "note": "JS portal"
+      }
+    },
+    {
+      "id": "together",
+      "provider": "Together AI",
+      "service": "Together serverless & dedicated inference",
+      "subjects": ["together"],
+      "facts": {
+        "baa": {
+          "value": null,
+          "source": "https://docs.together.ai/docs/privacy-and-security",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no BAA statement on fetched pages; trust center (Vanta, JS) not text-fetchable"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "geo-specific inference for select serverless models keeps processing in the US via us-api.together.ai (processing only, not storage/logging); EU via private networking/VPC or dedicated endpoints",
+          "source": "https://docs.together.ai/docs/privacy-and-security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "new organizations start with ZDR enabled (prompt storage off by default); passthrough (third-party-hosted) models require prompt storage on",
+          "source": "https://docs.together.ai/docs/privacy-and-security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — model training toggle off by default",
+          "source": "https://docs.together.ai/docs/privacy-and-security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "DPA listed in trust center resources (gated)",
+          "source": "https://trust.together.ai/",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "search-result snippet; trust portal JS"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type 2",
+          "source": "https://www.together.ai/blog/soc-2-compliance",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero retention is on by default for new organizations"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "US processing for select serverless models; storage location not stated"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "EU through private networking or dedicated endpoints"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa",
+          "note": "listed in the gated trust center (search snippet)"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.together.ai/",
+        "note": "Vanta portal, JS"
+      }
+    },
+    {
+      "id": "fireworks",
+      "provider": "Fireworks AI",
+      "service": "Fireworks serverless & on-demand",
+      "subjects": ["fireworks"],
+      "facts": {
+        "baa": {
+          "value": "vendor states HIPAA support; BAA conditions not stated",
+          "source": "https://docs.fireworks.ai/guides/security_compliance/data_security",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "US-only serverless inference residency option ('US-only Serverless')",
+          "source": "https://docs.fireworks.ai/guides/security_compliance/data_security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "default: no logging/storage of prompts or generations for open models without opt-in; exceptions Batch API and Responses API (store=True default, up to 30 days); enterprise admins can enforce ZDR policy",
+          "source": "https://docs.fireworks.ai/guides/security_compliance/data_handling",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "not stated on fetched pages",
+          "source": "https://docs.fireworks.ai/guides/security_compliance/data_security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": null,
+          "source": "https://docs.fireworks.ai/guides/security_compliance/data_security",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "certifications": {
+          "value": "vendor states: ISO 27001; ISO 27701; ISO 42001; SOC 2 Type II",
+          "source": "https://docs.fireworks.ai/guides/security_compliance/data_security",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "no prompt logging for open models by default; Batch and Responses APIs are exceptions"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "US-only serverless option"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "vendor states HIPAA support; BAA conditions are not stated"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.fireworks.ai/",
+        "note": "JS portal"
+      }
+    },
+    {
+      "id": "groq",
+      "provider": "Groq",
+      "service": "GroqCloud",
+      "subjects": ["groq"],
+      "facts": {
+        "baa": {
+          "value": "published Business Associate Addendum for GroqCloud (effective 2025-10-15); requires existing Groq Services Agreement; effective when signed/accepted",
+          "source": "https://console.groq.com/docs/legal/customer-business-associate-addendum",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "all retained customer data stored in GCP buckets in the United States; SCCs for transfers",
+          "source": "https://console.groq.com/docs/your-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "inference not retained by default; reliability/abuse logs up to 30 days unless ZDR enabled; any customer can enable ZDR in Data Controls (disables batch/fine-tuning)",
+          "source": "https://console.groq.com/docs/your-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "not stated on fetched page",
+          "source": "https://console.groq.com/docs/your-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Data Processing Addendum for GroqCloud Services (effective 2025-10-15)",
+          "source": "https://console.groq.com/docs/legal/customer-data-processing-addendum",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "from search result; not fetched"
+        },
+        "certifications": {
+          "value": null,
+          "source": "https://groq.com/security",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no certifications on fetched security page; trust.groq.com is JS"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero retention toggle in Data Controls"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "retained data is stored in the US"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "retained data is stored in the US"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "published Business Associate Addendum; needs a Groq Services Agreement"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa",
+          "note": "DPA page found through a search result, not fetched"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.groq.com/",
+        "note": "JS portal"
+      }
+    },
+    {
+      "id": "deepinfra",
+      "provider": "DeepInfra",
+      "service": "DeepInfra inference API",
+      "subjects": ["deepinfra"],
+      "facts": {
+        "baa": {
+          "value": "vendor’s trust center lists HIPAA; whether it signs a BAA is not in the fetched text",
+          "source": "https://trust.deepinfra.com/compliance",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "infrastructure locations listed as United States of America (incl. GCP)",
+          "source": "https://trust.deepinfra.com/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "inputs not stored to disk, outputs not stored; only metadata logged; exceptions for Google/Anthropic models (their policies) and bulk inference (short retention)",
+          "source": "https://deepinfra.com/docs/data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — except Google/Anthropic models where receiving company's policy applies",
+          "source": "https://deepinfra.com/docs/data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "trust FAQ references a DPA (details not in fetched text)",
+          "source": "https://trust.deepinfra.com/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2; ISO 27001",
+          "source": "https://trust.deepinfra.com/compliance",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "inputs and outputs are not stored"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "infrastructure in the USA"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "only US locations are listed"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "whether it signs a BAA is not in the fetched text"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa",
+          "note": "referenced in the trust FAQ; details not in the fetched text"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.deepinfra.com/",
+        "note": "Sprinto portal"
+      }
+    },
+    {
+      "id": "huggingface",
+      "provider": "Hugging Face",
+      "service": "Inference Providers (router) / Hub",
+      "subjects": [],
+      "facts": {
+        "baa": {
+          "value": "Business Associate Addendums or GDPR DPAs offered through an Enterprise Plan",
+          "source": "https://huggingface.co/docs/hub/security",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "router: downstream provider's location applies ('External providers are responsible for their own security'); Hub storage regions US or EU on Team/Enterprise (repository data)",
+          "source": "https://huggingface.co/docs/inference-providers/security",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "regions from https://huggingface.co/enterprise"
+        },
+        "retention_controls": {
+          "value": "router does not store request body or response; debug logs up to 30 days without user data or tokens; downstream providers' own policies apply",
+          "source": "https://huggingface.co/docs/inference-providers/security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — 'does not store any user data for training purposes'",
+          "source": "https://huggingface.co/docs/inference-providers/security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "GDPR DPA via Enterprise Plan",
+          "source": "https://huggingface.co/docs/hub/security",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type 2 (Hub)",
+          "source": "https://huggingface.co/docs/hub/security",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "the router does not store request bodies; downstream provider policies apply"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "the downstream provider’s location applies"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "the downstream provider’s location applies"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "through an Enterprise Plan"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa",
+          "note": "through an Enterprise Plan"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://huggingface.co/docs/hub/security",
+        "note": "docs page"
+      }
+    },
+    {
+      "id": "nebius-token-factory",
+      "provider": "Nebius",
+      "service": "Nebius Token Factory",
+      "subjects": ["nebius"],
+      "facts": {
+        "baa": {
+          "value": "HIPAA workloads require signed BAA; only explicitly eligible Token Factory API methods; ZDR must be enabled before submitting PHI",
+          "source": "https://docs.tokenfactory.nebius.com/legal/hipaa-guideline",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "public serverless endpoints show current processing region (e.g. eu-north1, us-central1, eu-south1) which can change — no regional guarantee; dedicated endpoints for a guaranteed region",
+          "source": "https://docs.tokenfactory.nebius.com/public-serverless",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "ZDR opt-in at organization level; default stores prompts/outputs for speculative decoding (on by default) — enabling ZDR stops storage, speculative decoding and training use",
+          "source": "https://docs.tokenfactory.nebius.com/legal/legal-quick-guide",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "not used for training with ZDR; default data may be stored for speculative decoding",
+          "source": "https://docs.tokenfactory.nebius.com/legal/legal-quick-guide",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Nebius DPA (Token Factory DPA: processing in region selected for dedicated endpoint)",
+          "source": "https://docs.tokenfactory.nebius.com/legal/dpa",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "from search result; not fetched"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; SOC 3; ISO 22301, 27001, 27018, 27032, 27701, 27799 and 42001; CSA STAR Level 1",
+          "source": "https://nebius.com/trust-center",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero retention is an opt-in; the default stores prompts"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "public endpoints can change region; dedicated endpoints fix it"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "public endpoints can change region; dedicated endpoints fix it"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "signed BAA; only eligible API methods; zero retention must be on"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training",
+          "note": "the default stores data for speculative decoding"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa",
+          "note": "DPA page found through a search result, not fetched"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://nebius.com/trust-center",
+        "note": "public page"
+      }
+    },
+    {
+      "id": "baseten",
+      "provider": "Baseten",
+      "service": "Baseten Model APIs & dedicated deployments",
+      "subjects": ["baseten"],
+      "facts": {
+        "baa": {
+          "value": "HIPAA support with a BAA",
+          "source": "https://www.baseten.co/security/",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": "select a region per GPU model deployment and route via regional endpoint; compliance policies can restrict frameworks and regions (enforced at deploy time); self-hosted option",
+          "source": "https://www.baseten.co/security/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "policy detail from https://docs.baseten.co/observability/security"
+        },
+        "retention_controls": {
+          "value": "ZDR by default for Model APIs; synchronous inference inputs/outputs not stored; async inputs stored until processed",
+          "source": "https://www.baseten.co/security/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": null,
+          "source": "https://www.baseten.co/security/",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "dpa": {
+          "value": null,
+          "source": "https://www.baseten.co/security/",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II",
+          "source": "https://docs.baseten.co/observability/security",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "zero retention by default for Model APIs"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "choose a region per deployment"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "HIPAA support with a BAA"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.baseten.co/",
+        "note": "JS portal"
+      }
+    },
+    {
+      "id": "cerebras",
+      "provider": "Cerebras",
+      "service": "Cerebras Inference Cloud",
+      "subjects": ["cerebras"],
+      "facts": {
+        "baa": {
+          "value": null,
+          "source": "https://support.cerebras.net/articles/1811589793-does-cerebras-retain-my-data",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not on fetched pages"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "not listed in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "residency": {
+          "value": null,
+          "source": "https://support.cerebras.net/articles/1811589793-does-cerebras-retain-my-data",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "retention_controls": {
+          "value": "does not retain prompt content, API requests/responses, chat logs, user input or model output; retains org name, emails, usage metrics",
+          "source": "https://support.cerebras.net/articles/1811589793-does-cerebras-retain-my-data",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "support article 'Last updated 1 year ago'"
+        },
+        "no_training": {
+          "value": null,
+          "source": "https://support.cerebras.net/articles/1811589793-does-cerebras-retain-my-data",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "dpa": {
+          "value": "DPA published (Rev. June 2025)",
+          "source": "https://www.cerebras.ai/dpa",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "from search result; not fetched"
+        },
+        "certifications": {
+          "value": null,
+          "source": "https://support.cerebras.net/articles/1811589793-does-cerebras-retain-my-data",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "trust.cerebras.ai (SafeBase) not text-fetchable"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "does not retain prompts or outputs"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa"
+        },
+        "no_training": {
+          "outcome": "not_confirmed",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa",
+          "note": "DPA page found through a search result, not fetched"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.cerebras.ai/",
+        "note": "SafeBase, JS"
+      }
+    },
+    {
+      "id": "perplexity-api",
+      "provider": "Perplexity",
+      "service": "Perplexity Enterprise and API Platform (FedRAMP listing)",
+      "subjects": [],
+      "facts": {
+        "baa": {
+          "value": "PHI prohibited unless BAA executed",
+          "source": "https://www.perplexity.ai/hub/legal/enterprise-terms-of-service",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Perplexity Enterprise and API Platform' — FedRAMP Authorized, 20x Low, 2026-02-01",
+          "source": "https://marketplace.fedramp.gov/products/FR2604643715",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "residency": {
+          "value": null,
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "retention_controls": {
+          "value": null,
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "no_training": {
+          "value": "yes (enterprise)",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://www.perplexity.ai/hub/legal/enterprise-terms-of-service",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; PCI DSS",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "PHI is prohibited unless a BAA is signed; eligibility is not published"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "listing 'Perplexity Enterprise and API Platform' is 20x Low"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.perplexity.ai/",
+        "note": "JS trust portal; no text to fetcher"
+      }
+    },
+    {
+      "id": "google-workspace-fedramp",
+      "provider": "Google",
+      "service": "Google Workspace (incl. Gemini) — FedRAMP listing",
+      "subjects": [],
+      "facts": {
+        "baa": {
+          "value": "available — customers subject to HIPAA must review and accept the Business Associate Amendment in the Admin console before using PHI, only in services on the HIPAA Included Functionality list; Gemini features (help me write, contextual smart replies, side panel) covered as part of Google Workspace with Gemini; third-party add-ons not covered",
+          "source": "https://support.google.com/a/answer/3407054",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Google Workspace' — FedRAMP Authorized, High (2021-10-28); Workspace privacy hub states Gemini has FedRAMP High authorization",
+          "source": "https://marketplace.fedramp.gov/products/F1206081364",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "residency": {
+          "value": "US/EU data regions (supported editions)",
+          "source": "https://support.google.com/a/answer/7630496",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "admin retention 90 days–indefinite for Gemini prompts",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Cloud DPA",
+          "source": "https://cloud.google.com/terms/data-processing-addendum/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 1, 2 and 3; ISO 9001; ISO/IEC 27001, 27701, 27017, 27018 and 42001 (stated for Gemini)",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "admins set Gemini prompt retention from 90 days to indefinite"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "data regions on supported editions; Gemini coverage is not stated"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "data regions on supported editions; Gemini coverage is not stated"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "accept the Business Associate Amendment in the Admin console; only services on the HIPAA Included Functionality list"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "yes",
+          "fact": "fedramp",
+          "note": "listing 'Google Workspace', FedRAMP High"
+        }
+      },
+      "trustCenter": null
+    },
+    {
+      "id": "microsoft-365-gov",
+      "provider": "Microsoft",
+      "service": "Microsoft 365 GCC / GCC High (Copilot add-on available)",
+      "subjects": [],
+      "facts": {
+        "baa": {
+          "value": "Microsoft Copilot in HIPAA BAA scope",
+          "source": "https://learn.microsoft.com/en-us/compliance/regulatory/offering-hipaa-hitech",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Microsoft 365 GCC High' — FedRAMP Authorized, High (2024-12-26); 'Microsoft 365 GCC & Supporting Services' — Moderate (MSO365MT, 2014-11-20). Copilot available as add-on in GCC/GCC High/DoD per licensing page",
+          "source": "https://marketplace.fedramp.gov/products/FR1824057433",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "residency": {
+          "value": "US government clouds",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": null,
+          "source": null,
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "no_training": {
+          "value": "yes",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "certifications": {
+          "value": null,
+          "source": null,
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on the fetched official page"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "US government clouds"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency",
+          "note": "US government clouds"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "Microsoft Copilot is in the BAA scope"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "yes",
+          "fact": "fedramp",
+          "note": "Microsoft 365 GCC is Moderate and GCC High is High; Copilot is sold there as an add-on"
+        }
+      },
+      "trustCenter": null
+    }
+  ]
+}

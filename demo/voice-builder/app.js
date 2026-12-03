@@ -226,19 +226,39 @@ function openCompare(actions, candidate = null) {
   else compare.add(actions);
 }
 /**
- * What the rail's shortlist cards need from the build: the candidates of the route (or a mixed
- * list), the chosen one, the market and the stated use. null when there is no shortlist.
+ * What the rail's route panels need from the build: the candidates of the route (or a mixed
+ * list), those listed apart or left out, the chosen one, the market and the stated use; for teams,
+ * regulated data, on-prem and hybrid also the requirements, data class, evidence, load, facility
+ * and legs. null when there is none of these.
  */
 const routeView = (c) =>
-  c.shortlist?.length
+  c.shortlist?.length ||
+  c.notConfirmed?.length ||
+  c.excluded?.length ||
+  c.legs?.length ||
+  c.load ||
+  c.facility ||
+  c.evidence
     ? {
         route: c.route ?? null,
         market: c.market ?? null,
         scenario: c.scenario ?? null,
-        shortlist: c.shortlist,
+        shortlist: c.shortlist ?? [],
+        notConfirmed: c.notConfirmed ?? [],
+        excluded: c.excluded ?? [],
         candidate: c.candidate ?? null,
         device: c.values?.device ?? null,
         info: c.shortlistInfo ?? null,
+        org: c.org ?? null,
+        requirements: c.requirements ?? [],
+        dataClass: c.dataClass ?? null,
+        evidence: c.evidence ?? null,
+        license: c.license ?? null,
+        load: c.load ?? null,
+        facility: c.facility ?? null,
+        legs: c.legs ?? [],
+        hybridTotal: c.hybridTotal ?? null,
+        values: { nodesSpare: c.values?.nodesSpare ?? null },
       }
     : null;
 function capacityBase(values) {

@@ -2,7 +2,7 @@
 // catalog's shape; it computes numbers (estimates, compatibility) and never produces user-facing text.
 import catalog from './catalog.json' with { type: 'json' };
 import * as OFFERS from './offers.js';
-import { artifactKey, maxCountOf, solve } from './capacity.js';
+import { artifactKey, capacityOf, maxCountOf, solve } from './capacity.js';
 import { GROUP, MAX_MEMBERS, memberKey, membersOf, project } from './group.js';
 import { loadOf } from './load.js';
 import {
@@ -437,15 +437,82 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
 // Shopping records come from offers.js (demo-only, dated, sourced per field). Candidates follow the
 // shared shape (ROUTES contract): numbers, ids, sources and the words the records carry (a cost
 // basis, a policy summary); sentences are added by domain.js from the phrasebook.
-export const ROUTES = ['assistant_app', 'model_api', 'hosted_weights', 'rented_gpu', 'own_device'];
+export const ROUTES = [
+  'assistant_app',
+  'model_api',
+  'hosted_weights',
+  'rented_gpu',
+  'own_device',
+  'own_server',
+  'buy_or_colo',
+  'hybrid',
+];
 export const HOSTED_ROUTES = ROUTES.slice(0, 4);
+// Servers someone operates for others: their own (own_server) or bought for a room or a colocator.
+export const SERVER_ROUTES = ['own_server', 'buy_or_colo'];
+// What a hybrid leg can be: any single route except another composition or a purchase.
+export const LEG_ROUTES = [
+  'own_server',
+  'own_device',
+  'assistant_app',
+  'model_api',
+  'hosted_weights',
+  'rented_gpu',
+];
 const SHORTLIST_MAX = 3;
+// Organisations that buy seats and answer for others' data (not "just me").
+const TEAM_ORGS = new Set(['team', 'company', 'public_body', 'school']);
+// Requirements that are agreements: a vendor stating one is available is not the buyer having
+// signed it (AUDIENCES.md §4: agreement availability vs executed coverage).
+const AGREEMENTS = new Set(['baa', 'dpa']);
 
 const numberOr = (v, fallback = null) => (v == null || v === '' ? fallback : Number(v));
 const listOf = (v) => (v == null || v === '' ? [] : String(v).split(',').filter(Boolean));
 /** A record field may be a plain value or a fact object { value, source, checked, status }. */
 const factOf = (f) => (f && typeof f === 'object' && 'value' in f ? f : null);
 const valueOf = (f) => (factOf(f) ? f.value : (f ?? null));
+// Hard requirements said ("none" settles the step without one), nice-to-haves, the data class.
+const requirementsOf = (values) => listOf(values.requirements).filter((r) => r !== 'none');
+const niceOf = (values) => listOf(values.niceToHave).filter((r) => r !== 'none');
+const dataClassOf = (values) =>
+  values.dataClass && values.dataClass !== 'none' ? values.dataClass : null;
+// Team plans (workspace admin, seats) instead of personal ones: an organisation, several seats,
+// a requirement or a data class said.
+const teamMode = (values) =>
+  TEAM_ORGS.has(values.org) ||
+  numberOr(values.seats, 1) > 1 ||
+  requirementsOf(values).length > 0 ||
+  dataClassOf(values) != null;
+
+/**
+ * Hybrid legs, stored as one value: `route.dataClass.share` per leg, joined by "+" (share empty
+ * while not said): "own_server.restricted.70+model_api.public.30".
+ */
+export function legsOf(v) {
+  if (v == null || v === '') return [];
+  return String(v)
+    .split('+')
+    .map((s, i) => {
+      const [route, dataClass, share] = s.split('.');
+      return {
+        key: `leg${i + 1}`,
+        index: i,
+        route,
+        dataClass,
+        share: share === '' || share == null ? null : Number(share),
+      };
+    });
+}
+export const legsValue = (legs) =>
+  legs.map((l) => `${l.route}.${l.dataClass}.${l.share ?? ''}`).join('+');
+
+/** The routes whose steps apply: the route, or for a hybrid the composition and its legs' routes. */
+export function activeRoutes(values) {
+  const route = values.route;
+  if (!route) return [];
+  if (route !== 'hybrid') return [route];
+  return ['hybrid', ...new Set(legsOf(values.legs).map((l) => l.route))];
+}
 
 function marketOf(values) {
   const id = values.market ?? 'US';
@@ -465,6 +532,8 @@ function scenarioOf(values) {
     cachedShare: numberOr(values.cachedShare),
     peakConcurrency: numberOr(values.peakConcurrency),
     hoursPerMonth: numberOr(values.hoursPerMonth),
+    // Sessions at once on a server someone runs (own_server, buy_or_colo).
+    concurrency: numberOr(values.concurrency),
   };
 }
 
@@ -826,6 +895,8 @@ function endpointCandidates(values, market) {
           id: e.endpointId,
           title: e.providerName ?? e.provider,
           name: e.name ?? null,
+          // The serving provider's id: its own terms and evidence (complianceFor), not the publisher's.
+          providerId: e.provider,
           vendor: e.providerName ?? e.provider,
           facts: [
             fact('inputRate', 'input', e.priceFacts?.in ?? inRate, {
@@ -905,18 +976,19 @@ function endpointCandidates(values, market) {
 }
 
 /**
- * Memory a rented GPU needs for the model: its 8-bit version (else the closest above it, else the
- * largest below), plus the cache at the default context for the sessions at the busiest moment,
- * plus the engine overhead (catalog assumptions). An estimate, shown as one. Without the model's
- * cache size it is a lower bound (`kvKnown` false): enough memory is then not confirmed.
+ * Memory a GPU or server node needs for the model: its 8-bit version (else the closest above it,
+ * else the largest below), plus the cache at the context (default: the catalog's) for the sessions
+ * at the busiest moment, plus the engine overhead (catalog assumptions). An estimate, shown as one.
+ * Without the model's cache size it is a lower bound (`kvKnown` false): enough memory is then not
+ * confirmed.
  */
-function rentalNeedGb(model, sessions) {
+function rentalNeedGb(model, sessions, contextTokens = A.defaultContextTokens) {
   const pick =
     [...model.artifacts]
       .filter((a) => a.bits >= 8)
       .sort((a, b) => a.bits - b.bits || a.gb - b.gb)[0] ??
     [...model.artifacts].sort((a, b) => b.bits - a.bits)[0];
-  const kv = kvCacheGb(model, A.defaultContextTokens);
+  const kv = kvCacheGb(model, contextTokens);
   return {
     gb: pick.gb + (kv ?? 0) * sessions + A.engineOverheadGb,
     bits: pick.bits,
@@ -1081,21 +1153,723 @@ function localCandidate(values, own) {
   };
 }
 
-/** Candidates per route for the stated situation (all of them, best first). */
+/** Candidates per route for the stated situation (all that can be chosen, best first). */
 function candidatesFor(route, values, market) {
-  if (route === 'assistant_app') return plansOf(values, market);
+  if (route === 'assistant_app')
+    return teamMode(values) ? teamCandidates(values, market) : plansOf(values, market);
   if (route === 'model_api') return apiCandidates(values, market);
   if (route === 'hosted_weights') return endpointCandidates(values, market);
   if (route === 'rented_gpu') return rentalCandidates(values, market);
+  if (route === 'buy_or_colo') return systemGroups(values, market).all;
   return [];
 }
 
-function shortlistFor(route, values, market) {
+function plainShortlist(route, values, market) {
   if (route === 'assistant_app') return planShortlist(values, market);
   if (route === 'model_api')
     return onePerVendor(apiCandidates(values, market)).slice(0, SHORTLIST_MAX);
   // One offer per provider, so the shortlist compares providers rather than one provider's SKUs.
   return onePerVendor(candidatesFor(route, values, market)).slice(0, SHORTLIST_MAX);
+}
+
+/**
+ * The shortlist of a route (2–3, confirmed), the candidates listed apart because a hard
+ * requirement is not confirmed, and those left out with their reason. Team plans, and APIs or
+ * providers once a hard requirement applies, are partitioned by the vendors' own statements
+ * (offers.js); servers to buy by whether their sizing is estimated.
+ */
+function groupsFor(route, values, market) {
+  if (route === 'assistant_app' && teamMode(values)) return teamGroups(values, market);
+  if (route === 'buy_or_colo') return systemGroups(values, market);
+  if ((route === 'model_api' || route === 'hosted_weights') && hardOf(values).length) {
+    const all = candidatesFor(route, values, market).map((x) => withMeets(x, values));
+    return partitioned(all, onePerVendor);
+  }
+  return { shortlist: plainShortlist(route, values, market), notConfirmed: [], excluded: [] };
+}
+
+const shortlistFor = (route, values, market) => groupsFor(route, values, market).shortlist;
+
+function partitioned(all, one) {
+  return {
+    shortlist: one(all.filter((x) => x.eligibility === 'eligible')).slice(0, SHORTLIST_MAX),
+    notConfirmed: one(all.filter((x) => x.eligibility === 'not_confirmed'))
+      .slice(0, SHORTLIST_MAX)
+      .map((x) => ({ ...x, notConfirmed: true })),
+    excluded: one(all.filter((x) => x.eligibility === 'excluded')).map((x) => ({
+      key: x.key,
+      title: x.title,
+      why: x.reasonText ?? null,
+      // Why, as a phrase key for domain.js when the record has no words of its own.
+      whyCode: x.reasonCode ?? null,
+      req: x.excludedBy ?? null,
+    })),
+  };
+}
+
+// ---------- teams and regulated data (AUDIENCES.md §1 small office, regulated) ----------
+
+/** Requirements that exclude: the ones said, and those the data class implies (offers.js). */
+const hardOf = (values) => [
+  ...new Set([
+    ...requirementsOf(values),
+    ...OFFERS.impliedRequirements(dataClassOf(values) ?? 'none'),
+  ]),
+];
+
+/** Team plans (workspace admin records) for the stated seats, requirements and data class. */
+function teamAll(values, market) {
+  const args = {
+    market: market.id,
+    seats: numberOr(values.seats, 1),
+    peak: numberOr(values.peakConcurrency) ?? undefined,
+    requirements: requirementsOf(values),
+    dataClass: dataClassOf(values) ?? undefined,
+  };
+  const have = listOf(values.have);
+  const device = values.device ?? null;
+  return cached(`team:${JSON.stringify(args)}:${device}:${have}`, () =>
+    OFFERS.teamPlansFor(args)
+      .filter((p) => have.includes(p.id) || runsOn(p, device))
+      .map((p) => {
+        const x = planCandidate({ ...p, have: have.includes(p.id) }, market);
+        const rows = p.requirements ?? [];
+        const wanted = new Set([
+          ...args.requirements,
+          ...rows.filter((r) => r.implied).map((r) => r.key),
+        ]);
+        return {
+          ...x,
+          team: true,
+          // The record's reason only when it is not a plain fit ("BAA: not offered").
+          reasonText: p.eligibility === 'eligible' ? null : p.why,
+          reason: x.have ? 'have' : 'team',
+          admin: p.admin,
+          meets: p.meets,
+          seatRules: p.seatRules,
+          requirementRows: rows,
+          reasons: p.reasons,
+          unresolved: rows
+            .filter((r) => wanted.has(r.key) && r.outcome !== 'yes')
+            .map((r) => r.key),
+          excludedBy: rows.find((r) => wanted.has(r.key) && r.outcome === 'no')?.key ?? null,
+          teamLicense: market.unknown
+            ? {
+                ...p.license,
+                monthly: null,
+                partial: true,
+                unknowns: [...p.license.unknowns, 'market'],
+              }
+            : p.license,
+        };
+      })
+      .sort(byCost),
+  );
+}
+
+const teamCandidates = (values, market) =>
+  teamAll(values, market).filter((x) => x.eligibility !== 'excluded');
+
+const onePerProduct = (list) => {
+  const seen = new Set();
+  return list.filter((p) => p.have || (!seen.has(productId(p)) && seen.add(productId(p))));
+};
+
+function teamGroups(values, market) {
+  const all = teamAll(values, market);
+  // Products the speaker named come first, as on the personal shortlist.
+  const named = listOf(values.products);
+  const mine = all.filter((p) => named.includes(productId(p)));
+  return partitioned([...mine, ...all.filter((p) => !mine.includes(p))], onePerProduct);
+}
+
+/** The subject whose evidence applies: the plan, the API vendor, the serving provider; else none. */
+function subjectOf(x) {
+  if (!x) return null;
+  if (x.kind === 'plan') return { subjectId: x.id, kind: 'plan' };
+  if (x.kind === 'api') return { subjectId: String(x.id).split(':')[0], kind: 'api' };
+  if (x.kind === 'endpoint') return { subjectId: x.providerId, kind: 'endpoint' };
+  return null;
+}
+
+/** What the vendor states per requirement for this candidate and data class (offers.js). */
+function complianceOf(x, values) {
+  const s = subjectOf(x) ?? { subjectId: '', kind: 'rental' };
+  const dataClass = dataClassOf(values) ?? 'none';
+  const requirements = [...new Set([...hardOf(values), ...niceOf(values)])];
+  return cached(`comp:${s.kind}:${s.subjectId}:${dataClass}:${requirements}`, () =>
+    OFFERS.complianceFor({ ...s, dataClass, requirements }),
+  );
+}
+
+/** An API or provider partitioned by the hard requirements: 'no' excludes, unclear lists apart. */
+function withMeets(x, values) {
+  const hard = hardOf(values);
+  const { meets } = complianceOf(x, values);
+  const outcome = (k) => meets[k] ?? 'not_confirmed';
+  const excludedBy = hard.find((k) => outcome(k) === 'no') ?? null;
+  const unresolved = hard.filter((k) => outcome(k) !== 'yes');
+  return {
+    ...x,
+    meets,
+    unresolved,
+    excludedBy,
+    eligibility: excludedBy ? 'excluded' : unresolved.length ? 'not_confirmed' : x.eligibility,
+  };
+}
+
+/**
+ * Evidence for a candidate and the data class: requirements the vendor states it meets (with the
+ * fact, its source and date), those missing and why ('not_offered', 'not_confirmed', 'no_record'
+ * for a rented machine, 'own_controls' for servers the buyer runs, 'signature' for an agreement
+ * that is available but not signed), and the buyer's checklist questions. Never a verdict.
+ */
+function evidenceOf(x, values) {
+  const dataClass = dataClassOf(values);
+  if (!dataClass && !hardOf(values).length && !niceOf(values).length) return null;
+  const ev = complianceOf(x, values);
+  const vendor = Boolean(x && subjectOf(x));
+  const rows = new Map(ev.requirements.map((r) => [r.key, r]));
+  const fields = (k) => {
+    const r = rows.get(k);
+    return {
+      value: r?.value ?? null,
+      source: r?.source ?? null,
+      checked: r?.checked ?? null,
+      status: r?.status ?? 'unknown',
+      ...(r?.note ? { note: r.note } : {}),
+    };
+  };
+  const ownWhy = !x ? 'no_candidate' : x.kind === 'rental' ? 'no_record' : 'own_controls';
+  const met = vendor
+    ? ev.met.map((k) => ({ req: k, ...fields(k), agreement: AGREEMENTS.has(k) }))
+    : [];
+  const missing = [
+    ...(vendor ? ev.missing : [...new Set([...ev.met, ...ev.missing])]).map((k) => ({
+      req: k,
+      why: !vendor ? ownWhy : ev.meets[k] === 'no' ? 'not_offered' : 'not_confirmed',
+      ...fields(k),
+    })),
+    ...met.filter((m) => m.agreement).map((m) => ({ ...m, why: 'signature' })),
+  ];
+  return {
+    dataClass,
+    met,
+    missing,
+    nice: niceOf(values),
+    checklist: dataClass ? OFFERS.checklistFor(dataClass) : [],
+    subject: ev.subject,
+  };
+}
+
+/** Seats billed for a plan, kept apart from how many use it at once (never multiplied by it). */
+function licenseOf(x, values, market) {
+  if (x.kind !== 'plan') return null;
+  if (x.teamLicense) return x.teamLicense;
+  const amount = market.unknown ? null : x.monthlyCost.amount;
+  return {
+    seats: numberOr(values.seats, 1),
+    perSeat: x.perSeat ? (x.price?.value ?? null) : null,
+    monthly: amount,
+    currency: x.monthlyCost.currency,
+    source: x.price?.source ?? null,
+    checked: x.price?.checked ?? null,
+    partial: amount == null || Boolean(x.monthlyCost.partial),
+    unknowns: x.monthlyCost.unknowns,
+    peak: numberOr(values.peakConcurrency),
+  };
+}
+
+/** A service someone else runs: the peak is a load row of its own; its capacity is the vendor's. */
+function vendorLoad(values) {
+  const peak = numberOr(values.peakConcurrency);
+  if (peak == null) return null;
+  return {
+    peakStreams: peak,
+    vendorRun: true,
+    basis: 'vendor',
+    nodes: null,
+    spare: null,
+    atTarget: null,
+    withNodeDown: null,
+    unknowns: ['vendor_capacity'],
+  };
+}
+
+// ---------- own servers, servers to buy, facility (AUDIENCES.md §1 on-prem, datacenter) ----------
+const MIN_TPS = A.minUsableTps;
+const MAX_NODES = 64;
+
+/**
+ * Load at `nodes` identical replicas of a build, from capacity.js (the model solve() uses):
+ * sessions served at a usable speed, speed per session at the peak, and whether the peak fits.
+ * A machine-scaled build (servers, Macs) spreads sessions over its machines; a GPU-scaled one
+ * (a workstation with several GPUs) is one replica per machine. No node serves nothing.
+ */
+function replicaLoad(build, nodes, peak) {
+  if (nodes < 1)
+    return {
+      nodes: 0,
+      capacityStreams: 0,
+      peakStreams: peak,
+      tps: null,
+      ttftMs: null,
+      fits: false,
+    };
+  const machines = build.unit !== 'gpu';
+  const r = capacityOf({
+    ...build.input,
+    count: machines ? nodes : build.gpus,
+    concurrency: machines ? peak : Math.ceil(peak / nodes),
+  });
+  const unknown = r.reasonCode === 'kv_unknown' || r.reasonCode === 'speed_unknown';
+  return {
+    nodes,
+    capacityStreams:
+      r.usableConcurrency == null ? null : r.usableConcurrency * (machines ? 1 : nodes),
+    peakStreams: peak,
+    tps: r.perStreamTps,
+    ttftMs: null,
+    fits: unknown ? null : Boolean(r.fits && r.perStreamTps >= MIN_TPS),
+    limit: r.fits ? (r.perStreamTps >= MIN_TPS ? null : 'too_slow') : r.reasonCode,
+  };
+}
+
+/** At target (every node up) and with one node down, for `nodes` nodes of a build. */
+const loadAt = (build, nodes, spare, peak) => ({
+  peakStreams: peak,
+  basis: 'capacity',
+  nodes,
+  spare,
+  atTarget: replicaLoad(build, nodes, peak),
+  withNodeDown: replicaLoad(build, nodes - 1, peak),
+  unknowns: [],
+});
+
+/**
+ * Facility energy for `itKw` of IT load (offers.js facilityCost): the stated state and tariff, a
+ * home's residential tariff only for "just me", else commercial; PUE stated or the industry
+ * average. Labelled with where each input came from; colocation shown as a market reference.
+ */
+function facilityFor(values, itKw, itKwStatus, colo) {
+  const tariff = values.tariff ?? (values.org === 'me' ? 'residential' : undefined);
+  const pue = numberOr(values.pue) ?? undefined;
+  const state = values.state ?? 'US';
+  const kw = itKw == null ? undefined : Math.round(itKw * 1000) / 1000;
+  const f = cached(`facility:${state}:${tariff}:${kw}:${pue}:${colo}`, () =>
+    OFFERS.facilityCost({ state, tariff, itKw: kw, pue, colo }),
+  );
+  const ref = f.lines.find((l) => l.key === 'colo');
+  return {
+    ...f,
+    tariffBasis: values.tariff ? 'stated' : values.org === 'me' ? 'home' : 'company',
+    pue: f.assumptions.find((a) => a.key === 'pue')?.value ?? null,
+    pueAssumed: values.pue == null,
+    stateAssumed: values.state == null,
+    itKw: kw ?? null,
+    itKwStatus: kw == null ? 'unknown' : itKwStatus,
+    colo,
+    coloReference: ref
+      ? { value: ref.rate, unit: ref.rateUnit, source: ref.source, checked: ref.checked }
+      : null,
+  };
+}
+
+/** A facility bill as a candidate cost: energy at the stated tariff, the rest named as unknown. */
+const facilityCostOf = (facility, market) =>
+  priced(
+    {
+      amount: facility.monthly.amount,
+      currency: facility.monthly.amount == null ? null : 'USD',
+      basis: null,
+      partial: facility.monthly.amount != null,
+      unknowns: facility.monthly.unknowns,
+      sources: facility.lines
+        .filter((l) => l.amount != null)
+        .map((l) => ({ label: l.label, url: l.source, checked: l.checked, status: l.status })),
+    },
+    market,
+    'facility',
+  );
+
+/**
+ * The speaker's own server as a candidate: the local build (machine, model, version) serving the
+ * stated peak, at target and with one machine down, and its electricity at the facility tariff.
+ * Owned already: no upfront payment.
+ */
+function serverCandidate(values, own, market) {
+  const base = localCandidate(values, own);
+  if (!base) return null;
+  const peak = numberOr(values.concurrency);
+  const hw = own.hw;
+  const build = {
+    unit: hw.countUnit,
+    gpus: hw.gpus,
+    input: {
+      modelId: own.model.id,
+      recipe: own.chosen.key,
+      hwId: values.hw,
+      ram: values.ram != null ? Number(values.ram) : null,
+      engineId: values.engine ?? null,
+      contextTokens: own.opts.contextTokens,
+    },
+  };
+  const nodes = hw.countUnit === 'gpu' ? 1 : Number(values.count ?? 1);
+  const rated = capacityOf({ ...build.input, count: hw.countUnit === 'gpu' ? hw.gpus : nodes });
+  const facility = facilityFor(
+    values,
+    rated.powerW != null ? rated.powerW / 1000 : null,
+    'inferred',
+    false,
+  );
+  return {
+    ...base,
+    key: 'own_server',
+    route: 'own_server',
+    nodes,
+    load: peak == null ? null : loadAt(build, nodes, 0, peak),
+    facility,
+    monthlyCost: facilityCostOf(facility, market),
+    upfront: null,
+    reason: 'own_server',
+    action: 'set:route:own_server',
+  };
+}
+
+/**
+ * A system to buy, sized for the peak: with a catalog twin (catalogHw), nodes and speed come from
+ * capacity.js; without one, from memory alone (sessions that fit), its speed not estimated, so
+ * not confirmed. A spare node is added on request; price × nodes up front (quote: unknown).
+ */
+function systemCandidate(s, model, ctx, peak, spare, values, market) {
+  const hw = s.catalogHw ? catalog.hardware.find((h) => h.id === s.catalogHw) : null;
+  let load = null;
+  let perNode = null;
+  let kwPerNode = s.powerKw?.max ?? null;
+  let kwStatus = kwPerNode == null ? 'unknown' : (s.powerKw.status ?? 'sourced');
+  if (hw) {
+    const probe = capacityOf({
+      modelId: model.id,
+      hwId: hw.id,
+      count: 1,
+      concurrency: 1,
+      contextTokens: ctx,
+    });
+    perNode = probe.usableConcurrency;
+    if (kwPerNode == null && probe.powerW != null) {
+      kwPerNode = probe.powerW / 1000;
+      kwStatus = 'inferred';
+    }
+    if (perNode > 0) {
+      const build = {
+        unit: hw.scaleOut?.unit ?? 'machine',
+        gpus: probe.gpus,
+        input: { modelId: model.id, recipe: probe.recipe, hwId: hw.id, contextTokens: ctx },
+      };
+      load = loadAt(build, Math.ceil(peak / perNode) + spare, spare, peak);
+    }
+  } else if (s.memoryGb != null) {
+    const need = rentalNeedGb(model, 1, ctx);
+    const kv = kvCacheGb(model, ctx);
+    perNode = kv ? Math.floor((s.memoryGb - (need.gb - kv) + 1e-9) / kv) : null;
+    if (perNode > 0) {
+      const nodes = Math.ceil(peak / perNode) + spare;
+      const at = (n) => ({
+        nodes: n,
+        capacityStreams: perNode * n,
+        peakStreams: peak,
+        tps: null,
+        ttftMs: null,
+        // Memory alone: too few sessions is a no; enough is unknown until speed is estimated.
+        fits: perNode * n < peak ? false : null,
+      });
+      load = {
+        peakStreams: peak,
+        basis: 'memory',
+        nodes,
+        spare,
+        atTarget: at(nodes),
+        withNodeDown: at(nodes - 1),
+        unknowns: ['speed'],
+      };
+    }
+  }
+  const nodes = load?.nodes ?? null;
+  const tooMany = nodes != null && nodes > MAX_NODES;
+  const price = s.price?.value ?? null;
+  const facility = facilityFor(
+    values,
+    nodes != null && kwPerNode != null ? nodes * kwPerNode : null,
+    kwStatus,
+    true,
+  );
+  const eligibility =
+    perNode != null && perNode < 1
+      ? 'excluded'
+      : tooMany
+        ? 'excluded'
+        : load?.basis === 'capacity' && load.atTarget.fits === true
+          ? 'eligible'
+          : 'not_confirmed';
+  return {
+    key: `system:${s.id}`,
+    route: 'buy_or_colo',
+    kind: 'system',
+    id: s.id,
+    title: s.title,
+    vendor: s.vendor,
+    nodes,
+    perNode:
+      perNode == null
+        ? null
+        : { sessions: perNode, basis: load?.basis ?? (hw ? 'capacity' : 'memory') },
+    catalogHw: s.catalogHw ?? null,
+    facts: [
+      fact('nodes', 'nodes', nodes, {
+        status: nodes == null ? 'unknown' : 'inferred',
+        row: 'setup',
+      }),
+      fact('gpus', 'GPUs per node', s.gpusFact ?? s.gpus, { row: 'capabilities' }),
+      fact('memory', 'accelerator memory per node', s.memoryGbFact ?? s.memoryGb, {
+        unit: 'GB',
+        row: 'limits',
+      }),
+      fact('powerKw', 'power per node (max)', kwPerNode, {
+        unit: 'kW',
+        status: kwStatus,
+        source: kwStatus === 'inferred' ? null : (s.powerKw?.source ?? null),
+        checked: kwStatus === 'inferred' ? null : (s.powerKw?.checked ?? null),
+        row: 'setup',
+      }),
+      fact('rackUnits', 'rack units per node', s.facts?.rackUnits ?? s.rackUnits, { row: 'setup' }),
+      fact('price', 'price per node', price, {
+        unit: 'USD',
+        source: s.price?.source ?? null,
+        checked: s.price?.checked ?? null,
+        status: price == null ? 'unknown' : (s.price.status ?? 'sourced'),
+        ...(s.price?.quote ? { note: 'quote required' } : {}),
+      }),
+    ],
+    load,
+    facility,
+    monthlyCost: facilityCostOf(facility, market),
+    upfront: {
+      amount:
+        price != null && nodes != null && !market.unknown
+          ? Math.round(price * nodes * 100) / 100
+          : null,
+      currency: price != null && !market.unknown ? 'USD' : null,
+      basis: null,
+      basisCode: 'hardware',
+      quote: Boolean(s.price?.quote),
+      unknowns: [
+        ...(s.price?.quote ? ['quote'] : price == null ? ['price'] : []),
+        ...(nodes == null ? ['nodes'] : []),
+      ],
+      sources: s.price?.source
+        ? [{ label: 'price', url: s.price.source, checked: s.price.checked }]
+        : [],
+    },
+    privacy: null,
+    start: s.start ?? null,
+    affiliate: null,
+    have: false,
+    eligibility,
+    reasonText: null,
+    reasonCode: tooMany ? 'too_many_nodes' : perNode != null && perNode < 1 ? 'too_slow' : null,
+    reason: 'system',
+    action: `set:system:${s.id}`,
+  };
+}
+
+/** Brand-neutral order for purchases: confirmed first, then known total up front, then title. */
+const byUpfront = (a, b) =>
+  Number(a.eligibility !== 'eligible') - Number(b.eligibility !== 'eligible') ||
+  (a.upfront.amount ?? Infinity) - (b.upfront.amount ?? Infinity) ||
+  a.title.localeCompare(b.title, 'en');
+
+function systemGroups(values, market) {
+  const model = catalog.models.find((m) => m.id === values.model);
+  const peak = numberOr(values.concurrency);
+  if (!model || peak == null) return { shortlist: [], notConfirmed: [], excluded: [], all: [] };
+  const ctx = numberOr(values.ctx) ?? A.defaultContextTokens;
+  const spare = numberOr(values.nodesSpare, 0);
+  const key = [
+    model.id,
+    peak,
+    ctx,
+    spare,
+    market.id,
+    values.state,
+    values.tariff,
+    values.pue,
+    values.org,
+  ];
+  return cached(`systems:${key.join(':')}`, () => {
+    // A node must hold the model with one session; offers.js leaves out systems that cannot.
+    const need = Math.ceil(rentalNeedGb(model, 1, ctx).gb);
+    const systems = OFFERS.onpremFor({ gpusNeeded: 1, memoryGb: need });
+    const sized = systems
+      .filter((s) => s.fit !== 'excluded')
+      .map((s) => systemCandidate(s, model, ctx, peak, spare, values, market))
+      .sort(byUpfront);
+    const groups = partitioned(sized, (list) => list);
+    return {
+      ...groups,
+      excluded: [
+        ...groups.excluded,
+        ...systems
+          .filter((s) => s.fit === 'excluded')
+          .map((s) => ({
+            key: `system:${s.id}`,
+            title: s.title,
+            why: s.reasons[0] ?? null,
+            req: null,
+          })),
+      ],
+      all: sized.filter((x) => x.eligibility !== 'excluded'),
+    };
+  });
+}
+
+// ---------- hybrid: legs with their own data class and traffic share (AUDIENCES.md §2) ----------
+
+/** The decided values as one leg sees them: its route, and the traffic scaled to its share. */
+function legValues(values, leg) {
+  const f = leg.share / 100;
+  const scale = (v) => (v == null || v === '' ? v : Math.max(1, Math.round(Number(v) * f)));
+  return {
+    ...values,
+    route: leg.route,
+    requestsPerDay: scale(values.requestsPerDay),
+    concurrency: scale(values.concurrency),
+    peakConcurrency: scale(values.peakConcurrency),
+  };
+}
+
+/**
+ * Each leg with its candidate from the leg route's own logic (the chosen build for a server or
+ * computer; else the first of that route's shortlist, marked as an example), its cost at its
+ * share, and no fallback: a leg that is down sends nothing to another leg. The total is the sum
+ * of known leg costs; a leg without a cost leaves it partial, named.
+ */
+function hybridOf(values, own, market, enrich) {
+  const legs = legsOf(values.legs).map((leg) => {
+    let candidate = null;
+    if (leg.share > 0) {
+      const v = legValues(values, leg);
+      candidate =
+        leg.route === 'own_server'
+          ? serverCandidate(v, own, market)
+          : leg.route === 'own_device'
+            ? localCandidate(v, own)
+            : (shortlistFor(leg.route, v, market)[0] ?? null);
+    }
+    const example = Boolean(candidate && HOSTED_ROUTES.includes(leg.route));
+    return {
+      ...leg,
+      candidate: candidate ? enrich(candidate) : null,
+      example,
+      monthlyCost: candidate?.monthlyCost ?? {
+        amount: null,
+        currency: null,
+        partial: false,
+        unknowns: [leg.share == null ? 'share' : 'leg'],
+      },
+      fallback: false,
+    };
+  });
+  if (!legs.length) return { legs: [], hybridTotal: null, legsReady: false };
+  const known = legs.filter((l) => l.monthlyCost.amount != null);
+  const sharesSet = legs.every((l) => l.share != null);
+  const shareSum = legs.reduce((s, l) => s + (l.share ?? 0), 0);
+  return {
+    legs,
+    hybridTotal: {
+      amount: known.length
+        ? Math.round(known.reduce((s, l) => s + l.monthlyCost.amount, 0) * 100) / 100
+        : null,
+      currency: known.length ? 'USD' : null,
+      partial: legs.some((l) => l.monthlyCost.amount == null || l.monthlyCost.partial),
+      unknowns: legs.filter((l) => l.monthlyCost.amount == null).map((l) => l.key),
+      shareSum,
+      sharesSet,
+    },
+    legsReady: legs.length >= 2 && sharesSet && shareSum === 100,
+  };
+}
+
+/** Hybrid edits offered as options: shares that add up to 100, add, remove, a leg's data class. */
+const SHARE_SPLITS = {
+  1: [[100]],
+  2: [90, 80, 70, 60, 50, 40, 30, 20, 10].map((a) => [a, 100 - a]),
+  3: [
+    [34, 33, 33],
+    [50, 25, 25],
+    [25, 50, 25],
+    [25, 25, 50],
+    [60, 20, 20],
+    [80, 10, 10],
+  ],
+};
+const LEG_CLASSES = ['restricted', 'internal', 'public'];
+
+function legEdits(values) {
+  const legs = legsOf(values.legs);
+  if (!legs.length) return [];
+  const unshared = legs.map((l) => ({ ...l, share: null }));
+  const out = [];
+  const add = (kind, list, extra = {}) =>
+    out.push({ id: legsValue(list), kind, legs: list, ...extra });
+  for (const split of SHARE_SPLITS[legs.length] ?? [])
+    add(
+      'share',
+      legs.map((l, i) => ({ ...l, share: split[i] })),
+    );
+  if (legs.length < 3)
+    for (const route of LEG_ROUTES.filter((r) => !legs.some((l) => l.route === r)))
+      add('add', [...unshared, { route, dataClass: 'public', share: null }], { route });
+  if (legs.length > 2)
+    legs.forEach((leg, i) =>
+      add(
+        'remove',
+        unshared.filter((_, j) => j !== i),
+        { leg },
+      ),
+    );
+  legs.forEach((leg, i) => {
+    const next = LEG_CLASSES[(LEG_CLASSES.indexOf(leg.dataClass) + 1) % LEG_CLASSES.length];
+    add(
+      'class',
+      legs.map((l, j) => (j === i ? { ...l, dataClass: next } : l)),
+      { leg, next },
+    );
+  });
+  // The current value stays a valid answer (it may not be one of the edits).
+  if (!out.some((o) => o.id === values.legs)) add('current', legs);
+  const seen = new Set();
+  return out.filter((o) => !seen.has(o.id) && seen.add(o.id));
+}
+
+/** Chips that toggle one requirement in a step holding several ("sso,baa"); "none" stands alone. */
+function toggles(slotId, current, keys) {
+  const on = listOf(current);
+  return keys.map((key) => {
+    const isOn = on.includes(key);
+    const next =
+      key === 'none'
+        ? isOn
+          ? []
+          : ['none']
+        : isOn
+          ? on.filter((k) => k !== key)
+          : [...on.filter((k) => k !== 'none'), key];
+    return {
+      key,
+      on: isOn,
+      action: next.length ? `set:${slotId}:${next.join(',')}` : `clear:${slotId}`,
+    };
+  });
 }
 
 /** The slot that holds the chosen candidate of a route. */
@@ -1104,47 +1878,96 @@ export const CHOSEN_SLOT = {
   model_api: 'apiModel',
   hosted_weights: 'endpoint',
   rented_gpu: 'rental',
+  buy_or_colo: 'system',
 };
 
 /**
- * What the route views and narration read: the route, market, stated scenario, the shortlist for
- * the active route (for "from my code" without a route yet: the best of each developer route), the
- * chosen candidate, and the best candidate per route (to compare routes).
+ * What the route views and narration read: the route (and for a hybrid its legs' routes), market,
+ * stated scenario, the shortlist for the active route (for "from my code" without a route yet: the
+ * best of each developer route) with those listed apart or left out, the chosen candidate, the
+ * best candidate per route (to compare routes), and for the chosen candidate (else the first on
+ * the shortlist) its licence, load, facility and evidence rows.
  */
 function routesOf(values, own) {
   const route = ROUTES.includes(values.route) ? values.route : null;
   const market = marketOf(values);
+  const hostedLoad = vendorLoad(values);
+  // In place: the step's options (the same cached candidates) then carry the same rows and words.
+  const enrich = (x) =>
+    x &&
+    Object.assign(x, {
+      license: licenseOf(x, values, market),
+      load:
+        x.kind === 'system' || x.route === 'own_server'
+          ? x.load
+          : HOSTED_ROUTES.includes(x.route)
+            ? hostedLoad
+            : null,
+      facility: x.facility ?? null,
+      evidence: evidenceOf(x, values),
+    });
   const tops = {};
-  for (const r of HOSTED_ROUTES) tops[r] = shortlistFor(r, values, market)[0] ?? null;
+  for (const r of HOSTED_ROUTES) tops[r] = enrich(shortlistFor(r, values, market)[0] ?? null);
   tops.own_device = localCandidate(values, own);
-  let shortlist = [];
-  if (route && route !== 'own_device') shortlist = shortlistFor(route, values, market);
+  tops.own_server = enrich(serverCandidate(values, own, market));
+  tops.buy_or_colo = enrich(shortlistFor('buy_or_colo', values, market)[0] ?? null);
+  let groups = { shortlist: [], notConfirmed: [], excluded: [] };
+  if (route && (HOSTED_ROUTES.includes(route) || route === 'buy_or_colo'))
+    groups = groupsFor(route, values, market);
   else if (!route && values.fromCode) {
     const api = shortlistFor('model_api', values, market);
-    shortlist = [api[0], tops.hosted_weights, tops.rented_gpu, api[1], api[2]]
+    groups.shortlist = [api[0], tops.hosted_weights, tops.rented_gpu, api[1], api[2]]
       .filter(Boolean)
       .slice(0, SHORTLIST_MAX);
   }
+  const shortlist = groups.shortlist.map(enrich);
   const slot = CHOSEN_SLOT[route] ?? null;
   const chosenId = slot ? values[slot] : null;
   const candidate =
     chosenId != null
-      ? (candidatesFor(route, values, market).find((x) => String(x.id) === String(chosenId)) ??
-        null)
+      ? enrich(
+          candidatesFor(route, values, market).find((x) => String(x.id) === String(chosenId)) ??
+            null,
+        )
       : null;
+  const focus = candidate ?? (route === 'own_server' ? tops.own_server : shortlist[0]) ?? null;
   const have = listOf(values.have);
+  const hybrid =
+    route === 'hybrid'
+      ? hybridOf(values, own, market, enrich)
+      : { legs: [], hybridTotal: null, legsReady: false };
+  const requirementKeys = OFFERS.REQUIREMENTS;
   return {
     route,
-    hostedRoute: Boolean(route && route !== 'own_device'),
+    routes: activeRoutes(values),
+    hostedRoute: HOSTED_ROUTES.includes(route),
+    serverRoute: SERVER_ROUTES.includes(route),
     market,
     scenario: scenarioOf(values),
     shortlist,
+    notConfirmed: groups.notConfirmed.map(enrich),
+    excluded: groups.excluded,
     candidate,
     chosenSlot: slot,
     routeTops: tops,
-    havePlans: have.length
-      ? candidatesFor('assistant_app', values, market).filter((p) => have.includes(p.id))
-      : [],
+    havePlans: have.length ? plansOf(values, market).filter((p) => have.includes(p.id)) : [],
+    org: values.org ?? null,
+    teamOrg: TEAM_ORGS.has(values.org),
+    requirements: requirementsOf(values),
+    niceToHave: niceOf(values),
+    hardRequirements: hardOf(values),
+    dataClass: values.dataClass ?? null,
+    license: focus?.license ?? null,
+    load: focus?.load ?? (HOSTED_ROUTES.includes(route) ? hostedLoad : null),
+    facility: focus?.facility ?? null,
+    evidence: focus ? focus.evidence : evidenceOf(null, values),
+    ...hybrid,
+    requirementChips: toggles('requirements', values.requirements, [...requirementKeys, 'none']),
+    niceChips: toggles(
+      'niceToHave',
+      values.niceToHave,
+      requirementKeys.filter((k) => !requirementsOf(values).includes(k)),
+    ),
   };
 }
 
@@ -1224,6 +2047,10 @@ export const COLLECTIONS = {
   apiModels: (c) => candidatesFor('model_api', c.values, c.market),
   endpoints: (c) => candidatesFor('hosted_weights', c.values, c.market),
   rentals: (c) => candidatesFor('rented_gpu', c.values, c.market),
+  systems: (c) => candidatesFor('buy_or_colo', c.values, c.market),
+  requirementKeys: () => OFFERS.REQUIREMENTS.map((id) => ({ id })),
+  states: () => OFFERS.facilityStates(),
+  legEdits: (c) => legEdits(c.values),
 };
 
 /**

@@ -260,6 +260,74 @@ The `assistant_app`, `model_api`, `hosted_weights` and `rented_gpu` routes ([AUD
 
 Known gaps: Nebius Token Factory's price page needs a login, so Nebius endpoints come only through the HF router. Retention terms for Together, Baseten and Cerebras are not on their own pages. Context limits are missing for several Gemini and Nova models. Pricing pages that render prices in the browser left Perplexity Pro's monthly price, Workspace monthly prices and the xAI Teams price uncaptured.
 
+### Teams, regulated data, on-prem and facilities (phase 3)
+
+Five more snapshot files in `demo/voice-builder/offers/` serve the team, `own_server`, `buy_or_colo` and `hybrid` answers ([AUDIENCES.md §1 and Phase 3](AUDIENCES.md#phase-3--teams-on-prem-facilities-regulated-and-hybrid)). The same importer builds them from the `phase3/` folder of the research snapshot. Each file has the `{snapshot, market, rights}` header, and every fact is `{value, source, checked, status}`. A fourth status, `vendor_states`, marks BAAs and certifications: what the vendor says on its own pages, never a verdict. No file or function says "compliant", "approved" or "safe". The importer refuses to write those words, and the checks test for them.
+
+| File              | Contents (snapshot 2026-12-02)                                                                                                                                                                                                                                                                                                                                                                              | Sources                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `team-admin.json` | 13 business-plan records joined by key to 18 plans in `plans.json`: seat minimum and maximum, SSO, SCIM, admin console, audit logs, retention controls, residency, training default, DPA, BAA, FedRAMP, certifications, trust center. For each of the 10 requirement keys, an outcome (`yes` / `no` / `not_confirmed`) with its note, plus plan-level overrides (e.g. Business Starter has no data regions) | Vendor pricing, help-center, privacy, legal and trust pages; FedRAMP from the GSA marketplace data file                                 |
+| `compliance.json` | 21 records: 8 API vendors, 8 open-model hosts, Azure OpenAI/Foundry, Bedrock, Vertex/Agent Platform and 3 FedRAMP listings. Each has BAA, FedRAMP, residency, retention controls (zero retention), training default, DPA, certifications, the subject ids it answers for (`api.json` vendor ids, `endpoints.json` provider ids) and requirement outcomes                                                    | Vendor docs and terms; GSA FedRAMP marketplace data file (updated 2026-05-19, may lag the live site)                                    |
+| `onprem.json`     | 13 systems from a Mac Studio to a GB300 NVL72: GPUs, accelerator memory, price or "quote required" (null), power (measured or rated maximum; PSU nameplate kept apart), rack units, cooling, and `catalogHw` where the system is a `catalog.json` machine (DGX Spark, the 8-GPU RTX PRO server)                                                                                                             | Apple, NVIDIA, Dell, Supermicro, Lenovo and HPE store and spec pages; prices "as of 2026-12-02, US online price"                        |
+| `facility.json`   | EIA Table 5.6.A, September 2026 (released 2026-11-24): residential, commercial and industrial ¢/kWh for 50 states, DC and the US total; PUE 1.52; the colocation market reference ($196.25 per kW-month) and one published retail example                                                                                                                                                                   | [EIA][eia56a]; Uptime Institute Global Data Center Survey 2026 (one figure); CBRE North America Data Center Trends H2 2025 (one figure) |
+| `checklists.json` | 37 buyer evidence questions in 5 domains (HIPAA, ABA Opinion 512, FedRAMP, GDPR Art. 28, FERPA/COPPA), each with why it matters, a source and the date checked                                                                                                                                                                                                                                              | HHS, americanbar.org, fedramp.gov, EUR-Lex, eCFR, studentprivacy.ed.gov, FTC                                                            |
+
+**What the outcomes mean.** `yes`: the vendor states the feature or agreement is offered for that plan or service; conditions such as "needs a signed agreement" or "by approval" are in the note. `no`: the vendor states it is not offered, or the registry has no listing (FedRAMP). `not_confirmed`: unclear, inferred, contradicted between pages, or not published. A fact that does not exist for a subject (e.g. SSO for an API) is `not_confirmed`, never `no`. A `yes` is evidence to review, not coverage: whether an agreement is executed and covers the configuration is the first checklist question.
+
+**Functions in `offers.js`.**
+
+- `teamPlansFor({ seats, peak, requirements, dataClass })` evaluates the team and enterprise plans with admin records. It returns the `plansFor` shape plus `admin` facts, `meets`, the asked `requirements` with their sources, `seatRules`, a `license` row and `evidence`.
+  - **Exclusions.** A `no` on an asked requirement excludes the plan, as do seats above the maximum or below the minimum. A `not_confirmed` lists the plan apart.
+  - **Seat rules** come from `plans.json` first, then from the admin record. Unpublished minimums are null, never 0.
+  - **Health data** adds the BAA as a requirement (`impliedRequirements`). Other data classes only add evidence items.
+  - **Seats and load stay separate.** The licence is seats × price. `peak` is echoed for the load row and never changes the licence.
+- `complianceFor({ subjectId, dataClass, requirements, kind })` returns facts, outcomes, `met`, `missing` (the data class's evidence items that are not `yes`) and `checklistIds` for a plan, API vendor, open-model provider or compliance record.
+  - GPU rental clouds have no records. With `kind: 'rental'`, everything stays missing.
+- `onpremFor({ gpusNeeded, memoryGb, budget, rackUnitsMax, powerKwMax })` returns every system with `fit` (`fits` / `not_confirmed` / `excluded`) and reasons.
+  - A published value over a limit excludes the system.
+  - A quote-required price, or unpublished power or rack units, leaves it `not_confirmed`.
+- `facilityCost({ state, tariff, itKw, hoursPerMonth, pue, colo })` computes itKw × PUE × hours × the EIA average for the state and tariff. Two lines show the split: IT energy and PUE overhead.
+  - **Assumptions** (PUE, tariff, price, hours) are labelled: `sourced`, `assumed` default, or `user` override.
+  - **Tariff** defaults to commercial. Residential is labelled as home use only.
+  - **Always unknown:** demand charges, time-of-use rates, network, and the room's power and cooling equipment. A known amount is therefore partial.
+  - **Colocation** adds the CBRE figure as a reference line with no amount, and the colocation fee as "quote required".
+  - **Unknown state, tariff, load or PUE** (below 1.0) gives an amount of null.
+  - `facilityStates()` lists the picker's areas.
+- `checklistFor(dataClass)` returns the evidence questions for `health`, `legal`, `public_sector`, `eu_personal` or `student`. It returns `[]` for `none`.
+
+**Rights.**
+
+- **US government sources** (EIA, HHS, ED, eCFR, FTC, GSA/FedRAMP) are cited with links. EIA is cited as "U.S. Energy Information Administration, Electric Power Monthly, Table 5.6.A".
+- **Uptime and CBRE** are © all rights reserved, so only one figure each is stored. Not stored: the Uptime trend series, its search-summary figures (1.36, 1.45) and CBRE's second figure.
+- **ABA Opinion 512:** the questions paraphrase it and link the official URL. The Internet Archive copy, used while americanbar.org was down, is kept only as `readVia`.
+- **Vendor pages** are stored as facts and short quotes with links.
+- **Hardware prices** are dated facts, possibly captured during promotions. Re-check before showing one as a current offer.
+- **Spot-check:** 10 random built values were re-fetched; all 10 matched. See `offers/SPOTCHECK.md`.
+
+**Refresh** (from the research notes):
+
+| Data                                    | Cadence                                    |
+| --------------------------------------- | ------------------------------------------ |
+| Hardware store prices                   | weekly, and daily from November to January |
+| EIA Table 5.6.A                         | monthly on release (next: 2026-12-23)      |
+| FedRAMP marketplace                     | monthly and on vendor announcements        |
+| Plan admin features and BAA scope pages | monthly                                    |
+| Certifications                          | quarterly                                  |
+| Uptime PUE                              | yearly                                     |
+| Regulatory sources                      | quarterly                                  |
+
+**Known gaps:**
+
+- **Validity:** report dates and scopes are missing for every certification.
+- **Seat minimums** for Enterprise plans are unpublished.
+- **Gemini data regions:** coverage is unclear.
+- **Claude app residency** is unpublished.
+- **Mistral Team:** SSO, SCIM and retention are unclear.
+- **Server power:** typical draw is unpublished for every server.
+- **Unpriced systems:** Dell, HPE and Lenovo RTX PRO systems, DGX B300 and GB300 NVL72.
+- **Facility costs:** no utility tariffs or demand charges; no colocation rate that states power per cabinet.
+- **Rental clouds:** no compliance records for GPU rental clouds.
+
 [rtxwp]: https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf
 [rtx50]: https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics
 [rtx40]: https://nvidianews.nvidia.com/news/nvidia-delivers-quantum-leap-in-performance-introduces-new-era-of-neural-rendering-with-geforce-rtx-40-series
@@ -286,3 +354,4 @@ Known gaps: Nebius Token Factory's price page needs a login, so Nebius endpoints
 [lms]: https://lmstudio.ai/docs/app/advanced/parallel-requests
 [lmsgpu]: https://lmstudio.ai/blog/lmstudio-v0.3.14
 [eia]: https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_03
+[eia56a]: https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_a

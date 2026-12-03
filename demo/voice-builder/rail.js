@@ -7,18 +7,33 @@
 import { ICONS, iconSvg } from './icons.js';
 import {
   KIND_WORD,
+  ROUTE_WORD,
+  NO_RECORDS,
   actionSlot,
   costSources,
   costText,
+  dataClassWord,
+  evidenceFor,
+  evidenceSources,
+  facilityText,
   factSources,
   factValue,
   goodFor,
   keyFacts,
+  licenseText,
+  loadCaseText,
   plainValue,
   privacyLines,
   labelOf,
   privacySources,
   privacyText,
+  reqWord,
+  requirementRows,
+  restrictedClass,
+  seatRuleText,
+  shareText,
+  wantedRequirements,
+  statusWord,
   subtitleOf,
   sourceButton,
   sourcePop,
@@ -315,9 +330,11 @@ export function createRail(
     if (!s) return;
     // Called straight from the click when the module is loaded, so the print window may open.
     const run = (m) =>
-      s.candidate
-        ? m.exportCandidate(s.candidate, { format: s.format, routes: s.routes })
-        : m.exportBuild(s.build, { format: s.format });
+      s.evidence
+        ? m.exportEvidence(s.evidence, { format: s.format })
+        : s.candidate
+          ? m.exportCandidate(s.candidate, { format: s.format, routes: s.routes })
+          : m.exportBuild(s.build, { format: s.format });
     const fail = (error) => console.error('Data sheet export failed', error);
     if (sheetModule) run(sheetModule).catch(fail);
     else loadSheet().then(run).catch(fail);
@@ -946,7 +963,7 @@ export function createRail(
     });
     if (!(focused && heading)) s += bar;
     // The step that chooses among the shortlist: its cards under its question.
-    if (vm.routes?.shortlist?.length && slot === shortlistSlot(vm.routes))
+    if (hasCards(vm.routes) && slot === shortlistSlot(vm.routes))
       s += shortlistList(vm.routes, vm.detail ?? 2);
     return `<section class="rg${focused ? ' is-focused' : ''}" data-key="g-${esc(key)}" data-slot="${esc(slot)}">${s}</section>`;
   }
@@ -985,12 +1002,15 @@ export function createRail(
     // A shortlist whose step has no question on screen gets its own group, first.
     const r = vm.routes;
     const own =
-      r?.shortlist?.length && !groups.some((g) => g.slot === shortlistSlot(r))
+      hasCards(r) && !groups.some((g) => g.slot === shortlistSlot(r))
         ? shortlistGroup(r, vm.detail ?? 2)
         : '';
-    return (
-      top + note + own + groups.map((g, i) => groupHtml(g, vm, i === first ? [open] : [])).join('')
-    );
+    // The split, capacity and evidence panels follow the shortlist (or open the rail without one).
+    const panels = panelsHtml(r);
+    const html = groups.map((g, i) => groupHtml(g, vm, i === first ? [open] : []));
+    const at = own ? -1 : groups.findIndex((g) => hasCards(r) && g.slot === shortlistSlot(r));
+    if (at >= 0) html.splice(at + 1, 0, panels);
+    return top + note + own + (at < 0 ? panels : '') + html.join('');
   }
 
   // ----- shortlist: 2–3 candidates of a route that is not your own machine -----
@@ -999,11 +1019,17 @@ export function createRail(
   // number and policy line has a "Show source" button (URL, checked date, status).
   /** Sources behind the "Show source" buttons, by key; rebuilt every update. */
   let srcs = new Map();
-  const srcBtn = (key, title, value, sources) => {
-    srcs.set(key, { title, value, sources });
+  const srcBtn = (key, title, value, sources, derived = null) => {
+    srcs.set(key, { title, value, sources, derived });
     return sourceButton(key, title);
   };
-  const shortlistSlot = (r) => actionSlot(r.shortlist.find((x) => x.route === r.route)?.action);
+  /** Whether the route has option cards: a shortlist, options listed apart or options left out. */
+  const hasCards = (r) =>
+    Boolean(r?.shortlist?.length || r?.notConfirmed?.length || r?.excluded?.length);
+  const shortlistSlot = (r) =>
+    actionSlot(
+      [...(r.shortlist ?? []), ...(r.notConfirmed ?? [])].find((x) => x.route === r.route)?.action,
+    );
   const idOf = (key) => `${uid}-sl-${String(key).replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
   /** Cards whose "More about this …" part is open, by candidate key. */
@@ -1086,8 +1112,95 @@ export function createRail(
         privacySources(p),
       ) +
       `</p>`;
+    // Team plans: the license (seats × price; seats are accounts, not people at the same moment),
+    // the stated requirements as ✓ / ✗ / ? with words, and the admin facts. Each opens its source.
+    const lic = licenseText(cand.license, cand.monthlyCost?.currency ?? 'USD');
+    const rule = seatRuleText(cand.seatRules);
+    const license = lic
+      ? `<div class="sl-lic"><span class="sl-k">License</span>` +
+        `<span class="sl-row"><span class="sl-v">${esc(lic.formula)} = <b>${esc(lic.main)}</b>${esc(lic.period)}</span>` +
+        srcBtn(
+          `${k}-lic`,
+          `${cand.title}: license`,
+          [`${lic.formula} = ${lic.main}${lic.period}`, lic.sub].filter(Boolean).join(' · '),
+          lic.sources,
+        ) +
+        `</span>` +
+        (lic.sub ? `<span class="sl-sub is-warn">${esc(lic.sub)}</span>` : '') +
+        `<span class="sl-sub">Seats are accounts, not people using it at the same moment.</span>` +
+        (rule
+          ? `<span class="sl-row"><span class="sl-sub">Plan allows ${esc(rule.charAt(0).toLowerCase() + rule.slice(1))}</span>` +
+            srcBtn(
+              `${k}-seats`,
+              `${cand.title}: seat rules`,
+              rule,
+              cand.seatRules.source
+                ? [
+                    {
+                      label: 'Seat rules',
+                      url: cand.seatRules.source,
+                      checked: cand.seatRules.checked ?? null,
+                      status: cand.seatRules.status ?? 'sourced',
+                    },
+                  ]
+                : [],
+            ) +
+            `</span>`
+          : '') +
+        `</div>`
+      : '';
+    const rows = requirementRows(cand, wantedRequirements(r));
+    const stated = wantedRequirements(r).length > 0;
+    const reqs = rows.length
+      ? `<div class="sl-reqs"><p class="sl-k" id="${esc(tid)}-req">${stated ? 'Your requirements' : 'What the vendor states'}</p>` +
+        `<ul class="sl-req" role="list" aria-labelledby="${esc(tid)}-req">` +
+        rows
+          .map(
+            (row, i) =>
+              `<li data-tone="${row.tone}"><span class="req-ic" aria-hidden="true">${row.icon}</span>` +
+              `<span class="req-l">${esc(row.label)}</span><span class="req-w">${esc(row.word)}</span>` +
+              srcBtn(
+                `${k}-r${i}`,
+                `${cand.title}: ${row.label}`,
+                [row.word, row.fact ? factValue(row.fact) : null, row.note]
+                  .filter(Boolean)
+                  .join(' · '),
+                row.fact ? factSources(row.fact) : [],
+              ) +
+              `</li>`,
+          )
+          .join('') +
+        `</ul></div>`
+      : '';
+    const adminFacts = (cand.admin ?? [])
+      .map((f, i) => {
+        const full = factValue(f);
+        const v = plainValue(full);
+        return (
+          `<li><span class="sl-k">${esc(labelOf(f))}</span>` +
+          `<span class="sl-v${v == null ? ' is-unknown' : ''}">${esc(v ?? 'Unknown')}</span>` +
+          srcBtn(
+            `${k}-a${i}`,
+            `${cand.title}: ${labelOf(f)}`,
+            [full ?? 'unknown', statusWord(f.status), f.note].filter(Boolean).join(' · '),
+            factSources(f),
+          ) +
+          `</li>`
+        );
+      })
+      .join('');
+    const admin = adminFacts
+      ? `<div class="sl-admin"><p class="sl-k" id="${esc(tid)}-adm">Admin and agreements, as the vendor states them</p>` +
+        `<ul class="sl-facts" role="list" aria-labelledby="${esc(tid)}-adm">${adminFacts}</ul></div>`
+      : '';
+    // A newcomer sees the requirements they stated; the vendor's full list waits behind "More".
+    const reqsUp = stated || !simple;
+    const unresolved = (cand.unresolved ?? []).map(reqWord);
     const marks =
       (mixed ? `<span class="mk mk-tag">${esc(KIND_WORD[cand.kind] ?? cand.route)}</span>` : '') +
+      (cand.notConfirmed
+        ? `<span class="mk mk-nc"><span aria-hidden="true">? </span>not confirmed${unresolved.length ? `: ${esc(unresolved.join(', '))}` : ''}</span>`
+        : '') +
       (cand.have ? `<span class="mk mk-have">${DOT}you have this</span>` : '') +
       (chosen ? `<span class="mk mk-cur">${DOT}chosen</span>` : '');
     const sheetKey = `${k}-sheet`;
@@ -1104,6 +1217,8 @@ export function createRail(
       `</div>`;
     const more =
       (facts ? `<ul class="sl-facts" role="list">${facts}</ul>` : '') +
+      (reqsUp ? '' : reqs) +
+      admin +
       (good && cand.why ? `<p class="sl-why">${esc(cand.why)}</p>` : '') +
       tools;
     const what = cand.kind === 'plan' ? 'this plan' : 'this option';
@@ -1117,6 +1232,8 @@ export function createRail(
       costLine +
       goodLine +
       privacy +
+      license +
+      (reqsUp ? reqs : '') +
       `<div class="sl-acts">${choose}${site}</div>` +
       (simple
         ? `<button type="button" class="sl-more" data-slmore="${esc(cand.key)}" aria-controls="${esc(tid)}-more" aria-expanded="${open}">` +
@@ -1128,10 +1245,31 @@ export function createRail(
   }
 
   function shortlistList(r, detail) {
-    const mixed = r.shortlist.some((x) => x.route !== r.shortlist[0].route);
+    const all = [...r.shortlist, ...(r.notConfirmed ?? [])];
+    const mixed = all.some((x) => x.route !== all[0]?.route);
+    const nc = r.notConfirmed ?? [];
+    const out = r.excluded ?? [];
     return (
-      `<p class="rg-note" data-key="sl-note">A shortlist, sorted by cost at your use, then name. Not a ranking.</p>` +
-      `<ul class="sl-list" role="list" data-key="sl-list" aria-label="Shortlist">${r.shortlist.map((cand) => cardHtml(cand, r, mixed, detail)).join('')}</ul>`
+      (r.shortlist.length
+        ? `<p class="rg-note" data-key="sl-note">A shortlist, sorted by cost at your use, then name. Not a ranking.</p>` +
+          `<ul class="sl-list" role="list" data-key="sl-list" aria-label="Shortlist">${r.shortlist.map((cand) => cardHtml(cand, r, mixed, detail)).join('')}</ul>`
+        : `<p class="rg-note is-warn" data-key="sl-none" role="status"><span aria-hidden="true">? </span>No option is confirmed to have everything you must have.</p>`) +
+      (nc.length
+        ? `<h3 class="sl-h" data-key="sl-nc-h">Listed apart: not confirmed</h3>` +
+          `<p class="rg-note" data-key="sl-nc-note">Something these need is not confirmed (each card says what). Ask before you rely on them.</p>` +
+          `<ul class="sl-list" role="list" data-key="sl-nc" aria-label="Not confirmed">${nc.map((cand) => cardHtml(cand, r, mixed, detail)).join('')}</ul>`
+        : '') +
+      (out.length
+        ? `<h3 class="sl-h" data-key="sl-out-h">Left out</h3>` +
+          `<ul class="sl-out" role="list" data-key="sl-out" aria-label="Left out">` +
+          out
+            .map(
+              (x) =>
+                `<li><span class="req-ic" aria-hidden="true">✗</span><span><b>${esc(x.title)}</b>: ${esc(x.why ?? (x.req ? `the vendor states it does not offer ${reqWord(x.req).toLowerCase()}` : 'does not meet a requirement you must have'))}</span></li>`,
+            )
+            .join('') +
+          `</ul>`
+        : '')
     );
   }
   const shortlistGroup = (r, detail) =>
@@ -1139,6 +1277,225 @@ export function createRail(
     headHtml('sl', 'Your shortlist', []) +
     shortlistList(r, detail) +
     `</section>`;
+
+  // ----- evidence, hybrid legs, capacity and facility (teams, regulated, on-prem, hybrid) -----
+  /**
+   * The evidence panel for the active option at the stated data class: what is missing, what the
+   * vendor states and the questions to ask, each opening its source; and the printable decision
+   * and evidence request. Never a verdict: it lists evidence, gaps and questions.
+   */
+  function evidenceHtml(r) {
+    const cand = r.candidate ?? r.shortlist?.[0] ?? r.notConfirmed?.[0] ?? null;
+    const ev = evidenceFor(cand, r);
+    const met = ev?.met ?? [];
+    const missing = ev?.missing ?? [];
+    const checklist = ev?.checklist ?? [];
+    const records = restrictedClass(r.dataClass);
+    if (!met.length && !missing.length && !checklist.length && !records) return '';
+    const who = cand?.title ?? 'your setup';
+    const id = `${uid}-ev`;
+    const item = (x, i, kind) => {
+      const label = x.label ?? reqWord(x.req);
+      const no = x.outcome === 'no';
+      const icon = kind === 'met' ? '✓' : no ? '✗' : '?';
+      const tone = kind === 'met' ? 'ok' : no ? 'bad' : 'unknown';
+      const text =
+        kind === 'met'
+          ? `Vendor states: ${plainValue(factValue(x)) ?? 'yes'}`
+          : `${no ? 'Not offered' : 'Not confirmed'}: ${x.why ?? 'no published statement found'}`;
+      return (
+        `<li data-tone="${tone}"><span class="req-ic" aria-hidden="true">${icon}</span>` +
+        `<span class="ev-l"><span class="ev-t">${esc(label)}</span><span class="ev-w">${esc(text)}</span></span>` +
+        srcBtn(
+          `ev-${kind}-${i}`,
+          `${who}: ${label}`,
+          [kind === 'met' ? (factValue(x) ?? text) : text, x.note].filter(Boolean).join(' · '),
+          evidenceSources(x),
+        ) +
+        `</li>`
+      );
+    };
+    const list = (key, title, items, kind) =>
+      items.length
+        ? `<h3 class="ev-h" data-key="ev-${key}-h" id="${id}-${key}">${esc(title)} (${items.length})</h3>` +
+          `<ul class="ev-list" role="list" data-key="ev-${key}" aria-labelledby="${id}-${key}">${items.map((x, i) => item(x, i, kind)).join('')}</ul>`
+        : '';
+    sheets.set('ev-sheet', {
+      evidence: { candidate: cand, evidence: { met, missing, checklist }, routes: r },
+      format: 'print',
+    });
+    return (
+      `<section class="rg rg-ev" data-key="p3-evidence" aria-labelledby="${id}-h">` +
+      headHtml(
+        'ev',
+        `Evidence for ${who}`,
+        [
+          toolHtml(
+            'data-key="ev-print" data-export="ev-sheet"',
+            'sheet',
+            'Decision and evidence request (printable)',
+            'Evidence request',
+          ),
+        ],
+        `${id}-h`,
+      ) +
+      `<p class="rg-note" data-key="ev-note">What the vendor states, what is missing and what to ask${r.dataClass ? ` for ${esc(dataClassWord(r.dataClass))}` : ''}. Evidence, not an approval.</p>` +
+      (records
+        ? `<p class="ev-rec" role="note" data-key="ev-rec"><span aria-hidden="true">⚠ </span>${esc(NO_RECORDS)}</p>`
+        : '') +
+      list('missing', 'Missing evidence', missing, 'missing') +
+      list('met', 'What the vendor states', met, 'met') +
+      (checklist.length
+        ? `<h3 class="ev-h" data-key="ev-q-h" id="${id}-q">Questions to ask (${checklist.length})</h3>` +
+          `<ol class="ev-list ev-q" data-key="ev-q" aria-labelledby="${id}-q">` +
+          checklist
+            .map(
+              (q, i) =>
+                `<li><span class="req-ic" aria-hidden="true">${i + 1}</span><span class="ev-l"><span class="ev-t">${esc(q.question)}</span>${q.why ? `<span class="ev-w">${esc(q.why)}</span>` : ''}</span>` +
+                srcBtn(
+                  `ev-q-${i}`,
+                  `Question ${i + 1}`,
+                  q.question,
+                  evidenceSources({ ...q, label: 'Why ask this', note: q.why }),
+                ) +
+                `</li>`,
+            )
+            .join('') +
+          `</ol>`
+        : '') +
+      `<div class="sl-acts" data-key="ev-acts"><button type="button" class="ra" data-export="ev-sheet">${iconSvg('sheet', 16)}<span>Decision and evidence request</span><span class="rail-sr"> (printable page)</span></button></div>` +
+      `</section>`
+    );
+  }
+
+  /** Hybrid: each leg's data, share, option and cost; the shares' sum; no fallback between legs. */
+  function legsHtml(r) {
+    const legs = r.legs ?? [];
+    if (!legs.length) return '';
+    const total = r.hybridTotal ?? null;
+    const pctOf = (s) => (Number(s) <= 1 ? Number(s) * 100 : Number(s));
+    const pct =
+      total?.shareSum != null
+        ? pctOf(total.shareSum)
+        : legs.reduce((a, l) => a + (Number.isFinite(Number(l.share)) ? pctOf(l.share) : 0), 0);
+    const ok = Math.abs(pct - 100) < 0.5;
+    // The total names each leg whose cost is unknown by what it is, not by its key.
+    const legName = (key) => {
+      const leg = legs.find((l) => l.key === key);
+      return leg
+        ? `the ${leg.candidate?.title ?? ROUTE_WORD[leg.route] ?? 'unchosen'} leg`
+        : String(key);
+    };
+    const t = total
+      ? costText({ ...total, unknowns: (total.unknowns ?? []).map(legName) }, r.market)
+      : null;
+    const id = `${uid}-lg`;
+    return (
+      `<section class="rg rg-lg" data-key="p3-legs" aria-labelledby="${id}-h">` +
+      headHtml('lg', 'Your split', [], `${id}-h`) +
+      `<ul class="lg-list" role="list" data-key="lg-list">` +
+      legs
+        .map((leg, i) => {
+          const mc = leg.monthlyCost ?? leg.candidate?.monthlyCost ?? null;
+          const c = costText(
+            mc && { ...mc, unknowns: (mc.unknowns ?? []).filter((u) => u !== 'leg') },
+            r.market,
+          );
+          return (
+            `<li class="lg">` +
+            `<p class="lg-t"><b>${esc(shareText(leg.share))}</b> ${esc(dataClassWord(leg.dataClass))}</p>` +
+            `<p class="lg-s">to ${esc(leg.candidate?.title ?? `${ROUTE_WORD[leg.route] ?? 'an option'}, not chosen yet`)}</p>` +
+            `<p class="lg-c${c.unknown ? ' is-unknown' : ''}"><span>${c.unknown ? `Cost ${esc(c.sub.replace(/^./, (ch) => ch.toLowerCase()))}` : `${esc(c.main)}${esc(c.period ?? '')}${c.partial ? ` · ${esc(c.sub)}` : ''}`}</span>` +
+            srcBtn(
+              `lg-${i}-cost`,
+              `${leg.candidate?.title ?? 'Leg'}: cost`,
+              [`${c.main}${c.period ?? ''}`, c.basis, c.sub].filter(Boolean).join(' · '),
+              costSources(mc),
+            ) +
+            `</p></li>`
+          );
+        })
+        .join('') +
+      `</ul>` +
+      `<p class="lg-sum" data-key="lg-sum" data-tone="${ok ? 'ok' : 'bad'}"><span aria-hidden="true">${ok ? '✓' : '✗'} </span>${ok ? 'Shares add up to 100%' : `Shares add up to ${Math.round(pct)}%; they must add up to 100%`}</p>` +
+      `<p class="rg-note" data-key="lg-fb">No fallback between the legs: if one is down, its work waits. Nothing moves to the other leg.</p>` +
+      (t
+        ? `<p class="lg-total" data-key="lg-total"><span class="sl-k">Total</span> <b>${esc(t.main)}</b>${esc(t.period ?? '')}${t.unknown || t.partial ? `<span class="sl-sub is-warn">${esc(t.sub)}</span>` : ''}</p>`
+        : '') +
+      `</section>`
+    );
+  }
+
+  /** Load unknowns in words (codes from the engine). */
+  const UNKNOWN_WORD = {
+    speed: 'speed (sized from memory alone)',
+    vendor_capacity: 'the vendor’s capacity for your plan',
+  };
+  /** Own server or buy/colocate: at target vs one node down, and the facility cost. */
+  function capacityHtml(r) {
+    const load = r.load ?? null;
+    const fac = facilityText(r.facility);
+    if (!load && !fac) return '';
+    const id = `${uid}-cap`;
+    const LOAD_DERIVED =
+      'Worked out here with load.js from your peak at once: an estimate, not a measurement.';
+    const loadRow = (key, label, x) => {
+      const t = loadCaseText(x);
+      return (
+        `<li data-tone="${t.tone}"><span class="sl-k">${esc(label)}</span>` +
+        `<span class="cap-v"><span>${esc(t.main)}</span><span class="cap-verdict">${esc(t.verdict)}</span>${t.sub ? `<span class="sl-sub">${esc(t.sub)}</span>` : ''}</span>` +
+        srcBtn(
+          `cap-${key}`,
+          label,
+          [t.main, t.verdict, t.sub].filter(Boolean).join(' · '),
+          [],
+          LOAD_DERIVED,
+        ) +
+        `</li>`
+      );
+    };
+    const spare = Number(r.values?.nodesSpare ?? load?.spare ?? 0) > 0;
+    return (
+      `<section class="rg rg-cap" data-key="p3-capacity" aria-labelledby="${id}-h">` +
+      headHtml('cap', fac ? 'Capacity and facility' : 'Load', [], `${id}-h`) +
+      (load?.vendorRun
+        ? // A service someone else runs: the peak is its own row, apart from seats (licenses).
+          `<ul class="cap-list" role="list" data-key="cap-load">` +
+          `<li data-tone="unknown"><span class="sl-k">Peak at once</span>` +
+          `<span class="cap-v"><span>${esc(load.peakStreams)} ${Number(load.peakStreams) === 1 ? 'person' : 'people'} at the same moment</span>` +
+          `<span class="sl-sub">The vendor runs the capacity; its limits for your plan are not published.</span></span></li></ul>`
+        : load
+          ? `<ul class="cap-list" role="list" data-key="cap-load">` +
+            loadRow('target', 'At target', load.atTarget) +
+            loadRow('down', 'With one node down', load.withNodeDown) +
+            `</ul>` +
+            `<p class="rg-note" data-key="cap-spare">${spare ? 'Includes one spare node (drawn dashed on the bench).' : 'No spare node: with one down, the rest carry the peak.'}${load.unknowns?.length ? ` Unknown: ${esc(load.unknowns.map((u) => UNKNOWN_WORD[u] ?? String(u).replace(/_/g, ' ')).join(', '))}.` : ''}</p>`
+          : '') +
+      (fac
+        ? `<div class="cap-fac" data-key="cap-fac"><span class="sl-k">Facility power</span>` +
+          `<span class="sl-row"><span class="sl-v"><b>${esc(fac.main)}</b>${esc(fac.period)}</span>` +
+          srcBtn(
+            'cap-fac',
+            'Facility power cost',
+            [fac.formula, `${fac.main}${fac.period}`, fac.sub].filter(Boolean).join(' · '),
+            fac.sources,
+          ) +
+          `</span>` +
+          `<span class="sl-sub">${esc(fac.formula)}</span>` +
+          `<span class="sl-sub">${esc(fac.tariff)}${fac.pueUser ? '' : '; PUE is an industry average assumption you can change'}</span>` +
+          (fac.sub ? `<span class="sl-sub is-warn">${esc(fac.sub)}</span>` : '') +
+          `<span class="sl-row"><span class="sl-v">${esc(fac.colo)}${fac.coloRef ? ` · ${esc(fac.coloRef)}` : ''}</span>` +
+          (fac.refSources.length
+            ? srcBtn('cap-colo', 'Colocation market reference', fac.coloRef ?? '', fac.refSources)
+            : '') +
+          `</span></div>`
+        : '') +
+      `</section>`
+    );
+  }
+
+  /** The phase-3 panels in reading order: the split, capacity and facility, then the evidence. */
+  const panelsHtml = (r) => (r ? legsHtml(r) + capacityHtml(r) + evidenceHtml(r) : '');
 
   // ---------- keyed reconcile ----------
   const SKIP = new Set(['tabindex', 'aria-describedby', 'aria-expanded']);

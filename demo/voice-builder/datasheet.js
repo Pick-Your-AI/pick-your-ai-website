@@ -7,23 +7,34 @@
 //   datasheetSvg(context, { size })          → the sheet as one SVG string (pure, no DOM)
 //   exportDatasheet(context, { format })     → 'svg' downloads it, 'print' opens the print window
 //   exportBuild(values, options)             → the same from decided values (rail tiles)
+//   exportEvidence({ candidate, evidence, routes }) → the printable decision and evidence request
 import { capacityOf } from './capacity.js';
 import { makeContext, phrases } from './domain.js';
 import { CATALOG } from './providers.js';
 import { staticSvg, HEIGHT as BENCH_H, WIDTH as BENCH_W } from './bench/build.js';
 import {
   KIND_WORD,
+  ROUTE_WORD,
   allSources,
+  costSources,
   costText,
+  dataClassWord,
+  evidenceSources,
+  facilityText,
   factSources,
   factValue,
+  licenseText,
+  loadCaseText,
   privacySources,
   privacyLines,
   labelOf,
   privacyText,
+  reqWord,
+  shareText,
   subtitleOf,
   statusWord,
   upfrontText,
+  wantedRequirements,
 } from './candidate-view.js';
 
 /** Sheet sizes in sheet units (the width is always 1000). */
@@ -1261,4 +1272,195 @@ export async function exportCandidate(cand, { format = 'svg', size = 'a4', route
   const meta = { title: `Data sheet: ${cand.title}`, name: cand.title };
   if (win) printPage(win, meta, make);
   else download(make(size), fileName(meta.name, size));
+}
+
+// ---------- decision and evidence request (teams, regulated data, on-prem, hybrid) ----------
+// A printable HTML page for a security, privacy or procurement reviewer: the option, what its
+// vendor states (with sources and check dates), the evidence still missing and the questions to
+// ask. Its header says it is not an approval; the reviewer's own decision has blank fields. It
+// never carries records: only the kind of data is named.
+
+const DAY = (d) => d ?? 'unknown';
+
+/**
+ * The request as one HTML document string (pure). `input`: { candidate, evidence: { met, missing,
+ * checklist }, routes } as the rail and compare hold them.
+ */
+export function evidenceRequestHtml(
+  { candidate: cand = null, evidence = {}, routes = {} } = {},
+  { date = new Date().toISOString().slice(0, 10) } = {},
+) {
+  const met = evidence.met ?? [];
+  const missing = evidence.missing ?? [];
+  const checklist = evidence.checklist ?? [];
+  const sources = [];
+  const ref = (list) =>
+    list
+      .filter((s) => s?.url)
+      .map((s) => {
+        let i = sources.findIndex((o) => o.url === s.url);
+        if (i < 0) i = sources.push(s) - 1;
+        return `<a href="#src-${i + 1}" aria-label="Source ${i + 1}">[${i + 1}]</a>`;
+      })
+      .join(' ') || '<span class="u">no source</span>';
+  const who = cand?.title ?? 'Your setup';
+  const kind = cand ? (KIND_WORD[cand.kind] ?? ROUTE_WORD[cand.route] ?? '') : '';
+  const reqs = wantedRequirements(routes).map(reqWord);
+  const sc = routes.scenario ?? {};
+  const cost = cand ? costText(cand.monthlyCost, routes.market) : null;
+  const lic = licenseText(cand?.license ?? routes.license);
+  const fac = facilityText(routes.facility);
+  const load = routes.load ?? null;
+  const legs = routes.legs ?? [];
+  const meta = [
+    ['Prepared', date],
+    [
+      'Option',
+      cand
+        ? `${who}${kind ? ` (${kind})` : ''}${cand.vendor ? `, ${cand.vendor}` : ''}`
+        : 'not chosen yet',
+    ],
+    ['Kind of data', dataClassWord(routes.dataClass)],
+    ['Must have', reqs.length ? reqs.join('; ') : 'not stated'],
+    [
+      'Use',
+      [
+        sc.seats != null && `${sc.seats} seats (accounts)`,
+        sc.peakConcurrency != null && `${sc.peakConcurrency} at the same moment at peak`,
+      ]
+        .filter(Boolean)
+        .join('; ') || 'not stated',
+    ],
+  ];
+  // Each row: label, plain text (escaped when written) and our own reference links (HTML).
+  if (cost)
+    meta.push([
+      'Cost at this use',
+      `${cost.main}${cost.period ?? ''}${cost.sub ? ` (${cost.sub})` : ''}`,
+      ref(costSources(cand.monthlyCost)),
+    ]);
+  if (lic) meta.push(['License', `${lic.formula} = ${lic.main}${lic.period}`, ref(lic.sources)]);
+  if (load) {
+    const a = loadCaseText(load.atTarget);
+    const b = loadCaseText(load.withNodeDown);
+    meta.push(['At target', `${a.main}; ${a.verdict}${a.sub ? `; ${a.sub}` : ''}`]);
+    meta.push(['With one node down', `${b.main}; ${b.verdict}${b.sub ? `; ${b.sub}` : ''}`]);
+  }
+  if (fac)
+    meta.push([
+      'Facility power',
+      `${fac.main}${fac.period}: ${fac.formula}; ${fac.tariff}${fac.sub ? `; ${fac.sub}` : ''}. ${fac.colo}${fac.coloRef ? `; ${fac.coloRef}` : ''}`,
+      ref([...fac.sources, ...fac.refSources]),
+    ]);
+  for (const leg of legs)
+    meta.push([
+      `Leg: ${shareText(leg.share)}`,
+      `${dataClassWord(leg.dataClass)} to ${leg.candidate?.title ?? 'an option not chosen yet'}; no fallback to another leg`,
+    ]);
+  const metaRows = meta
+    .map(
+      ([k, v, refs]) =>
+        `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}${refs ? ` ${refs}` : ''}</td></tr>`,
+    )
+    .join('');
+  const outcomeWord = (x) => (x.outcome === 'no' ? 'Not offered' : 'Not confirmed');
+  const missingRows = missing
+    .map(
+      (x) =>
+        `<tr><th scope="row">${esc(x.label ?? reqWord(x.req))}</th><td><span aria-hidden="true">${x.outcome === 'no' ? '✗' : '?'} </span>${esc(outcomeWord(x))}</td>` +
+        `<td>${esc(x.why ?? 'No published statement found.')}</td><td>${ref(evidenceSources(x))}</td><td class="d">${esc(DAY(x.checked))}</td></tr>`,
+    )
+    .join('');
+  const metRows = met
+    .map(
+      (x) =>
+        `<tr><th scope="row">${esc(x.label ?? reqWord(x.req))}</th><td><span aria-hidden="true">✓ </span>Vendor states: ${esc(factValue(x) ?? 'yes')}${x.note ? ` <span class="u">(${esc(x.note)})</span>` : ''}</td>` +
+        `<td>${ref(evidenceSources(x))}</td><td class="d">${esc(DAY(x.checked))}</td></tr>`,
+    )
+    .join('');
+  const questions = checklist
+    .map(
+      (q) =>
+        `<li><p class="q">${esc(q.question)}</p>${q.why ? `<p class="u">Why: ${esc(q.why)}</p>` : ''}<p class="u">Source: ${ref(evidenceSources({ ...q, label: 'Why ask this' }))}</p>` +
+        `<p class="ans">Answer and evidence received: <span class="line"></span></p></li>`,
+    )
+    .join('');
+  if (cand) allSources(cand).forEach((s) => ref([s]));
+  const srcList = sources
+    .map(
+      (s, i) =>
+        `<li id="src-${i + 1}"><a href="${esc(s.url)}">${esc(s.url)}</a> · checked ${esc(DAY(s.checked))} · ${esc(statusWord(s.status).split(' (')[0].toLowerCase())}${s.label ? ` · ${esc(s.label)}` : ''}</li>`,
+    )
+    .join('');
+  const title = `Decision and evidence request: ${who}`;
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<title>${esc(title)}</title><style>` +
+    `@page{size:A4;margin:16mm}html{background:#e9ecef}body{box-sizing:border-box;max-width:210mm;margin:16px auto;padding:18mm 16mm;background:#fff;color:${INK};font:13px/1.45 ${SANS};box-shadow:0 4px 24px rgba(0,0,0,.18)}` +
+    `.bar{position:sticky;top:0;display:flex;gap:8px;margin:-18mm -16mm 12mm;padding:10px 14px;background:#fff;border-bottom:1px solid ${RULE}}` +
+    `.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid ${INK};background:#fff;color:${INK};cursor:pointer}.bar button.primary{background:${INK};color:#fff}` +
+    `.bar button:focus-visible,a:focus-visible{outline:3px solid ${ACCENT};outline-offset:2px}` +
+    `.kicker{margin:0;color:${MUTED};font:700 11px/1.2 ${MONO};letter-spacing:.08em;text-transform:uppercase}h1{margin:4px 0 10px;font-size:26px;line-height:1.15}` +
+    `h2{margin:22px 0 8px;padding-top:8px;border-top:1.5px solid ${INK};font-size:15px}` +
+    `.notice{margin:0 0 14px;padding:10px 12px;border:2px solid ${ACCENT};border-radius:6px}.notice strong{color:${ACCENT};font-size:14px}` +
+    `table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:5px 6px;border-bottom:1px solid ${FAINT};text-align:left;vertical-align:top}thead th{border-bottom:1px solid ${RULE};color:${MUTED};font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}` +
+    `tbody th{width:28%;font-weight:600}.meta th{width:22%;color:${MUTED};font-weight:600}.u{color:${MUTED}}a{color:${INK}}.d{white-space:nowrap}` +
+    `ol{padding-left:22px}li{margin:0 0 10px}.q{margin:0;font-weight:600}li p{margin:2px 0}.ans{display:flex;gap:6px;color:${MUTED}}.line{flex:1;border-bottom:1px solid ${RULE}}` +
+    `.src{font:10.5px/1.5 ${MONO};color:${MUTED};word-break:break-all}.src li{margin:0 0 3px}` +
+    `@media (max-width:640px){body{margin:0;padding:16px;box-shadow:none}.bar{margin:-16px -16px 16px}h1{font-size:22px}th,td{padding:4px 3px}tbody th{width:auto}}` +
+    `.sign td{height:28px}.sign th{width:34%}` +
+    `@media print{html{background:#fff}body{margin:0;padding:0;max-width:none;box-shadow:none}.bar{display:none}h2{break-after:avoid}tr,li{break-inside:avoid}}` +
+    `</style></head><body>` +
+    `<div class="bar" role="toolbar" aria-label="Page tools"><button type="button" class="primary" data-do="print">Print or save as PDF</button><button type="button" data-do="html">Download HTML</button></div>` +
+    `<main><header><p class="kicker">PickYour.AI · Decision and evidence request</p><h1>${esc(who)}</h1>` +
+    `<p class="notice" role="note"><strong>Not an approval.</strong> This page lists what the vendor states, the evidence still missing and the questions to ask. It does not approve, certify or clear this option for any data or deployment; your organisation’s reviewer decides. Do not attach records to this request: it names only the kind of data.</p></header>` +
+    `<section aria-labelledby="h-what"><h2 id="h-what">What is being decided</h2><table class="meta"><tbody>${metaRows}</tbody></table></section>` +
+    `<section aria-labelledby="h-missing"><h2 id="h-missing">Missing evidence (${missing.length})</h2>` +
+    (missing.length
+      ? `<table><thead><tr><th scope="col">Requirement</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col">Where we looked</th><th scope="col">Checked</th></tr></thead><tbody>${missingRows}</tbody></table>`
+      : `<p class="u">Nothing missing among the stated requirements. That is not an approval: the questions below still apply.</p>`) +
+    `</section>` +
+    `<section aria-labelledby="h-met"><h2 id="h-met">What the vendor states (${met.length})</h2>` +
+    (met.length
+      ? `<table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Source</th><th scope="col">Checked</th></tr></thead><tbody>${metRows}</tbody></table>`
+      : `<p class="u">No requirement is stated by the vendor yet.</p>`) +
+    `<p class="u">Vendor statements are not independently checked. A signed agreement or configuration in your own account is the evidence that counts.</p></section>` +
+    `<section aria-labelledby="h-q"><h2 id="h-q">Questions to ask (${checklist.length})</h2>` +
+    (questions ? `<ol>${questions}</ol>` : `<p class="u">No checklist for this kind of data.</p>`) +
+    `</section>` +
+    `<section aria-labelledby="h-rev"><h2 id="h-rev">For your reviewer</h2><table class="sign"><tbody>` +
+    `<tr><th scope="row">Reviewed by</th><td></td></tr><tr><th scope="row">Date</th><td></td></tr><tr><th scope="row">Decision and conditions (your organisation’s)</th><td></td></tr>` +
+    `</tbody></table></section>` +
+    `<section aria-labelledby="h-src"><h2 id="h-src">Sources</h2>` +
+    (srcList ? `<ol class="src">${srcList}</ol>` : `<p class="u">No sources.</p>`) +
+    `</section></main></body></html>`
+  );
+}
+
+/**
+ * Open the decision and evidence request in a new window ('print', with print and download
+ * buttons), or download it as an HTML file ('html'; also the fallback when pop-ups are blocked).
+ */
+export function exportEvidence(input, { format = 'print' } = {}) {
+  const html = evidenceRequestHtml(input);
+  const name = `pickyour-ai-evidence-request-${slug(input?.candidate?.title ?? 'setup')}.html`;
+  const save = (doc = document) => {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const a = Object.assign(doc.createElement('a'), { href: url, download: name });
+    doc.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  const win = format === 'print' ? window.open('', '_blank') : null;
+  if (!win) return save();
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.document.querySelector('.bar').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b?.dataset.do === 'print') win.print();
+    else if (b?.dataset.do === 'html') save(win.document);
+  });
+  win.document.querySelector('[data-do="print"]').focus();
 }

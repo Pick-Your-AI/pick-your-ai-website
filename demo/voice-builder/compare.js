@@ -34,6 +34,16 @@ import {
   sourceButton,
   sourcePop,
   upfrontText,
+  evidenceFor,
+  evidenceSources,
+  facilityText,
+  licenseText,
+  loadCaseText,
+  OUTCOME,
+  reqWord,
+  requirementRows,
+  seatRuleText,
+  wantedRequirements,
 } from './candidate-view.js';
 
 const A = CATALOG.assumptions;
@@ -345,12 +355,13 @@ const COMMON_FACT_ROWS = [
   ['setup', 'Setup'],
   ['capabilities', 'Capabilities'],
 ];
-const KIND_ORDER = ['plan', 'api', 'endpoint', 'rental', 'local'];
+const KIND_ORDER = ['plan', 'api', 'endpoint', 'rental', 'system', 'local'];
 const KIND_SECTION = {
   plan: 'App plan',
   api: 'Model API',
   endpoint: 'Provider endpoint',
   rental: 'Rented GPU',
+  system: 'Servers to buy',
   local: 'Your own machine',
 };
 const NOT_KIND = {
@@ -358,6 +369,7 @@ const NOT_KIND = {
   api: 'not a model API',
   endpoint: 'not a provider endpoint',
   rental: 'not a rental',
+  system: 'not a server to buy',
   local: 'not your own machine',
 };
 const ESTIMATE = 'Estimate from the catalog formulas (capacity.js), not a measurement.';
@@ -946,6 +958,300 @@ export function createCompare(
     );
   }
 
+  // ----- teams, regulated data, servers you run: License, Load, Facility, Evidence -----
+  // License rows (seats × price) and load rows (peak streams → machines) stay separate: seats are
+  // accounts, not people using it at the same moment. A cell that cannot apply says why.
+  const RACK_ROUTES = new Set(['own_server', 'buy_or_colo']);
+  const na = (why) => `<span class="cmp-na">n/a</span><small>${esc(why)}</small>`;
+  /** Whether a column is servers someone runs (its load and facility apply). */
+  const runsServers = (you, col) =>
+    col.cand.kind === 'system' ||
+    RACK_ROUTES.has(col.cand.route) ||
+    (col.index < 0 && RACK_ROUTES.has(you.route) && col.cand.kind === 'local');
+  /** A column's own load or facility, else your context's when the column is your choice. */
+  const ownOr = (you, col, field) =>
+    col.cand[field] ??
+    (col.index < 0 ||
+    col.cand.key === you.candidate?.key ||
+    col.cand.key === you.shortlist?.[0]?.key
+      ? (you[field] ?? null)
+      : null);
+  /** A column's outcome for one requirement: ✓ / ✗ / ? with its words and source, or null. */
+  function reqOutcome(you, cand, req) {
+    if (cand.meets) {
+      const r = requirementRows(cand, [req])[0];
+      return {
+        ...r,
+        sources: r.fact ? factSources(r.fact) : [],
+        value: r.fact ? factValue(r.fact) : null,
+      };
+    }
+    const ev = evidenceFor(cand, you);
+    const met = ev?.met?.find((x) => x.req === req);
+    if (met)
+      return {
+        ...OUTCOME.yes,
+        outcome: 'yes',
+        note: met.note ?? null,
+        sources: evidenceSources(met),
+        value: factValue(met),
+      };
+    const miss = ev?.missing?.find((x) => x.req === req);
+    if (miss) {
+      const o = OUTCOME[miss.outcome] ? miss.outcome : 'not_confirmed';
+      return {
+        ...OUTCOME[o],
+        outcome: o,
+        note: miss.why ?? null,
+        sources: evidenceSources(miss),
+        value: null,
+      };
+    }
+    return null;
+  }
+
+  function phase3Sections(you, cols, row, keyOf) {
+    const out = [];
+    const section = (name, rows) =>
+      rows.length ? `<tbody aria-label="${esc(name)}">${rows.join('')}</tbody>` : '';
+    // License: seats × price a seat (team plans).
+    const lic = cols.map((col) =>
+      licenseText(col.cand.license, col.cand.monthlyCost?.currency ?? 'USD'),
+    );
+    if (lic.some(Boolean)) {
+      const ref = lic.find((t) => t?.complete) ?? null;
+      const noSeat = 'not a seat license';
+      out.push(
+        section('License', [
+          row(
+            'seats',
+            'Seats',
+            'accounts, not people at once',
+            (col, i) => {
+              if (!lic[i]) return na(noSeat);
+              const rule = seatRuleText(col.cand.seatRules);
+              return (
+                `<span class="cmp-line"><b>${esc(lic[i].formula)}</b></span>` +
+                small(
+                  esc(rule ? `Plan allows ${rule.replace(/^./, (ch) => ch.toLowerCase())}` : ''),
+                )
+              );
+            },
+            true,
+            'License',
+          ),
+          row('license', 'License', 'a month', (col, i) => {
+            const t = lic[i];
+            if (!t) return na(noSeat);
+            return (
+              `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main), esc(t.period))}${moneyDelta(t, ref)}` +
+              srcBtn(
+                `${keyOf(col)}-lic`,
+                `${col.cand.title}: license`,
+                [`${t.formula} = ${t.main}${t.period}`, t.sub].filter(Boolean).join(' · '),
+                t.sources,
+              ) +
+              `</span>` +
+              small(esc(t.sub))
+            );
+          }),
+        ]),
+      );
+    }
+    // Load: peak at once, at target and with one node down (load.js on N and N−1 replicas).
+    // A service someone else runs (an app or API) still has your peak, but the vendor's capacity.
+    const loads = cols.map((col) =>
+      runsServers(you, col)
+        ? ownOr(you, col, 'load')
+        : you.load?.vendorRun && col.cand.kind !== 'local'
+          ? you.load
+          : null,
+    );
+    if (loads.some(Boolean)) {
+      const LOAD =
+        'Worked out here with load.js from your peak at once: an estimate, not a measurement.';
+      const noLoad = (col) =>
+        runsServers(you, col) ? unknown('not worked out') : na('no servers of yours to size');
+      const loadCell = (field, words) => (col, i) => {
+        const x = loads[i];
+        if (!x) return noLoad(col);
+        if (x.vendorRun)
+          return unknown('vendor’s capacity') + small('Not published; the vendor runs it');
+        const t = loadCaseText(x[field]);
+        return (
+          `<span class="cmp-line"><span class="cmp-status" data-tone="${t.tone}">${esc(t.verdict).replace(/ /g, '&nbsp;')}</span>` +
+          srcBtn(
+            `${keyOf(col)}-${field}`,
+            `${col.cand.title}: ${words}`,
+            [t.main, t.verdict, t.sub].filter(Boolean).join(' · '),
+            [],
+            LOAD,
+          ) +
+          `</span>` +
+          small(esc([t.main, t.sub].filter(Boolean).join(' · ')))
+        );
+      };
+      out.push(
+        section('Load', [
+          row(
+            'peak',
+            'Peak at once',
+            'streams',
+            (col, i) =>
+              loads[i]
+                ? loads[i].peakStreams != null
+                  ? fig(esc(String(loads[i].peakStreams)))
+                  : unknown('not stated')
+                : noLoad(col),
+            true,
+            'Load',
+          ),
+          // Node rows only when some column is servers someone runs.
+          ...(loads.some((x) => x && !x.vendorRun)
+            ? [
+                row('atTarget', 'At target', 'all nodes up', loadCell('atTarget', 'at target')),
+                row(
+                  'withNodeDown',
+                  'With one node down',
+                  'N−1 nodes',
+                  loadCell('withNodeDown', 'with one node down'),
+                ),
+              ]
+            : []),
+        ]),
+      );
+    }
+    // Facility: IT power × PUE × the tariff's price × hours; colocation as a market reference.
+    const facs = cols.map((col) =>
+      runsServers(you, col) ? facilityText(ownOr(you, col, 'facility')) : null,
+    );
+    if (facs.some(Boolean)) {
+      const noFac = (col) =>
+        runsServers(you, col) ? unknown('not worked out') : na('no facility of yours');
+      const cell = (fn) => (col, i) => (facs[i] ? fn(facs[i], col) : noFac(col));
+      out.push(
+        section('Facility', [
+          row(
+            'power',
+            'Power × PUE',
+            'IT load × overhead',
+            cell(
+              (f, col) =>
+                `<span class="cmp-line"><b>${esc(f.power)} × ${esc(f.pue)}</b>` +
+                srcBtn(
+                  `${keyOf(col)}-pue`,
+                  `${col.cand.title}: PUE`,
+                  `PUE ${f.pue}`,
+                  f.pueSources,
+                ) +
+                `</span>` +
+                small(
+                  esc(f.pueUser ? 'PUE you set' : 'PUE: industry average assumption, editable'),
+                ),
+            ),
+            true,
+            'Facility',
+          ),
+          row(
+            'tariff',
+            'Electricity price',
+            'tariff',
+            cell(
+              (f, col) =>
+                `<span class="cmp-line"><b>${esc(f.rate)}</b>` +
+                srcBtn(
+                  `${keyOf(col)}-rate`,
+                  `${col.cand.title}: electricity price`,
+                  `${f.rate} · ${f.tariff}`,
+                  f.rateSources,
+                ) +
+                `</span>` +
+                small(esc(f.tariff)),
+            ),
+          ),
+          row(
+            'energy',
+            'Energy',
+            'a month',
+            cell(
+              (f, col) =>
+                `<span class="cmp-line">${f.unknown ? unknown(f.main) : fig(esc(f.main), esc(f.period))}` +
+                srcBtn(
+                  `${keyOf(col)}-energy`,
+                  `${col.cand.title}: energy a month`,
+                  [f.formula, `${f.main}${f.period}`, f.sub].filter(Boolean).join(' · '),
+                  f.sources,
+                ) +
+                `</span>` +
+                small(esc([f.formula, f.sub].filter(Boolean).join(' · '))),
+            ),
+          ),
+          row(
+            'colo',
+            'Colocation',
+            '',
+            cell(
+              (f, col) =>
+                `<span class="cmp-line"><span class="cmp-text">${esc(f.colo)}</span>` +
+                (f.refSources.length
+                  ? srcBtn(
+                      `${keyOf(col)}-colo`,
+                      `${col.cand.title}: colocation market reference`,
+                      f.coloRef ?? '',
+                      f.refSources,
+                    )
+                  : '') +
+                `</span>` +
+                small(esc(f.coloRef ?? '')),
+            ),
+          ),
+        ]),
+      );
+    }
+    // Evidence: per stated requirement, what each option's vendor states (never a verdict).
+    const reqs = wantedRequirements(you);
+    if (reqs.length) {
+      const keys = reqs;
+      const rows = keys.map((req, r) =>
+        row(
+          `req-${req}`,
+          reqWord(req),
+          '',
+          (col) => {
+            const o = reqOutcome(you, col.cand, req);
+            if (!o)
+              return runsServers(you, col)
+                ? unknown('yours to set up') +
+                    small('Servers you run: this control is your own configuration')
+                : unknown('not assessed') + small('No evidence for this option');
+            return (
+              `<span class="cmp-line"><span class="cmp-status" data-tone="${o.tone}"><span aria-hidden="true">${o.icon}</span>&nbsp;${esc(o.word).replace(/ /g, '&nbsp;')}</span>` +
+              srcBtn(
+                `${keyOf(col)}-req-${req}`,
+                `${col.cand.title}: ${reqWord(req)}`,
+                [o.word, o.value, o.note].filter(Boolean).join(' · '),
+                o.sources,
+              ) +
+              `</span>` +
+              small(esc(o.note ?? ''))
+            );
+          },
+          r === 0,
+          'Evidence',
+        ),
+      );
+      rows.push(
+        row('evreq', 'Evidence request', 'printable, not an approval', (col) =>
+          col.cand.kind === 'local' && !evidenceFor(col.cand, you)
+            ? na('no vendor to ask')
+            : `<button type="button" class="cmp-evreq" data-evreq="${col.index}">Decision and evidence request<span class="sr-only"> for ${esc(col.cand.title)} (printable)</span></button>`,
+        ),
+      );
+      out.push(section('Evidence', rows));
+    }
+    return out.join('');
+  }
+
   function renderCandidates(you, cols) {
     srcs = new Map();
     const n = cols.length;
@@ -1085,6 +1391,7 @@ export function createCompare(
       `<colgroup><col class="cmp-labels" />${'<col class="cmp-build" />'.repeat(n)}</colgroup>` +
       `<thead><tr><td class="cmp-corner"></td>${cols.map((col) => candHead(you, col)).join('')}</tr></thead>` +
       `<tbody aria-label="At your use">${common.join('')}</tbody>` +
+      phase3Sections(you, cols, row, keyOf) +
       sections +
       `<tbody aria-hidden="true"><tr class="cmp-end"><td></td>${cols.map(({ index }) => `<td class="${index < 0 ? 'cmp-you' : ''}"></td>`).join('')}</tr></tbody>`;
     $('.cmp-title').textContent = 'Compare options';
@@ -1318,6 +1625,25 @@ export function createCompare(
         });
       if (sheetModule) return run(sheetModule);
       return loadSheet().then((m) => m && run(m));
+    }
+    if (b.dataset.evreq != null) {
+      const you = current();
+      const col = candidateColumns(you, measure(you)).find(
+        (x) => String(x.index) === b.dataset.evreq,
+      );
+      if (!col) return;
+      const ev = evidenceFor(col.cand, you) ?? { met: [], missing: [], checklist: [] };
+      const input = {
+        candidate: col.cand,
+        evidence: {
+          ...ev,
+          checklist: ev.checklist?.length ? ev.checklist : (you.evidence?.checklist ?? []),
+        },
+        routes: you,
+      };
+      // Open straight from the click when the module is loaded, so the print window may open.
+      if (sheetModule) return sheetModule.exportEvidence(input);
+      return loadSheet().then((m) => m?.exportEvidence(input));
     }
     if (b.dataset.addc) return addCandidate(b.dataset.addc);
     if (b.dataset.remove != null) {

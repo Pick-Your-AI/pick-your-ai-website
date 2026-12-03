@@ -1,0 +1,936 @@
+{
+  "snapshot": "2026-12-02",
+  "market": "US",
+  "currency": "USD",
+  "rights": "Prices are facts with a date: as of the checked date, US online price, possibly during a promotion. Re-check before showing one as a current offer. Specs from vendor spec pages and user guides, with attribution.",
+  "research": "phase3/onprem-hardware.json",
+  "notes": [
+    "Prices exclude tax, shipping, support contracts, rack, PDU and network.",
+    "PSU ratings are nameplate capacity including redundancy, not power draw.",
+    "Quote-required systems have no price (null), never 0."
+  ],
+  "systems": [
+    {
+      "id": "apple-mac-studio-m5max-36gb",
+      "vendor": "Apple",
+      "title": "Apple Mac Studio (M5 Max, 36GB)",
+      "product": "Mac Studio (M5 Max 18-core CPU, 32-core GPU, 36GB unified memory, 512GB SSD)",
+      "class": "small-office desktop",
+      "catalogHw": null,
+      "gpus": {
+        "value": 1,
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "memoryGb": {
+        "value": 36,
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "unified memory"
+      },
+      "memoryKind": "unified",
+      "memory": {
+        "value": "36GB unified; M5 Max configurable to 48/64/128GB (40-core GPU)",
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": 2499,
+        "source": "https://www.apple.com/shop/buy-mac/mac-studio",
+        "checked": "2026-12-02",
+        "status": "inferred",
+        "note": "Apple US online store, base configuration; [INFERENCE] price-to-config mapping: page embeds 4 prices (2499, 3099, 5499, 6799) with chip order m5max×2 / m5ultra×2; $2,499 is the lowest and matches the base M5 Max config",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "idle w: 7; max w: 200; btu hr max: 682; psu max continuous w: 480; measurement: wall power incl. PSU losses; Max = compute-intensive test; 20.2 °C ambient",
+        "source": "https://support.apple.com/en-us/102027",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "max continuous power 480W from specs page"
+      },
+      "powerKw": {
+        "max": 0.2,
+        "typical": null,
+        "idle": 0.007,
+        "basis": "measured wall power at maximum load (Apple)"
+      },
+      "rackUnits": {
+        "value": null,
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "n/a (desktop; no rack kit on fetched pages)"
+      },
+      "formFactor": {
+        "value": "desktop 9.5 × 19.7 × 19.7 cm; 2.7 kg",
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air (fans); operating 10–35 °C",
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://www.apple.com/shop/buy-mac/mac-studio"
+    },
+    {
+      "id": "apple-mac-studio-m5ultra",
+      "vendor": "Apple",
+      "title": "Apple Mac Studio (M5 Ultra, 96GB)",
+      "product": "Mac Studio (M5 Ultra)",
+      "class": "small-office desktop",
+      "catalogHw": null,
+      "gpus": {
+        "value": 1,
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "memoryGb": {
+        "value": 96,
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "unified memory"
+      },
+      "memoryKind": "unified",
+      "memory": {
+        "value": "96GB unified; M5 Ultra 36-core/80-core configurable to 256GB or 512GB",
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": 5499,
+        "source": "https://www.apple.com/shop/buy-mac/mac-studio",
+        "checked": "2026-12-02",
+        "status": "inferred",
+        "note": "Apple US online store; [INFERENCE] the two M5 Ultra prices on the page; base listed config is 'M5 Ultra 30-core CPU, 64-core GPU, 96GB, 1TB'; 512GB memory BTO price not captured",
+        "currency": "USD",
+        "quote": false,
+        "from": true,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "idle w: 9; max w: 385; btu hr max: 1314; tested config: M5 Ultra 36-core CPU/80-core GPU, 512GB, 16TB SSD; psu max continuous w: 480",
+        "source": "https://support.apple.com/en-us/102027",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": 0.385,
+        "typical": null,
+        "idle": 0.009,
+        "basis": "measured wall power at maximum load on the 512GB test configuration (Apple)"
+      },
+      "rackUnits": {
+        "value": null,
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "n/a"
+      },
+      "formFactor": {
+        "value": "desktop 9.5 × 19.7 × 19.7 cm; 3.6 kg",
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air",
+        "source": "https://www.apple.com/mac-studio/specs/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://www.apple.com/shop/buy-mac/mac-studio"
+    },
+    {
+      "id": "nvidia-dgx-spark",
+      "vendor": "NVIDIA",
+      "title": "NVIDIA DGX Spark (128GB)",
+      "product": "DGX Spark (GB10 Grace Blackwell, 128GB unified, 4TB NVMe)",
+      "class": "desk-side developer box",
+      "catalogHw": "dgxspark",
+      "gpus": {
+        "value": 1,
+        "source": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "memoryGb": {
+        "value": 128,
+        "source": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "unified memory"
+      },
+      "memoryKind": "unified",
+      "memory": {
+        "value": "128GB coherent unified memory",
+        "source": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": 6950,
+        "source": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "NVIDIA Marketplace US; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping; OEM GB10 systems (Dell, HP, ASUS, etc.) sold via partners at separate prices (not captured)",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "psu w: 240; soc tdp w: 140; note: 240W external supply required; GB10 TDP 140W",
+        "source": "https://docs.nvidia.com/dgx/dgx-spark/hardware.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": 0.24,
+        "typical": null,
+        "basis": "external power supply rating; GB10 TDP 140 W"
+      },
+      "rackUnits": {
+        "value": null,
+        "source": "https://docs.nvidia.com/dgx/dgx-spark/hardware.html",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "n/a"
+      },
+      "formFactor": {
+        "value": "150 × 150 × 50.5 mm; 1.2 kg",
+        "source": "https://docs.nvidia.com/dgx/dgx-spark/hardware.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air",
+        "source": "https://docs.nvidia.com/dgx/dgx-spark/hardware.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/"
+    },
+    {
+      "id": "dell-pro-max-gb300",
+      "vendor": "Dell (NVIDIA DGX Station OEM)",
+      "title": "Dell Pro Max with GB300 (DGX Station class)",
+      "product": "Dell Pro Max / Pro Precision with GB300 (DGX Station class; 252GB HBM3e GPU + 496GB LPDDR5X)",
+      "class": "deskside workstation",
+      "catalogHw": null,
+      "gpus": {
+        "value": 1,
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "memoryGb": {
+        "value": 252,
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "GPU memory; plus 496GB LPDDR5X CPU memory (748GB coherent)"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "252GB HBM3e GPU + 496GB LPDDR5X CPU (748GB coherent)",
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": 160182,
+        "source": "https://www.dell.com/en-us/shop/p/-/SPD/DELLPROMAXWITHGB300FCT6263",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "Dell US online, default configuration; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping; page shows 'Cyber Week' banner; option deltas e.g. RTX PRO 6000 Workstation Edition add-in +$13,560",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "total system power w: 1600; circuit: 20A circuit required",
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": 1.6,
+        "typical": null,
+        "basis": "total system power (NVIDIA); needs a 20 A circuit"
+      },
+      "rackUnits": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "n/a"
+      },
+      "formFactor": {
+        "value": "deskside tower",
+        "source": "https://www.dell.com/en-us/shop/p/-/SPD/DELLPROMAXWITHGB300FCT6263",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "cooling method not stated in fetched text"
+      },
+      "start": "https://www.dell.com/en-us/shop/p/-/SPD/DELLPROMAXWITHGB300FCT6263"
+    },
+    {
+      "id": "supermicro-sys-212gb-fnr-01-g2",
+      "vendor": "Supermicro",
+      "title": "Supermicro 2U, 2× RTX PRO 6000 Server Edition",
+      "product": "Supermicro 2U Gold Series GPU Server SYS-212GB-FNR-01-G2",
+      "class": "rack server (RTX PRO 6000 Blackwell Server Edition)",
+      "catalogHw": null,
+      "gpus": {
+        "value": 2,
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "2x NVIDIA RTX PRO 6000 Blackwell Server Edition (96GB GDDR7 each)"
+      },
+      "memoryGb": {
+        "value": 192,
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "192GB total GPU memory (2×96GB)",
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "96GB per GPU from https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
+      },
+      "price": {
+        "value": 71328.75,
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "Supermicro eStore unit price, fixed 'Gold Series' ready-to-ship config; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "psu: 2x2700W Titanium; note: PSU nameplate capacity incl. redundancy — NOT measured or typical draw; typical draw not published",
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null,
+        "psuNameplateKw": 5.4
+      },
+      "rackUnits": {
+        "value": 2,
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "2U rackmount",
+        "source": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air (RTX PRO 6000 Server Edition is offered air- or liquid-cooled per NVIDIA page; system cooling not stated on store page)",
+        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://store.supermicro.com/us_en/2u-gold-series-gpu-server-sys-212b-fnr-01-g2.html"
+    },
+    {
+      "id": "supermicro-as-5126gs-tnrt-01-g2",
+      "vendor": "Supermicro",
+      "title": "Supermicro 5U, 2× RTX PRO 6000 Server Edition",
+      "product": "Supermicro 5U Gold Series GPU Server AS-5126GS-TNRT-01-G2",
+      "class": "rack server (RTX PRO 6000 Blackwell Server Edition)",
+      "catalogHw": null,
+      "gpus": {
+        "value": 2,
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "2x NVIDIA RTX PRO 6000 Blackwell Server Edition (96GB GDDR7 each)"
+      },
+      "memoryGb": {
+        "value": 192,
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "192GB total GPU memory (2×96GB)",
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "96GB per GPU from https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
+      },
+      "price": {
+        "value": 109131.55,
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "Supermicro eStore unit price, fixed 'Gold Series' ready-to-ship config; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "psu: 6x2700W Titanium; note: PSU nameplate capacity incl. redundancy — NOT measured or typical draw; typical draw not published",
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null,
+        "psuNameplateKw": 16.2
+      },
+      "rackUnits": {
+        "value": 5,
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "5U rackmount",
+        "source": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air (RTX PRO 6000 Server Edition is offered air- or liquid-cooled per NVIDIA page; system cooling not stated on store page)",
+        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://store.supermicro.com/us_en/5u-gold-series-gpu-ai-server-as-5126gs-tnrt.html"
+    },
+    {
+      "id": "supermicro-sys-422ga-nrt-01-g2",
+      "vendor": "Supermicro",
+      "title": "Supermicro 4U, 4× RTX PRO 6000 Server Edition",
+      "product": "Supermicro 4U Gold Series GPU SuperServer SYS-422GA-NRT-01-G2",
+      "class": "rack server (RTX PRO 6000 Blackwell Server Edition)",
+      "catalogHw": null,
+      "gpus": {
+        "value": 4,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "4x NVIDIA RTX PRO 6000 Blackwell Server Edition (96GB GDDR7 each)"
+      },
+      "memoryGb": {
+        "value": 384,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "384GB total GPU memory (4×96GB)",
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "96GB per GPU from https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
+      },
+      "price": {
+        "value": 131737.1,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "Supermicro eStore unit price, fixed 'Gold Series' ready-to-ship config; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "psu: 4x3200W Titanium; note: PSU nameplate capacity incl. redundancy — NOT measured or typical draw; typical draw not published",
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null,
+        "psuNameplateKw": 12.8
+      },
+      "rackUnits": {
+        "value": 4,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "4U rackmount",
+        "source": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air (RTX PRO 6000 Server Edition is offered air- or liquid-cooled per NVIDIA page; system cooling not stated on store page)",
+        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://store.supermicro.com/us_en/4u-gpu-ai-gold-series-gpu-server-sys-422ga-nrt-01-g2.html"
+    },
+    {
+      "id": "supermicro-sys-422ga-nrt-02-g2",
+      "vendor": "Supermicro",
+      "title": "Supermicro 4U, 8× RTX PRO 6000 Server Edition",
+      "product": "Supermicro 4U Gold Series GPU SuperServer SYS-422GA-NRT-02-G2",
+      "class": "rack server (RTX PRO 6000 Blackwell Server Edition)",
+      "catalogHw": "rtxproserver",
+      "gpus": {
+        "value": 8,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "8x NVIDIA RTX PRO 6000 Blackwell Server Edition (96GB GDDR7 each)"
+      },
+      "memoryGb": {
+        "value": 768,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "768GB total GPU memory (8×96GB)",
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "96GB per GPU from https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
+      },
+      "price": {
+        "value": 219119.85,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "Supermicro eStore unit price, fixed 'Gold Series' ready-to-ship config; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping",
+        "currency": "USD",
+        "quote": false,
+        "from": false,
+        "asOf": "as of 2026-12-02, US online price"
+      },
+      "power": {
+        "value": "psu: 4x3200W Titanium; note: PSU nameplate capacity incl. redundancy — NOT measured or typical draw; typical draw not published",
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null,
+        "psuNameplateKw": 12.8
+      },
+      "rackUnits": {
+        "value": 4,
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "4U rackmount",
+        "source": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air (RTX PRO 6000 Server Edition is offered air- or liquid-cooled per NVIDIA page; system cooling not stated on store page)",
+        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://store.supermicro.com/us_en/4u-gpu-gold-series-sys-422ga-nrt-02-g2.html"
+    },
+    {
+      "id": "lenovo-sr675-v3-ai-express",
+      "vendor": "Lenovo",
+      "title": "Lenovo ThinkSystem SR675 V3 AI Express",
+      "product": "ThinkSystem SR675 V3 AI Express (SR675i V3 family; platform supports 8x RTX PRO 6000 Blackwell)",
+      "class": "rack server",
+      "catalogHw": null,
+      "gpus": {
+        "value": null,
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "platform supports up to 8 RTX PRO 6000; GPU content of the listed price not shown"
+      },
+      "memoryGb": {
+        "value": null,
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "up to 1.5TB DDR5 (marketing)",
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": null,
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "the 'starting at' web price does not show its GPU content, so a configured GPU system needs a quote; starting-at web price $14811.65; Lenovo US 'Starting at' web price; price read from page as rendered in headless Chromium (JS-rendered); US online price incl. any live promotion; excludes tax/shipping; [gap] GPU content of the $14,811.65 model not visible in fetched text — do not treat as a priced 8-GPU system",
+        "currency": "USD",
+        "quote": true,
+        "from": false,
+        "asOf": null
+      },
+      "power": {
+        "value": null,
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "PSU/power not in fetched text"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null
+      },
+      "rackUnits": {
+        "value": 3,
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "3U rack",
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "high-performance fans; optional Lenovo Neptune hybrid liquid cooling",
+        "source": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://www.lenovo.com/us/en/p/servers-storage/servers/inferencing/lenovo-thinksystem-sr675i-v3/len21ts0048"
+    },
+    {
+      "id": "hpe-dl380a-gen12",
+      "vendor": "HPE",
+      "title": "HPE ProLiant Compute DL380a Gen12",
+      "product": "ProLiant Compute DL380a Gen12 (up to 10 double-wide GPUs incl. RTX PRO Blackwell)",
+      "class": "rack server",
+      "catalogHw": null,
+      "gpus": {
+        "value": null,
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "up to 10 double-wide GPUs"
+      },
+      "memoryGb": {
+        "value": null,
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "up to 4TB DDR5-6400",
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": null,
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "quote required; HPE Store shows 'Contact us' / quote-request e-mail; 'Prices may vary based on local reseller'",
+        "currency": "USD",
+        "quote": true,
+        "from": false,
+        "asOf": null
+      },
+      "power": {
+        "value": null,
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "see QuickSpecs PDF (not fetched)"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null
+      },
+      "rackUnits": {
+        "value": 4,
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "4U rack",
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": null,
+        "source": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "start": "https://buy.hpe.com/us/en/compute/rack-servers/proliant-dl300-servers/hpe-proliant-compute-dl380a-gen12/p/1014846947"
+    },
+    {
+      "id": "dell-poweredge-xe7745",
+      "vendor": "Dell",
+      "title": "Dell PowerEdge XE7745",
+      "product": "PowerEdge XE7745 (RTX PRO 6000 Server Edition-capable)",
+      "class": "rack server",
+      "catalogHw": null,
+      "gpus": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "memoryGb": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "price": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "quote required; page offers 'Contact Sales' only",
+        "currency": "USD",
+        "quote": true,
+        "from": false,
+        "asOf": null
+      },
+      "power": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null
+      },
+      "rackUnits": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "formFactor": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "cooling": {
+        "value": null,
+        "source": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "start": "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745"
+    },
+    {
+      "id": "nvidia-dgx-b300",
+      "vendor": "NVIDIA",
+      "title": "NVIDIA DGX B300 (8× B300)",
+      "product": "DGX B300 (8x B300, 8x288GB = 2.3TB HBM)",
+      "class": "AI factory node",
+      "catalogHw": null,
+      "gpus": {
+        "value": 8,
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "memoryGb": {
+        "value": 2304,
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": "8 × 288GB = 2.3TB GPU memory; 2TB system RAM (up to 4TB)",
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "price": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "quote required; no public price on NVIDIA page",
+        "currency": "USD",
+        "quote": true,
+        "from": false,
+        "asOf": null
+      },
+      "power": {
+        "value": "power consumption kw: 14.5; psus: 12 × 3.2kW (AC/PDU version) or busbar 54VDC version; heat btu hr: 49476",
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "powerKw": {
+        "max": 14.5,
+        "typical": null,
+        "basis": "power consumption (NVIDIA user guide)"
+      },
+      "rackUnits": {
+        "value": 10,
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "formFactor": {
+        "value": "442 × 482.6 × 904.2 mm; PSU version 168 kg",
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": "air-cooled; airflow 1500 CFM (PSU) / 1350 CFM (busbar) @70% PWM; inlet 10–35 °C",
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "start": "https://www.nvidia.com/en-us/data-center/dgx-b300/"
+    },
+    {
+      "id": "nvidia-gb300-nvl72",
+      "vendor": "NVIDIA",
+      "title": "NVIDIA GB300 NVL72 (rack-scale)",
+      "product": "DGX GB300 / GB300 NVL72 rack-scale system",
+      "class": "rack-scale",
+      "catalogHw": null,
+      "gpus": {
+        "value": 72,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "inferred",
+        "note": "from the product name NVL72"
+      },
+      "memoryGb": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "GPU memory"
+      },
+      "memoryKind": "gpu",
+      "memory": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "price": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "quote required; no price; power/cooling specs not in fetched page text",
+        "currency": "USD",
+        "quote": true,
+        "from": false,
+        "asOf": null
+      },
+      "power": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "powerKw": {
+        "max": null,
+        "typical": null
+      },
+      "rackUnits": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "formFactor": {
+        "value": "rack-scale (NVL72)",
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "cooling": {
+        "value": null,
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-gb300/",
+        "checked": "2026-12-02",
+        "status": "unknown",
+        "note": "not published on fetched official page"
+      },
+      "start": "https://www.nvidia.com/en-us/data-center/dgx-gb300/"
+    }
+  ]
+}

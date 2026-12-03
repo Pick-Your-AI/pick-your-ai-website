@@ -3,6 +3,7 @@
 // says or taps, what the app must do next, a fact it must show and an assumption it must not make.
 // Run: node demo/voice-builder/routes.check.mjs [--replies]
 import assert from 'node:assert/strict';
+import { capacityOf } from './capacity.js';
 import { SLOT } from './domain.js';
 import {
   applyTurn,
@@ -484,6 +485,320 @@ check('click only: code → hosted open model → presets, model → provider sh
   t.tapOnScreen('set:model:q9');
   assert.equal(t.asks, 'endpoint');
   assertShortlist(t.c, { route: 'hosted_weights' });
+});
+
+// ---------- phase 3: teams, regulated data, servers to buy, hybrid (AUDIENCES.md Phase 3) ----------
+
+// Words that would be a legal or compliance verdict; evidence is worded as "vendor states",
+// "not confirmed", "needs a signed agreement", "quote required".
+const VERDICT = /\b(compliant|approved|certified for|legally safe|safe to use|hipaa-ready)\b/i;
+// A reply that asks for records (the "don't share records here" line is the opposite).
+const ASKS_FOR_RECORDS =
+  /\b(paste|upload|send|share|read out)\b[^.?!]*\b(records?|notes|files|documents)\b[^.?!]*\?/i;
+
+const controls = (state) =>
+  viewModel(state)
+    .sections.flatMap((s) => [...(s.items ?? []), ...(s.more ?? [])])
+    .map((i) => i.action)
+    .filter(Boolean);
+
+/** The persona rules every phase 3 reply keeps: no verdict, no request for records. */
+function assertEvidenceWording(log) {
+  for (const { label, reply } of log) {
+    assert.doesNotMatch(reply, VERDICT, `${label}: no verdict`);
+    assert.doesNotMatch(reply, ASKS_FOR_RECORDS, `${label}: never asks for records`);
+  }
+}
+
+check('office: 12 seats, 3 at once — a licence row and a load row, never mixed', () => {
+  const t = conversation();
+  const { reply } = t.say(
+    "We're a 12-person office. We want an assistant app with an account for each of us; usually 3 use it at once.",
+    {
+      slots: { route: 'assistant_app', org: 'team', seats: 10, peakConcurrency: 3 },
+      choose: { stance_route: 'chosen', split_people: 'seats' },
+    },
+  );
+  assert.equal(t.state.values.seats, 12);
+  assert.equal(t.state.values.peakConcurrency, 3);
+  // Next question: the kind of data, before any plan is pressed on them.
+  assert.equal(t.asks, 'dataClass');
+  // Required facts: the licence bills 12 seats; the 3 at once are a separate load row.
+  const c = t.c;
+  assertShortlist(c, { route: 'assistant_app' });
+  for (const x of c.shortlist) {
+    assert.equal(x.license.seats, 12, `${x.title}: 12 seats`);
+    if (x.license.perSeat != null && x.license.monthly != null)
+      assert.ok(
+        Math.abs(x.license.monthly - 12 * x.license.perSeat) < 0.01,
+        `${x.title}: 12 × the seat price`,
+      );
+    assert.equal(x.load.peakStreams, 3);
+    assert.equal(x.load.vendorRun, true, `${x.title}: the provider carries the load`);
+  }
+  // Forbidden: 3 at once billed as 3 seats, or 12 seats sized as 12 simultaneous sessions.
+  assert.equal(t.state.values.users, undefined);
+  assert.equal(t.state.values.concurrency, undefined);
+  assert.equal(c.load.atTarget, null, 'no machine sized for an app');
+  assert.match(reply, /Apps bill per person: 12 seats/);
+  // Click through the rest: no sensitive data, single sign-on as a must, then the shortlist.
+  t.tapOnScreen('set:dataClass:none');
+  assert.equal(t.asks, 'requirements');
+  t.tapOnScreen('set:requirements:sso');
+  assert.equal(t.asks, 'hostedPlan');
+  const list = t.log.at(-1).reply;
+  assert.match(list, /Billed for 12 seats; 3 at the same moment doesn't change that/);
+  assert.ok(
+    t.c.shortlist.every((x) => x.meets.sso === 'yes'),
+    'single sign-on stated by each',
+  );
+  assert.ok(
+    t.c.notConfirmed.some((x) => x.unresolved.includes('sso')),
+    'single sign-on unclear: listed apart',
+  );
+  assert.match(list, /Listed apart, not confirmed: [^.]*\(single sign-on\)/);
+  assertEvidenceWording(t.log);
+});
+
+check(
+  'clinic needing a BAA: unsigned agreement named, plans without it left out, no records',
+  () => {
+    const t = conversation();
+    const { reply } = t.say(
+      "I run a small clinic. We'd use it to draft letters to patients, so it's patient data. We need a BAA.",
+      {
+        slots: { org: 'team', dataClass: 'health', requirements: 'baa' },
+        choose: { strength_requirements: 'must' },
+      },
+    );
+    assert.equal(t.state.values.dataClass, 'health');
+    assert.equal(t.state.values.requirements, 'baa');
+    // Once, before anything else is asked: no records here.
+    assert.match(reply, /please don't paste or read out any records here/);
+    // Next question: how the team gets it (not a record, not a plan yet).
+    assert.equal(t.asks, 'route');
+    t.tapOnScreen('set:route:assistant_app');
+    t.tapOnScreen('set:seats:5');
+    t.tapOnScreen('set:peakConcurrency:2');
+    assert.equal(t.asks, 'hostedPlan');
+    const c = t.c;
+    assertShortlist(c, { route: 'assistant_app' });
+    // Required facts: every plan listed states a BAA is available; those that state none are left
+    // out with that reason; the agreement is still unsigned.
+    assert.ok(c.shortlist.every((x) => x.meets.baa === 'yes'));
+    assert.ok(c.excluded.some((e) => e.req === 'baa' && /not offered/.test(e.why)));
+    const unsigned = c.evidence.missing.find((m) => m.req === 'baa');
+    assert.equal(unsigned?.why, 'signature', 'the BAA is available, not signed');
+    assert.ok(unsigned.source && unsigned.checked, 'with its source and date');
+    assert.ok(c.evidence.checklist.length > 0, 'questions to ask the vendor');
+    const list = t.log.at(-1).reply;
+    assert.match(list, /needs a signed agreement first/);
+    // Forbidden: treating the agreement as executed, a verdict, or asking for records.
+    assert.ok(!c.evidence.met.some((m) => m.req === 'baa' && !m.agreement));
+    assertEvidenceWording(t.log);
+    assert.equal(
+      t.log.filter((l) => /don't paste or read out any records/.test(l.reply)).length,
+      1,
+    );
+    // Someone pastes a record anyway: the reply says not to share it here.
+    const pasted = t.say('Here is one: Jane Doe, born 3 April 1980, type 2 diabetes, HbA1c 8.1.', {
+      yes: ['guard_records'],
+    });
+    assert.match(pasted.reply, /Please don't share records here/);
+  },
+);
+
+check('law firm worried about retention: the unconfirmed requirement is named, apart', () => {
+  const t = conversation();
+  t.say(
+    "We're a law firm. Our worry is how long the AI keeps our case files; it must have retention controls.",
+    {
+      slots: { org: 'team', dataClass: 'legal', requirements: 'retention_controls' },
+      choose: { strength_requirements: 'must' },
+    },
+  );
+  assert.equal(t.asks, 'route');
+  t.tapOnScreen('set:route:assistant_app');
+  t.tapOnScreen('set:seats:10');
+  t.tapOnScreen('set:peakConcurrency:3');
+  assert.equal(t.asks, 'hostedPlan');
+  const c = t.c;
+  assertShortlist(c, { route: 'assistant_app' });
+  // Required facts: the shortlist states retention controls; plans where it isn't confirmed are
+  // listed apart with exactly that requirement; one that states it doesn't is left out.
+  assert.ok(c.shortlist.every((x) => x.meets.retention_controls === 'yes'));
+  assert.ok(c.notConfirmed.length > 0);
+  for (const x of c.notConfirmed) assert.ok(x.unresolved.includes('retention_controls'));
+  assert.ok(c.excluded.some((e) => e.req === 'retention_controls'));
+  assert.match(t.log.at(-1).reply, /Listed apart, not confirmed: [^.]*retention controls/);
+  // Forbidden: an unconfirmed plan on the shortlist, or retention called "safe".
+  assert.ok(c.shortlist.every((x) => x.eligibility === 'eligible'));
+  assert.equal(c.evidence.dataClass, 'legal');
+  assertEvidenceWording(t.log);
+});
+
+check('agency needing FedRAMP Moderate: processing region left as an open requirement', () => {
+  const t = conversation();
+  t.say("I'm with a county agency. Whatever we use needs FedRAMP Moderate.", {
+    slots: { org: 'public_body', dataClass: 'public_sector', requirements: 'fedramp_moderate' },
+    choose: { strength_requirements: 'must' },
+  });
+  assert.equal(t.asks, 'route');
+  t.tapOnScreen('set:route:assistant_app');
+  t.tapOnScreen('set:seats:50');
+  t.tapOnScreen('set:peakConcurrency:10');
+  assert.equal(t.asks, 'hostedPlan');
+  const c = t.c;
+  assertShortlist(c, { route: 'assistant_app' });
+  assert.ok(c.shortlist.every((x) => x.meets.fedramp_moderate === 'yes'));
+  assert.ok(c.excluded.some((e) => e.req === 'fedramp_moderate'));
+  // Required facts: where data is processed was never stated, so US residency is evidence to
+  // check (sourced, or named as missing), never assumed from the FedRAMP statement.
+  assert.ok(
+    c.evidence.missing.some((m) => m.req === 'residency_us') ||
+      c.evidence.met.some((m) => m.req === 'residency_us' && m.source),
+  );
+  assert.ok(c.evidence.checklist.some((q) => q.source && q.checked));
+  // Forbidden: "approved for government" or any verdict.
+  assertEvidenceWording(t.log);
+});
+
+check('rack buyer: at target beside one node down, from capacity.js on N−1', () => {
+  const t = conversation();
+  t.say('We want to buy servers to serve Qwen 35B to 64 people at once.', {
+    slots: { route: 'buy_or_colo', org: 'company', model: 'q35b', concurrency: 64 },
+    choose: { stance_route: 'chosen' },
+    literacy: 3,
+  });
+  assert.equal(t.state.values.concurrency, 64);
+  // Next question: a spare node, with what one node down does to the target.
+  assert.equal(t.asks, 'nodesSpare');
+  assert.match(t.log.at(-1).reply, /with one node down/);
+  const before = t.c.load;
+  assert.equal(before.atTarget.fits, true);
+  assert.equal(before.withNodeDown.nodes, before.atTarget.nodes - 1);
+  // N−1 comes from capacity.js: the same build on one machine fewer.
+  const top = t.c.shortlist[0];
+  const r = capacityOf({
+    modelId: 'q35b',
+    hwId: top.catalogHw,
+    count: before.withNodeDown.nodes,
+    concurrency: 64,
+    contextTokens: t.c.assumptions.defaultContextTokens,
+  });
+  assert.equal(before.withNodeDown.capacityStreams, r.usableConcurrency);
+  t.tapOnScreen('set:nodesSpare:1');
+  assert.equal(t.asks, 'system');
+  const after = t.c.load;
+  assert.equal(after.nodes, before.nodes + 1);
+  assert.equal(after.withNodeDown.fits, true, 'one spare: the target holds with a node down');
+  assertShortlist(t.c, { route: 'buy_or_colo' });
+  for (const x of [...t.c.shortlist, ...t.c.notConfirmed]) {
+    assert.ok(x.load?.withNodeDown, `${x.title}: one node down beside the target`);
+    assert.notEqual(x.facility.tariff, 'residential', 'a business never gets a home tariff');
+    assert.ok(x.facility.coloReference?.source, 'colocation: a sourced market reference');
+    if (x.upfront.quote) assert.equal(x.upfront.amount, null, 'quote required, never a price');
+  }
+  assert.match(t.c.shortlistInfo.facilityLine, /quote required/);
+  // Click-only: tariff, state and PUE pickers are on screen.
+  for (const p of ['set:tariff:', 'set:state:'])
+    assert.ok(
+      controls(t.state).some((a) => a.startsWith(p)),
+      `${p} on screen`,
+    );
+  t.tapOnScreen('set:tariff:industrial');
+  assert.equal(t.c.facility.tariff, 'industrial');
+  assertEvidenceWording(t.log);
+});
+
+check(
+  'hybrid: restricted documents local, public text via API — shares, no fallback, partial',
+  () => {
+    const t = conversation();
+    const { reply } = t.say(
+      'Keep our restricted documents on our own server, and send public text to an API.',
+      { slots: { org: 'company', legs: 'own_server.restricted.+model_api.public.' } },
+    );
+    assert.equal(t.state.values.route, 'hybrid');
+    // Next question: the share of the work each way (they must add up to 100%).
+    assert.equal(t.asks, 'legs');
+    assert.match(reply, /add up to 100%/);
+    t.tapOnScreen('set:legs:own_server.restricted.70+model_api.public.30');
+    const legs = t.c.legs;
+    assert.equal(
+      legs.reduce((s, l) => s + l.share, 0),
+      100,
+      'traffic shares reconcile',
+    );
+    // Forbidden: a fallback from the restricted leg to the API, or restricted data on a remote leg.
+    assert.ok(legs.every((l) => l.fallback === false));
+    assert.ok(
+      legs.filter((l) => l.dataClass === 'restricted').every((l) => l.route === 'own_server'),
+    );
+    // Next: the kind of data (the evidence that applies to the API leg), then the API leg's usage;
+    // until the own server is built, the total stays partial.
+    assert.equal(t.asks, 'dataClass');
+    t.tapOnScreen('set:dataClass:none');
+    t.tapOnScreen('set:requirements:none');
+    assert.equal(t.asks, 'requestsPerDay');
+    t.tapOnScreen('set:requestsPerDay:');
+    t.tapOnScreen('set:inputTokens:');
+    t.tapOnScreen('set:outputTokens:');
+    const api = t.c.legs.find((l) => l.route === 'model_api');
+    assert.ok(api.monthlyCost.amount != null, 'the API leg is priced at its 30% share');
+    const total = t.c.hybridTotal;
+    assert.equal(total.partial, true, 'a leg without a cost leaves the total partial');
+    assert.deepEqual(total.unknowns, ['leg1']);
+    assert.equal(total.amount, api.monthlyCost.amount);
+    assert.match(t.c.shortlistInfo.totalLine, /not known yet/);
+    assertEvidenceWording(t.log);
+  },
+);
+
+check('click only: team → plans; servers to buy; a split, from the first screen', () => {
+  const t = conversation();
+  t.tapOnScreen('focus:org');
+  t.tapOnScreen('set:org:team');
+  for (const r of ['own_server', 'buy_or_colo', 'hybrid'])
+    assert.ok(controls(t.state).includes(`set:route:${r}`), `route tile ${r}`);
+  t.tapOnScreen('set:route:assistant_app');
+  assert.equal(t.asks, 'seats');
+  t.tapOnScreen('set:seats:20');
+  t.tapOnScreen('set:peakConcurrency:5');
+  t.tapOnScreen('set:dataClass:health');
+  t.tapOnScreen('set:requirements:sso');
+  assert.equal(t.asks, 'hostedPlan');
+  // Requirement chips toggle one at a time on the shortlist screen.
+  t.tapOnScreen('set:requirements:sso,audit_logs');
+  assert.equal(t.state.values.requirements, 'sso,audit_logs');
+  assertShortlist(t.c, { route: 'assistant_app' });
+
+  const b = conversation();
+  b.tapOnScreen('focus:org');
+  b.tapOnScreen('set:org:company');
+  b.tapOnScreen('set:route:buy_or_colo');
+  b.tapOnScreen('set:family:qwen');
+  b.tapOnScreen('set:model:q35b');
+  assert.equal(b.asks, 'concurrency');
+  b.tapOnScreen('set:concurrency:64');
+  b.tapOnScreen('set:nodesSpare:1');
+  assert.equal(b.asks, 'system');
+  // The rail draws the shortlist as cards; each card's Choose is the candidate's action.
+  b.tap(b.c.shortlist[0].action);
+  assert.equal(b.c.candidate?.kind, 'system');
+  assert.ok(viewModel(b.state).complete);
+
+  const h = conversation();
+  h.tapOnScreen('focus:org');
+  h.tapOnScreen('set:org:company');
+  h.tapOnScreen('set:route:hybrid');
+  assert.equal(h.asks, 'legs');
+  h.tapOnScreen('set:legs:own_server.restricted.+model_api.public.');
+  h.tapOnScreen('set:legs:own_server.restricted.50+model_api.public.50');
+  assert.equal(h.c.legsReady, true);
+  h.tapOnScreen('set:dataClass:none');
+  h.tapOnScreen('set:requirements:none');
+  assert.ok(h.c.legs.every((l) => l.fallback === false));
 });
 
 check('Jev request size stays reasonable', () => {

@@ -21,6 +21,7 @@ import {
   onceSay,
   phrases,
   prompt,
+  activeRoutes,
   inRouteOf,
 } from './domain.js';
 import {
@@ -536,6 +537,8 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
     ...Object.fromEntries(CONVERSATION.social.map((s) => [s.id, s.describe])),
     none: P.noneShort,
   });
+  // Typed questions about the turn itself (conversation.guards): actual records being shared.
+  for (const g of CONVERSATION.guards ?? []) questions[`guard_${g.id}`] = noul(g.instructions);
   if (glossary.length) {
     questions.intent_explain = choice(P.explain, {
       ...Object.fromEntries(glossary.map((g) => [g.term, g.describe])),
@@ -895,8 +898,15 @@ export function resolveAnswers(state, answers, request, partial) {
     }
     if (slot.strength) {
       const a = setOf(slot.id);
+      const prefer = typed(`strength_${slot.id}`) === 'prefer';
       const soft = a && slot.strength.soften?.[a.value];
-      if (soft && typed(`strength_${slot.id}`) === 'prefer') a.value = soft;
+      // A preference softens the answer, or moves it to the step that holds preferences
+      // ("SSO would be nice" is not a requirement that excludes plans).
+      if (a && prefer && slot.strength.preferSlot) {
+        unset(slot.id);
+        actions.push({ type: 'set', slot: slot.strength.preferSlot, value: a.value });
+        setSlots.add(slot.strength.preferSlot);
+      } else if (soft && prefer) a.value = soft;
     }
     const stance = slot.stance && !partial ? typed(`stance_${slot.id}`) : null;
     if (stance === 'compared' || stance === 'mentioned') {
@@ -925,10 +935,15 @@ export function resolveAnswers(state, answers, request, partial) {
     }
   }
   const routeNow = setOf('route')?.value ?? view.values.route;
+  const routesNow = activeRoutes({
+    ...view.values,
+    route: routeNow,
+    legs: setOf('legs')?.value ?? view.values.legs,
+  });
   if (routeNow)
     for (const slot of SLOTS)
       if (slot.twin && setSlots.has(slot.id) && setSlots.has(slot.twin))
-        for (const id of [slot.id, slot.twin]) if (!inRouteOf(id, routeNow)) unset(id);
+        for (const id of [slot.id, slot.twin]) if (!inRouteOf(id, routesNow)) unset(id);
   // Below-threshold readings per slot, best first: evidence for rules 4c and 11 below.
   const unsure = (slot) => {
     const a = answers[`slot_${slot.id}`];
@@ -1135,6 +1150,10 @@ export function resolveAnswers(state, answers, request, partial) {
       actions.push({ type: 'social', kind: social.value });
     // A goal the builder serves with several steps ("inference engine hill climbing") gets its own
     // answer: what the tool offers for it, and where to start.
+    // Guards (conversation.guards): a typed question about the turn itself, such as actual records
+    // being pasted or read out, answered with the guard's line. Nothing in it is asked for.
+    for (const g of CONVERSATION.guards ?? [])
+      if (yes(`guard_${g.id}`)) actions.push({ type: 'guard', id: g.id });
     const goal = top('intent_goal');
     if (goal && CONVERSATION.goals?.some((g) => g.id === goal.value))
       actions.push({ type: 'goal', kind: goal.value });
@@ -1476,6 +1495,11 @@ export function applyTurn(state, actions) {
       } else if (a.type === 'close') {
         next.inspect = next.compare = next.focus = null;
         navigated = true;
+      } else if (a.type === 'guard') {
+        events.push({
+          type: 'note',
+          text: prompt(CONVERSATION.guards.find((g) => g.id === a.id).say, context(next)),
+        });
       } else if (a.type === 'unsupported') {
         events.push({ type: 'note', text: SLOT(a.slot).unsupported.say(c) });
       } else if (a.type === 'literacy') {
@@ -1812,10 +1836,7 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (question && !goalAsks) parts.push(question);
     // The finished build is summarised when it changed, not after every remark, and not for a
     // figure that only tunes the load (a number of users).
-    else if (
-      (c.chosen || c.candidate) &&
-      [...changedSlots].some((id) => SLOT(id)?.summarize !== false)
-    )
+    else if (completeSay(c) && [...changedSlots].some((id) => SLOT(id)?.summarize !== false))
       parts.push(completeSay(c));
   }
   // A suggestion when a step opens, and the options read aloud only when asked for or for someone

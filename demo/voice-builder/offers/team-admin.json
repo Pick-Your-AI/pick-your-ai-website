@@ -1,0 +1,1919 @@
+{
+  "snapshot": "2026-12-02",
+  "market": "US",
+  "currency": "USD",
+  "rights": "Facts from vendor pricing, help-center, privacy, legal and trust pages, with attribution and the date checked. Certifications and agreements are what the vendor states, never a compliance verdict; null means not published on the fetched page (unknown, not \"no\").",
+  "research": "phase3/team-admin.json",
+  "requirements": [
+    "sso",
+    "scim",
+    "audit_logs",
+    "retention_controls",
+    "residency_us",
+    "residency_eu",
+    "baa",
+    "no_training",
+    "dpa",
+    "fedramp_moderate"
+  ],
+  "outcomes": "'yes': the vendor states it is offered for this plan (conditions in the note); 'no': the vendor states it is not; 'not_confirmed': unclear, inferred or not published",
+  "plans": [
+    {
+      "id": "openai-chatgpt-business",
+      "vendor": "OpenAI",
+      "title": "ChatGPT Business (formerly Team)",
+      "planIds": ["chatgpt-business-standard", "chatgpt-business-premium"],
+      "seats": {
+        "min": {
+          "value": 1,
+          "source": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-team",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "'You can start a new ChatGPT Business workspace with 1 paid Standard or Premium seat.' Pricing page markets it 'For teams of 2–200 employees' (marketing range, not a billing minimum)."
+        },
+        "max": {
+          "value": null,
+          "source": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-team",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "SAML SSO: yes",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Pricing comparison table: SAML SSO Business=Yes; MFA (TOTP)"
+        },
+        "scim": {
+          "value": "no",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Pricing comparison table: SCIM Business=No, Enterprise=Yes"
+        },
+        "admin_console": {
+          "value": "yes (admin console, admin roles Member/Admin/Owner, bulk member management, domain verification)",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "no Compliance API Logs Platform on Business",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Pricing table: 'Compliance API Logs Platform' Business=No, Enterprise=Yes"
+        },
+        "retention_controls": {
+          "value": "admins can control how long data is retained; deleted or unsaved conversations removed within 30 days unless longer retention required by law or reasonably necessary to protect services",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Zero Data Retention requires a contracted (sales-led) offering per help center"
+        },
+        "residency": {
+          "value": "not offered on Business",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Pricing table: 'Data residency in US, EU, UK, JP, CA, KR, SG, IN, AU, UAE' Business=No"
+        },
+        "no_training": {
+          "value": "yes — no training on business data by default",
+          "source": "https://openai.com/business-data/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — DPA executable for ChatGPT Business via DPA form",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "no — self-serve Business is not BAA-eligible; BAAs require a contracted offering",
+          "source": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-team",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "'If you need ... Zero Data Retention, BAAs, or other sales-led options, use a contracted offering instead of self-serve ChatGPT Business.'"
+        },
+        "fedramp": {
+          "value": "not named in the FedRAMP listing 'ChatGPT Enterprise and API Platform'",
+          "source": "https://marketplace.fedramp.gov/products/FR2533155773",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type 2",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "no",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "no",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls",
+          "note": "the privacy page says admins control retention; the plan table offers custom retention and zero retention only on contracted plans"
+        },
+        "residency_us": {
+          "outcome": "no",
+          "fact": "residency"
+        },
+        "residency_eu": {
+          "outcome": "no",
+          "fact": "residency"
+        },
+        "baa": {
+          "outcome": "no",
+          "fact": "baa",
+          "note": "self-serve Business is not BAA-eligible"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "the FedRAMP listing names 'ChatGPT Enterprise and API Platform', not Business"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.openai.com/",
+        "note": "Trust Portal returned HTTP 403 (bot challenge) to the fetcher on 2026-12-02; certification claims taken from openai.com/business-data/ and pricing page"
+      }
+    },
+    {
+      "id": "openai-chatgpt-enterprise",
+      "vendor": "OpenAI",
+      "title": "ChatGPT Enterprise (incl. Regulated Workspace, ChatGPT for Healthcare)",
+      "planIds": ["chatgpt-enterprise"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://help.openai.com/en/articles/8265053-what-is-chatgpt-enterprise",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published; seats and billing terms depend on the agreement"
+        },
+        "max": {
+          "value": null,
+          "source": "https://help.openai.com/en/articles/8265053-what-is-chatgpt-enterprise",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "SAML SSO: yes",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": "yes",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "admin_console": {
+          "value": "yes, incl. global admin console, RBAC, IP allowlisting, EKM, Intune for iOS, connector registry",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — Compliance API Logs Platform; admins can access an audit log of conversations and GPTs via Enterprise Compliance API",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "workspace admins control retention; deleted conversations removed within 30 days unless legally required",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": "at rest: Australia, Canada, Europe (EEA + Switzerland), India, Japan, Singapore, South Korea, United Arab Emirates, United Kingdom, United States; inference: Europe (EEA + Switzerland), United States, United Arab Emirates; eligibility: new Enterprise/Edu customers; inference residency requires data residency in same region; AWS Marketplace purchases: inference residency US only; UAE inference has feature limits",
+          "source": "https://help.openai.com/en/articles/9903489-data-residency-and-inference-residency-for-chatgpt",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes",
+          "source": "https://openai.com/business-data/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "available for 'ChatGPT for Healthcare', 'ChatGPT for Enterprise with Regulated Workspace', 'ChatGPT FedRAMP', 'ChatGPT for Clinicians'; covered features listed; some features (improved memory, event-triggered scheduled tasks, etc.) not covered",
+          "source": "https://help.openai.com/articles/20001069",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "BAA covers only listed functionality; executed BAA required"
+        },
+        "fedramp": {
+          "value": "'ChatGPT Enterprise and API Platform' — FedRAMP Authorized, 20x Moderate, authorized 2026-01-09",
+          "source": "https://marketplace.fedramp.gov/products/FR2533155773",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type 2; ISO/IEC 27001, 27017, 27018 and 27701; CSA STAR (company level)",
+          "source": "https://chatgpt.com/business/pricing/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "yes",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "for new Enterprise and Edu customers"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "for new Enterprise and Edu customers"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "only for ChatGPT for Healthcare, Enterprise with Regulated Workspace, ChatGPT FedRAMP and ChatGPT for Clinicians; covers listed features; needs a signed agreement"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "yes",
+          "fact": "fedramp",
+          "note": "listing 'ChatGPT Enterprise and API Platform', 20x Moderate"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.openai.com/",
+        "note": "Trust Portal returned HTTP 403 (bot challenge) to the fetcher on 2026-12-02; certification claims taken from openai.com/business-data/ and pricing page"
+      }
+    },
+    {
+      "id": "openai-chatgpt-edu",
+      "vendor": "OpenAI",
+      "title": "ChatGPT Edu",
+      "planIds": ["chatgpt-edu"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published (contact sales)"
+        },
+        "max": {
+          "value": null,
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "SAML SSO and domain verification",
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": "yes",
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "admin_console": {
+          "value": "dedicated workspace and admin console; group permissions; user analytics",
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "Enterprise Compliance API covers Enterprise, Edu and Healthcare audit log",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "[INFERENCE] EP FAQ groups Edu with Enterprise for admin controls; Edu page does not mention audit logs"
+        },
+        "retention_controls": {
+          "value": "custom data retention windows",
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": "same region list as Enterprise (new Enterprise/Edu customers)",
+          "source": "https://help.openai.com/en/articles/9903489-data-residency-and-inference-residency-for-chatgpt",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — 'No data or conversations used to train OpenAI models'",
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "Edu data processed under OpenAI Student Data Privacy Agreement (not the standard DPA)",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "not listed among HIPAA-eligible products",
+          "source": "https://help.openai.com/articles/20001069",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "HIPAA-eligible list names Healthcare, Enterprise w/ Regulated Workspace, FedRAMP, Clinicians, API w/ Modified Retention"
+        },
+        "fedramp": {
+          "value": "not named in the FedRAMP listing 'ChatGPT Enterprise and API Platform'",
+          "source": "https://marketplace.fedramp.gov/products/FR2533155773",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type 2; ISO/IEC 27001, 27017, 27018 and 27701",
+          "source": "https://openai.com/chatgpt/education/",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "yes",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs",
+          "note": "inferred: the Compliance API page groups Edu with Enterprise; the Edu page does not mention audit logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "for new Enterprise and Edu customers"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "for new Enterprise and Edu customers"
+        },
+        "baa": {
+          "outcome": "no",
+          "fact": "baa",
+          "note": "not on the vendor’s list of HIPAA-eligible products"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "not_confirmed",
+          "fact": "dpa",
+          "note": "Edu data falls under a Student Data Privacy Agreement, not the standard DPA"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "the FedRAMP listing names 'ChatGPT Enterprise and API Platform', not Edu"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.openai.com/",
+        "note": "Trust Portal returned HTTP 403 (bot challenge) to the fetcher on 2026-12-02; certification claims taken from openai.com/business-data/ and pricing page"
+      }
+    },
+    {
+      "id": "anthropic-claude-team",
+      "vendor": "Anthropic",
+      "title": "Claude Team (Standard/Premium seats)",
+      "planIds": ["claude-team-standard", "claude-team-premium"],
+      "seats": {
+        "min": {
+          "value": 2,
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "'For teams of 2 to 150'"
+        },
+        "max": {
+          "value": 150,
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "yes (SSO, domain verification; JIT provisioning)",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "also https://support.claude.com/en/articles/9266767-what-is-the-team-plan"
+        },
+        "scim": {
+          "value": "no",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "pricing matrix: SCIM Team=No, Enterprise=Yes"
+        },
+        "admin_console": {
+          "value": "central billing and administration; admin controls for connectors; usage analytics; spend controls; no role-based access (Enterprise only)",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "no",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "pricing matrix: Audit logs Team=No"
+        },
+        "retention_controls": {
+          "value": "no custom data retention controls",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "pricing matrix: Custom data retention controls Team=No"
+        },
+        "residency": {
+          "value": null,
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no data-residency option for Claude apps found on pricing, Team or Enterprise pages"
+        },
+        "no_training": {
+          "value": "yes — 'Model training: None by default'",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Anthropic DPA incorporated by reference into Commercial Terms",
+          "source": "https://www.anthropic.com/legal/commercial-terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "no — HIPAA-ready offering is Enterprise only",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "pricing matrix: HIPAA-ready offering Team=No"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "No Anthropic CSO found in FedRAMP Marketplace data file (searched csp/cso for 'Anthropic'); FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type I and Type II; ISO 27001:2022; ISO/IEC 42001:2023",
+          "source": "https://privacy.claude.com/en/articles/10015870-what-certifications-has-anthropic-obtained",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "no",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "no",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "no",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "baa": {
+          "outcome": "no",
+          "fact": "baa",
+          "note": "the HIPAA-ready offering is Enterprise only"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.anthropic.com/",
+        "note": "Trust Portal is a JS app (no text content to fetcher); certification list from privacy.claude.com article dated 2026-10-30"
+      }
+    },
+    {
+      "id": "anthropic-claude-enterprise",
+      "vendor": "Anthropic",
+      "title": "Claude Enterprise (self-serve and sales-assisted)",
+      "planIds": ["claude-enterprise"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on pricing page"
+        },
+        "max": {
+          "value": null,
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "yes",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": "yes",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "admin_console": {
+          "value": "yes, incl. role-based access, domain capture, org instructions, inference hooks, IP allowlisting",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — audit logs (export covers past 180 days) and Compliance API",
+          "source": "https://support.claude.com/en/articles/9970975-how-to-access-audit-logs",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Enterprise plan article lists Audit logs, SCIM, custom retention, Compliance API"
+        },
+        "retention_controls": {
+          "value": "custom data retention controls",
+          "source": "https://support.claude.com/en/articles/9797531-what-is-the-enterprise-plan",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": null,
+          "source": "https://support.claude.com/en/articles/9797531-what-is-the-enterprise-plan",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on Enterprise plan article or pricing page"
+        },
+        "no_training": {
+          "value": "yes — none by default",
+          "source": "https://claude.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes (Commercial Terms incorporate DPA)",
+          "source": "https://www.anthropic.com/legal/commercial-terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "available: Primary Owner must activate HIPAA compliance in a HIPAA-ready Enterprise org and accept the BAA; standard Enterprise has no BAA coverage without that action; feature-level coverage table (e.g. Skills, Cowork in cloud not covered); Covered Models require 30-day retention and are unavailable with ZDR unless authorized",
+          "source": "https://privacy.claude.com/en/articles/8114513-business-associate-agreements-baa-for-commercial-customers",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "No Anthropic CSO found in FedRAMP Marketplace data file (searched csp/cso for 'Anthropic'); FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type I and Type II; ISO 27001:2022; ISO/IEC 42001:2023",
+          "source": "https://privacy.claude.com/en/articles/10015870-what-certifications-has-anthropic-obtained",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "yes",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "the Primary Owner must turn on HIPAA mode and accept the BAA; some features are not covered"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.anthropic.com/",
+        "note": "Trust Portal is a JS app (no text content to fetcher); certification list from privacy.claude.com article dated 2026-10-30"
+      }
+    },
+    {
+      "id": "google-workspace-gemini",
+      "vendor": "Google",
+      "title": "Google Workspace with Gemini (Business Starter/Standard/Plus, Enterprise)",
+      "planIds": [
+        "workspace-business-starter",
+        "workspace-business-standard",
+        "workspace-business-plus",
+        "workspace-enterprise"
+      ],
+      "seats": {
+        "min": {
+          "value": "no minimum stated; Business Starter/Standard/Plus max 300 users; Enterprise no minimum or maximum",
+          "source": "https://workspace.google.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "'Starter, Standard, and Plus plans can be purchased for a maximum of 300 users. There is no minimum or maximum user limit for Enterprise plans.'"
+        },
+        "max": {
+          "value": null,
+          "source": "https://workspace.google.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "Google accounts are the workspace identity; third-party SAML SSO configuration not stated on fetched pages",
+          "source": "https://workspace.google.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "[gap] SAML/SCIM edition matrix not captured; see Admin help 'Set up SSO' (not fetched)"
+        },
+        "scim": {
+          "value": null,
+          "source": "https://workspace.google.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not stated on fetched pages"
+        },
+        "admin_console": {
+          "value": "yes — Google Admin console; admins set Gemini defaults and smart-feature settings",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — Gemini audit logs for Gemini app and Workspace apps (Reporting API, security investigation tool)",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "Gemini in Workspace prompts/responses: 90 days to indefinite as determined by admins; Vault retention for Workspace data (Vault listed from Business Plus upward on pricing page)",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": "regions: United States, European Union, No preference; supported editions: Frontline Starter/Standard/Plus; Business Standard and Business Plus; Enterprise Standard and Enterprise Plus; Education Standard and Education Plus; Enterprise Essentials Plus (not Business Starter); gemini specific: not stated; Gemini Notebook data is explicitly NOT covered by data region settings",
+          "source": "https://support.google.com/a/answer/7630496",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — content not human reviewed or used for generative AI model training outside your domain without permission",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Cloud Data Processing Addendum (workspace DPA URL redirects to it)",
+          "source": "https://cloud.google.com/terms/data-processing-addendum/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "available — customers subject to HIPAA must review and accept the Business Associate Amendment in the Admin console before using PHI, only in services on the HIPAA Included Functionality list; Gemini features (help me write, contextual smart replies, side panel) covered as part of Google Workspace with Gemini; third-party add-ons not covered",
+          "source": "https://support.google.com/a/answer/3407054",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Google Workspace' — FedRAMP Authorized, High (2021-10-28); Workspace privacy hub states Gemini has FedRAMP High authorization",
+          "source": "https://marketplace.fedramp.gov/products/F1206081364",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 1, 2 and 3; ISO 9001; ISO/IEC 27001, 27701, 27017, 27018 and 42001 (stated for Gemini)",
+          "source": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso",
+          "note": "Google accounts are the identity; third-party SAML single sign-on is not stated on the fetched pages"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim",
+          "note": "not stated on the fetched pages"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "admins set Gemini prompt retention from 90 days to indefinite"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "data regions cover Workspace data on supported editions; Gemini coverage is not stated"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "data regions cover Workspace data on supported editions; Gemini coverage is not stated"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "accept the Business Associate Amendment in the Admin console; only services on the HIPAA Included Functionality list"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "yes",
+          "fact": "fedramp",
+          "note": "listing 'Google Workspace', FedRAMP High; the privacy hub says Gemini has FedRAMP High"
+        }
+      },
+      "byPlan": {
+        "workspace-business-starter": {
+          "residency_us": {
+            "outcome": "no",
+            "fact": "residency",
+            "note": "Business Starter is not a data-region edition"
+          },
+          "residency_eu": {
+            "outcome": "no",
+            "fact": "residency",
+            "note": "Business Starter is not a data-region edition"
+          }
+        }
+      },
+      "trustCenter": {
+        "url": "https://cloud.google.com/security/compliance",
+        "note": "Google Cloud/Workspace compliance resource center; privacy hub content is CC BY 4.0 per page footer"
+      }
+    },
+    {
+      "id": "microsoft-copilot-business",
+      "vendor": "Microsoft",
+      "title": "Microsoft 365 Copilot Business (SMB add-on, now branded 'Microsoft Copilot Business')",
+      "planIds": ["m365-copilot-business"],
+      "seats": {
+        "min": {
+          "value": "no minimum stated; maximum 300 licensed users per tenant; annual commitment; requires eligible Microsoft 365 Business license",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "max": {
+          "value": null,
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "Microsoft Entra ID (tenant identity, Entra authorization and RBAC)",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": "n/a — users and licenses managed in Microsoft 365 admin center / Entra ID",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "[INFERENCE] identity is the tenant directory; no separate SCIM claim for Copilot"
+        },
+        "admin_console": {
+          "value": "Microsoft 365 admin center (license assignment)",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — Copilot interactions and admin activities logged automatically under Purview Audit (Standard) when auditing enabled; some AI app interactions billed pay-as-you-go",
+          "source": "https://learn.microsoft.com/en-us/purview/audit-copilot",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "admins can set Microsoft Purview retention policies for Copilot interaction data; content search/eDiscovery",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": "commitment: Copilot is a covered workload in Product Terms data-residency commitments since 2024-03-01; ADR and Multi-Geo include Copilot; EU Data Boundary for EU users (Anthropic-model subprocessor excluded from EUDB); cowork at rest countries: Australia, Brazil, Canada, France, Germany, India, Japan, Norway, South Africa, South Korea, Sweden, Switzerland, United Arab Emirates, United Kingdom, United States; llm processing: routed to closest datacenters but can call other regions during high utilization; EU traffic stays in EUDB",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Cowork country list from https://learn.microsoft.com/en-us/microsoft-365/enterprise/m365-dr-workload-copilot (updated 2026-10-08)"
+        },
+        "no_training": {
+          "value": "yes — prompts, responses and Graph data not used to train foundation LLMs",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Microsoft Products and Services Data Protection Addendum",
+          "source": "https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "yes — HIPAA BAA available by default through the Microsoft Online Services DPA to customers who are covered entities/business associates; 'Microsoft Copilot' and 'Microsoft Copilot Chat' listed among in-scope services",
+          "source": "https://learn.microsoft.com/en-us/compliance/regulatory/offering-hipaa-hitech",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "not stated for the commercial Copilot Business add-on; Microsoft 365 GCC and GCC High are separate listings",
+          "source": "https://marketplace.fedramp.gov/products/FR1824057433",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: ISO 27001; ISO 42001; ISO/IEC 27018 commitment",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso",
+          "note": "sign-in through the Microsoft Entra ID tenant"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim",
+          "note": "users and licences come from the Microsoft 365 tenant directory; no separate SCIM statement"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "Copilot is a covered workload in the Product Terms data-residency commitments"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "EU Data Boundary; the Anthropic-model subprocessor is outside it"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "offered by default through the Microsoft DPA; Copilot is listed in scope"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "not_confirmed",
+          "fact": "fedramp",
+          "note": "Copilot Business is a commercial add-on; a FedRAMP scope for it is not stated"
+        }
+      },
+      "trustCenter": {
+        "url": "https://servicetrust.microsoft.com/",
+        "note": "Service Trust Portal is a JS app; audit reports require sign-in"
+      }
+    },
+    {
+      "id": "microsoft-365-copilot-enterprise",
+      "vendor": "Microsoft",
+      "title": "Microsoft 365 Copilot (Enterprise add-on; included in Microsoft 365 E7)",
+      "planIds": ["m365-copilot-enterprise"],
+      "seats": {
+        "min": {
+          "value": "no minimum stated on licensing page; add-on to eligible commercial, US Government (GCC, GCC High, DoD) and education plans or included in Microsoft 365 E7",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "max": {
+          "value": null,
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "Microsoft Entra ID (tenant identity, Entra authorization and RBAC)",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": "n/a — users and licenses managed in Microsoft 365 admin center / Entra ID",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "[INFERENCE] identity is the tenant directory; no separate SCIM claim for Copilot"
+        },
+        "admin_console": {
+          "value": "Microsoft 365 admin center (license assignment)",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-licensing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — Copilot interactions and admin activities logged automatically under Purview Audit (Standard) when auditing enabled; some AI app interactions billed pay-as-you-go",
+          "source": "https://learn.microsoft.com/en-us/purview/audit-copilot",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "admins can set Microsoft Purview retention policies for Copilot interaction data; content search/eDiscovery",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": "commitment: Copilot is a covered workload in Product Terms data-residency commitments since 2024-03-01; ADR and Multi-Geo include Copilot; EU Data Boundary for EU users (Anthropic-model subprocessor excluded from EUDB); cowork at rest countries: Australia, Brazil, Canada, France, Germany, India, Japan, Norway, South Africa, South Korea, Sweden, Switzerland, United Arab Emirates, United Kingdom, United States; llm processing: routed to closest datacenters but can call other regions during high utilization; EU traffic stays in EUDB",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Cowork country list from https://learn.microsoft.com/en-us/microsoft-365/enterprise/m365-dr-workload-copilot (updated 2026-10-08)"
+        },
+        "no_training": {
+          "value": "yes — prompts, responses and Graph data not used to train foundation LLMs",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Microsoft Products and Services Data Protection Addendum",
+          "source": "https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "yes — HIPAA BAA available by default through the Microsoft Online Services DPA to customers who are covered entities/business associates; 'Microsoft Copilot' and 'Microsoft Copilot Chat' listed among in-scope services",
+          "source": "https://learn.microsoft.com/en-us/compliance/regulatory/offering-hipaa-hitech",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Microsoft 365 GCC High' — FedRAMP Authorized, High (2024-12-26); 'Microsoft 365 GCC & Supporting Services' — Moderate (MSO365MT, 2014-11-20). Copilot available as add-on in GCC/GCC High/DoD per licensing page",
+          "source": "https://marketplace.fedramp.gov/products/FR1824057433",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: ISO 27001; ISO 42001; ISO/IEC 27018 commitment",
+          "source": "https://learn.microsoft.com/en-us/copilot/microsoft-365/microsoft-365-copilot-privacy",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso",
+          "note": "sign-in through the Microsoft Entra ID tenant"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim",
+          "note": "users and licences come from the Microsoft 365 tenant directory; no separate SCIM statement"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "Copilot is a covered workload in the Product Terms data-residency commitments"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "EU Data Boundary; the Anthropic-model subprocessor is outside it"
+        },
+        "baa": {
+          "outcome": "yes",
+          "fact": "baa",
+          "note": "offered by default through the Microsoft DPA; Copilot is listed in scope"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "not_confirmed",
+          "fact": "fedramp",
+          "note": "sold as an add-on in Microsoft 365 GCC (Moderate) and GCC High (High); Copilot’s own authorization boundary is not stated"
+        }
+      },
+      "trustCenter": {
+        "url": "https://servicetrust.microsoft.com/",
+        "note": "Service Trust Portal is a JS app; audit reports require sign-in"
+      }
+    },
+    {
+      "id": "perplexity-enterprise-pro",
+      "vendor": "Perplexity",
+      "title": "Perplexity Enterprise Pro",
+      "planIds": ["perplexity-enterprise-pro"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://www.perplexity.ai/help-center/en/articles/10352986-enterprise-pricing-and-billing-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no seat minimum stated; per-seat monthly or yearly; discounts may be available for 250+ members"
+        },
+        "max": {
+          "value": null,
+          "source": "https://www.perplexity.ai/help-center/en/articles/10352986-enterprise-pricing-and-billing-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "yes",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "'SSO + SCIM'"
+        },
+        "scim": {
+          "value": "yes",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "admin_console": {
+          "value": "user management (file upload/download and answer sharing permissions)",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — 'Track user activity with audit logs for compliance'",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "files attached to sessions deleted after 7 days on every Enterprise plan; with an Enterprise Max seat (or at least 50 Enterprise Pro seats) admins can choose how long sessions are kept",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": null,
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "no_training": {
+          "value": "yes — never trains on enterprise customer data; model providers (e.g. OpenAI, Anthropic) also contractually prevented",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Enterprise Terms incorporate the Perplexity DPA (https://www.perplexity.ai/hub/legal/dpa)",
+          "source": "https://www.perplexity.ai/hub/legal/enterprise-terms-of-service",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "PHI prohibited unless customer and Perplexity have executed a BAA; eligibility conditions (plan/contract) not published",
+          "source": "https://www.perplexity.ai/hub/legal/enterprise-terms-of-service",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Perplexity Enterprise and API Platform' — FedRAMP Authorized, 20x Low, 2026-02-01",
+          "source": "https://marketplace.fedramp.gov/products/FR2604643715",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; PCI DSS",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "yes",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls",
+          "note": "admins choose session retention only with an Enterprise Max seat or at least 50 Enterprise Pro seats"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "PHI is prohibited unless a BAA is signed; eligibility is not published"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "listing 'Perplexity Enterprise and API Platform' is 20x Low"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.perplexity.ai/",
+        "note": "JS trust portal; no text to fetcher"
+      }
+    },
+    {
+      "id": "perplexity-enterprise-max",
+      "vendor": "Perplexity",
+      "title": "Perplexity Enterprise Max",
+      "planIds": ["perplexity-enterprise-max"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://www.perplexity.ai/help-center/en/articles/10352986-enterprise-pricing-and-billing-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "no seat minimum stated; per-seat monthly or yearly; discounts may be available for 250+ members"
+        },
+        "max": {
+          "value": null,
+          "source": "https://www.perplexity.ai/help-center/en/articles/10352986-enterprise-pricing-and-billing-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "yes",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "'SSO + SCIM'"
+        },
+        "scim": {
+          "value": "yes",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "admin_console": {
+          "value": "user management (file upload/download and answer sharing permissions)",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — 'Track user activity with audit logs for compliance'",
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "files attached to sessions deleted after 7 days on every Enterprise plan; with an Enterprise Max seat (or at least 50 Enterprise Pro seats) admins can choose how long sessions are kept",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": null,
+          "source": "https://www.perplexity.ai/enterprise",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "no_training": {
+          "value": "yes — never trains on enterprise customer data; model providers (e.g. OpenAI, Anthropic) also contractually prevented",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Enterprise Terms incorporate the Perplexity DPA (https://www.perplexity.ai/hub/legal/dpa)",
+          "source": "https://www.perplexity.ai/hub/legal/enterprise-terms-of-service",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "PHI prohibited unless customer and Perplexity have executed a BAA; eligibility conditions (plan/contract) not published",
+          "source": "https://www.perplexity.ai/hub/legal/enterprise-terms-of-service",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Perplexity Enterprise and API Platform' — FedRAMP Authorized, 20x Low, 2026-02-01",
+          "source": "https://marketplace.fedramp.gov/products/FR2604643715",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; PCI DSS",
+          "source": "https://www.perplexity.ai/help-center/en/articles/12310544-what-is-enterprise-max",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "yes",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "admins choose how long sessions are kept"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "no data-residency option published"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "PHI is prohibited unless a BAA is signed; eligibility is not published"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "listing 'Perplexity Enterprise and API Platform' is 20x Low"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.perplexity.ai/",
+        "note": "JS trust portal; no text to fetcher"
+      }
+    },
+    {
+      "id": "mistral-vibe-team",
+      "vendor": "Mistral AI",
+      "title": "Vibe (formerly Le Chat) Team",
+      "planIds": ["mistral-team"],
+      "seats": {
+        "min": {
+          "value": "2",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "Team card shows '$24.99 /user/mo' and a calculator default of '$50 /mo Users' — implies 2 users; no explicit minimum sentence"
+        },
+        "max": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "not listed for Team (SAML SSO listed on Enterprise card)",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "admin_console": {
+          "value": "domain name verification; data export (Team card)",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "Admin API listed among team/enterprise features without clear column"
+        },
+        "audit_logs": {
+          "value": "not listed for Team (Audit logs listed on Enterprise card)",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not on pricing; see help 'How long do you store my data?' (not fetched)"
+        },
+        "residency": {
+          "value": "data hosted in EEA by default; US API endpoint optional; some features may transfer data outside EU to subprocessors",
+          "source": "https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "no — Free/Pro/Teams/Student inputs and outputs used for training by default unless opted out; Labs/Public Preview models always usable for training; thumbs feedback usable",
+          "source": "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — Mistral DPA (SCC-based transfers)",
+          "source": "https://legal.mistral.ai/terms/data-processing-addendum",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "no Mistral listing in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; ISO 27001 and 27701",
+          "source": "https://help.mistral.ai/en/articles/347638-do-you-have-soc-2-or-iso-27001-certification",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "not_confirmed",
+          "fact": "sso",
+          "note": "not listed on the Team card (listed for Enterprise)"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "not_confirmed",
+          "fact": "audit_logs",
+          "note": "not listed on the Team card (listed for Enterprise)"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "an optional US endpoint is described for the API, not for Team"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "hosted in the EEA by default; some features use subprocessors outside the EU"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa"
+        },
+        "no_training": {
+          "outcome": "no",
+          "fact": "no_training",
+          "note": "trains on inputs and outputs by default unless you opt out"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.mistral.ai/",
+        "note": "JS trust portal; documents on request"
+      }
+    },
+    {
+      "id": "mistral-vibe-enterprise",
+      "vendor": "Mistral AI",
+      "title": "Vibe Enterprise (incl. self-hosted / private cloud)",
+      "planIds": ["mistral-enterprise"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "custom; contact sales"
+        },
+        "max": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "SAML SSO",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "admin_console": {
+          "value": "Admin API to manage users, teams, permissions; white label",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published on fetched official page"
+        },
+        "residency": {
+          "value": "EEA default; Enterprise can deploy on-premises, private cloud or Mistral Cloud 'with full data residency'; can deactivate some features that transfer data outside EU",
+          "source": "https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "deployment options from https://mistral.ai/products/le-chat"
+        },
+        "no_training": {
+          "value": "yes — Enterprise opted out by default; admin-managed opt-in",
+          "source": "https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes",
+          "source": "https://legal.mistral.ai/terms/data-processing-addendum",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": null,
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "not published"
+        },
+        "fedramp": {
+          "value": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "no Mistral listing in FedRAMP Marketplace data file; FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace)"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; ISO 27001 and 27701",
+          "source": "https://help.mistral.ai/en/articles/347638-do-you-have-soc-2-or-iso-27001-certification",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "not_confirmed",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "not_confirmed",
+          "fact": "retention_controls"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "on-premises and private-cloud deployment offered; US hosting is not stated"
+        },
+        "residency_eu": {
+          "outcome": "yes",
+          "fact": "residency",
+          "note": "hosted in the EEA by default"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.mistral.ai/",
+        "note": "JS trust portal; documents on request"
+      }
+    },
+    {
+      "id": "xai-grok-business",
+      "vendor": "SpaceXSI (formerly xAI)",
+      "title": "Grok Teams / Enterprise",
+      "planIds": ["grok-business"],
+      "seats": {
+        "min": {
+          "value": null,
+          "source": "https://grok.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "Teams tab exists on pricing page but no Teams seat price/minimum in fetched text; Enterprise is sales-led"
+        },
+        "max": {
+          "value": null,
+          "source": "https://grok.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        }
+      },
+      "admin": {
+        "sso": {
+          "value": "yes — SSO (SAML 2.0 via identity provider)",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "scim": {
+          "value": "yes — SCIM provisioning",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "admin_console": {
+          "value": "yes — admin console; agent governance controls",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "audit_logs": {
+          "value": "yes — every sign-in and admin action recorded, exportable to SIEM",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "retention_controls": {
+          "value": "customer-set retention ('custom retention' via sales)",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "residency": {
+          "value": "offered on Enterprise ('Data residency: Control where your data lives'); regions not published",
+          "source": "https://grok.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "no_training": {
+          "value": "yes — 'no training on your data' (Enterprise marketing page)",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "dpa": {
+          "value": "yes — SpaceXSI DPA with SCCs (x.ai DPA URL redirects to spacexsi.com)",
+          "source": "https://spacexsi.com/legal/data-processing-addendum",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "baa": {
+          "value": "HIPAA claimed on enterprise page; BAA terms/conditions not published on fetched pages",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "vendor_states"
+        },
+        "fedramp": {
+          "value": "'Grok for Government' — Agency In Process, High (not authorized)",
+          "source": "https://marketplace.fedramp.gov/products/FR2618542150",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "note": "FedRAMP Marketplace data file (GSA, meta.last_change 2026-05-19 — may lag the live marketplace); source data https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+        },
+        "certifications": {
+          "value": "vendor states: SOC 2 Type II; ISO 27001",
+          "source": "https://grok.com/enterprise",
+          "checked": "2026-12-02",
+          "status": "vendor_states",
+          "note": "what the vendor states on its own pages; report scope and validity dates not checked"
+        }
+      },
+      "meets": {
+        "sso": {
+          "outcome": "yes",
+          "fact": "sso"
+        },
+        "scim": {
+          "outcome": "yes",
+          "fact": "scim"
+        },
+        "audit_logs": {
+          "outcome": "yes",
+          "fact": "audit_logs"
+        },
+        "retention_controls": {
+          "outcome": "yes",
+          "fact": "retention_controls",
+          "note": "custom retention through sales"
+        },
+        "residency_us": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "offered on Enterprise; regions not published"
+        },
+        "residency_eu": {
+          "outcome": "not_confirmed",
+          "fact": "residency",
+          "note": "offered on Enterprise; regions not published"
+        },
+        "baa": {
+          "outcome": "not_confirmed",
+          "fact": "baa",
+          "note": "HIPAA is claimed; BAA terms are not published"
+        },
+        "no_training": {
+          "outcome": "yes",
+          "fact": "no_training"
+        },
+        "dpa": {
+          "outcome": "yes",
+          "fact": "dpa"
+        },
+        "fedramp_moderate": {
+          "outcome": "no",
+          "fact": "fedramp",
+          "note": "'Grok for Government' is In Process, not authorized"
+        }
+      },
+      "trustCenter": {
+        "url": "https://trust.x.ai/",
+        "note": "JS trust portal; no text to fetcher"
+      }
+    }
+  ]
+}

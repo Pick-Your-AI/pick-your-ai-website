@@ -1,0 +1,375 @@
+{
+  "snapshot": "2026-12-02",
+  "market": "US",
+  "currency": "USD",
+  "rights": "HHS, ED, eCFR, FTC and FedRAMP/GSA texts are US government works, cited with links. GDPR text from EUR-Lex, reused with acknowledgement. ABA Formal Opinion 512 is © ABA: questions paraphrase it and link the official URL. Vendor pages are cited only as examples.",
+  "research": "phase3/regulated-checklists.json",
+  "disclaimer": "Evidence checklists for buyers, phrased as questions. Not legal advice, not a compliance verdict, and not deployment approval. A 'yes' answer from a vendor document is evidence to review, not proof of coverage for a specific use. The buyer's counsel/compliance owner decides.",
+  "domains": [
+    {
+      "id": "us-healthcare-hipaa",
+      "dataClass": "health",
+      "title": "US healthcare — HIPAA (PHI/ePHI)",
+      "appliesWhen": "A covered entity or business associate would send protected health information to the AI service.",
+      "sources": [
+        "https://www.hhs.gov/hipaa/for-professionals/covered-entities/sample-business-associate-agreement-provisions/index.html",
+        "https://www.hhs.gov/hipaa/for-professionals/privacy/guidance/business-associates/index.html",
+        "https://www.hhs.gov/hipaa/for-professionals/privacy/guidance/minimum-necessary-requirement/index.html",
+        "https://www.hhs.gov/hipaa/for-professionals/security/laws-regulations/index.html",
+        "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html"
+      ],
+      "questions": [
+        {
+          "id": "hipaa-01",
+          "question": "Is a Business Associate Agreement (BAA) executed (not merely 'available') with this vendor, covering this exact product, plan and configuration?",
+          "why": "HHS: a CSP that creates/receives/maintains/transmits ePHI is a business associate, even if it stores only encrypted data without a key; a BAA is required.",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-02",
+          "question": "Does the BAA establish permitted uses/disclosures, require safeguards under the Security Rule, require breach/incident reporting, flow down to subcontractors, and require return or destruction of PHI at termination?",
+          "why": "HHS lists required business associate contract provisions (1)–(10).",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/covered-entities/sample-business-associate-agreement-provisions/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-03",
+          "question": "Which features, endpoints or models are excluded from the BAA, and are they disabled for PHI users (e.g. memory, connectors, web search, agent features)?",
+          "why": "Vendor BAAs are feature-scoped (e.g. OpenAI and Anthropic publish covered/not-covered feature lists).",
+          "source": "https://help.openai.com/articles/20001069",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-04",
+          "question": "Which retention configuration does the BAA require (e.g. zero-retention vs 30-day retention), and is it provisioned on our organization?",
+          "why": "Vendor-specific BAA preconditions (OpenAI Modified Retention; Anthropic Covered Models need 30-day retention; Nebius requires ZDR).",
+          "source": "https://privacy.claude.com/en/articles/8114513-business-associate-agreements-baa-for-commercial-customers",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-05",
+          "question": "How will we limit PHI sent to the tool to the minimum necessary for each task (role-based access, de-identification, prompt templates)?",
+          "why": "HHS: covered entities must take reasonable steps to limit use/disclosure of PHI to the minimum necessary (treatment disclosures excepted).",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/privacy/guidance/minimum-necessary-requirement/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-06",
+          "question": "What audit controls record who accessed or submitted ePHI, and can logs be exported and retained per our policy?",
+          "why": "Security Rule audit controls: mechanisms to record and examine activity in systems containing ePHI.",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/security/laws-regulations/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-07",
+          "question": "Has our risk analysis been updated for this service (cloud configuration, data flows, subprocessors, location)?",
+          "why": "Security Rule requires accurate and thorough risk analysis; HHS cloud guidance ties configuration to risk analysis.",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/security/laws-regulations/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-08",
+          "question": "Is there an SLA covering availability, backup, return of data and security incident timelines?",
+          "why": "HHS cloud guidance notes SLAs commonly address these expectations.",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "hipaa-09",
+          "question": "Where is PHI processed and stored (including outside the US), and who are the subprocessors?",
+          "why": "HHS cloud guidance discusses CSPs and offshore storage risk; vendor residency pages vary.",
+          "source": "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "us-legal-aba-512",
+      "dataClass": "legal",
+      "title": "Legal — ABA Formal Opinion 512 (Generative AI Tools, 2024-07-29)",
+      "appliesWhen": "A lawyer or firm would input information relating to a client representation.",
+      "sources": [
+        "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
+      ],
+      "sourceNote": "americanbar.org returned an outage notice on 2026-12-02 ('website is temporarily unavailable'); opinion text read from the Internet Archive copy of the official PDF captured 2025-12-23.",
+      "questions": [
+        {
+          "id": "aba512-01",
+          "question": "Does the tool use our inputs to train or improve models, or otherwise make them available to other users ('self-learning')? If yes, has the client given informed consent (not boilerplate in an engagement letter)?",
+          "why": "Op. 512 §B: self-learning GAI tools raise Rule 1.6 risk; informed consent required before inputting representation information into such tools; boilerplate consent insufficient.",
+          "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "readVia": "https://web.archive.org/web/20251223112754/https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
+        },
+        {
+          "id": "aba512-02",
+          "question": "Have we read and understood the Terms of Use, privacy policy and related contractual terms (retention, access by vendor staff, subprocessors)?",
+          "why": "Op. 512: 'As a baseline, all lawyers should read and understand the Terms of Use, privacy policy, and related contractual terms and policies'.",
+          "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "readVia": "https://web.archive.org/web/20251223112754/https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
+        },
+        {
+          "id": "aba512-03",
+          "question": "What vendor due diligence was done: credentials, security policies/protocols, confidentiality agreement, conflicts screening, legal forum for relief?",
+          "why": "Op. 512 §E (Rules 5.1/5.3) cites outsourcing opinions: reference checks and vendor credentials, security policies, confidentiality agreements, conflicts checks, available legal forum.",
+          "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "readVia": "https://web.archive.org/web/20251223112754/https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
+        },
+        {
+          "id": "aba512-04",
+          "question": "What is the vendor's retention period and deletion process for matter data, and can it be verified (e.g. ZDR, retention settings)?",
+          "why": "Op. 512 Rule 1.6 reasonable-efforts analysis is fact-driven per client, matter, task and tool.",
+          "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "readVia": "https://web.archive.org/web/20251223112754/https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
+        },
+        {
+          "id": "aba512-05",
+          "question": "Does the firm have policies and training on GAI use, supervision of outputs, and billing for GAI-assisted work?",
+          "why": "Op. 512 addresses Rules 1.1, 1.4, 1.5, 3.1, 3.3, 5.1, 5.3.",
+          "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
+          "checked": "2026-12-02",
+          "status": "sourced",
+          "readVia": "https://web.archive.org/web/20251223112754/https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
+        }
+      ]
+    },
+    {
+      "id": "us-public-sector-fedramp",
+      "dataClass": "public_sector",
+      "title": "US federal public sector — FedRAMP",
+      "appliesWhen": "A US federal agency (or contractor system) would use a cloud AI service.",
+      "sources": [
+        "https://www.fedramp.gov/",
+        "https://www.fedramp.gov/20x/",
+        "https://marketplace.fedramp.gov/products",
+        "https://raw.githubusercontent.com/GSA/marketplace-fedramp-gov-data/main/data.json"
+      ],
+      "questions": [
+        {
+          "id": "fedramp-01",
+          "question": "Is the exact cloud service offering (CSO name, not just the vendor) listed on the FedRAMP Marketplace with status 'Authorized'/'Certified' (vs 'In Process' or 'Ready')?",
+          "why": "Marketplace distinguishes Authorized, In Process, Ready (e.g. 'Grok for Government' = Agency In Process).",
+          "source": "https://marketplace.fedramp.gov/products",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "fedramp-02",
+          "question": "Which impact level/class (Low, Moderate, High; 20x class) is it, and does it match our system's FIPS 199 categorization?",
+          "why": "FedRAMP levels/classes differ in scope and monitoring.",
+          "source": "https://www.fedramp.gov/20x/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "fedramp-03",
+          "question": "Is the AI feature we intend to use inside the authorization boundary (e.g. specific models, regions such as GovCloud, add-ons)?",
+          "why": "e.g. Bedrock is FedRAMP High only in AWS GovCloud (US-West); Copilot available in GCC/GCC High/DoD.",
+          "source": "https://aws.amazon.com/bedrock/security-compliance/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "fedramp-04",
+          "question": "Does our agency have (or can it issue) an ATO leveraging this package, and what continuous-monitoring evidence is available?",
+          "why": "Authorization is agency-specific use of a FedRAMP package.",
+          "source": "https://www.fedramp.gov/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "fedramp-05",
+          "question": "Are DoD impact levels (IL2/IL4/IL5/IL6) required, and does the service hold them?",
+          "why": "DoD SRG levels are separate from FedRAMP (Azure Government audit-scope page).",
+          "source": "https://learn.microsoft.com/en-us/azure/azure-government/compliance/azure-services-in-fedramp-auditscope",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "eu-gdpr-art28",
+      "dataClass": "eu_personal",
+      "title": "EU — GDPR Article 28 processor terms",
+      "appliesWhen": "The AI vendor processes personal data on behalf of an EU/EEA controller (or one subject to GDPR).",
+      "sources": ["https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng"],
+      "questions": [
+        {
+          "id": "gdpr28-01",
+          "question": "Is there a binding contract (DPA) setting out subject-matter, duration, nature and purpose of processing, data types, data-subject categories, and controller rights/obligations?",
+          "why": "Art. 28(3).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-02",
+          "question": "Does the DPA bind the vendor to process only on documented instructions, including for third-country transfers?",
+          "why": "Art. 28(3)(a).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-03",
+          "question": "Are staff with access bound by confidentiality?",
+          "why": "Art. 28(3)(b).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-04",
+          "question": "What Article 32 security measures are committed (encryption, access control, testing)?",
+          "why": "Art. 28(3)(c).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-05",
+          "question": "How are sub-processors authorised and changes notified with a right to object; are obligations flowed down?",
+          "why": "Art. 28(2), (3)(d), (4).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-06",
+          "question": "How does the vendor assist with data-subject requests and with Articles 32–36 (security, breach notification, DPIA)?",
+          "why": "Art. 28(3)(e)-(f).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-07",
+          "question": "At end of service, will data be deleted or returned at our choice, including copies?",
+          "why": "Art. 28(3)(g).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-08",
+          "question": "What audit/inspection rights and compliance information does the vendor provide (reports, certifications)?",
+          "why": "Art. 28(3)(h).",
+          "source": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "gdpr28-09",
+          "question": "Where is data processed and stored, and what transfer mechanism applies (e.g. SCCs 2021/914)?",
+          "why": "Vendor DPAs reference SCCs (Mistral, SpaceXSI); residency options vary by vendor (see compliance.json).",
+          "source": "https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "us-education-ferpa-coppa",
+      "dataClass": "student",
+      "title": "US education — FERPA and COPPA",
+      "appliesWhen": "A school or district would let students (or staff with student records) use the service.",
+      "sources": [
+        "https://studentprivacy.ed.gov/ferpa",
+        "https://studentprivacy.ed.gov/resources/protecting-student-privacy-while-using-online-educational-services-requirements-and-best",
+        "https://www.ecfr.gov/current/title-34/subtitle-A/part-99/subpart-D/section-99.31",
+        "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions"
+      ],
+      "questions": [
+        {
+          "id": "ferpa-01",
+          "question": "If education records leave the school, does the provider qualify as a 'school official': performs an outsourced institutional function, is under the school's direct control regarding use and maintenance of records, and is bound by redisclosure limits (§99.33(a))?",
+          "why": "34 CFR 99.31(a)(1)(i)(B).",
+          "source": "https://www.ecfr.gov/current/title-34/subtitle-A/part-99/subpart-D/section-99.31",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-02",
+          "question": "Does the school use reasonable methods so the provider accesses only records with a legitimate educational interest?",
+          "why": "34 CFR 99.31(a)(1)(ii).",
+          "source": "https://www.ecfr.gov/current/title-34/subtitle-A/part-99/subpart-D/section-99.31",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-03",
+          "question": "Are students under 13? If the school is to consent in place of parents, is collection solely for the use and benefit of the school with no other commercial purpose?",
+          "why": "FTC COPPA FAQ section N ('COPPA and Schools'): school may act as parent's agent only in the educational context.",
+          "source": "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-04",
+          "question": "What personal information does the operator collect from students and how is it used?",
+          "why": "FTC COPPA FAQ section N, Q5.",
+          "source": "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-05",
+          "question": "Does the operator use or share student data for commercial purposes unrelated to the service (advertising, profiling)? If so, the school cannot consent for parents.",
+          "why": "FTC COPPA FAQ section N, Q5.",
+          "source": "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-06",
+          "question": "Can the school review and have deleted the personal information collected from students?",
+          "why": "FTC COPPA FAQ section N, Q5.",
+          "source": "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-07",
+          "question": "What security measures and data retention/deletion policies apply to children's data?",
+          "why": "FTC COPPA FAQ section N, Q5; COPPA Rule amended 2025-04-22.",
+          "source": "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-08",
+          "question": "Do the vendor's age terms permit student use at all (e.g. 18+ API terms, 13+ consumer apps)?",
+          "why": "e.g. Gemini API terms require 18+ and forbid services directed to under-18s; see hosted-plans.json min-age fields.",
+          "source": "https://ai.google.dev/gemini-api/terms",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "id": "ferpa-09",
+          "question": "Is a student data privacy agreement in place (e.g. OpenAI ChatGPT Edu uses a Student Data Privacy Agreement)?",
+          "why": "Vendor-specific education terms.",
+          "source": "https://openai.com/enterprise-privacy/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    }
+  ]
+}

@@ -759,7 +759,8 @@ html.vb-cmp-moving .shell {
 .cmp-line .src-b {
   align-self: center;
 }
-.cmp-out {
+.cmp-out,
+.cmp-evreq {
   display: inline-flex;
   align-items: center;
   min-height: 34px;
@@ -771,10 +772,20 @@ html.vb-cmp-moving .shell {
   text-decoration: none;
   white-space: nowrap;
 }
-.cmp-out:hover {
+.cmp-evreq {
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+}
+.cmp-out:hover,
+.cmp-evreq:hover {
   background: rgb(var(--ink-rgb) / 0.08);
 }
-.cmp-out:focus-visible {
+.cmp-out:focus-visible,
+.cmp-evreq:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }

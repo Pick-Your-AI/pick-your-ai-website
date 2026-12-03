@@ -2,19 +2,33 @@
 // Run: node demo/voice-builder/offers.check.mjs
 import assert from 'node:assert/strict';
 import {
+  REQUIREMENTS,
   SNAPSHOT,
   apiModels,
   apiQuote,
+  checklistFor,
+  complianceFor,
   endpointsFor,
+  facilityCost,
+  facilityStates,
+  impliedRequirements,
+  onpremFor,
   openModels,
   plansFor,
   rentalGpus,
   rentalsFor,
+  teamPlansFor,
 } from './offers.js';
 import plansFile from './offers/plans.json' with { type: 'json' };
 import apiFile from './offers/api.json' with { type: 'json' };
 import endpointsFile from './offers/endpoints.json' with { type: 'json' };
 import rentalsFile from './offers/rentals.json' with { type: 'json' };
+import teamAdminFile from './offers/team-admin.json' with { type: 'json' };
+import complianceFile from './offers/compliance.json' with { type: 'json' };
+import onpremFile from './offers/onprem.json' with { type: 'json' };
+import facilityFile from './offers/facility.json' with { type: 'json' };
+import checklistsFile from './offers/checklists.json' with { type: 'json' };
+import catalog from './catalog.json' with { type: 'json' };
 
 const checks = [];
 const check = (name, fn) => checks.push([name, fn]);
@@ -72,12 +86,32 @@ function fixturePlan(id, { trainingDefault, optOut, price = 10 }) {
 
 // ---------------------------------------------------------------- snapshot files
 check('every file has a snapshot header and rights note', () => {
-  for (const file of [plansFile, apiFile, endpointsFile, rentalsFile]) {
+  for (const file of [
+    plansFile,
+    apiFile,
+    endpointsFile,
+    rentalsFile,
+    teamAdminFile,
+    complianceFile,
+    onpremFile,
+    facilityFile,
+    checklistsFile,
+  ]) {
     assert.match(file.snapshot, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(file.market, 'US');
     assert.ok(file.rights.length > 20);
   }
-  assert.deepEqual(Object.keys(SNAPSHOT).sort(), ['api', 'endpoints', 'plans', 'rentals']);
+  assert.deepEqual(Object.keys(SNAPSHOT).sort(), [
+    'api',
+    'checklists',
+    'compliance',
+    'endpoints',
+    'facility',
+    'onprem',
+    'plans',
+    'rentals',
+    'teamAdmin',
+  ]);
 });
 
 check('rights: no Vast.ai rows, no OpenRouter-derived sources', () => {
@@ -553,6 +587,293 @@ check('rentals: catalog hardware ids, unknown GPUs, rentalGpus sizes', () => {
   );
 });
 
+// ---------------------------------------------------------------- phase 3
+const FACT_STATUS = new Set(['sourced', 'inferred', 'unknown', 'vendor_states']);
+function assertP3Fact(f, where) {
+  assert.ok(f && 'value' in f && 'source' in f && 'checked' in f, `${where}: fact shape`);
+  assert.ok(FACT_STATUS.has(f.status), `${where}: status ${f.status}`);
+  if (f.value == null) assert.equal(f.status, 'unknown', `${where}: null must be unknown`);
+  else assert.match(String(f.source), /^https:\/\//, `${where}: source`);
+}
+const teamIds = (opts) => new Map(teamPlansFor(opts).map((p) => [p.id, p]));
+
+check('phase 3 files: counts, joins and the {value, source, checked, status} fact shape', () => {
+  assert.equal(teamAdminFile.plans.length, 13);
+  assert.equal(complianceFile.providers.length, 21);
+  assert.equal(onpremFile.systems.length, 13);
+  assert.equal(facilityFile.electricity.rows.length, 52);
+  assert.equal(checklistsFile.domains.length, 5);
+  assert.equal(
+    checklistsFile.domains.reduce((n, d) => n + d.questions.length, 0),
+    37,
+  );
+  const planIds = new Set(plansFile.plans.map((p) => p.id));
+  const joined = teamAdminFile.plans.flatMap((t) => t.planIds);
+  assert.equal(joined.length, 18);
+  assert.equal(new Set(joined).size, joined.length, 'a plan joins one admin record');
+  for (const id of joined) assert.ok(planIds.has(id), id);
+  for (const t of teamAdminFile.plans) {
+    for (const [k, f] of Object.entries(t.admin)) assertP3Fact(f, `${t.id}.${k}`);
+    assert.deepEqual(Object.keys(t.meets), [...REQUIREMENTS]);
+  }
+  for (const c of complianceFile.providers) {
+    for (const [k, f] of Object.entries(c.facts)) assertP3Fact(f, `${c.id}.${k}`);
+  }
+  for (const s of onpremFile.systems) {
+    for (const k of ['gpus', 'memoryGb', 'memory', 'price', 'power', 'rackUnits', 'cooling'])
+      assertP3Fact(s[k], `${s.id}.${k}`);
+  }
+  for (const r of facilityFile.electricity.rows) {
+    for (const k of ['residential', 'commercial', 'industrial']) assert.ok(r[k] > 0, r.code);
+  }
+});
+
+check(
+  'rights: vendor_states wording, no verdicts, single Uptime/CBRE figures, ABA official link',
+  () => {
+    for (const rec of [
+      ...teamAdminFile.plans.map((t) => t.admin),
+      ...complianceFile.providers.map((c) => c.facts),
+    ]) {
+      if (rec.baa.value != null) assert.equal(rec.baa.status, 'vendor_states');
+      if (rec.certifications.value != null) {
+        assert.equal(rec.certifications.status, 'vendor_states');
+        assert.match(rec.certifications.value, /^vendor states/);
+      }
+    }
+    for (const file of [teamAdminFile, complianceFile, checklistsFile]) {
+      assert.doesNotMatch(JSON.stringify(file), /\b(compliant|approved)\b/i);
+    }
+    const facilityText = JSON.stringify(facilityFile);
+    assert.equal(facilityFile.pue.value, 1.52);
+    assert.equal(facilityFile.colocation.marketReference.value, 196.25);
+    assert.doesNotMatch(facilityText, /195\.94|"trend"|"related"/);
+    assert.doesNotMatch(JSON.stringify(facilityFile.pue), /1\.36|1\.45/);
+    for (const q of checklistsFile.domains.flatMap((d) => d.questions)) {
+      assert.doesNotMatch(q.source, /web\.archive\.org/);
+    }
+  },
+);
+
+check('teamPlansFor: a BAA requirement excludes the Business and Team tiers', () => {
+  const byId = teamIds({ seats: 12, requirements: ['baa'] });
+  for (const id of [
+    'chatgpt-business-standard',
+    'chatgpt-business-premium',
+    'claude-team-standard',
+    'claude-team-premium',
+  ]) {
+    const p = byId.get(id);
+    assert.equal(p.eligibility, 'excluded', id);
+    assert.equal(p.meets.baa, 'no');
+    assert.ok(p.reasons.includes('a signed health-data agreement (BAA): not offered'), id);
+  }
+  assert.equal(byId.get('m365-copilot-business').eligibility, 'eligible');
+  assert.equal(byId.get('workspace-business-standard').eligibility, 'eligible');
+  const baaRow = byId.get('chatgpt-enterprise').requirements.find((r) => r.key === 'baa');
+  assert.equal(baaRow.outcome, 'yes');
+  assert.equal(baaRow.status, 'vendor_states');
+  assert.match(baaRow.note, /signed agreement/);
+  // Health data implies the BAA even when the user did not name it.
+  const health = teamIds({ seats: 12, dataClass: 'health' });
+  assert.equal(health.get('claude-team-standard').eligibility, 'excluded');
+  const implied = health.get('m365-copilot-business').requirements;
+  assert.deepEqual(
+    implied.map((r) => [r.key, r.implied]),
+    [['baa', true]],
+  );
+  assert.deepEqual(health.get('m365-copilot-business').evidence.checklistIds.length, 9);
+  // Only plans with admin records, and only team-type scopes.
+  assert.equal(health.size, 18);
+  assert.deepEqual(impliedRequirements('health'), ['baa']);
+  assert.deepEqual(impliedRequirements('legal'), []);
+  assert.deepEqual(impliedRequirements(undefined), []);
+  assert.ok([...health.values()].every((p) => p.scope !== 'personal'));
+});
+
+check('teamPlansFor: unclear answers are listed apart as not_confirmed, in order', () => {
+  const list = teamPlansFor({ seats: 5, requirements: ['audit_logs'] });
+  const edu = list.find((p) => p.id === 'chatgpt-edu');
+  assert.equal(edu.eligibility, 'not_confirmed');
+  assert.equal(edu.meets.audit_logs, 'not_confirmed');
+  assert.ok(edu.reasons.includes('audit logs: not confirmed'));
+  const rank = { eligible: 0, not_confirmed: 1, excluded: 2 };
+  const ranks = list.map((p) => rank[p.eligibility]);
+  assert.deepEqual(
+    ranks,
+    [...ranks].sort((a, b) => a - b),
+  );
+  // A plan-level override: Business Starter is not a data-region edition.
+  const eu = teamIds({ seats: 5, requirements: ['residency_eu'] });
+  assert.equal(eu.get('workspace-business-starter').meets.residency_eu, 'no');
+  assert.equal(eu.get('workspace-business-standard').meets.residency_eu, 'not_confirmed');
+  // Missing facts are unknown, never 'no'.
+  assert.equal(eu.get('claude-team-standard').meets.residency_eu, 'not_confirmed');
+});
+
+check('teamPlansFor: seat min/max are enforced; seats and peak stay separate', () => {
+  const over = teamIds({ seats: 201 });
+  assert.equal(over.get('chatgpt-business-standard').eligibility, 'excluded');
+  assert.ok(over.get('chatgpt-business-standard').reasons.includes('up to 200 seats'));
+  assert.equal(teamIds({ seats: 151 }).get('claude-team-standard').why, 'up to 150 seats');
+  assert.equal(teamIds({ seats: 301 }).get('workspace-business-plus').eligibility, 'excluded');
+  assert.notEqual(teamIds({ seats: 301 }).get('workspace-enterprise').eligibility, 'excluded');
+  const one = teamIds({ seats: 1 }).get('claude-team-standard');
+  assert.equal(one.why, 'needs at least 2 seats');
+  assert.deepEqual([one.seatRules.min, one.seatRules.max], [2, 150]);
+  assert.match(one.seatRules.source, /^https:/);
+  // Enterprise minimums are mostly unpublished: null, not 0.
+  const ent = teamIds({ seats: 30 }).get('chatgpt-enterprise');
+  assert.deepEqual([ent.seatRules.min, ent.seatRules.max], [null, null]);
+  assert.equal(ent.license.monthly, null);
+  assert.ok(ent.license.partial);
+  const a = teamIds({ seats: 12, peak: 3 }).get('chatgpt-business-standard');
+  const b = teamIds({ seats: 12, peak: 12 }).get('chatgpt-business-standard');
+  assert.equal(a.license.seats, 12);
+  assert.equal(a.license.peak, 3);
+  assert.ok(close(a.license.monthly, 12 * a.price.value));
+  assert.equal(a.license.monthly, b.license.monthly);
+  assert.match(
+    teamIds({ seats: 2, peak: 5 }).get('chatgpt-business-standard').license.note,
+    /needs a seat/,
+  );
+});
+
+check('complianceFor: plan, API, provider, unknown and rental subjects', () => {
+  const team = complianceFor({ subjectId: 'claude-team-standard', dataClass: 'health' });
+  assert.equal(team.subject.kind, 'plan');
+  assert.ok(team.missing.includes('baa'));
+  assert.deepEqual(
+    team.checklistIds,
+    checklistFor('health').map((q) => q.id),
+  );
+  const api = complianceFor({ subjectId: 'anthropic', dataClass: 'legal' });
+  assert.equal(api.subject.record, 'anthropic-api');
+  assert.deepEqual(api.met, ['no_training', 'retention_controls']);
+  assert.deepEqual(api.missing, []);
+  // An API record has no SSO fact: unknown, not 'no'.
+  assert.equal(api.meets.sso, 'not_confirmed');
+  const gov = complianceFor({ subjectId: 'anthropic', dataClass: 'public_sector' });
+  assert.ok(gov.missing.includes('fedramp_moderate'));
+  assert.equal(complianceFor({ subjectId: 'groq', dataClass: 'health' }).meets.baa, 'yes');
+  assert.equal(complianceFor({ subjectId: 'azure' }).subject.record, 'azure-openai-foundry');
+  const rental = complianceFor({ subjectId: 'azure', kind: 'rental', dataClass: 'health' });
+  assert.equal(rental.subject, null);
+  assert.deepEqual(rental.missing, ['baa', 'audit_logs', 'retention_controls', 'no_training']);
+  const unknown = complianceFor({ subjectId: 'nope', dataClass: 'eu_personal' });
+  assert.deepEqual(
+    [unknown.subject, unknown.facts, unknown.missing],
+    [null, [], ['dpa', 'residency_eu']],
+  );
+  const none = complianceFor({ subjectId: 'openai', dataClass: 'none' });
+  assert.deepEqual([none.missing, none.checklistIds], [[], []]);
+  assert.ok(
+    complianceFor({ subjectId: 'openai', requirements: ['scim'] }).missing.includes('scim'),
+  );
+});
+
+check('onpremFor: quote-required cost stays unknown; limits exclude, unknowns do not', () => {
+  const all = onpremFor();
+  assert.equal(all.length, 13);
+  for (const s of all.filter((x) => x.price.quote)) {
+    assert.equal(s.price.value, null, s.id);
+    assert.equal(s.price.status, 'unknown');
+  }
+  assert.ok(all.every((s) => s.price.value !== 0));
+  const lenovo = all.find((s) => s.id === 'lenovo-sr675-v3-ai-express');
+  assert.equal(lenovo.price.value, null);
+  assert.match(lenovo.price.note, /starting-at/);
+  const hw = new Set(catalog.hardware.map((h) => h.id));
+  assert.deepEqual(
+    all
+      .filter((s) => s.catalogHw)
+      .map((s) => [s.id, s.catalogHw])
+      .sort(),
+    [
+      ['nvidia-dgx-spark', 'dgxspark'],
+      ['supermicro-sys-422ga-nrt-02-g2', 'rtxproserver'],
+    ],
+  );
+  assert.ok(all.every((s) => s.catalogHw == null || hw.has(s.catalogHw)));
+  const big = onpremFor({ gpusNeeded: 8, memoryGb: 700, budget: 250000 });
+  const byId = new Map(big.map((s) => [s.id, s]));
+  assert.equal(byId.get('supermicro-sys-422ga-nrt-02-g2').fit, 'fits');
+  assert.equal(byId.get('nvidia-dgx-b300').fit, 'not_confirmed');
+  assert.ok(byId.get('nvidia-dgx-b300').reasons.includes('quote required'));
+  assert.equal(byId.get('nvidia-dgx-spark').fit, 'excluded');
+  assert.equal(byId.get('nvidia-dgx-spark').reasons[0], '1 GPU; 8 needed');
+  assert.equal(big[0].id, 'supermicro-sys-422ga-nrt-02-g2');
+  const cheap = new Map(onpremFor({ budget: 100000 }).map((s) => [s.id, s]));
+  assert.equal(cheap.get('dell-pro-max-gb300').fit, 'excluded');
+  assert.equal(cheap.get('nvidia-dgx-spark').fit, 'fits');
+  const power = new Map(onpremFor({ powerKwMax: 5 }).map((s) => [s.id, s]));
+  assert.equal(power.get('nvidia-dgx-b300').fit, 'excluded');
+  assert.equal(power.get('supermicro-sys-212gb-fnr-01-g2').fit, 'not_confirmed');
+  const rack = new Map(onpremFor({ rackUnitsMax: 4 }).map((s) => [s.id, s]));
+  assert.equal(rack.get('supermicro-as-5126gs-tnrt-01-g2').fit, 'excluded');
+  assert.equal(rack.get('nvidia-dgx-spark').fit, 'not_confirmed');
+});
+
+check(
+  'facilityCost: itKw × PUE × hours × tariff, editable PUE, tariff switch, colo reference',
+  () => {
+    const tx = facilityCost({ state: 'TX', itKw: 10 });
+    const txRow = facilityFile.electricity.rows.find((r) => r.code === 'TX');
+    assert.ok(Math.abs(tx.monthly.amount - (10 * 1.52 * 730 * txRow.commercial) / 100) < 0.02);
+    assert.equal(tx.tariff, 'commercial');
+    assert.ok(tx.monthly.partial);
+    assert.ok(tx.monthly.unknowns.includes('demand charges and time-of-use rates'));
+    assert.deepEqual(
+      tx.lines.map((l) => l.key),
+      ['it', 'overhead'],
+    );
+    const pue = tx.assumptions.find((a) => a.key === 'pue');
+    assert.deepEqual([pue.value, pue.status, pue.editable], [1.52, 'sourced', true]);
+    const own = facilityCost({ state: 'TX', itKw: 10, pue: 1.2 });
+    assert.ok(Math.abs(own.monthly.amount - (10 * 1.2 * 730 * txRow.commercial) / 100) < 0.02);
+    assert.equal(own.assumptions.find((a) => a.key === 'pue').status, 'user');
+    assert.equal(facilityCost({ state: 'TX', itKw: 10, pue: 0.9 }).monthly.amount, null);
+    const ind = facilityCost({ state: 'TX', itKw: 10, tariff: 'industrial' });
+    assert.ok(ind.monthly.amount < tx.monthly.amount);
+    assert.equal(ind.assumptions.find((a) => a.key === 'tariff').status, 'user');
+    const home = facilityCost({ state: 'TX', itKw: 0.4, tariff: 'residential' });
+    assert.match(home.assumptions.find((a) => a.key === 'tariff').label, /home/);
+    assert.equal(facilityCost({ itKw: 10 }).state, 'US');
+    const zz = facilityCost({ state: 'ZZ', itKw: 10 });
+    assert.equal(zz.monthly.amount, null);
+    assert.equal(zz.monthly.partial, false);
+    assert.ok(zz.monthly.unknowns.includes('electricity price for ZZ'));
+    assert.ok(zz.lines.every((l) => l.amount === null));
+    assert.equal(facilityCost({ state: 'TX' }).monthly.amount, null);
+    assert.equal(facilityCost({ state: 'TX', itKw: 10, tariff: 'cheap' }).monthly.amount, null);
+    const colo = facilityCost({ state: 'VA', itKw: 20, colo: true });
+    const ref = colo.lines.find((l) => l.key === 'colo');
+    assert.deepEqual([ref.amount, ref.rate, ref.status], [null, 196.25, 'reference']);
+    assert.match(ref.label, /not a price/);
+    assert.ok(colo.monthly.unknowns.includes('colocation space and power fee (quote required)'));
+    const states = facilityStates();
+    assert.deepEqual(states[0], { code: 'US', area: 'US average' });
+    assert.equal(states.length, 52);
+  },
+);
+
+check('checklistFor: per data class, sourced, none and unknown give []', () => {
+  const counts = Object.fromEntries(
+    ['health', 'legal', 'public_sector', 'eu_personal', 'student'].map((c) => [
+      c,
+      checklistFor(c).length,
+    ]),
+  );
+  assert.deepEqual(counts, { health: 9, legal: 5, public_sector: 5, eu_personal: 9, student: 9 });
+  const q = checklistFor('health')[0];
+  assert.equal(q.id, 'hipaa-01');
+  assert.match(q.question, /executed/);
+  assert.match(q.source, /^https:\/\/www\.hhs\.gov/);
+  assert.ok(q.why.length > 10);
+  assert.deepEqual(checklistFor('none'), []);
+  assert.deepEqual(checklistFor('astrology'), []);
+});
+
 check('pure: repeated calls return equal, independent results', () => {
   const a = plansFor({ needs: ['writing'] });
   a[0].monthlyCost.unknowns.push('mutated');
@@ -560,6 +881,26 @@ check('pure: repeated calls return equal, independent results', () => {
   assert.deepEqual(plansFor({ needs: ['writing'] }), plansFor({ needs: ['writing'] }));
   assert.notEqual(plansFor({ needs: ['writing'] })[0].entitlements[0].value, 'mutated');
   assert.deepEqual(rentalsFor({ gpu: 'L40S' }), rentalsFor({ gpu: 'L40S' }));
+  const t = teamPlansFor({ seats: 12, requirements: ['baa'] });
+  t[0].admin[0].value = 'mutated';
+  t[0].reasons.push('mutated');
+  assert.deepEqual(
+    teamPlansFor({ seats: 12, requirements: ['baa'] }),
+    teamPlansFor({ seats: 12, requirements: ['baa'] }),
+  );
+  assert.notEqual(teamPlansFor({ seats: 12, requirements: ['baa'] })[0].admin[0].value, 'mutated');
+  const o = onpremFor();
+  o[0].powerKw.max = -1;
+  assert.notEqual(onpremFor()[0].powerKw.max, -1);
+  const f = facilityCost({ state: 'TX', itKw: 1 });
+  f.monthly.unknowns.length = 0;
+  assert.ok(facilityCost({ state: 'TX', itKw: 1 }).monthly.unknowns.length > 0);
+  const c = checklistFor('health');
+  c[0].question = 'mutated';
+  assert.notEqual(checklistFor('health')[0].question, 'mutated');
+  const e = complianceFor({ subjectId: 'openai', dataClass: 'health' });
+  e.facts[0].value = 'mutated';
+  assert.notEqual(complianceFor({ subjectId: 'openai' }).facts[0].value, 'mutated');
 });
 
 let failed = 0;

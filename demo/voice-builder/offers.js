@@ -1,19 +1,32 @@
 // Shopping records for the routes that don't run on the user's own device: assistant app plans,
-// closed-model API price sheets, open-model endpoints and GPU rentals. Pure and synchronous:
-// every function reads the snapshot files in offers/ and returns new plain objects. These are
-// demo-only records, not contract types. Each visible number carries its source URL, checked
-// date and status ('sourced' | 'inferred' | 'unknown'); an unknown is never shown as 0 or free,
-// and a monthly cost with unknown parts is a known subtotal plus named unknowns.
+// closed-model API price sheets, open-model endpoints and GPU rentals; and for teams, regulated
+// data, on-prem hardware and facilities: workspace admin facts, compliance evidence, servers,
+// electricity and evidence checklists. Pure and synchronous: every function reads the snapshot
+// files in offers/ and returns new plain objects. These are demo-only records, not contract
+// types. Each visible number carries its source URL, checked date and status ('sourced' |
+// 'inferred' | 'unknown' | 'vendor_states'); an unknown is never shown as 0 or free, and a
+// monthly cost with unknown parts is a known subtotal plus named unknowns. Evidence is never a
+// verdict: outcomes are 'yes' (the vendor states it is offered), 'no' or 'not_confirmed'.
 import plansFile from './offers/plans.json' with { type: 'json' };
 import apiFile from './offers/api.json' with { type: 'json' };
 import endpointsFile from './offers/endpoints.json' with { type: 'json' };
 import rentalsFile from './offers/rentals.json' with { type: 'json' };
+import teamAdminFile from './offers/team-admin.json' with { type: 'json' };
+import complianceFile from './offers/compliance.json' with { type: 'json' };
+import onpremFile from './offers/onprem.json' with { type: 'json' };
+import facilityFile from './offers/facility.json' with { type: 'json' };
+import checklistsFile from './offers/checklists.json' with { type: 'json' };
 
 export const SNAPSHOT = Object.freeze({
   plans: plansFile.snapshot,
   api: apiFile.snapshot,
   endpoints: endpointsFile.snapshot,
   rentals: rentalsFile.snapshot,
+  teamAdmin: teamAdminFile.snapshot,
+  compliance: complianceFile.snapshot,
+  onprem: onpremFile.snapshot,
+  facility: facilityFile.snapshot,
+  checklists: checklistsFile.snapshot,
 });
 
 const PRICED_MARKET = 'US';
@@ -693,4 +706,536 @@ export function rentalsFor({
         (r) => `${r.providerName} ${r.id}`,
       ),
     );
+}
+
+// ---------------------------------------------------------------- teams and evidence
+/** Requirement keys accepted by teamPlansFor / complianceFor, in display order. */
+export const REQUIREMENTS = Object.freeze([...teamAdminFile.requirements]);
+const REQUIREMENT_LABEL = {
+  sso: 'single sign-on',
+  scim: 'automatic user provisioning (SCIM)',
+  audit_logs: 'audit logs',
+  retention_controls: 'retention controls',
+  residency_us: 'data kept in the US',
+  residency_eu: 'data kept in the EU',
+  baa: 'a signed health-data agreement (BAA)',
+  no_training: 'no training on your data by default',
+  dpa: 'a data processing agreement',
+  fedramp_moderate: 'FedRAMP Moderate or higher',
+};
+const ADMIN_LABEL = {
+  sso: 'Single sign-on',
+  scim: 'User provisioning (SCIM)',
+  admin_console: 'Admin console',
+  audit_logs: 'Audit logs',
+  retention_controls: 'Retention controls',
+  residency: 'Data residency',
+  no_training: 'Training on your data',
+  dpa: 'Data processing agreement',
+  baa: 'Business associate agreement (HIPAA)',
+  fedramp: 'FedRAMP',
+  certifications: 'Certifications',
+};
+// The evidence each data class asks for; CLASS_HARD are the ones that exclude a team plan even
+// when the user did not name them (HHS: a service that receives PHI needs a BAA).
+const CLASS_REQUIREMENTS = {
+  health: ['baa', 'audit_logs', 'retention_controls', 'no_training'],
+  legal: ['no_training', 'retention_controls'],
+  public_sector: ['fedramp_moderate', 'residency_us'],
+  eu_personal: ['dpa', 'residency_eu'],
+  student: ['no_training', 'retention_controls'],
+  none: [],
+};
+const CLASS_HARD = { health: ['baa'] };
+
+/** Requirements a data class makes hard even when the user did not name them (health: BAA). */
+export const impliedRequirements = (dataClass) => [...(CLASS_HARD[dataClass] ?? [])];
+const CHECKLIST_BY_CLASS = new Map(checklistsFile.domains.map((d) => [d.dataClass, d]));
+const TEAM_BY_PLAN = new Map(teamAdminFile.plans.flatMap((t) => t.planIds.map((id) => [id, t])));
+const COMPLIANCE_BY_SUBJECT = new Map(
+  complianceFile.providers.flatMap((c) => [c.id, ...c.subjects].map((id) => [id, c])),
+);
+const OUTCOME_WORD = { no: 'not offered', not_confirmed: 'not confirmed' };
+
+const listOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+const knownRequirements = (v) => [...new Set(listOf(v))].filter((r) => REQUIREMENT_LABEL[r]);
+const factRow = (key, label, f) => ({
+  key,
+  label,
+  value: f.value,
+  source: f.source,
+  checked: f.checked,
+  status: f.status,
+  ...(f.note ? { note: f.note } : {}),
+});
+
+const UNPUBLISHED = { value: null, source: null, checked: null, status: 'unknown' };
+
+// One row per requirement for a fact set and its outcomes (plan-level overrides win). A
+// requirement with no fact in the set (e.g. SSO for an API) is an unknown, never a 'no'.
+function requirementRows(facts, meets, override = {}) {
+  return REQUIREMENTS.map((key) => {
+    const m = override[key] ?? meets[key];
+    const f = facts[m.fact] ?? UNPUBLISHED;
+    return {
+      ...factRow(key, REQUIREMENT_LABEL[key], f),
+      outcome: m.outcome,
+      ...(m.note ? { note: m.note } : f.note ? { note: f.note } : {}),
+    };
+  });
+}
+
+function evidenceFor(rows, dataClass, extra = []) {
+  const keys = [...new Set([...(CLASS_REQUIREMENTS[dataClass] ?? []), ...extra])];
+  const outcome = new Map(rows.map((r) => [r.key, r.outcome]));
+  return {
+    met: keys.filter((k) => outcome.get(k) === 'yes'),
+    missing: keys.filter((k) => outcome.get(k) !== 'yes'),
+    checklistIds: (CHECKLIST_BY_CLASS.get(dataClass)?.questions ?? []).map((q) => q.id),
+  };
+}
+
+function seatRulesFor(plan, team) {
+  if (plan.seats) {
+    const { min, max, source, checked, status, note } = plan.seats;
+    return { min, max, source, checked, status, ...(note ? { note } : {}) };
+  }
+  const n = (f) => (typeof f.value === 'number' ? f.value : null);
+  const { min, max } = team.seats;
+  return {
+    min: n(min),
+    max: n(max),
+    source: min.source,
+    checked: min.checked,
+    status: n(min) == null && n(max) == null ? 'unknown' : min.status,
+    note: [typeof min.value === 'string' ? min.value : null, min.note].filter(Boolean).join('; '),
+  };
+}
+
+/**
+ * Team and enterprise assistant plans (those with workspace admin records) for `seats` people,
+ * with admin facts, requirement outcomes and seat rules. A requirement the vendor states is not
+ * offered ('no') or a seat rule the team breaks excludes the plan with its reason; an unclear one
+ * ('not_confirmed') lists it apart. `dataClass` adds its evidence list and, for health data, the
+ * BAA as a requirement. Seats are licences; `peak` (people at the same moment) never changes the
+ * licence cost and is only echoed for the separate load row. Same order as plansFor.
+ */
+export function teamPlansFor({
+  market = PRICED_MARKET,
+  seats = 1,
+  peak,
+  requirements,
+  dataClass,
+  plans = plansFile.plans,
+} = {}) {
+  const seatCount = Math.max(1, Math.ceil(finite(seats) ?? 1));
+  const peakCount = finite(peak) == null ? null : Math.max(0, Math.ceil(peak));
+  const asked = knownRequirements(requirements);
+  const implied = (CLASS_HARD[dataClass] ?? []).filter((r) => !asked.includes(r));
+  const wanted = [...asked, ...implied];
+  const team = plans.filter((p) => TEAM_BY_PLAN.has(p.id));
+  const priced = new Map(plansFor({ market, seats: seatCount, plans: team }).map((p) => [p.id, p]));
+  const out = team.map((plan) => {
+    const t = TEAM_BY_PLAN.get(plan.id);
+    const p = priced.get(plan.id);
+    const rows = requirementRows(t.admin, t.meets, t.byPlan?.[plan.id]);
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    const seatRules = seatRulesFor(plan, t);
+    const hard = [];
+    const soft = [];
+    const notes = [];
+    if (seatRules.max != null && seatCount > seatRules.max)
+      hard.push(`up to ${seatRules.max} seats`);
+    if (seatRules.min != null && seatCount < seatRules.min)
+      hard.push(`needs at least ${seatRules.min} seats`);
+    for (const key of wanted) {
+      const r = byKey.get(key);
+      if (r.outcome === 'yes') continue;
+      const reason = `${REQUIREMENT_LABEL[key]}: ${OUTCOME_WORD[r.outcome]}`;
+      (r.outcome === 'no' ? hard : soft).push(reason);
+    }
+    if (plan.scope === 'education') soft.push('requires an eligible school or university');
+    if (!p.price) notes.push(plan.salesLed ? 'price on request from sales' : 'price not published');
+    const eligibility = hard.length ? 'excluded' : soft.length ? 'not_confirmed' : 'eligible';
+    const amount = p.monthlyCost.amount;
+    const costWord = amount == null ? 'cost unknown' : `${usd(amount)}/month`;
+    const perSeat = p.price?.perSeat ? p.price.value : null;
+    return {
+      ...p,
+      eligible: eligibility === 'eligible',
+      eligibility,
+      why: hard[0] ?? soft[0] ?? costWord,
+      reasons: [...hard, ...soft, ...notes],
+      teamAdminId: t.id,
+      seatRules,
+      license: {
+        seats: seatCount,
+        billedSeats: p.billedUnits,
+        perSeat,
+        monthly: amount,
+        currency: CURRENCY,
+        source: p.price?.source ?? null,
+        checked: p.price?.checked ?? null,
+        partial: amount == null || p.monthlyCost.partial,
+        unknowns: [...p.monthlyCost.unknowns],
+        peak: peakCount,
+        note:
+          peakCount != null && peakCount > seatCount
+            ? 'more people at once than seats: everyone who uses it needs a seat'
+            : 'billed per seat; how many people use it at the same moment does not change it',
+      },
+      admin: Object.entries(t.admin).map(([key, f]) => factRow(key, ADMIN_LABEL[key], f)),
+      meets: Object.fromEntries(rows.map((r) => [r.key, r.outcome])),
+      requirements: (wanted.length ? wanted : REQUIREMENTS).map((key) => ({
+        ...byKey.get(key),
+        implied: implied.includes(key),
+      })),
+      evidence: evidenceFor(rows, dataClass, wanted),
+    };
+  });
+  const cost = byCostThenName(
+    (p) => p.monthlyCost.amount,
+    (p) => p.title,
+  );
+  return out.sort(
+    (a, b) => ELIGIBILITY_ORDER[a.eligibility] - ELIGIBILITY_ORDER[b.eligibility] || cost(a, b),
+  );
+}
+
+/**
+ * Evidence for one subject: a plan id (plans.json), an API vendor id (api.json), an open-model
+ * provider id (endpoints.json) or a compliance record id. `kind` ('plan' | 'api' | 'endpoint' |
+ * 'rental') disambiguates ids shared with GPU rental clouds; rental clouds have no records, so
+ * every requirement stays missing. `missing` lists the data class's requirements (plus any
+ * `requirements`) whose outcome is not 'yes'; `checklistIds` are the buyer questions to ask.
+ */
+export function complianceFor({ subjectId, dataClass, requirements, kind } = {}) {
+  const id = String(subjectId ?? '');
+  const extra = knownRequirements(requirements);
+  const team = kind == null || kind === 'plan' ? TEAM_BY_PLAN.get(id) : null;
+  const record =
+    !team && kind !== 'plan' && kind !== 'rental' ? COMPLIANCE_BY_SUBJECT.get(id) : null;
+  let subject = null;
+  let facts = [];
+  let rows = REQUIREMENTS.map((key) => ({ key, outcome: 'not_confirmed' }));
+  if (team) {
+    const plan = plansFile.plans.find((p) => p.id === id);
+    subject = { id, kind: 'plan', title: plan?.title ?? team.title, record: team.id };
+    facts = Object.entries(team.admin).map(([key, f]) => factRow(key, ADMIN_LABEL[key], f));
+    rows = requirementRows(team.admin, team.meets, team.byPlan?.[id]);
+  } else if (record) {
+    subject = {
+      id,
+      kind: record.id === id ? 'service' : (kind ?? 'service'),
+      title: `${record.provider} — ${record.service}`,
+      record: record.id,
+    };
+    facts = Object.entries(record.facts).map(([key, f]) => factRow(key, ADMIN_LABEL[key], f));
+    rows = requirementRows(record.facts, record.meets);
+  }
+  const { met, missing, checklistIds } = evidenceFor(rows, dataClass, extra);
+  return {
+    subject,
+    facts,
+    meets: Object.fromEntries(rows.map((r) => [r.key, r.outcome])),
+    requirements: subject ? rows.map((r) => ({ ...r })) : [],
+    met,
+    missing,
+    checklistIds,
+    trustCenter: (team ?? record)?.trustCenter ? { ...(team ?? record).trustCenter } : null,
+  };
+}
+
+// ---------------------------------------------------------------- on-prem hardware
+const FIT_ORDER = { fits: 0, not_confirmed: 1, excluded: 2 };
+
+/**
+ * Every on-prem system with its fit for one node: at least `gpusNeeded` accelerators and
+ * `memoryGb` accelerator memory, within `budget` (USD), `rackUnitsMax` and `powerKwMax`.
+ * A published value that breaks a limit excludes the system; an unpublished one (quote-required
+ * price, unknown power or rack units) leaves it 'not_confirmed'. Price is null for quotes, never 0.
+ */
+export function onpremFor({ gpusNeeded, memoryGb, budget, rackUnitsMax, powerKwMax } = {}) {
+  const need = {
+    gpus: finite(gpusNeeded),
+    memory: finite(memoryGb),
+    budget: finite(budget),
+    rack: finite(rackUnitsMax),
+    power: finite(powerKwMax),
+  };
+  return onpremFile.systems
+    .map((s) => {
+      const hard = [];
+      const soft = [];
+      const check = (limit, value, over, unknown, breaks) => {
+        if (limit == null) return;
+        if (value == null) soft.push(unknown);
+        else if (over(value, limit)) hard.push(breaks(value, limit));
+      };
+      const gpus = s.gpus.value;
+      const memory = s.memoryGb.value;
+      const price = s.price.value;
+      const rack = s.rackUnits.value;
+      const kw = s.powerKw.max;
+      const lt = (v, l) => v < l;
+      const gt = (v, l) => v > l;
+      check(
+        need.gpus,
+        gpus,
+        lt,
+        'GPU count not published',
+        (v, l) => `${v} GPU${v === 1 ? '' : 's'}; ${l} needed`,
+      );
+      check(
+        need.memory,
+        memory,
+        lt,
+        'accelerator memory not published',
+        (v, l) => `${v} GB memory; ${l} GB needed`,
+      );
+      check(
+        need.budget,
+        price,
+        gt,
+        s.price.quote ? 'quote required' : 'price not published',
+        (v, l) => `${usd(v)}, over the ${usd(l)} budget`,
+      );
+      check(
+        need.rack,
+        rack,
+        gt,
+        'rack units not published or not rack-mounted',
+        (v, l) => `${v}U; ${l}U available`,
+      );
+      check(
+        need.power,
+        kw,
+        gt,
+        'power draw not published',
+        (v, l) => `up to ${v} kW; ${l} kW available`,
+      );
+      const fit = hard.length ? 'excluded' : soft.length ? 'not_confirmed' : 'fits';
+      return {
+        id: s.id,
+        title: s.title,
+        vendor: s.vendor,
+        product: s.product,
+        class: s.class,
+        catalogHw: s.catalogHw,
+        gpus,
+        memoryGb: memory,
+        memoryKind: s.memoryKind,
+        gpusFact: { ...s.gpus },
+        memoryGbFact: { ...s.memoryGb },
+        price: {
+          value: price,
+          currency: s.price.currency,
+          quote: s.price.quote,
+          from: s.price.from,
+          asOf: s.price.asOf,
+          source: s.price.source,
+          checked: s.price.checked,
+          status: s.price.status,
+          ...(s.price.note ? { note: s.price.note } : {}),
+        },
+        powerKw: { ...s.powerKw },
+        rackUnits: rack,
+        formFactor: s.formFactor.value,
+        cooling: s.cooling.value,
+        facts: {
+          memory: { ...s.memory },
+          power: { ...s.power },
+          rackUnits: { ...s.rackUnits },
+          formFactor: { ...s.formFactor },
+          cooling: { ...s.cooling },
+        },
+        source: s.price.source,
+        start: { url: s.start, kind: 'official' },
+        affiliate: null,
+        fit,
+        reasons: [...hard, ...soft],
+      };
+    })
+    .sort(
+      (a, b) =>
+        FIT_ORDER[a.fit] - FIT_ORDER[b.fit] ||
+        byCostThenName(
+          (s) => s.price.value,
+          (s) => s.title,
+        )(a, b),
+    );
+}
+
+// ---------------------------------------------------------------- facility power
+const ELECTRICITY = facilityFile.electricity;
+const STATE_ROWS = new Map(ELECTRICITY.rows.map((r) => [r.code, r]));
+const TARIFFS = ['residential', 'commercial', 'industrial'];
+const DEFAULT_PUE = facilityFile.pue.value;
+const COLO_REF = facilityFile.colocation.marketReference;
+
+/**
+ * Monthly facility energy for `itKw` of IT load: itKw × PUE × hours × the EIA average price for
+ * `state` (a state code or 'US') and `tariff`. Lines split IT energy and the PUE overhead; with
+ * `colo`, a CBRE market-reference line is added (amount null: a reference, not a price) and the
+ * colocation fee is a named unknown. Demand charges, network and the room's equipment are always
+ * unknowns, so a known amount is a partial subtotal. Unknown state, tariff, load or PUE: amount null.
+ */
+export function facilityCost({ state, tariff, itKw, hoursPerMonth, pue, colo = false } = {}) {
+  const code = String(state ?? 'US')
+    .trim()
+    .toUpperCase();
+  const row = STATE_ROWS.get(code) ?? null;
+  const tariffKey = tariff == null ? 'commercial' : TARIFFS.includes(tariff) ? tariff : null;
+  const centsPerKwh = row && tariffKey ? row[tariffKey] : null;
+  const rate = centsPerKwh == null ? null : Math.round(centsPerKwh * 1e4) / 1e6;
+  const kw = finite(itKw) != null && itKw >= 0 ? itKw : null;
+  const p = pue == null ? DEFAULT_PUE : finite(pue) != null && pue >= 1 ? pue : null;
+  const hours =
+    hoursPerMonth == null
+      ? HOURS_PER_MONTH
+      : finite(hoursPerMonth) != null && hoursPerMonth >= 0
+        ? hoursPerMonth
+        : null;
+  const unknowns = [];
+  if (!row) unknowns.push(`electricity price for ${code || 'your state'}`);
+  if (!tariffKey) unknowns.push('tariff (residential, commercial or industrial)');
+  if (kw == null) unknowns.push('IT power draw (kW)');
+  if (p == null) unknowns.push('PUE (1.0 or more)');
+  if (hours == null) unknowns.push('hours per month');
+  const energyLine = (key, label, kwh) => ({
+    key,
+    label,
+    quantity: kwh == null ? null : Math.round(kwh * 10) / 10,
+    unit: 'kWh',
+    rate,
+    rateUnit: 'USD per kWh',
+    amount: kwh == null || rate == null ? null : cents(kwh * rate),
+    source: ELECTRICITY.source,
+    checked: ELECTRICITY.checked,
+    status: kwh == null || rate == null ? 'unknown' : 'sourced',
+  });
+  const known = kw != null && hours != null;
+  const lines = [
+    energyLine('it', 'IT equipment energy', known ? kw * hours : null),
+    energyLine(
+      'overhead',
+      'Cooling and power losses (PUE overhead)',
+      known && p != null ? kw * (p - 1) * hours : null,
+    ),
+  ];
+  if (colo) {
+    lines.push({
+      key: 'colo',
+      label: `Colocation: market reference, not a price (${COLO_REF.citation})`,
+      quantity: kw,
+      unit: 'kW',
+      rate: COLO_REF.value,
+      rateUnit: COLO_REF.unit,
+      amount: null,
+      source: COLO_REF.source,
+      checked: COLO_REF.checked,
+      status: 'reference',
+      note: COLO_REF.note,
+    });
+  }
+  const [it, overhead] = lines;
+  const amount =
+    it.amount == null || overhead.amount == null ? null : cents(it.amount + overhead.amount);
+  unknowns.push(
+    'demand charges and time-of-use rates',
+    'network and bandwidth',
+    colo ? 'colocation space and power fee (quote required)' : 'room power and cooling equipment',
+  );
+  const tariffLabel = tariffKey ?? String(tariff);
+  const assumptions = [
+    {
+      key: 'pue',
+      label:
+        pue == null
+          ? `PUE ${DEFAULT_PUE}: industry average (${facilityFile.pue.citation})`
+          : `PUE ${pue}: your value`,
+      value: p,
+      source: pue == null ? facilityFile.pue.source : null,
+      checked: pue == null ? facilityFile.pue.checked : null,
+      status: p == null ? 'unknown' : pue == null ? 'sourced' : 'user',
+      editable: true,
+      note: facilityFile.pue.note,
+    },
+    {
+      key: 'tariff',
+      label:
+        tariffKey === 'residential'
+          ? 'residential average price: for a home, never a business facility'
+          : `${tariffLabel} average price, not your tariff`,
+      value: tariffKey,
+      source: null,
+      checked: null,
+      status: tariffKey == null ? 'unknown' : tariff == null ? 'assumed' : 'user',
+      editable: true,
+    },
+    {
+      key: 'price',
+      label: `${row?.area ?? code} ${tariffLabel} average, ${ELECTRICITY.month} (${ELECTRICITY.citation})`,
+      value: centsPerKwh,
+      unit: ELECTRICITY.unit,
+      source: ELECTRICITY.source,
+      checked: ELECTRICITY.checked,
+      status: centsPerKwh == null ? 'unknown' : 'sourced',
+      editable: false,
+      note: [
+        ...ELECTRICITY.caveats,
+        colo
+          ? 'assumes the colocation contract meters power at this average price; many bundle power into a per-kW fee instead'
+          : null,
+      ]
+        .filter(Boolean)
+        .join('; '),
+    },
+    {
+      key: 'hours',
+      label: `${hours ?? '?'} hours per month`,
+      value: hours,
+      unit: 'hours per month',
+      source: null,
+      checked: null,
+      status: hours == null ? 'unknown' : hoursPerMonth == null ? 'assumed' : 'user',
+      editable: true,
+    },
+  ];
+  return {
+    state: code,
+    tariff: tariffKey,
+    monthly: { amount, currency: CURRENCY, partial: amount != null, unknowns },
+    lines,
+    assumptions,
+  };
+}
+
+/** Electricity areas for a state picker: the US average first, then states and DC by name. */
+export function facilityStates() {
+  return [
+    { code: 'US', area: 'US average' },
+    ...ELECTRICITY.rows
+      .filter((r) => r.code !== 'US')
+      .map((r) => ({ code: r.code, area: r.area }))
+      .sort((a, b) => a.area.localeCompare(b.area)),
+  ];
+}
+
+// ---------------------------------------------------------------- regulated checklists
+/** Buyer evidence questions for a data class ('health' | 'legal' | 'public_sector' | 'eu_personal' | 'student'); [] for 'none'. */
+export function checklistFor(dataClass) {
+  const d = CHECKLIST_BY_CLASS.get(dataClass);
+  if (!d) return [];
+  return d.questions.map((q) => ({
+    id: q.id,
+    question: q.question,
+    why: q.why,
+    source: q.source,
+    checked: q.checked,
+    status: q.status,
+    domain: d.id,
+    domainTitle: d.title,
+    ...(q.readVia ? { readVia: q.readVia } : {}),
+  }));
 }

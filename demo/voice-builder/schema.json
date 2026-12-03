@@ -83,18 +83,33 @@
           ]
         },
         "say": "{@scope.chat}"
+      },
+      {
+        "id": "records",
+        "about": "Regulated or confidential data named (patient notes, case files, student work): said once, before anything else is asked, that no records belong here. Only the kind of data is needed.",
+        "when": "@dataClassSet",
+        "say": "{@once.records}"
+      }
+    ],
+    "guards": [
+      {
+        "id": "records",
+        "about": "Actual records pasted, read out or typed in: the reply says not to share them here, whatever else the turn does. Nothing is ever asked for them.",
+        "instructions": "Does speaker_said contain actual sensitive records or their contents: a named or identifiable person's health details, a client's case facts, a student's work or grades, personal data such as a date of birth, address, ID or account number? Only describing the kind of data (\"patient notes\", \"case files\") does not count.",
+        "say": "{@guard.records}"
       }
     ],
     "splits": [
       {
         "id": "people",
-        "about": "One number of people, two meanings: accounts to pay for (seats) or people using it at the very same moment. \"My team of 10\" is unclear: it counts as seats, and the moment question follows.",
-        "slots": ["seats", "peakConcurrency"],
+        "about": "One number of people, three meanings: accounts to pay for (seats), people using it at the very same moment, or the size of the organisation. \"My team of 10\" is unclear: it counts as seats, and the moment question follows. \"A 40-person firm\" is the organisation; how many of them need an account is asked.",
+        "slots": ["seats", "peakConcurrency", "orgSize"],
         "unclear": "seats",
         "instructions": "If the speaker gives a number of people, which does the number count?",
         "criteria": {
           "seats": "People who each need their own account or seat (\"five seats\", \"accounts for 10 colleagues\")",
           "peakConcurrency": "People or requests using it at the very same moment (\"two of us at once\", \"10 at the same time\")",
+          "orgSize": "How many people work at or belong to the organisation (\"a 40-person firm\", \"we have 200 staff\"), without saying they all need an account",
           "unclear": "A team or group size without saying which (\"my team of 10\", \"we're five\")"
         }
       }
@@ -226,6 +241,11 @@
           "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "family" } } }
         },
         {
+          "about": "An organisation is asked how it will get AI (team plans, a server, a split), not one person's task and device.",
+          "op": "not",
+          "arg": "@teamOrg"
+        },
+        {
           "op": "any",
           "args": [
             { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
@@ -295,8 +315,8 @@
       "op": "any",
       "args": [
         {
-          "op": "in",
-          "left": { "ref": { "scope": "answer", "slot": "route" } },
+          "op": "intersects",
+          "left": { "ref": { "scope": "context", "pointer": "/routes" } },
           "right": { "literal": ["model_api", "hosted_weights"] }
         },
         "@codeAsk"
@@ -306,9 +326,9 @@
       "op": "any",
       "args": [
         {
-          "op": "eq",
-          "left": { "ref": { "scope": "answer", "slot": "route" } },
-          "right": { "literal": "rented_gpu" }
+          "op": "intersects",
+          "left": { "ref": { "scope": "context", "pointer": "/routes" } },
+          "right": { "literal": ["rented_gpu"] }
         },
         "@codeAsk"
       ]
@@ -328,6 +348,65 @@
       "op": "eq",
       "left": { "ref": { "scope": "answer", "slot": "route" } },
       "right": { "literal": "assistant_app" }
+    },
+    "teamOrg": {
+      "about": "Someone answering for an organisation (a team, a company, a public body, a school), not just for themselves.",
+      "op": "eq",
+      "left": { "ref": { "scope": "context", "pointer": "/teamOrg" } },
+      "right": { "literal": true }
+    },
+    "serverRoute": {
+      "about": "Servers someone operates for others: their own, or ones to buy (also as a hybrid leg).",
+      "op": "intersects",
+      "left": { "ref": { "scope": "context", "pointer": "/routes" } },
+      "right": { "literal": ["own_server", "buy_or_colo"] }
+    },
+    "buyRoute": {
+      "op": "eq",
+      "left": { "ref": { "scope": "answer", "slot": "route" } },
+      "right": { "literal": "buy_or_colo" }
+    },
+    "hybridRoute": {
+      "op": "eq",
+      "left": { "ref": { "scope": "answer", "slot": "route" } },
+      "right": { "literal": "hybrid" }
+    },
+    "dataClassSet": {
+      "about": "A kind of data was named that needs evidence (not \"nothing sensitive\").",
+      "op": "all",
+      "args": [
+        { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "dataClass" } } },
+        {
+          "op": "ne",
+          "left": { "ref": { "scope": "answer", "slot": "dataClass" } },
+          "right": { "literal": "none" }
+        }
+      ]
+    },
+    "orgAsks": {
+      "about": "Who it is for matters: the facility tariff of a server (a home or a business).",
+      "op": "any",
+      "args": ["@serverRoute", "@hybridRoute"]
+    },
+    "evidenceAsks": {
+      "about": "Data class and hard requirements are asked of an organisation, or once a kind of data was named, where a vendor would receive the data (an app, an API, a provider, a rental, or a split). On servers the buyer runs they can be said, and show as the buyer's own controls, but are not asked before sizing.",
+      "op": "all",
+      "args": [
+        { "op": "any", "args": ["@teamOrg", "@dataClassSet"] },
+        {
+          "op": "any",
+          "args": [
+            "@noRoute",
+            {
+              "op": "in",
+              "left": { "ref": { "scope": "answer", "slot": "route" } },
+              "right": {
+                "literal": ["assistant_app", "model_api", "hosted_weights", "rented_gpu", "hybrid"]
+              }
+            }
+          ]
+        }
+      ]
     },
     "codeChip": {
       "about": "The click entry for developers is offered until a route or \"from my code\" is said.",
@@ -490,6 +569,26 @@
               "icon": "code",
               "label": "{@chip.from_code}",
               "action": "set:fromCode:true",
+              "w": 240
+            },
+            {
+              "when": {
+                "op": "all",
+                "args": [
+                  "@noRoute",
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "answer", "slot": "org" } }
+                    }
+                  }
+                ]
+              },
+              "key": "team",
+              "icon": "server",
+              "label": "{@chip.team}",
+              "action": "focus:org",
               "w": 240
             }
           ]
@@ -680,7 +779,7 @@
       "priority": 2,
       "label": "how you'll use AI",
       "topic": "how you'll use it",
-      "plural": "Ways to use AI (an app, a model API, an open model hosted for you, a rented GPU, your own computer)",
+      "plural": "Ways to use AI (an app, a model API, an open model hosted for you, a rented GPU, your own computer, your own server, servers to buy or house with a colocator, or a split between two of these)",
       "icon": "server",
       "kind": "choice",
       "static": true,
@@ -688,14 +787,23 @@
         "op": "any",
         "args": [
           { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "route" } } },
-          "@fromCode"
+          "@fromCode",
+          "@teamOrg",
+          "@dataClassSet"
         ]
       },
       "required": true,
-      "question": [{ "when": "@codeAsk", "text": "{@ask.route.code}" }, { "text": "{@ask.route}" }],
-      "jev": "Which way of using AI does the speaker settle on: chatting in a ready-made app, calling a company's model API from code, an open-weight model served by an inference provider, renting GPUs to run a model themselves, or running it on their own computer?",
+      "question": [
+        { "when": "@codeAsk", "text": "{@ask.route.code}" },
+        {
+          "when": { "op": "any", "args": ["@teamOrg", "@dataClassSet"] },
+          "text": "{@ask.route.team}"
+        },
+        { "text": "{@ask.route}" }
+      ],
+      "jev": "Which way of using AI does the speaker settle on: chatting in a ready-made app, calling a company's model API from code, an open-weight model served by an inference provider, renting GPUs to run a model themselves, running it on their own computer, serving it to others from a server they already run, buying servers for their own room or a colocation facility, or splitting the work so some data stays on their own equipment and other data goes to an outside service (hybrid)?",
       "stance": {
-        "instructions": "If the speaker talks about a way of using AI (an app, a model API, an open model hosted by a provider, renting a GPU, or their own computer), what do they do with it?",
+        "instructions": "If the speaker talks about a way of using AI (an app, a model API, an open model hosted by a provider, renting a GPU, their own computer or server, buying servers, or splitting the work between two of these), what do they do with it?",
         "criteria": {
           "chosen": "Choose it, or state it as how they will use AI",
           "compared": "Ask to compare it with another way, or which way is better for them",
@@ -785,6 +893,32 @@
           "type": "cards",
           "w": 190,
           "from": "options",
+          "where": {
+            "about": "Servers, purchases and splits are offered to organisations, or to someone already on one of them.",
+            "op": "any",
+            "args": [
+              {
+                "op": "in",
+                "left": { "ref": { "scope": "item", "pointer": "/id" } },
+                "right": {
+                  "literal": [
+                    "assistant_app",
+                    "model_api",
+                    "hosted_weights",
+                    "rented_gpu",
+                    "own_device"
+                  ]
+                }
+              },
+              "@teamOrg",
+              "@dataClassSet",
+              {
+                "op": "in",
+                "left": { "ref": { "scope": "answer", "slot": "route" } },
+                "right": { "literal": ["own_server", "buy_or_colo", "hybrid"] }
+              }
+            ]
+          },
           "item": {
             "icon": "{item.id|phrase:route.icon}",
             "l1": "{item.id|phrase:route.label}",
@@ -907,6 +1041,260 @@
           }
         }
       ]
+    },
+    {
+      "id": "org",
+      "about": "Who it is for (AUDIENCES.md §1): just the speaker, a team or small office, a company with its own IT, a public body, a school. It decides team plans and seats, which evidence is asked about, and a home or business electricity tariff. Never inferred from a job title.",
+      "literacy": 0,
+      "priority": 1.8,
+      "label": "who it's for",
+      "topic": "who it's for",
+      "plural": "Who it is for (just you, a team, a company, a public body, a school)",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": "@orgAsks",
+      "question": "{@ask.org}",
+      "jev": "Who does the speaker say it is for: just themselves personally, a team or small office, a company (with its own IT, network or servers), a public body or government agency, or a school, college or university? Count it only when they say who it is for or name their organisation; running it on their own machine, a job title, or technical words alone do not say it.",
+      "options": {
+        "list": [
+          { "id": "me", "icon": "chat" },
+          { "id": "team", "icon": "chat" },
+          { "id": "company", "icon": "server" },
+          { "id": "public_body", "icon": "shield" },
+          { "id": "school", "icon": "book" }
+        ],
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:org.label}",
+          "spoken": "{item.id|phrase:org.spoken}",
+          "describe": "{item.id|phrase:org.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "facts": [{ "label": "For", "value": "{option.label}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.org}" },
+        {
+          "type": "cards",
+          "w": 190,
+          "from": "options",
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.id|phrase:org.label}",
+            "l2": "{item.id|phrase:org.sub}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "orgSize",
+      "about": "How many people the organisation has, kept apart from seats (accounts) and from people at the same moment: \"a 40-person firm\" asks how many of the 40 need an account.",
+      "label": "people in the organisation",
+      "topic": "how big the organisation is",
+      "plural": "Organisation sizes",
+      "icon": "chat",
+      "kind": "choice",
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "orgSize" } } },
+          "@teamOrg"
+        ]
+      },
+      "required": false,
+      "summarize": false,
+      "range": { "min": 1, "max": 1000000 },
+      "jev": "How many people work at or belong to the speaker's organisation (staff, employees, members)? Not how many need an account, and not how many use it at the same moment.",
+      "options": {
+        "list": [
+          { "n": 5, "describe": "About 5 people" },
+          { "n": 10, "describe": "About 10 people" },
+          { "n": 25, "describe": "About 25 people" },
+          { "n": 50, "describe": "About 50 people" },
+          { "n": 100, "describe": "About 100 people" },
+          { "n": 250, "describe": "About 250 people" },
+          { "n": 1000, "describe": "About 1,000 people" },
+          { "n": 5000, "describe": "About 5,000 people or more" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@orgSize.label}",
+          "spoken": "{@orgSize.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "facts": [{ "label": "People", "value": "{item.n|int}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.orgSize}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "dataClass",
+      "about": "The kind of data that goes in, never the data itself: it decides which evidence and buyer questions apply (offers.js checklistFor) and, for health data, that a signed agreement is required. Asked of organisations; anyone may name it.",
+      "literacy": 0,
+      "priority": 1.5,
+      "label": "kind of data",
+      "topic": "what kind of data goes in",
+      "plural": "Kinds of data (health, legal, public sector, EU personal data, student records, nothing sensitive)",
+      "icon": "lock",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "dataClass" } } },
+          "@teamOrg"
+        ]
+      },
+      "required": "@evidenceAsks",
+      "question": "{@ask.dataClass}",
+      "jev": "What kind of data will the speaker put into the AI: health or patient information, legal or client case files, government or public-sector data, personal data of people in the EU, student records or children's data, or nothing sensitive? Judge only the kind of data they describe.",
+      "options": {
+        "list": [
+          { "id": "health", "icon": "lock" },
+          { "id": "legal", "icon": "book" },
+          { "id": "public_sector", "icon": "shield" },
+          { "id": "eu_personal", "icon": "lock" },
+          { "id": "student", "icon": "book" },
+          { "id": "none", "icon": "chat" }
+        ],
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:dataclass.label}",
+          "spoken": "{item.id|phrase:dataclass.spoken}",
+          "describe": "{item.id|phrase:dataclass.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "lock" },
+      "facts": [{ "label": "Kind of data", "value": "{option.label}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.dataClass}" },
+        {
+          "type": "cards",
+          "w": 190,
+          "from": "options",
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.id|phrase:dataclass.label}",
+            "l2": "{item.id|phrase:dataclass.sub}"
+          }
+        },
+        { "type": "text", "text": "{@hint.dataClass}" }
+      ]
+    },
+    {
+      "id": "requirements",
+      "about": "Hard requirements (several at once, \"sso,baa\"): a team plan, API or provider whose vendor states it does not offer one is left out with its reason; one not confirmed is listed apart. \"Nothing special\" settles the step. A preference goes to niceToHave instead (strength.preferSlot). Chips toggle one requirement each.",
+      "priority": 1.45,
+      "label": "must-haves",
+      "topic": "what it must have",
+      "plural": "Requirements (single sign-on, user provisioning, audit logs, retention controls, data kept in the US or EU, a signed health-data agreement, no training on your data, a data processing agreement, FedRAMP)",
+      "icon": "shield",
+      "kind": "choice",
+      "static": true,
+      "multi": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "requirements" } } },
+          "@evidenceAsks"
+        ]
+      },
+      "required": "@evidenceAsks",
+      "question": "{@ask.requirements}",
+      "jev": "Which of these does the speaker say the AI service must have or support: single sign-on (SSO), automatic user provisioning (SCIM), audit logs, retention or deletion controls, data kept in the US, data kept in the EU, a signed BAA (business associate agreement for health data), no training on their data, a data processing agreement (DPA), FedRAMP Moderate? \"Nothing special\" or \"none of those\" counts as none needed.",
+      "strength": {
+        "instructions": "If the speaker names features or agreements the AI service should have, are they a must or nice to have?",
+        "criteria": {
+          "must": "A must: required, has to, need, can't use it without (\"we need SSO\", \"it must have a BAA\")",
+          "prefer": "Nice to have: would be nice, ideally, a plus, not a must"
+        },
+        "preferSlot": "niceToHave"
+      },
+      "options": [
+        {
+          "from": "requirementKeys",
+          "item": {
+            "value": "{item.id}",
+            "label": "{item.id|phrase:req.label}",
+            "spoken": "{item.id|phrase:req.label}",
+            "describe": "{item.id|phrase:req.describe}"
+          }
+        },
+        {
+          "list": [{ "id": "none" }],
+          "item": {
+            "value": "{item.id}",
+            "label": "{item.id|phrase:req.label}",
+            "spoken": "{item.id|phrase:req.label}",
+            "describe": "{item.id|phrase:req.describe}"
+          }
+        }
+      ],
+      "pill": { "label": "{@pill.requirements}", "icon": "shield" },
+      "facts": [{ "label": "Must have", "value": "{option.label}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.requirements}" },
+        {
+          "type": "chips",
+          "each": "requirementChips",
+          "item": {
+            "label": "{each.key|phrase:req.chip}",
+            "action": "{each.action}",
+            "hl": "{each.on}",
+            "solid": "{each.on}",
+            "w": 200
+          }
+        },
+        { "type": "text", "text": "{@heading.niceToHave}" },
+        {
+          "type": "chips",
+          "each": "niceChips",
+          "item": {
+            "label": "{each.key|phrase:req.chip}",
+            "action": "{each.action}",
+            "hl": "{each.on}",
+            "w": 200
+          }
+        }
+      ]
+    },
+    {
+      "id": "niceToHave",
+      "about": "Requirements said as a preference: shown as evidence (met, missing), never used to leave a plan out.",
+      "ack": true,
+      "label": "nice to have",
+      "topic": "what would be nice to have",
+      "plural": "Nice-to-haves",
+      "icon": "shield",
+      "kind": "choice",
+      "multi": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "niceToHave" } } },
+          "@evidenceAsks"
+        ]
+      },
+      "required": false,
+      "jev": "Which of these does the speaker say would be nice to have, but is not required: single sign-on, user provisioning, audit logs, retention controls, data kept in the US, data kept in the EU, a signed BAA, no training on their data, a data processing agreement, FedRAMP Moderate?",
+      "options": {
+        "from": "requirementKeys",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:req.label}",
+          "spoken": "{item.id|phrase:req.label}",
+          "describe": "{item.id|phrase:req.describe}"
+        }
+      },
+      "pill": { "label": "{@pill.niceToHave}", "icon": "shield" },
+      "facts": [{ "label": "Nice to have", "value": "{option.label}" }],
+      "render": []
     },
     {
       "id": "fromCode",
@@ -1068,22 +1456,37 @@
       "static": true,
       "twin": "users",
       "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "priority": 1.6,
       "relevant": {
-        "op": "all",
+        "op": "any",
         "args": [
-          "@hostedRoute",
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "seats" } } },
           {
-            "op": "any",
-            "args": [
-              "@appRoute",
-              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "seats" } } }
-            ]
+            "op": "intersects",
+            "left": { "ref": { "scope": "context", "pointer": "/routes" } },
+            "right": { "literal": ["assistant_app"] }
           }
         ]
       },
-      "required": false,
+      "required": {
+        "op": "all",
+        "args": [
+          "@teamOrg",
+          {
+            "op": "intersects",
+            "left": { "ref": { "scope": "context", "pointer": "/routes" } },
+            "right": { "literal": ["assistant_app"] }
+          }
+        ]
+      },
       "range": { "min": 1, "max": 10000 },
-      "question": "{@ask.seats}",
+      "question": [
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "orgSize" } } },
+          "text": "{@ask.seats.of}"
+        },
+        { "text": "{@ask.seats}" }
+      ],
       "jev": "How many people need their own account or seat (a team, colleagues, family members)? Count it only for a number of people or seats; how many use it at the same moment, requests, or a model size is not this.",
       "options": {
         "list": [
@@ -1107,7 +1510,10 @@
       },
       "pill": { "label": "{option.label}", "icon": "chat" },
       "facts": [{ "label": "Seats", "value": "{item.n|int}" }],
-      "render": []
+      "render": [
+        { "type": "heading", "text": "{@heading.seats}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
     },
     {
       "id": "peakConcurrency",
@@ -1119,6 +1525,7 @@
       "static": true,
       "twin": "concurrency",
       "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "priority": 1.55,
       "relevant": {
         "op": "all",
         "args": [
@@ -1406,6 +1813,23 @@
       "question": [
         {
           "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
+                "right": { "literal": 0 }
+              },
+              {
+                "op": "exists",
+                "value": { "ref": { "scope": "context", "pointer": "/notConfirmed/0" } }
+              }
+            ]
+          },
+          "text": "{@ask.hostedPlan.none_apart}"
+        },
+        {
+          "when": {
             "op": "eq",
             "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
             "right": { "literal": 0 }
@@ -1419,6 +1843,13 @@
             "right": { "literal": true }
           },
           "text": "{@ask.hostedPlan.have}"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/shortlist/0/team" } }
+          },
+          "text": "{@ask.hostedPlan.team}"
         },
         {
           "when": {
@@ -1443,11 +1874,28 @@
       "pill": { "label": "{option.label}", "icon": "chat" },
       "facts": [
         { "label": "Cost", "value": "{item.cost}" },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/license" } }
+          },
+          "label": "Seats billed",
+          "value": "{item.license.seats|int}"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/unresolved/0" } }
+          },
+          "label": "Not confirmed",
+          "value": "{item.unresolved|map:req.item|list}"
+        },
         { "label": "Your words", "value": "{item.privacyText}" },
         { "label": "Why", "value": "{item.why}" }
       ],
       "render": [
         { "type": "heading", "text": "{@heading.shortlist}" },
+        { "when": "@evidenceAsks", "type": "embed", "slot": "requirements" },
         {
           "type": "chips",
           "items": [
@@ -1616,7 +2064,7 @@
     },
     {
       "id": "family",
-      "routes": ["own_device", "hosted_weights", "rented_gpu"],
+      "routes": ["own_device", "own_server", "buy_or_colo", "hosted_weights", "rented_gpu"],
       "label": "model family",
       "topic": "which model",
       "plural": "Model families",
@@ -1718,6 +2166,27 @@
               "w": 240
             },
             {
+              "about": "Click entry for organisations: who it is for, then how (team plans, own server, servers to buy, a split).",
+              "when": {
+                "op": "all",
+                "args": [
+                  "@noRoute",
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "answer", "slot": "org" } }
+                    }
+                  }
+                ]
+              },
+              "key": "team",
+              "icon": "server",
+              "label": "{@chip.team}",
+              "action": "focus:org",
+              "w": 240
+            },
+            {
               "when": {
                 "op": "eq",
                 "left": { "ref": { "scope": "context", "pointer": "/talk/restart" } },
@@ -1735,7 +2204,7 @@
     },
     {
       "id": "hosting",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "hosting",
       "topic": "where to run it",
       "plural": "Places to run it",
@@ -1799,7 +2268,7 @@
     },
     {
       "id": "bundle",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "priority": 1,
       "label": "suggested build",
       "topic": "one of the suggested builds",
@@ -2054,7 +2523,7 @@
     },
     {
       "id": "solutions",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "priority": 1,
       "label": "setup that meets the requirement",
       "topic": "one of the setups that meet your requirement",
@@ -2304,7 +2773,7 @@
     },
     {
       "id": "model",
-      "routes": ["own_device", "hosted_weights", "rented_gpu"],
+      "routes": ["own_device", "own_server", "buy_or_colo", "hosted_weights", "rented_gpu"],
       "label": "model",
       "topic": "the model",
       "plural": "Models",
@@ -2603,7 +3072,7 @@
     },
     {
       "id": "hw",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "hardware",
       "topic": "your hardware",
       "plural": "Computers or hardware",
@@ -2788,7 +3257,7 @@
     },
     {
       "id": "ram",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "system RAM",
       "topic": "how much RAM you have",
       "plural": "RAM amounts",
@@ -2844,7 +3313,7 @@
     },
     {
       "id": "reserve",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "keep memory free for other apps",
       "topic": "keeping memory free",
       "icon": "shield",
@@ -2870,7 +3339,7 @@
     },
     {
       "id": "concurrency",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server", "buy_or_colo"],
       "label": "number of sessions at the same time",
       "topic": "how many sessions at once",
       "plural": "Concurrent sessions (users or requests at the same time)",
@@ -2878,9 +3347,12 @@
       "kind": "choice",
       "static": true,
       "relevant": true,
-      "required": false,
+      "required": "@serverRoute",
       "yieldsTo": ["users"],
-      "question": "{@ask.concurrency}",
+      "question": [
+        { "when": "@serverRoute", "text": "{@ask.concurrency.server}" },
+        { "text": "{@ask.concurrency}" }
+      ],
       "jev": "How many sessions, users or requests must the system serve at the same time (concurrently)? Count it only when the speaker says the number is about sessions, users, people, requests or concurrency; a bare number, a context length in tokens (such as 256K) or a model size is not a number of sessions.",
       "options": {
         "list": [
@@ -2964,7 +3436,7 @@
     },
     {
       "id": "count",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "number of units",
       "topic": "how many units",
       "plural": "Unit counts (identical GPUs or machines)",
@@ -3126,7 +3598,7 @@
     },
     {
       "id": "wayOut",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "way out",
       "topic": "what to do instead",
       "plural": "Ways out (other models or bigger hardware)",
@@ -3313,7 +3785,7 @@
     },
     {
       "id": "precision",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "precision preference",
       "topic": "your precision preference",
       "plural": "Precision preferences",
@@ -3398,7 +3870,7 @@
     },
     {
       "id": "recipe",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "version (quantization)",
       "topic": "which version",
       "plural": "Model versions (quantizations such as 4-bit or 8-bit)",
@@ -3896,7 +4368,7 @@
     },
     {
       "id": "engine",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "inference engine",
       "topic": "which engine runs it",
       "plural": "Inference engines (software that runs the model)",
@@ -4092,7 +4564,7 @@
     },
     {
       "id": "ctx",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server", "buy_or_colo"],
       "label": "context length",
       "topic": "the context length",
       "plural": "Context lengths (conversation memory sizes)",
@@ -4210,7 +4682,7 @@
     },
     {
       "id": "usage",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "how you will use it",
       "topic": "how you'll use it",
       "plural": "Ways to use it (chat app or API)",
@@ -4304,7 +4776,7 @@
     },
     {
       "id": "purpose",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "what it is for",
       "topic": "what it is for",
       "plural": "Purposes",
@@ -4367,7 +4839,7 @@
     },
     {
       "id": "users",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "number of users of this model",
       "topic": "how many users",
       "plural": "Numbers of users (people or agents using this model)",
@@ -4430,7 +4902,7 @@
     },
     {
       "id": "profile",
-      "routes": ["own_device"],
+      "routes": ["own_device", "own_server"],
       "label": "how its users use it",
       "topic": "how they use it",
       "plural": "Usage profiles (chat, code completion, coding agents, documents, batch)",
@@ -4465,6 +4937,373 @@
         { "label": "Basis", "value": "{item.note}" }
       ],
       "render": []
+    },
+    {
+      "id": "tariff",
+      "about": "Which average electricity price applies to a server: residential for a home, commercial or industrial for a business (offers.js facilityCost). Unset: residential only for \"just me\", else commercial, labelled as assumed.",
+      "routes": ["own_server", "buy_or_colo"],
+      "label": "electricity tariff",
+      "topic": "the electricity tariff",
+      "plural": "Electricity tariffs (residential, commercial, industrial)",
+      "icon": "server",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": false,
+      "summarize": false,
+      "jev": "Which electricity tariff does the speaker say applies to the servers: a home (residential), a business or office (commercial), or an industrial site or data centre (industrial)?",
+      "options": {
+        "list": [{ "id": "residential" }, { "id": "commercial" }, { "id": "industrial" }],
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:tariff.label}",
+          "spoken": "{item.id|phrase:tariff.spoken}",
+          "describe": "{item.id|phrase:tariff.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "server" },
+      "facts": [{ "label": "Tariff", "value": "{option.label}" }],
+      "render": [
+        { "type": "text", "text": "{@heading.tariff}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "state",
+      "about": "The US state whose average electricity price applies (EIA, offers.js facilityStates); unset: the US average, labelled.",
+      "routes": ["own_server", "buy_or_colo"],
+      "label": "state for electricity prices",
+      "topic": "where the servers are",
+      "plural": "US states (for electricity prices)",
+      "icon": "map",
+      "kind": "choice",
+      "static": true,
+      "maxOptions": 12,
+      "relevant": true,
+      "required": false,
+      "summarize": false,
+      "jev": "In which US state are (or will) the servers be? Only a place the speaker states for the servers or their office counts.",
+      "options": {
+        "from": "states",
+        "item": {
+          "value": "{item.code}",
+          "label": "{item.area}",
+          "spoken": "{item.area}",
+          "describe": "{item.area}"
+        }
+      },
+      "pill": { "label": "{@pill.state}", "icon": "map" },
+      "facts": [{ "label": "State", "value": "{option.label}" }],
+      "render": [
+        { "type": "text", "text": "{@heading.state}" },
+        {
+          "type": "chips",
+          "from": "options",
+          "limit": 6,
+          "more": "{@more.states}",
+          "item": { "label": "{option.label}", "w": 150 }
+        }
+      ]
+    },
+    {
+      "id": "pue",
+      "about": "Power usage effectiveness: facility power over IT power. Unset: the industry average 1.52 (Uptime Institute 2026), an assumption the speaker can change.",
+      "routes": ["own_server", "buy_or_colo"],
+      "label": "PUE",
+      "topic": "the facility overhead (PUE)",
+      "plural": "PUE values (facility power over IT power)",
+      "icon": "server",
+      "kind": "choice",
+      "static": true,
+      "literacy": 3,
+      "relevant": true,
+      "required": false,
+      "summarize": false,
+      "jev": "Which PUE (power usage effectiveness, facility power divided by IT power) does the speaker state for the room or data centre?",
+      "options": {
+        "list": [
+          { "v": 1.2, "describe": "PUE 1.2, a very efficient facility" },
+          { "v": 1.3, "describe": "PUE 1.3" },
+          { "v": 1.4, "describe": "PUE 1.4" },
+          { "v": 1.52, "describe": "PUE 1.52, the industry average" },
+          { "v": 1.7, "describe": "PUE 1.7" },
+          { "v": 2, "describe": "PUE 2.0, a server room without efficient cooling" }
+        ],
+        "item": {
+          "value": "{item.v}",
+          "label": "{@pue.label}",
+          "spoken": "{@pue.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "server" },
+      "facts": [{ "label": "PUE", "value": "{item.v}" }],
+      "render": [
+        { "type": "text", "text": "{@heading.pue}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 110 } }
+      ]
+    },
+    {
+      "id": "nodesSpare",
+      "about": "A spare node (0 or 1) on top of the nodes the peak needs, so the target still holds with one node down. Both rows are always shown: at target, and with one node down.",
+      "routes": ["buy_or_colo"],
+      "label": "spare node",
+      "topic": "a spare node",
+      "plural": "Spare nodes (none, or one so a node can fail)",
+      "icon": "rack",
+      "kind": "choice",
+      "static": true,
+      "relevant": "@buyRoute",
+      "required": {
+        "op": "all",
+        "args": [
+          "@buyRoute",
+          {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/load/atTarget" } }
+          }
+        ]
+      },
+      "question": "{@ask.nodesSpare}",
+      "jev": "Does the speaker want a spare node or failover capacity, so the service still meets its target with one server down (N+1, redundancy)? Yes is one spare node; saying no spare or no redundancy is none.",
+      "options": {
+        "list": [{ "v": 0 }, { "v": 1 }],
+        "item": {
+          "value": "{item.v}",
+          "label": "{item.v|phrase:spare.label}",
+          "spoken": "{item.v|phrase:spare.spoken}",
+          "describe": "{item.v|phrase:spare.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "rack" },
+      "facts": [{ "label": "Spare node", "value": "{option.label}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.nodesSpare}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 200 } }
+      ]
+    },
+    {
+      "id": "system",
+      "about": "The server to buy (offers.js onpremFor), sized for the peak by capacity.js where the catalog has the same machine, else by memory only (not confirmed). Price per node or quote required; power, rack units and facility energy beside it.",
+      "ack": false,
+      "routes": ["buy_or_colo"],
+      "label": "server to buy",
+      "topic": "which server to buy",
+      "plural": "Servers to buy",
+      "icon": "rack",
+      "kind": "choice",
+      "relevant": "@buyRoute",
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
+            "right": { "literal": 0 }
+          },
+          "text": "{@ask.system.none}"
+        },
+        { "text": "{@ask.system}" }
+      ],
+      "jev": "Which server or system does the speaker pick to buy (for example a DGX Spark, an 8-GPU server)?",
+      "options": {
+        "from": "systems",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.title}",
+          "spoken": "{item.title}",
+          "describe": "{item.title} by {item.vendor}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "rack" },
+      "facts": [
+        { "label": "Nodes", "value": "{item.nodes|int}" },
+        { "label": "Up front", "value": "{item.upfrontText}" },
+        { "label": "Energy", "value": "{item.cost}" },
+        { "label": "Load", "value": "{item.loadText}" }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.shortlist}" },
+        { "type": "embed", "slot": "nodesSpare" },
+        { "type": "embed", "slot": "tariff" },
+        { "type": "embed", "slot": "state" },
+        { "when": "@evidenceAsks", "type": "embed", "slot": "requirements" }
+      ]
+    },
+    {
+      "id": "legs",
+      "about": "A hybrid as legs, each with its route, data class and traffic share (\"own_server.restricted.70+model_api.public.30\"). Open until the shares add up to 100. Options are presets and one-step edits (providers.js legEdits); no leg ever falls back to another.",
+      "routes": ["hybrid"],
+      "priority": 1.7,
+      "label": "split of the work",
+      "topic": "how the work is split",
+      "plural": "Ways to split the work (what stays on your own equipment, what goes out)",
+      "icon": "swap",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          "@hybridRoute",
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "legs" } } }
+        ]
+      },
+      "required": "@hybridRoute",
+      "openUntil": {
+        "op": "eq",
+        "left": { "ref": { "scope": "context", "pointer": "/legsReady" } },
+        "right": { "literal": true }
+      },
+      "question": [
+        {
+          "when": {
+            "op": "not",
+            "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "legs" } } }
+          },
+          "text": "{@ask.legs}"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/hybridTotal/sharesSet" } },
+            "right": { "literal": false }
+          },
+          "text": "{@ask.legs.share}"
+        },
+        { "text": "{@ask.legs.sum}" }
+      ],
+      "jev": "Does the speaker split the work between two places: keep some data (restricted, confidential or private files) on their own server or computer, and send other data (public or everyday text) to an outside app or API? Which split, and if they give one, which share of the work goes each way?",
+      "options": [
+        {
+          "list": [
+            {
+              "id": "own_server.restricted.+model_api.public.",
+              "kind": "preset",
+              "icon": "server",
+              "legs": [
+                { "route": "own_server", "dataClass": "restricted" },
+                { "route": "model_api", "dataClass": "public" }
+              ]
+            },
+            {
+              "id": "own_server.restricted.+assistant_app.public.",
+              "kind": "preset",
+              "icon": "server",
+              "legs": [
+                { "route": "own_server", "dataClass": "restricted" },
+                { "route": "assistant_app", "dataClass": "public" }
+              ]
+            },
+            {
+              "id": "own_server.restricted.+hosted_weights.public.",
+              "kind": "preset",
+              "icon": "cloud",
+              "legs": [
+                { "route": "own_server", "dataClass": "restricted" },
+                { "route": "hosted_weights", "dataClass": "public" }
+              ]
+            },
+            {
+              "id": "own_device.restricted.+assistant_app.public.",
+              "kind": "preset",
+              "icon": "laptop",
+              "legs": [
+                { "route": "own_device", "dataClass": "restricted" },
+                { "route": "assistant_app", "dataClass": "public" }
+              ]
+            }
+          ],
+          "item": {
+            "value": "{item.id}",
+            "kind": "{item.kind}",
+            "label": "{item.legs|map:leg.label|list}",
+            "spoken": "{item.legs|map:leg.label|list}",
+            "describe": "{item.legs|map:leg.describe|list}",
+            "effect": [
+              {
+                "about": "A split of the work is the hybrid route.",
+                "when": {
+                  "op": "any",
+                  "args": [
+                    "@noRoute",
+                    {
+                      "op": "ne",
+                      "left": { "ref": { "scope": "answer", "slot": "route" } },
+                      "right": { "literal": "hybrid" }
+                    }
+                  ]
+                },
+                "slot": "route",
+                "value": "hybrid"
+              }
+            ]
+          }
+        },
+        {
+          "from": "legEdits",
+          "item": {
+            "value": "{item.id}",
+            "kind": "{item.kind}",
+            "label": "{item.kind|phrase:legs.edit}",
+            "spoken": "{item.kind|phrase:legs.edit}",
+            "describe": [
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/kind" } },
+                  "right": { "literal": "share" }
+                },
+                "text": "{item.legs|map:leg.describe_share|list}"
+              }
+            ]
+          }
+        }
+      ],
+      "pill": { "label": "{@pill.legs}", "icon": "swap" },
+      "facts": [{ "label": "Split", "value": "{option.label}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.legs}" },
+        {
+          "type": "cards",
+          "w": 230,
+          "from": "options",
+          "where": {
+            "op": "eq",
+            "left": { "ref": { "scope": "option", "pointer": "/kind" } },
+            "right": { "literal": "preset" }
+          },
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.legs|map:leg.label|list}",
+            "l2": "{@legs.no_fallback}"
+          }
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "legs" } } },
+          "type": "text",
+          "text": "{@legs.shares_hint}"
+        },
+        {
+          "type": "chips",
+          "from": "options",
+          "where": {
+            "op": "eq",
+            "left": { "ref": { "scope": "option", "pointer": "/kind" } },
+            "right": { "literal": "share" }
+          },
+          "item": { "label": "{option.label}", "w": 220 }
+        },
+        {
+          "type": "chips",
+          "from": "options",
+          "where": {
+            "op": "in",
+            "left": { "ref": { "scope": "option", "pointer": "/kind" } },
+            "right": { "literal": ["class", "add", "remove"] }
+          },
+          "item": { "label": "{option.label}", "w": 230 }
+        }
+      ]
     }
   ],
   "views": {
@@ -4593,10 +5432,35 @@
           "lines": [
             { "cls": "t b", "size": 18, "text": "{item.title}" },
             { "cls": "t", "size": 12, "text": "{@summary.route.cost}" },
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "context", "pointer": "/candidate/upfrontText" } }
+              },
+              "cls": "t",
+              "size": 12,
+              "text": "{@summary.route.upfront}"
+            },
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "context", "pointer": "/candidate/license" } }
+              },
+              "cls": "t",
+              "size": 12,
+              "text": "{shortlistInfo.licenseLine}"
+            },
+            { "cls": "t", "size": 12, "text": "{shortlistInfo.loadLine}" },
+            { "cls": "t", "size": 12, "text": "{shortlistInfo.facilityLine}" },
+            { "cls": "t", "size": 12, "text": "{shortlistInfo.evidenceLine}" },
             { "cls": "t", "size": 12, "text": "{item.privacyText}" },
             { "cls": "t", "size": 12, "text": "{@summary.route.next}" }
           ]
         },
+        { "when": "@buyRoute", "type": "embed", "slot": "nodesSpare" },
+        { "when": "@buyRoute", "type": "embed", "slot": "tariff" },
+        { "when": "@buyRoute", "type": "embed", "slot": "state" },
+        { "when": "@buyRoute", "type": "embed", "slot": "pue" },
         {
           "type": "chips",
           "items": [
@@ -4720,9 +5584,27 @@
               "cls": "m",
               "size": 11,
               "text": "{@summary.verified_when}"
+            },
+            {
+              "when": "@serverRoute",
+              "cls": "t",
+              "text": "{shortlistInfo.loadLine}"
+            },
+            {
+              "when": "@serverRoute",
+              "cls": "t",
+              "text": "{shortlistInfo.facilityLine}"
+            },
+            {
+              "when": "@serverRoute",
+              "cls": "t",
+              "text": "{shortlistInfo.evidenceLine}"
             }
           ]
         },
+        { "when": "@serverRoute", "type": "embed", "slot": "tariff" },
+        { "when": "@serverRoute", "type": "embed", "slot": "state" },
+        { "when": "@serverRoute", "type": "embed", "slot": "pue" },
         {
           "type": "datasheet",
           "items": [
@@ -4739,6 +5621,28 @@
             "w": 270
           }
         }
+      ]
+    },
+    "hybrid": {
+      "about": "A hybrid once its shares add up to 100: each leg with its data class, share and candidate (an example from that route's shortlist, or the own build), the total as known subtotal plus named unknowns, and no fallback between legs.",
+      "when": {
+        "op": "eq",
+        "left": { "ref": { "scope": "context", "pointer": "/legsReady" } },
+        "right": { "literal": true }
+      },
+      "say": "{@reply.hybrid.complete}",
+      "sections": [
+        {
+          "type": "summary",
+          "lines": [
+            { "cls": "t b", "size": 18, "text": "{@summary.hybrid.title}" },
+            { "cls": "t", "size": 12, "text": "{shortlistInfo.legsLine}" },
+            { "cls": "t", "size": 12, "text": "{shortlistInfo.totalLine}" },
+            { "cls": "t", "size": 12, "text": "{@legs.no_fallback_line}" },
+            { "cls": "t", "size": 12, "text": "{shortlistInfo.evidenceLine}" }
+          ]
+        },
+        { "type": "embed", "slot": "legs" }
       ]
     },
     "members": {

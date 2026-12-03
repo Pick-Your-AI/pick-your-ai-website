@@ -4,6 +4,7 @@
 // the rail, the comparison view and the data sheet; createSourcePop() is the one DOM part: the
 // "Show source" popover, a small non-modal dialog with the source link, date and status.
 // Unknown stays "unknown" with its reason, never 0; an inferred value says it is inferred.
+import { impliedRequirements } from './offers.js';
 
 export const esc = (s) =>
   String(s ?? '').replace(
@@ -28,13 +29,15 @@ export function money(amount, currency) {
     return `${n.toFixed(cents ? 2 : 0)} ${currency}`;
   }
 }
-
 export const ROUTE_WORD = {
   assistant_app: 'App plan',
   model_api: 'Model API',
   hosted_weights: 'Provider endpoint',
   rented_gpu: 'Rented GPU',
   own_device: 'Run it yourself',
+  own_server: 'Your own server',
+  buy_or_colo: 'Buy servers',
+  hybrid: 'Split across two ways',
 };
 export const KIND_WORD = {
   plan: 'App plan',
@@ -42,9 +45,14 @@ export const KIND_WORD = {
   endpoint: 'Provider endpoint',
   rental: 'Rented GPU',
   local: 'Run it yourself',
+  system: 'Server to buy',
 };
 
 const STATUS_WORD = {
+  vendor_states: 'Vendor states (not independently checked)',
+  reference: 'Market reference, not a price',
+  user: 'You set this',
+  assumed: 'Assumption',
   sourced: 'Sourced',
   inferred: 'Inferred (not stated by the source)',
   unknown: 'Unknown',
@@ -212,6 +220,8 @@ export function privacyLines(p) {
  */
 export function privacyText(p, cand = null) {
   if (p?.summary) return p.summary;
+  // A server you buy runs where you put it: the seller never receives your data.
+  if (cand?.kind === 'system') return 'Stays on the servers you run (the seller gets no data)';
   const to = cand?.vendor && cand.kind !== 'local' ? `Goes to ${cand.vendor}` : null;
   const lines = privacyLines(p).map((l) => l.charAt(0).toLowerCase() + l.slice(1));
   if (!lines.length)
@@ -275,6 +285,14 @@ export function allSources(cand) {
       checked: cand.hourly.checked,
       status: 'sourced',
     });
+  if (cand.license?.source)
+    add({
+      label: 'Seat price',
+      url: cand.license.source,
+      checked: cand.license.checked ?? null,
+      status: 'sourced',
+    });
+  for (const f of cand.admin ?? []) factSources(f).forEach(add);
   return out;
 }
 
@@ -410,3 +428,383 @@ export function createSourcePop(doc = document) {
 let shared = null;
 /** The page's one source popover (created on first use). */
 export const sourcePop = () => (shared ??= createSourcePop());
+
+// ---------- teams, regulated data, on-prem and hybrid (phase 3) ----------
+// Requirements are worded as what a buyer must have; outcomes as what the vendor states, never as
+// a verdict ("compliant", "approved", "safe" are not words this tool uses).
+
+/**
+ * The requirements that apply: the ones stated, plus those the data class implies (offers.js:
+ * health data needs a signed BAA even when nobody named it).
+ */
+export const wantedRequirements = (routes) => [
+  ...new Set([...(routes?.requirements ?? []), ...impliedRequirements(routes?.dataClass)]),
+];
+/** A requirement key in words. */
+export const REQ_WORD = {
+  sso: 'Single sign-on (SSO)',
+  scim: 'Automatic user provisioning (SCIM)',
+  audit_logs: 'Audit logs',
+  retention_controls: 'Retention controls',
+  residency_us: 'Data stored in the US',
+  residency_eu: 'Data stored in the EU',
+  baa: 'Signed health-data agreement (BAA)',
+  no_training: 'Not used to train models',
+  dpa: 'Data processing agreement (DPA)',
+  fedramp_moderate: 'FedRAMP Moderate',
+};
+export const reqWord = (req) => REQ_WORD[req] ?? String(req ?? '').replace(/_/g, ' ');
+
+/** The admin/compliance fact that is the evidence for a requirement. */
+const REQ_FACT = {
+  residency_us: 'residency',
+  residency_eu: 'residency',
+  fedramp_moderate: 'fedramp',
+};
+
+/** An outcome: its shape (never colour alone), its words and its tone. */
+export const OUTCOME = {
+  yes: { icon: '✓', word: 'Vendor states it', tone: 'ok' },
+  no: { icon: '✗', word: 'Not offered', tone: 'bad' },
+  not_confirmed: { icon: '?', word: 'Not confirmed', tone: 'unknown' },
+};
+
+/** A `meets` entry ('yes' | 'no' | 'not_confirmed', or { outcome, note, fact }) as one shape. */
+export function outcomeOf(entry) {
+  const outcome = typeof entry === 'string' ? entry : (entry?.outcome ?? null);
+  const obj = entry && typeof entry === 'object' ? entry : null;
+  return {
+    outcome: OUTCOME[outcome] ? outcome : 'not_confirmed',
+    note: obj?.note ?? null,
+    factKey: obj?.fact ?? null,
+  };
+}
+
+/**
+ * A candidate's requirement checklist: one row per stated requirement (every requirement the
+ * plan has an answer for when none was stated), each with its outcome, its note and the fact
+ * behind it. The plan's own rows (offers.js teamPlansFor `requirements`) win: they also carry the
+ * requirements a data class implies (health data → a BAA). A requirement the plan has no answer
+ * for is "not confirmed", never met.
+ */
+export function requirementRows(cand, requirements = []) {
+  const meets = cand?.meets ?? null;
+  const own = Array.isArray(cand?.requirements) ? cand.requirements : null;
+  if (!meets && !own) return [];
+  const keys = [
+    ...new Set([
+      ...(requirements?.length ? requirements : Object.keys(meets ?? {})),
+      ...(own ?? []).filter((r) => r.implied || !requirements?.length).map((r) => r.key),
+    ]),
+  ];
+  return keys.map((req) => {
+    const row = own?.find((r) => r.key === req) ?? null;
+    const o = row
+      ? { outcome: OUTCOME[row.outcome] ? row.outcome : 'not_confirmed', note: row.note ?? null }
+      : outcomeOf(meets?.[req]);
+    const key = o.factKey ?? REQ_FACT[req] ?? req;
+    const fact =
+      (row?.source ? row : null) ??
+      (cand.admin ?? []).find((f) => f.key === key || f.key === req) ??
+      null;
+    return {
+      req,
+      label: `${reqWord(req)}${row?.implied ? ' (needed for this data)' : ''}`,
+      ...o,
+      ...OUTCOME[o.outcome],
+      fact,
+      implied: Boolean(row?.implied),
+    };
+  });
+}
+
+/** A requirement row as an evidence item: met (the vendor's statement) or missing (and why). */
+function evidenceItem(r, kind) {
+  if (kind === 'met') return { ...(r.fact ?? {}), req: r.req, label: reqWord(r.req), note: r.note };
+  return {
+    req: r.req,
+    label: reqWord(r.req),
+    outcome: r.outcome === 'yes' ? 'not_confirmed' : r.outcome,
+    why:
+      r.note ??
+      (r.outcome === 'no'
+        ? 'The vendor states it is not offered on this plan.'
+        : 'No published statement found.'),
+    source: r.fact?.source ?? null,
+    checked: r.fact?.checked ?? null,
+  };
+}
+
+/** The engine's reason codes for missing evidence, in words. */
+const WHY_WORD = {
+  not_offered: 'The vendor states it is not offered for this option.',
+  not_confirmed: 'No published statement confirms it for this option.',
+  signature: 'Offered, but only with an agreement your organisation signs.',
+  no_record: 'No vendor record for this option.',
+  own_controls: 'Depends on how your organisation configures and runs it.',
+  no_candidate: 'No option chosen yet.',
+};
+
+/** Evidence lists may name requirements by key (offers.js); each becomes a full item. */
+function evidenceItems(list, cand, kind) {
+  return (list ?? []).map((x) => {
+    if (typeof x !== 'string')
+      return WHY_WORD[x.why]
+        ? {
+            ...x,
+            outcome: x.outcome ?? (x.why === 'not_offered' ? 'no' : 'not_confirmed'),
+            why: WHY_WORD[x.why],
+          }
+        : x;
+    const r = requirementRows(cand, [x]).find((row) => row.req === x);
+    return evidenceItem(r ?? { req: x, outcome: 'not_confirmed', note: null, fact: null }, kind);
+  });
+}
+
+/**
+ * The evidence for a candidate at the stated data class: its own, else the context's when it is
+ * the active candidate, else worked out from its requirement rows (met = vendor states it; missing
+ * = not offered or not confirmed). Checklist questions belong to the data class, not the option.
+ */
+export function evidenceFor(cand, routes) {
+  const checklist = routes?.evidence?.checklist ?? [];
+  const active = routes?.candidate ?? routes?.shortlist?.[0] ?? null;
+  const own =
+    cand?.evidence ??
+    (routes?.evidence && (!cand || active?.key === cand.key) ? routes.evidence : null);
+  if (own)
+    return {
+      met: evidenceItems(own.met, cand, 'met'),
+      missing: evidenceItems(own.missing, cand, 'missing'),
+      checklist: Array.isArray(own.checklist) ? own.checklist : checklist,
+    };
+  if (!cand?.meets && !cand?.requirements) return null;
+  const rows = requirementRows(cand, wantedRequirements(routes));
+  return {
+    met: rows.filter((r) => r.outcome === 'yes').map((r) => evidenceItem(r, 'met')),
+    missing: rows.filter((r) => r.outcome !== 'yes').map((r) => evidenceItem(r, 'missing')),
+    checklist,
+  };
+}
+
+/** A data class in words ("health" → "health records"). */
+export const DATA_CLASS_WORD = {
+  health: 'health records',
+  legal: 'privileged legal files',
+  public_sector: 'government data',
+  eu_personal: 'EU personal data',
+  student: 'student records',
+  none: 'no restricted data',
+  restricted: 'restricted documents',
+  public: 'public text',
+};
+export const dataClassWord = (dc) =>
+  dc ? (DATA_CLASS_WORD[dc] ?? String(dc).replace(/_/g, ' ')) : 'data not stated';
+/** Whether a data class is a restricted one (the "don't share records here" line applies). */
+export const restrictedClass = (dc) => Boolean(dc) && dc !== 'none' && dc !== 'public';
+export const NO_RECORDS =
+  'Please don’t paste or upload actual records here. This tool needs only the kind of data, never the data itself.';
+
+const n0 = (x) => Number(x).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const n1 = (x) => Number(x).toLocaleString('en-US', { maximumFractionDigits: 1 });
+const amountOf = (v) => (v && typeof v === 'object' ? (v.amount ?? v.value ?? null) : v);
+
+/**
+ * License cost in words: seats × price per seat = a month. Seats are accounts, not people using
+ * it at the same moment; an unknown price stays unknown and a partial total says so.
+ */
+export function licenseText(l, currency = 'USD') {
+  if (!l) return null;
+  const seats = l.seats ?? null;
+  const per = amountOf(l.perSeat);
+  const monthly = amountOf(l.monthly);
+  const cur = l.currency ?? l.perSeat?.currency ?? l.monthly?.currency ?? currency;
+  const seatWord =
+    seats == null ? 'seats not stated' : `${n0(seats)} ${Number(seats) === 1 ? 'seat' : 'seats'}`;
+  const perWord = per == null ? 'price per seat unknown' : `${money(per, cur)} a seat`;
+  const unknowns = (l.unknowns ?? []).filter(Boolean);
+  return {
+    main: monthly == null ? 'unknown' : `${money(monthly, cur)}${l.partial ? '+' : ''}`,
+    period: monthly == null ? '' : '/month',
+    formula: `${seatWord} × ${perWord}`,
+    sub: l.partial
+      ? `Known so far; not included: ${unknowns.join(', ') || 'some costs'}`
+      : monthly == null
+        ? 'Seat price not published for your market'
+        : '',
+    unknown: monthly == null,
+    partial: Boolean(l.partial),
+    complete: monthly != null && !l.partial,
+    amount: monthly,
+    currency: cur,
+    sources: l.source
+      ? [
+          {
+            label: 'Seat price',
+            url: l.source,
+            checked: l.checked ?? null,
+            status: l.status ?? 'sourced',
+          },
+        ]
+      : [],
+  };
+}
+
+/** Seat rules in words ("2 to 150 seats"), or null. */
+export function seatRuleText(r) {
+  if (!r || (r.min == null && r.max == null)) return null;
+  if (r.min != null && r.max != null) return `${n0(r.min)} to ${n0(r.max)} seats`;
+  return r.min != null ? `At least ${n0(r.min)} seats` : `Up to ${n0(r.max)} seats`;
+}
+
+/** Why a load case does not fit, in words (capacity.js reason codes). */
+const LIMIT_WORD = {
+  too_slow: 'too slow per person at the peak',
+  too_big: 'the model does not fit on a node',
+  concurrency: 'too many at once for the memory',
+  context_too_long: 'the context is too long',
+};
+/**
+ * One load case in words: nodes, streams at once against the peak, the wait for a first token and
+ * the speed, and whether the peak fits (null = unknown). Figures come from load.js: estimates.
+ */
+export function loadCaseText(x) {
+  if (!x)
+    return { main: 'unknown', verdict: '? not worked out', sub: '', fits: null, tone: 'unknown' };
+  const nodes =
+    x.nodes != null
+      ? `${n0(x.nodes)} ${Number(x.nodes) === 1 ? 'node' : 'nodes'}`
+      : 'nodes unknown';
+  const cap =
+    x.capacityStreams != null ? `${n0(x.capacityStreams)} at once` : 'streams at once unknown';
+  const peak = x.peakStreams != null ? ` (peak ${n0(x.peakStreams)})` : '';
+  const fits = x.fits ?? null;
+  return {
+    main: `${nodes}: ${cap}${peak}`,
+    verdict:
+      fits === true
+        ? '✓ peak fits (est.)'
+        : fits === false
+          ? '✗ peak does not fit (est.)'
+          : '? fit unknown',
+    tone: fits === true ? 'ok' : fits === false ? 'bad' : 'unknown',
+    sub: [
+      x.ttftMs != null
+        ? `first token ~${x.ttftMs >= 1000 ? `${n1(x.ttftMs / 1000)} s` : `${n0(x.ttftMs)} ms`}`
+        : null,
+      x.tps != null ? `~${n1(x.tps)} tok/s each` : null,
+      x.note ?? LIMIT_WORD[x.limit] ?? null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    fits,
+  };
+}
+
+export const TARIFF_WORD = {
+  residential: 'home (residential) rate',
+  commercial: 'business (commercial) rate',
+  industrial: 'industrial rate',
+};
+
+/**
+ * The facility cost in words (offers.js facilityCost): IT power × PUE × the tariff's price ×
+ * hours, the monthly figure as a known subtotal with its unknowns, and the colocation market
+ * reference, which is a reference and never a price.
+ */
+export function facilityText(f) {
+  if (!f) return null;
+  const m = f.monthly ?? {};
+  const cur = m.currency ?? 'USD';
+  const line = (k) => (f.lines ?? []).find((l) => l.key === k) ?? null;
+  const assumption = (k) => (f.assumptions ?? []).find((a) => a.key === k) ?? null;
+  const rate = line('it')?.rate ?? line('overhead')?.rate ?? null;
+  const pue = amountOf(assumption('pue')?.value) ?? f.pue ?? null;
+  const hours = amountOf(assumption('hours')?.value) ?? f.hoursPerMonth ?? 730;
+  const tariffKey = amountOf(assumption('tariff')?.value) ?? f.tariff ?? null;
+  const tariff = TARIFF_WORD[tariffKey] ?? (tariffKey ? `${tariffKey} rate` : 'tariff not chosen');
+  // Each choice says where it came from: stated, or the default for a company or a home.
+  const tariffWhy =
+    f.tariffBasis === 'stated'
+      ? 'you chose it'
+      : f.tariffBasis === 'home'
+        ? 'default for a home'
+        : f.tariffBasis === 'company'
+          ? 'default for a company'
+          : null;
+  const where = !f.state
+    ? 'place not stated'
+    : f.state === 'US'
+      ? `US average${f.stateAssumed ? ' (state not stated)' : ''}`
+      : f.state;
+  const unknowns = (m.unknowns ?? []).filter(Boolean);
+  const ref = line('colo') ?? f.coloReference ?? null;
+  const refRate = ref ? (ref.rate ?? amountOf(ref.value) ?? null) : null;
+  const src = (x) =>
+    x?.source
+      ? [
+          {
+            label: x.label,
+            url: x.source,
+            checked: x.checked ?? null,
+            status: x.status ?? 'sourced',
+            note: x.note,
+          },
+        ]
+      : [];
+  const all = [...(f.lines ?? []), ...(f.assumptions ?? [])]
+    .filter((x) => x.key !== 'colo')
+    .flatMap(src);
+  // A price per kWh reads in cents (13.5¢), where dollars would round it away.
+  const perKwh =
+    rate == null
+      ? null
+      : cur === 'USD'
+        ? `${(Number(rate) * 100).toFixed(1)}¢/kWh`
+        : `${money(rate, cur)}/kWh`;
+  return {
+    main: m.amount == null ? 'unknown' : `${money(m.amount, cur)}${m.partial ? '+' : ''}`,
+    period: m.amount == null ? '' : '/month',
+    unknown: m.amount == null,
+    partial: Boolean(m.partial || unknowns.length),
+    sub: unknowns.length ? `Not included: ${unknowns.join(', ')}` : '',
+    power: f.itKw != null ? `${n1(f.itKw)} kW` : 'unknown',
+    pue: pue != null ? String(pue) : 'unknown',
+    pueUser: assumption('pue')?.status === 'user' || f.pueAssumed === false,
+    tariff: `${tariff}${tariffWhy ? ` (${tariffWhy})` : ''}, ${where}`,
+    rate: perKwh ?? 'unknown',
+    hours: `${n0(hours)} h`,
+    formula: `${f.itKw != null ? `${n1(f.itKw)} kW` : '? kW'} × PUE ${pue ?? '?'} × ${perKwh ?? '? per kWh'} × ${n0(hours)} h`,
+    colo: f.colo ? 'Colocation: quote required' : 'On your own site',
+    coloRate: refRate != null ? `${money(refRate, cur)} per kW-month` : null,
+    coloRef: ref
+      ? refRate != null
+        ? `Market reference ${money(refRate, cur)} per kW-month (not a quote)`
+        : 'Market reference unknown'
+      : null,
+    sources: all.filter((s, i) => all.findIndex((o) => o.url === s.url) === i),
+    pueSources: src(assumption('pue')),
+    rateSources: src(assumption('price') ?? line('it')),
+    refSources: src(ref),
+  };
+}
+
+/** A leg's share as a percentage (0.3 or 30 → "30%"). */
+export const shareText = (share) => {
+  if (share == null || !Number.isFinite(Number(share))) return 'share not stated';
+  const s = Number(share);
+  return `${n0(s <= 1 ? s * 100 : s)}%`;
+};
+/** The source of an evidence item (a fact, or a missing item that cites where it looked). */
+export const evidenceSources = (x) =>
+  x?.source
+    ? [
+        {
+          label: x.label ?? reqWord(x.req),
+          url: x.source,
+          checked: x.checked ?? null,
+          status: x.status ?? 'sourced',
+          note: x.note ?? x.why,
+        },
+      ]
+    : [];

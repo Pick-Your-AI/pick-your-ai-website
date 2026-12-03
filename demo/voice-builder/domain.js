@@ -5,7 +5,7 @@ import phrasebook from './phrasebook.json' with { type: 'json' };
 import rawSchema from './schema.json' with { type: 'json' };
 import { holds } from './expressions.js';
 import { splitKey } from './group.js';
-import { COLLECTIONS, deriveContext } from './providers.js';
+import { COLLECTIONS, activeRoutes, deriveContext } from './providers.js';
 import { createPhrasebook, get } from './template.js';
 
 // Named conditions: "@needsPath" wherever a condition goes stands for schema.conditions.needsPath.
@@ -37,16 +37,19 @@ export const makeContext = (values, detail = 2, focus = 0, view = focus, talk = 
   withWords(deriveContext(unparked(values), detail, focus, view, talk));
 
 // Steps that only apply on some routes (`routes` in schema.json); a route not chosen yet keeps
-// every step, so a conversation without a route behaves as before routes existed.
+// every step, so a conversation without a route behaves as before routes existed. A hybrid keeps
+// the steps of its own and of every leg's route (activeRoutes).
 const ROUTED = new Map(rawSchema.slots.filter((s) => s.routes).map((s) => [s.id, s.routes]));
-export const inRouteOf = (id, route) => !route || !ROUTED.has(id) || ROUTED.get(id).includes(route);
+export const inRouteOf = (id, routes) =>
+  !routes.length || !ROUTED.has(id) || ROUTED.get(id).some((r) => routes.includes(r));
+export { activeRoutes };
 
 function unparked(values) {
-  const route = values.route;
-  if (!route) return values;
+  const routes = activeRoutes(values);
+  if (!routes.length) return values;
   const out = {};
   for (const [key, v] of Object.entries(values))
-    if (inRouteOf(splitKey(key).id, route)) out[key] = v;
+    if (inRouteOf(splitKey(key).id, routes)) out[key] = v;
   return out;
 }
 
@@ -84,14 +87,30 @@ function costWords(cost, scope) {
 }
 
 function privacyWords(x) {
-  if (x.kind === 'rental' || x.kind === 'local') return phrases.say(`privacy.${x.kind}`, {});
+  if (['rental', 'local', 'system'].includes(x.kind))
+    return phrases.say(`privacy.${x.route === 'own_server' ? 'server' : x.kind}`, {});
   if (!x.privacy) return phrases.say('privacy.unknown', {});
   return phrases.say(`privacy.${x.kind}.${TRAINING(x.privacy.trainingDefault)}`, {});
 }
 
-/** A candidate's words, rendered once (single-variant phrases, so no seeded choice is used up). */
+/** Money paid once (a purchase): the total for its nodes, or why it is unknown (a quote). */
+function upfrontWords(x) {
+  const u = x.upfront;
+  if (!u || x.kind !== 'system') return null;
+  if (u.amount != null)
+    return phrases.say('upfront.nodes', { amount: money(u.amount), nodes: x.nodes });
+  return phrases.say(u.quote ? 'upfront.quote' : 'upfront.unknown', {});
+}
+
+/**
+ * A candidate's words. Cost, privacy and reason are rendered once (single-variant phrases, so no
+ * seeded choice is used up); the load and the unresolved requirements follow the scenario.
+ */
 function worded(x, c) {
-  if (!x || x.cost !== undefined) return x;
+  if (!x) return x;
+  x.loadText = x.load ? loadWords(x.load) : null;
+  x.unresolvedText = x.unresolved?.length ? reqList(x.unresolved) : null;
+  if (x.cost !== undefined) return x;
   x.cost = costWords(x.monthlyCost, { seats: x.perSeat ? c.scenario?.seats : null });
   // A record's own policy summary (an endpoint's terms) is kept as written.
   x.privacyText = x.privacy?.summary ?? privacyWords(x);
@@ -99,7 +118,61 @@ function worded(x, c) {
   x.subtitle = x.vendor && !x.title.startsWith(x.vendor) ? x.vendor : null;
   x.why = x.reasonText ?? phrases.say(`why.route.${x.reason}`, {});
   x.spoken = x.spokenTitle ?? x.title;
+  x.upfrontText = upfrontWords(x);
   return x;
+}
+
+const reqList = (keys) => phrases.list(keys.map((k) => phrases.say(`req.label.${k}`, {})));
+
+/**
+ * The load row in words: a service someone else runs (its capacity is theirs), or nodes at
+ * target beside one node down, each an estimate (or memory only), never a guarantee.
+ */
+function loadWords(load) {
+  if (load.vendorRun) return phrases.say('load.vendor', { peak: load.peakStreams });
+  const side = (r) =>
+    phrases.say(
+      `load.side.${
+        r.nodes === 0
+          ? 'none'
+          : r.capacityStreams == null
+            ? 'unknown_all'
+            : r.fits === true
+              ? 'fits'
+              : r.fits === false
+                ? 'short'
+                : 'unknown'
+      }`,
+      { nodes: r.nodes, streams: r.capacityStreams?.toLocaleString('en'), peak: r.peakStreams },
+    );
+  return phrases.say(`load.${load.basis}`, {
+    peak: load.peakStreams,
+    target: side(load.atTarget),
+    down: side(load.withNodeDown),
+  });
+}
+
+/** The facility bill in words: power × PUE at the tariff, and colocation as a market reference. */
+function facilityWords(f) {
+  if (!f) return '';
+  const parts = [
+    f.monthly.amount != null
+      ? phrases.say('facility.energy', {
+          amount: money(f.monthly.amount),
+          kw: f.itKw,
+          pue: f.pue,
+          tariff: phrases.say(`tariff.spoken.${f.tariff}`, {}),
+          state: f.state,
+        })
+      : phrases.say('facility.energy_unknown', {}),
+    f.coloReference
+      ? phrases.say('facility.colo', {
+          rate: f.coloReference.value,
+          unit: f.coloReference.unit,
+        })
+      : '',
+  ];
+  return parts.filter(Boolean).join(' ');
 }
 
 const say1 = (key, scope = {}) => phrases.say(key, scope);
@@ -107,8 +180,10 @@ const say1 = (key, scope = {}) => phrases.say(key, scope);
 /** Sentences about the shortlist as a whole, for the questions and the screen (schema.json). */
 function withWords(c) {
   for (const x of c.shortlist ?? []) worded(x, c);
+  for (const x of c.notConfirmed ?? []) worded(x, c);
   for (const x of Object.values(c.routeTops ?? {})) worded(x, c);
   for (const x of c.havePlans ?? []) worded(x, c);
+  for (const leg of c.legs ?? []) worded(leg.candidate, c);
   worded(c.candidate, c);
   const list = c.shortlist ?? [];
   const have = c.havePlans ?? [];
@@ -160,8 +235,87 @@ function withWords(c) {
     needGb: need?.value ?? null,
     hours: c.scenario?.hoursPerMonth ?? null,
     checked,
+    ...phase3Words(c),
   };
   return c;
+}
+
+/**
+ * Sentences for teams, regulated data, servers and hybrids: what was left out and why, what is
+ * listed apart as not confirmed, the evidence still missing (never a verdict), seats beside the
+ * peak, the load at target beside one node down, the facility bill, and the legs of a hybrid.
+ */
+function phase3Words(c) {
+  const excluded = (c.excluded ?? []).slice(0, 3);
+  const apart = c.notConfirmed ?? [];
+  const ev = c.evidence;
+  const missing = [...new Set((ev?.missing ?? []).map((m) => m.req))];
+  const unsigned = (ev?.missing ?? []).filter((m) => m.why === 'signature').map((m) => m.req);
+  const open = missing.filter((k) => !unsigned.includes(k));
+  const legs = c.legs ?? [];
+  const total = c.hybridTotal;
+  return {
+    excludedLine: excluded.length
+      ? say1('shortlist.excluded', {
+          items: excluded.map((e) =>
+            say1('shortlist.excluded_item', {
+              title: e.title,
+              why: e.why ?? (e.whyCode ? say1(`excluded.${e.whyCode}`) : say1('excluded.other')),
+            }),
+          ),
+        })
+      : '',
+    notConfirmedLine: apart.length
+      ? say1('shortlist.not_confirmed', {
+          items: apart.map((x) =>
+            x.unresolvedText
+              ? say1('shortlist.not_confirmed_item', { title: x.title, what: x.unresolvedText })
+              : x.title,
+          ),
+        })
+      : '',
+    missingCount: missing.length,
+    evidenceLine: ev
+      ? [
+          open.length ? say1('evidence.missing', { what: reqList(open) }) : '',
+          unsigned.length ? say1('evidence.unsigned', { what: reqList(unsigned) }) : '',
+          ev.checklist.length ? say1('evidence.checklist', { count: ev.checklist.length }) : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '',
+    licenseLine:
+      c.license && c.load?.peakStreams != null
+        ? say1('license.line', {
+            seats: c.license.seats,
+            peak: c.load.peakStreams,
+            amount: c.license.monthly != null ? money(c.license.monthly) : null,
+          })
+        : '',
+    loadLine: c.load && !c.load.vendorRun ? loadWords(c.load) : '',
+    facilityLine: facilityWords(c.facility),
+    legsLine: legs.length
+      ? say1('legs.line', {
+          items: legs.map((l) =>
+            say1(l.share == null ? 'legs.item' : 'legs.item_share', {
+              data: say1(`legclass.label.${l.dataClass}`),
+              route: say1(`route.spoken.${l.route}`),
+              share: l.share,
+            }),
+          ),
+        })
+      : '',
+    totalLine: total
+      ? total.amount == null
+        ? say1('legs.total_unknown')
+        : say1(total.partial ? 'legs.total_partial' : 'legs.total', {
+            amount: money(total.amount),
+            unknowns: legs
+              .filter((l) => l.monthlyCost.amount == null)
+              .map((l) => say1(`legclass.label.${l.dataClass}`)),
+          })
+      : '',
+  };
 }
 
 const envOf = (c, scope = {}, changed, changedAny) => ({
@@ -374,10 +528,10 @@ function buildSlot(spec) {
     // Steps that apply only on some routes: `inRoute` is false while another route is chosen (its
     // answers are parked); `isStatic` asks a static step ahead of time only on its routes, and a
     // static condition ({ … }) narrows that further (the API usage numbers: only on code routes).
-    inRoute: (c) => inRouteOf(spec.id, c.route ?? c.values?.route),
+    inRoute: (c) => inRouteOf(spec.id, c.routes),
     isStatic: (c) =>
       Boolean(spec.static) &&
-      inRouteOf(spec.id, c.route ?? c.values?.route) &&
+      inRouteOf(spec.id, c.routes) &&
       (spec.static === true || holds(spec.static, envOf(c))),
     // Several answers at once ("I pay for ChatGPT Plus and Claude Pro"), stored joined by commas.
     multi: Boolean(spec.multi),
@@ -435,8 +589,7 @@ function buildSlot(spec) {
     // Changing that step drops an answer of this one that no longer belongs; choosing this step
     // directly makes that step follow it (engine.js applyTurn).
     belongsTo: spec.belongsTo ?? null,
-    relevant: (c) =>
-      inRouteOf(spec.id, c.route ?? c.values?.route) && holds(spec.relevant, envOf(c)),
+    relevant: (c) => inRouteOf(spec.id, c.routes) && holds(spec.relevant, envOf(c)),
     // Still asked while unanswered, or until `openUntil` holds: an answer that does not settle the
     // step ("I only have a phone") is kept, and the step stays open.
     open: (c) =>
@@ -536,12 +689,27 @@ export function machineView(c) {
 
 const COMPLETE = { id: 'complete' };
 
+/**
+ * The finished view: a hybrid's legs, a route's chosen candidate, or the local build. Steps embedded
+ * in it (a tariff, a spare node) keep their own options, actions and highlights.
+ */
+const completeSpec = (c) =>
+  c.route === 'hybrid' && schema.views.hybrid
+    ? schema.views.hybrid
+    : c.candidate && schema.views.route
+      ? schema.views.route
+      : schema.views.complete;
+
 /** Right column when every open question is answered: the local build, or a route's choice. */
 export function completeView(c) {
-  const spec = c.candidate && schema.views.route ? schema.views.route : schema.views.complete;
+  const spec = completeSpec(c);
   if (!holds(spec.when, envOf(c))) return [];
   const scope = { ...c, item: c.candidate ?? c.chosen };
-  return renderSections(COMPLETE, spec.sections, c, { hl: () => false, act: () => '' }, scope);
+  const helpers = {
+    hl: (slotId, value) => String(c.values[slotId]) === String(value),
+    act: (slotId, value) => `set:${slotId}:${value}`,
+  };
+  return renderSections(COMPLETE, spec.sections, c, helpers, scope);
 }
 
 const MEMBERS = { id: 'members' };
@@ -559,7 +727,7 @@ export function membersView(c, complete) {
 }
 
 export function completeSay(c) {
-  const spec = c.candidate && schema.views.route ? schema.views.route : schema.views.complete;
+  const spec = completeSpec(c);
   const scope = { ...c, item: c.candidate ?? c.chosen };
   return holds(spec.when, envOf(c)) ? resolve(spec.say, scope, envOf(c)) : '';
 }

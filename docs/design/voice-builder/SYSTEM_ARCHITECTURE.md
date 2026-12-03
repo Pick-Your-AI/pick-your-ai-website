@@ -142,3 +142,4 @@ Playback streams through MediaSource where it takes mp3 (Chrome, Edge, Firefox).
 - Speech that overlaps the assistant's own voice can be dropped as echo; headphones or push-to-talk avoid it.
 - Fit, memory and speed are formula estimates (labelled "est."), and decode speed is a memory-bandwidth upper bound that reads high for mixture-of-experts models.
 - Interpretation depends on a paid external service per utterance; offline use is not possible.
+- Team, compliance, on-prem and facility records are a dated US snapshot (`offers/`). The demo words certifications and agreements as "vendor states" and never as approval. It never asks for records; a typed guard question (`conversation.guards`) answers pasted records with a line saying not to share them. Turns are still recorded locally, as with any utterance.

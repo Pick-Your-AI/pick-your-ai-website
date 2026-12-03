@@ -1,4 +1,5 @@
-// Builds the four offer files (plans, api, endpoints, rentals) from the research snapshot.
+// Builds the offer files from the research snapshot: plans, api, endpoints and rentals (phase 2)
+// plus team-admin, compliance, onprem, facility and checklists (phase 3, from <research dir>/phase3).
 // Run: node demo/voice-builder/offers/import.mjs --from <research dir>
 // The research dir holds hosted-plans.json, api-prices.json, open-model-providers.json,
 // gpu-rental.json and hf-router-models.json (a saved GET of https://router.huggingface.co/v1/models).
@@ -1641,6 +1642,1260 @@ function buildRentals() {
   return { providers, rentals, excluded, gpus };
 }
 
+// ---------------------------------------------------------------- phase 3: teams, compliance, on-prem, facility
+// Research files live in <research dir>/phase3. Rights (phase3.md §7): Uptime, CBRE and ABA are
+// cited as single figures or short paraphrases with links; certifications and BAAs are what the
+// vendor states (status 'vendor_states'), never a verdict. Requirement outcomes below
+// ('yes' | 'no' | 'not_confirmed') restate the research text: 'yes' means the vendor states the
+// feature or agreement is offered for that plan or service (conditions in the note), 'no' means
+// the vendor or registry states it is not, and anything unclear, inferred or unpublished is
+// 'not_confirmed'.
+const phase3 = (name) => load(join('phase3', name));
+const teamAdmin = phase3('team-admin.json');
+const compliance = phase3('compliance.json');
+const onpremHardware = phase3('onprem-hardware.json');
+const facility = phase3('facility.json');
+const checklists = phase3('regulated-checklists.json');
+
+const REQUIREMENTS = [
+  'sso',
+  'scim',
+  'audit_logs',
+  'retention_controls',
+  'residency_us',
+  'residency_eu',
+  'baa',
+  'no_training',
+  'dpa',
+  'fedramp_moderate',
+];
+// Which admin/compliance fact is the evidence for each requirement.
+const REQUIREMENT_FACT = {
+  sso: 'sso',
+  scim: 'scim',
+  audit_logs: 'audit_logs',
+  retention_controls: 'retention_controls',
+  residency_us: 'residency',
+  residency_eu: 'residency',
+  baa: 'baa',
+  no_training: 'no_training',
+  dpa: 'dpa',
+  fedramp_moderate: 'fedramp',
+};
+const OUTCOMES = new Set(['yes', 'no', 'not_confirmed']);
+const FEDRAMP_FILE = 'https://marketplace.fedramp.gov/products';
+const NOT_LISTED =
+  'no listing found in the FedRAMP Marketplace data file (GSA, updated 2026-05-19)';
+const INFERRED_NOTE = /\[INFERENCE\]|search[- ]result|search-engine|snippet/i;
+
+function textOf(v) {
+  if (v == null) return null;
+  if (Array.isArray(v)) return v.map(textOf).join(', ');
+  if (typeof v === 'object') {
+    return Object.entries(v)
+      .map(([k, x]) => `${k.replace(/_/g, ' ')}: ${textOf(x)}`)
+      .join('; ');
+  }
+  return typeof v === 'string' ? v.replace(/\s*\[INFERENCE\]\s*/g, ' ').trim() : v;
+}
+
+// A research fact {value, source_url, checked_at, note} as an offer fact.
+function rf(f, status = 'sourced', over = {}) {
+  const value = 'value' in over ? over.value : textOf(f?.value);
+  const note = 'note' in over ? over.note : f?.note;
+  const inferred = INFERRED_NOTE.test(
+    `${typeof f?.value === 'string' ? f.value : ''} ${note ?? ''}`,
+  );
+  return fact(
+    value,
+    over.source ?? f?.source_url,
+    f?.checked_at ?? SNAPSHOT,
+    status === 'sourced' && inferred ? 'inferred' : status,
+    { note: note || undefined },
+  );
+}
+
+function outcomeOf(req, raw, where) {
+  const [outcome, note] = Array.isArray(raw) ? raw : [raw];
+  if (!OUTCOMES.has(outcome)) throw new Error(`${where}: bad outcome ${outcome} for ${req}`);
+  return { outcome, fact: REQUIREMENT_FACT[req], ...(note ? { note } : {}) };
+}
+const outcomes = (table, where) =>
+  Object.fromEntries(
+    REQUIREMENTS.map((req) => [req, outcomeOf(req, table[req] ?? 'not_confirmed', where)]),
+  );
+
+const certFact = (list, f) =>
+  list
+    ? fact(
+        `vendor states: ${list.join('; ')}`,
+        f?.source_url,
+        f?.checked_at ?? SNAPSHOT,
+        'vendor_states',
+        {
+          note: 'what the vendor states on its own pages; report scope and validity dates not checked',
+        },
+      )
+    : fact(null, f?.source_url, f?.checked_at ?? SNAPSHOT, 'unknown', {
+        note: f?.note ?? 'not published on the fetched official page',
+      });
+
+const complianceById = new Map(compliance.providers.map((p) => [p.id, p]));
+
+// A FedRAMP fact from a compliance record; a null listing becomes the sourced "no listing" text.
+function fedrampFact(id, value) {
+  const f = complianceById.get(id)?.fedramp;
+  if (!f) throw new Error(`no FedRAMP record ${id}`);
+  if (value) return rf(f, 'sourced', { value });
+  if (f.value == null)
+    return rf(f, 'sourced', { value: NOT_LISTED, source: f.source_url ?? FEDRAMP_FILE });
+  return rf(f);
+}
+
+const NAMED_ONLY = "not named in the FedRAMP listing 'ChatGPT Enterprise and API Platform'";
+const OPENAI_CERTS = ['SOC 2 Type 2', 'ISO/IEC 27001, 27017, 27018 and 27701'];
+const ANTHROPIC_CERTS = ['SOC 2 Type I and Type II', 'ISO 27001:2022', 'ISO/IEC 42001:2023'];
+const MISTRAL_CERTS = ['SOC 2 Type II', 'ISO 27001 and 27701'];
+const MS_CERTS = ['ISO 27001', 'ISO 42001', 'ISO/IEC 27018 commitment'];
+const PERPLEXITY_CERTS = ['SOC 2 Type II', 'PCI DSS'];
+const NO_RESIDENCY = 'no data-residency option published';
+const ENTERPRISE_EDU = 'for new Enterprise and Edu customers';
+
+const TEAM = {
+  'openai-chatgpt-business': {
+    fedramp: ['openai-api', NAMED_ONLY],
+    certs: ['SOC 2 Type 2'],
+    meets: {
+      sso: 'yes',
+      scim: 'no',
+      audit_logs: 'no',
+      retention_controls: [
+        'not_confirmed',
+        'the privacy page says admins control retention; the plan table offers custom retention and zero retention only on contracted plans',
+      ],
+      residency_us: 'no',
+      residency_eu: 'no',
+      baa: ['no', 'self-serve Business is not BAA-eligible'],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: [
+        'no',
+        "the FedRAMP listing names 'ChatGPT Enterprise and API Platform', not Business",
+      ],
+    },
+  },
+  'openai-chatgpt-enterprise': {
+    fedramp: ['openai-api'],
+    certs: [...OPENAI_CERTS, 'CSA STAR (company level)'],
+    meets: {
+      sso: 'yes',
+      scim: 'yes',
+      audit_logs: 'yes',
+      retention_controls: 'yes',
+      residency_us: ['yes', ENTERPRISE_EDU],
+      residency_eu: ['yes', ENTERPRISE_EDU],
+      baa: [
+        'yes',
+        'only for ChatGPT for Healthcare, Enterprise with Regulated Workspace, ChatGPT FedRAMP and ChatGPT for Clinicians; covers listed features; needs a signed agreement',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['yes', "listing 'ChatGPT Enterprise and API Platform', 20x Moderate"],
+    },
+  },
+  'openai-chatgpt-edu': {
+    fedramp: ['openai-api', NAMED_ONLY],
+    certs: OPENAI_CERTS,
+    meets: {
+      sso: 'yes',
+      scim: 'yes',
+      audit_logs: [
+        'not_confirmed',
+        'inferred: the Compliance API page groups Edu with Enterprise; the Edu page does not mention audit logs',
+      ],
+      retention_controls: 'yes',
+      residency_us: ['yes', ENTERPRISE_EDU],
+      residency_eu: ['yes', ENTERPRISE_EDU],
+      baa: ['no', 'not on the vendor’s list of HIPAA-eligible products'],
+      no_training: 'yes',
+      dpa: [
+        'not_confirmed',
+        'Edu data falls under a Student Data Privacy Agreement, not the standard DPA',
+      ],
+      fedramp_moderate: [
+        'no',
+        "the FedRAMP listing names 'ChatGPT Enterprise and API Platform', not Edu",
+      ],
+    },
+  },
+  'anthropic-claude-team': {
+    fedramp: ['anthropic-api'],
+    certs: ANTHROPIC_CERTS,
+    meets: {
+      sso: 'yes',
+      scim: 'no',
+      audit_logs: 'no',
+      retention_controls: 'no',
+      residency_us: ['not_confirmed', NO_RESIDENCY],
+      residency_eu: ['not_confirmed', NO_RESIDENCY],
+      baa: ['no', 'the HIPAA-ready offering is Enterprise only'],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['no', NOT_LISTED],
+    },
+  },
+  'anthropic-claude-enterprise': {
+    fedramp: ['anthropic-api'],
+    certs: ANTHROPIC_CERTS,
+    meets: {
+      sso: 'yes',
+      scim: 'yes',
+      audit_logs: 'yes',
+      retention_controls: 'yes',
+      residency_us: ['not_confirmed', NO_RESIDENCY],
+      residency_eu: ['not_confirmed', NO_RESIDENCY],
+      baa: [
+        'yes',
+        'the Primary Owner must turn on HIPAA mode and accept the BAA; some features are not covered',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['no', NOT_LISTED],
+    },
+  },
+  'google-workspace-gemini': {
+    fedramp: ['google-workspace-fedramp'],
+    certs: [
+      'SOC 1, 2 and 3',
+      'ISO 9001',
+      'ISO/IEC 27001, 27701, 27017, 27018 and 42001 (stated for Gemini)',
+    ],
+    meets: {
+      sso: [
+        'not_confirmed',
+        'Google accounts are the identity; third-party SAML single sign-on is not stated on the fetched pages',
+      ],
+      scim: ['not_confirmed', 'not stated on the fetched pages'],
+      audit_logs: 'yes',
+      retention_controls: ['yes', 'admins set Gemini prompt retention from 90 days to indefinite'],
+      residency_us: [
+        'not_confirmed',
+        'data regions cover Workspace data on supported editions; Gemini coverage is not stated',
+      ],
+      residency_eu: [
+        'not_confirmed',
+        'data regions cover Workspace data on supported editions; Gemini coverage is not stated',
+      ],
+      baa: [
+        'yes',
+        'accept the Business Associate Amendment in the Admin console; only services on the HIPAA Included Functionality list',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: [
+        'yes',
+        "listing 'Google Workspace', FedRAMP High; the privacy hub says Gemini has FedRAMP High",
+      ],
+    },
+    byPlan: {
+      'workspace-business-starter': {
+        residency_us: ['no', 'Business Starter is not a data-region edition'],
+        residency_eu: ['no', 'Business Starter is not a data-region edition'],
+      },
+    },
+  },
+  'microsoft-copilot-business': {
+    fedramp: [
+      'microsoft-365-gov',
+      'not stated for the commercial Copilot Business add-on; Microsoft 365 GCC and GCC High are separate listings',
+    ],
+    certs: MS_CERTS,
+    meets: {
+      sso: ['yes', 'sign-in through the Microsoft Entra ID tenant'],
+      scim: [
+        'not_confirmed',
+        'users and licences come from the Microsoft 365 tenant directory; no separate SCIM statement',
+      ],
+      audit_logs: 'yes',
+      retention_controls: 'yes',
+      residency_us: [
+        'yes',
+        'Copilot is a covered workload in the Product Terms data-residency commitments',
+      ],
+      residency_eu: ['yes', 'EU Data Boundary; the Anthropic-model subprocessor is outside it'],
+      baa: ['yes', 'offered by default through the Microsoft DPA; Copilot is listed in scope'],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: [
+        'not_confirmed',
+        'Copilot Business is a commercial add-on; a FedRAMP scope for it is not stated',
+      ],
+    },
+  },
+  'microsoft-365-copilot-enterprise': {
+    fedramp: ['microsoft-365-gov'],
+    certs: MS_CERTS,
+    meets: {
+      sso: ['yes', 'sign-in through the Microsoft Entra ID tenant'],
+      scim: [
+        'not_confirmed',
+        'users and licences come from the Microsoft 365 tenant directory; no separate SCIM statement',
+      ],
+      audit_logs: 'yes',
+      retention_controls: 'yes',
+      residency_us: [
+        'yes',
+        'Copilot is a covered workload in the Product Terms data-residency commitments',
+      ],
+      residency_eu: ['yes', 'EU Data Boundary; the Anthropic-model subprocessor is outside it'],
+      baa: ['yes', 'offered by default through the Microsoft DPA; Copilot is listed in scope'],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: [
+        'not_confirmed',
+        'sold as an add-on in Microsoft 365 GCC (Moderate) and GCC High (High); Copilot’s own authorization boundary is not stated',
+      ],
+    },
+  },
+  'perplexity-enterprise-pro': {
+    fedramp: ['perplexity-api'],
+    certs: PERPLEXITY_CERTS,
+    meets: {
+      sso: 'yes',
+      scim: 'yes',
+      audit_logs: 'yes',
+      retention_controls: [
+        'not_confirmed',
+        'admins choose session retention only with an Enterprise Max seat or at least 50 Enterprise Pro seats',
+      ],
+      residency_us: ['not_confirmed', NO_RESIDENCY],
+      residency_eu: ['not_confirmed', NO_RESIDENCY],
+      baa: [
+        'not_confirmed',
+        'PHI is prohibited unless a BAA is signed; eligibility is not published',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['no', "listing 'Perplexity Enterprise and API Platform' is 20x Low"],
+    },
+  },
+  'perplexity-enterprise-max': {
+    fedramp: ['perplexity-api'],
+    certs: PERPLEXITY_CERTS,
+    meets: {
+      sso: 'yes',
+      scim: 'yes',
+      audit_logs: 'yes',
+      retention_controls: ['yes', 'admins choose how long sessions are kept'],
+      residency_us: ['not_confirmed', NO_RESIDENCY],
+      residency_eu: ['not_confirmed', NO_RESIDENCY],
+      baa: [
+        'not_confirmed',
+        'PHI is prohibited unless a BAA is signed; eligibility is not published',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['no', "listing 'Perplexity Enterprise and API Platform' is 20x Low"],
+    },
+  },
+  'mistral-vibe-team': {
+    fedramp: ['mistral-api'],
+    certs: MISTRAL_CERTS,
+    meets: {
+      sso: ['not_confirmed', 'not listed on the Team card (listed for Enterprise)'],
+      scim: 'not_confirmed',
+      audit_logs: ['not_confirmed', 'not listed on the Team card (listed for Enterprise)'],
+      retention_controls: 'not_confirmed',
+      residency_us: [
+        'not_confirmed',
+        'an optional US endpoint is described for the API, not for Team',
+      ],
+      residency_eu: [
+        'yes',
+        'hosted in the EEA by default; some features use subprocessors outside the EU',
+      ],
+      baa: 'not_confirmed',
+      no_training: ['no', 'trains on inputs and outputs by default unless you opt out'],
+      dpa: 'yes',
+      fedramp_moderate: ['no', NOT_LISTED],
+    },
+  },
+  'mistral-vibe-enterprise': {
+    fedramp: ['mistral-api'],
+    certs: MISTRAL_CERTS,
+    meets: {
+      sso: 'yes',
+      scim: 'not_confirmed',
+      audit_logs: 'yes',
+      retention_controls: 'not_confirmed',
+      residency_us: [
+        'not_confirmed',
+        'on-premises and private-cloud deployment offered; US hosting is not stated',
+      ],
+      residency_eu: ['yes', 'hosted in the EEA by default'],
+      baa: 'not_confirmed',
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['no', NOT_LISTED],
+    },
+  },
+  'xai-grok-business': {
+    fedramp: ['xai-api'],
+    certs: ['SOC 2 Type II', 'ISO 27001'],
+    meets: {
+      sso: 'yes',
+      scim: 'yes',
+      audit_logs: 'yes',
+      retention_controls: ['yes', 'custom retention through sales'],
+      residency_us: ['not_confirmed', 'offered on Enterprise; regions not published'],
+      residency_eu: ['not_confirmed', 'offered on Enterprise; regions not published'],
+      baa: ['not_confirmed', 'HIPAA is claimed; BAA terms are not published'],
+      no_training: 'yes',
+      dpa: 'yes',
+      fedramp_moderate: ['no', "'Grok for Government' is In Process, not authorized"],
+    },
+  },
+};
+
+// Team-admin join keys are hosted-plans 'Vendor|Plan'; PLAN_META keys are 'Vendor|Product|Plan'.
+function planIdsFor(joinKey, planIds) {
+  const [vendor, plan] = joinKey.split('|');
+  const ids = [];
+  for (const [key, meta] of Object.entries(PLAN_META)) {
+    const [v, , p] = key.split('|');
+    if (v !== vendor || p !== plan || meta.skip) continue;
+    ids.push(...(meta.split ? meta.split.map((s) => s.id) : [meta.id]));
+  }
+  if (!ids.length) throw new Error(`team-admin join ${joinKey} matches no plan`);
+  for (const id of ids) if (!planIds.has(id)) throw new Error(`team-admin join ${id} not in plans`);
+  return ids;
+}
+
+function buildTeamAdmin(planIds) {
+  return teamAdmin.plans.map((r) => {
+    const cur = TEAM[r.id];
+    if (!cur) throw new Error(`no curation for team-admin ${r.id}`);
+    const certs = r.certifications;
+    const meets = outcomes(cur.meets, r.id);
+    const byPlan = Object.fromEntries(
+      Object.entries(cur.byPlan ?? {}).map(([id, table]) => [
+        id,
+        Object.fromEntries(
+          Object.entries(table).map(([req, raw]) => [req, outcomeOf(req, raw, `${r.id}/${id}`)]),
+        ),
+      ]),
+    );
+    return {
+      id: r.id,
+      vendor: r.vendor,
+      title: r.plan,
+      planIds: r.joins_hosted_plans.flatMap((k) => planIdsFor(k, planIds)),
+      seats: {
+        min: rf(r.seat_minimum),
+        max: r.seat_maximum
+          ? rf(r.seat_maximum)
+          : fact(null, r.seat_minimum?.source_url, r.seat_minimum?.checked_at),
+      },
+      admin: {
+        sso: rf(r.sso),
+        scim: rf(r.scim),
+        admin_console: rf(r.admin_console),
+        audit_logs: rf(r.audit_logs),
+        retention_controls: rf(r.data_retention_controls),
+        residency: rf(r.data_residency),
+        no_training: rf(r.no_training_default),
+        dpa: rf(r.dpa),
+        baa: rf(r.baa, 'vendor_states'),
+        fedramp: fedrampFact(...cur.fedramp),
+        certifications: certFact(cur.certs, certs),
+      },
+      meets,
+      ...(Object.keys(byPlan).length ? { byPlan } : {}),
+      trustCenter: r.trust_center
+        ? { url: r.trust_center.url ?? null, note: r.trust_center.note ?? null }
+        : null,
+    };
+  });
+}
+
+// Compliance records: which subject ids (API vendor ids from api.json, open-model provider ids
+// from endpoints.json, the record's own id) each one answers for, and the curated outcomes.
+// GPU rental clouds (rentals.json) have no record: their VM terms were not part of the research.
+const NOT_STORED_ONLY = 'US processing for select serverless models; storage location not stated';
+const COMPLIANCE = {
+  'openai-api': {
+    subjects: ['openai'],
+    certs: [...OPENAI_CERTS, 'CSA STAR (company level)'],
+    meets: {
+      baa: [
+        'yes',
+        'needs the signed Business Associate and Healthcare Addendum and Modified Retention on the API organization',
+      ],
+      fedramp_moderate: ['yes', "listing 'ChatGPT Enterprise and API Platform', 20x Moderate"],
+      residency_us: 'yes',
+      residency_eu: ['yes', 'eligible organizations through sales; set per project'],
+      retention_controls: [
+        'yes',
+        'zero data retention or modified abuse monitoring by prior approval',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  'anthropic-api': {
+    subjects: ['anthropic'],
+    certs: ANTHROPIC_CERTS,
+    meets: {
+      baa: ['yes', 'HIPAA-ready configuration; not every API feature is covered'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['yes', 'inference_geo us; workspace data is stored in the US'],
+      residency_eu: ['no', 'workspace data at rest: the US is the only option'],
+      retention_controls: ['yes', 'zero data retention by approval'],
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  'google-gemini-api': {
+    subjects: ['google'],
+    certs: null,
+    meets: {
+      baa: ['no', 'not offered for this service; the terms forbid clinical use'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['no', 'no residency choice'],
+      residency_eu: ['no', 'no residency choice'],
+      retention_controls: [
+        'no',
+        'paid services log prompts for abuse detection; no zero retention stated',
+      ],
+      no_training: ['yes', 'paid services only; unpaid use improves products'],
+      dpa: ['yes', 'paid services'],
+    },
+  },
+  'google-vertex': {
+    subjects: ['google-vertex'],
+    certs: ['ISO 27001, 27017 and 27018', 'SOC 1, 2 and 3', 'PCI DSS'],
+    meets: {
+      baa: 'yes',
+      fedramp_moderate: [
+        'not_confirmed',
+        'Google Cloud is FedRAMP High; Agent Platform’s own scope is not confirmed',
+      ],
+      residency_us: 'yes',
+      residency_eu: 'yes',
+      retention_controls: [
+        'yes',
+        'needs customer actions: abuse-logging exemption, session resumption and caching off',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  'xai-api': {
+    subjects: ['xai'],
+    certs: ['SOC 2 Type II', 'ISO 27001'],
+    meets: {
+      baa: ['not_confirmed', 'case by case through a BAA questionnaire'],
+      fedramp_moderate: ['no', "'Grok for Government' is In Process, not authorized"],
+      residency_us: [
+        'not_confirmed',
+        'the US regional endpoint keeps processing in the US; not a full residency guarantee',
+      ],
+      residency_eu: 'not_confirmed',
+      retention_controls: [
+        'not_confirmed',
+        'deleted within 30 days; zero retention is not described',
+      ],
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  'mistral-api': {
+    subjects: ['mistral'],
+    certs: MISTRAL_CERTS,
+    meets: {
+      baa: 'not_confirmed',
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: [
+        'not_confirmed',
+        'optional US endpoint for inference; storage location not stated',
+      ],
+      residency_eu: ['yes', 'hosted in the EEA by default'],
+      retention_controls: [
+        'not_confirmed',
+        'zero retention exists; activation terms were not captured',
+      ],
+      no_training: [
+        'not_confirmed',
+        'pay-as-you-go customers can opt out; the default is not stated',
+      ],
+      dpa: 'yes',
+    },
+  },
+  'deepseek-api': {
+    subjects: ['deepseek'],
+    certs: null,
+    meets: {
+      baa: ['no', 'no BAA; the privacy policy says the service is not designed for sensitive data'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['no', 'stored in the People’s Republic of China'],
+      residency_eu: ['no', 'stored in the People’s Republic of China'],
+      retention_controls: 'not_confirmed',
+      no_training: ['no', 'training is a listed purpose; an opt-out right is listed'],
+      dpa: 'not_confirmed',
+    },
+  },
+  'aws-bedrock': {
+    subjects: ['amazon-nova', 'amazon-bedrock'],
+    certs: ['ISO, SOC and CSA STAR Level 2 (in scope)'],
+    meets: {
+      baa: ['yes', 'HIPAA eligible under the AWS BAA'],
+      fedramp_moderate: [
+        'yes',
+        'FedRAMP High in AWS GovCloud (US-West); AWS US East/West is Moderate; Bedrock is listed with a qualifier',
+      ],
+      residency_us: [
+        'yes',
+        'per AWS Region; cross-Region inference profiles can route across Regions',
+      ],
+      residency_eu: [
+        'yes',
+        'per AWS Region; cross-Region inference profiles can route across Regions',
+      ],
+      retention_controls: ['yes', 'data_retention_mode none per Region, account or project'],
+      no_training: [
+        'not_confirmed',
+        'model providers cannot see prompts; a training statement was not captured',
+      ],
+      dpa: 'yes',
+    },
+  },
+  'cohere-api': {
+    subjects: ['cohere'],
+    certs: ['SOC 2 Type II', 'ISO 27001', 'ISO 42001', 'Cyber Essentials'],
+    meets: {
+      baa: [
+        'not_confirmed',
+        'HIPAA is listed on the trust center; API BAA conditions are not stated',
+      ],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['yes', 'SaaS hosted in the USA'],
+      residency_eu: 'not_confirmed',
+      retention_controls: [
+        'yes',
+        'zero retention for enterprise customers with usage commitments, on request',
+      ],
+      no_training: [
+        'not_confirmed',
+        'opt-in or opt-out in Data Controls; the default is not stated',
+      ],
+      dpa: 'yes',
+    },
+  },
+  'azure-openai-foundry': {
+    subjects: ['azure'],
+    certs: ['FedRAMP High P-ATO for Azure Commercial and Azure Government'],
+    meets: {
+      baa: ['yes', 'Azure is in scope of the Microsoft BAA, offered by default through the DPA'],
+      fedramp_moderate: [
+        'not_confirmed',
+        'inferred from check marks in the audit-scope table; verify column by column',
+      ],
+      residency_us: ['yes', 'Data Zone US or a regional deployment'],
+      residency_eu: ['yes', 'Data Zone EU or a regional deployment'],
+      retention_controls: ['yes', 'modified abuse monitoring by approval'],
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  together: {
+    subjects: ['together'],
+    certs: ['SOC 2 Type 2'],
+    meets: {
+      baa: 'not_confirmed',
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['not_confirmed', NOT_STORED_ONLY],
+      residency_eu: ['not_confirmed', 'EU through private networking or dedicated endpoints'],
+      retention_controls: ['yes', 'zero retention is on by default for new organizations'],
+      no_training: 'yes',
+      dpa: ['not_confirmed', 'listed in the gated trust center (search snippet)'],
+    },
+  },
+  fireworks: {
+    subjects: ['fireworks'],
+    certs: ['ISO 27001', 'ISO 27701', 'ISO 42001', 'SOC 2 Type II'],
+    meets: {
+      baa: ['not_confirmed', 'vendor states HIPAA support; BAA conditions are not stated'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['yes', 'US-only serverless option'],
+      residency_eu: 'not_confirmed',
+      retention_controls: [
+        'yes',
+        'no prompt logging for open models by default; Batch and Responses APIs are exceptions',
+      ],
+      no_training: 'not_confirmed',
+      dpa: 'not_confirmed',
+    },
+  },
+  groq: {
+    subjects: ['groq'],
+    certs: null,
+    meets: {
+      baa: ['yes', 'published Business Associate Addendum; needs a Groq Services Agreement'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['yes', 'retained data is stored in the US'],
+      residency_eu: ['no', 'retained data is stored in the US'],
+      retention_controls: ['yes', 'zero retention toggle in Data Controls'],
+      no_training: 'not_confirmed',
+      dpa: ['not_confirmed', 'DPA page found through a search result, not fetched'],
+    },
+  },
+  deepinfra: {
+    subjects: ['deepinfra'],
+    certs: ['SOC 2', 'ISO 27001'],
+    meets: {
+      baa: ['not_confirmed', 'whether it signs a BAA is not in the fetched text'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['yes', 'infrastructure in the USA'],
+      residency_eu: ['no', 'only US locations are listed'],
+      retention_controls: ['yes', 'inputs and outputs are not stored'],
+      no_training: 'yes',
+      dpa: ['not_confirmed', 'referenced in the trust FAQ; details not in the fetched text'],
+    },
+  },
+  huggingface: {
+    subjects: [],
+    certs: ['SOC 2 Type 2 (Hub)'],
+    meets: {
+      baa: ['yes', 'through an Enterprise Plan'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['not_confirmed', 'the downstream provider’s location applies'],
+      residency_eu: ['not_confirmed', 'the downstream provider’s location applies'],
+      retention_controls: [
+        'yes',
+        'the router does not store request bodies; downstream provider policies apply',
+      ],
+      no_training: 'yes',
+      dpa: ['yes', 'through an Enterprise Plan'],
+    },
+  },
+  'nebius-token-factory': {
+    subjects: ['nebius'],
+    certs: [
+      'SOC 2 Type II',
+      'SOC 3',
+      'ISO 22301, 27001, 27018, 27032, 27701, 27799 and 42001',
+      'CSA STAR Level 1',
+    ],
+    meets: {
+      baa: ['yes', 'signed BAA; only eligible API methods; zero retention must be on'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: [
+        'not_confirmed',
+        'public endpoints can change region; dedicated endpoints fix it',
+      ],
+      residency_eu: [
+        'not_confirmed',
+        'public endpoints can change region; dedicated endpoints fix it',
+      ],
+      retention_controls: ['yes', 'zero retention is an opt-in; the default stores prompts'],
+      no_training: ['not_confirmed', 'the default stores data for speculative decoding'],
+      dpa: ['not_confirmed', 'DPA page found through a search result, not fetched'],
+    },
+  },
+  baseten: {
+    subjects: ['baseten'],
+    certs: ['SOC 2 Type II'],
+    meets: {
+      baa: ['yes', 'HIPAA support with a BAA'],
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: ['yes', 'choose a region per deployment'],
+      residency_eu: 'not_confirmed',
+      retention_controls: ['yes', 'zero retention by default for Model APIs'],
+      no_training: 'not_confirmed',
+      dpa: 'not_confirmed',
+    },
+  },
+  cerebras: {
+    subjects: ['cerebras'],
+    certs: null,
+    meets: {
+      baa: 'not_confirmed',
+      fedramp_moderate: ['no', NOT_LISTED],
+      residency_us: 'not_confirmed',
+      residency_eu: 'not_confirmed',
+      retention_controls: ['yes', 'does not retain prompts or outputs'],
+      no_training: 'not_confirmed',
+      dpa: ['not_confirmed', 'DPA page found through a search result, not fetched'],
+    },
+  },
+  'perplexity-api': {
+    subjects: [],
+    certs: PERPLEXITY_CERTS,
+    meets: {
+      baa: [
+        'not_confirmed',
+        'PHI is prohibited unless a BAA is signed; eligibility is not published',
+      ],
+      fedramp_moderate: ['no', "listing 'Perplexity Enterprise and API Platform' is 20x Low"],
+      residency_us: 'not_confirmed',
+      residency_eu: 'not_confirmed',
+      retention_controls: 'not_confirmed',
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  'google-workspace-fedramp': {
+    subjects: [],
+    // 'see team-admin' in the research: the BAA and certifications come from that record.
+    teamAdmin: 'google-workspace-gemini',
+    meets: {
+      baa: [
+        'yes',
+        'accept the Business Associate Amendment in the Admin console; only services on the HIPAA Included Functionality list',
+      ],
+      fedramp_moderate: ['yes', "listing 'Google Workspace', FedRAMP High"],
+      residency_us: [
+        'not_confirmed',
+        'data regions on supported editions; Gemini coverage is not stated',
+      ],
+      residency_eu: [
+        'not_confirmed',
+        'data regions on supported editions; Gemini coverage is not stated',
+      ],
+      retention_controls: ['yes', 'admins set Gemini prompt retention from 90 days to indefinite'],
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+  'microsoft-365-gov': {
+    subjects: [],
+    certs: null,
+    meets: {
+      baa: ['yes', 'Microsoft Copilot is in the BAA scope'],
+      fedramp_moderate: [
+        'yes',
+        'Microsoft 365 GCC is Moderate and GCC High is High; Copilot is sold there as an add-on',
+      ],
+      residency_us: ['yes', 'US government clouds'],
+      residency_eu: ['no', 'US government clouds'],
+      retention_controls: 'not_confirmed',
+      no_training: 'yes',
+      dpa: 'yes',
+    },
+  },
+};
+// Vendor quotes the research kept verbatim that read as a verdict; restated as vendor claims.
+const REWORD = {
+  'fireworks.baa': 'vendor states HIPAA support; BAA conditions not stated',
+  'deepinfra.baa':
+    'vendor’s trust center lists HIPAA; whether it signs a BAA is not in the fetched text',
+};
+
+function buildCompliance(teamRecords) {
+  const teamById = new Map(teamRecords.map((t) => [t.id, t]));
+  return compliance.providers.map((r) => {
+    const cur = COMPLIANCE[r.id];
+    if (!cur) throw new Error(`no curation for compliance ${r.id}`);
+    const team = cur.teamAdmin ? teamById.get(cur.teamAdmin) : null;
+    const reworded = (key, f, status) =>
+      REWORD[`${r.id}.${key}`] ? rf(f, status, { value: REWORD[`${r.id}.${key}`] }) : rf(f, status);
+    return {
+      id: r.id,
+      provider: r.provider,
+      service: r.service,
+      subjects: cur.subjects,
+      facts: {
+        baa: team ? { ...team.admin.baa } : reworded('baa', r.baa, 'vendor_states'),
+        fedramp: fedrampFact(r.id),
+        residency: rf(r.residency),
+        retention_controls: rf(r.zero_retention),
+        no_training: rf(r.no_training_default),
+        dpa: rf(r.dpa),
+        certifications: team
+          ? { ...team.admin.certifications }
+          : certFact(cur.certs, r.certifications),
+      },
+      meets: outcomes(cur.meets, r.id),
+      trustCenter: r.trust_center
+        ? { url: r.trust_center.url ?? null, note: r.trust_center.note ?? null }
+        : null,
+    };
+  });
+}
+
+// On-prem systems: structured GPU count and accelerator memory restate the research text.
+// Power: only Apple (measured wall power), DGX Station (total system power), DGX Spark (external
+// supply rating) and DGX B300 (power consumption) publish a draw; PSU nameplates are kept apart.
+const ONPREM = {
+  'apple-mac-studio-m5max-36gb': {
+    title: 'Apple Mac Studio (M5 Max, 36GB)',
+    gpus: 1,
+    memoryGb: 36,
+    memoryKind: 'unified',
+    priceStatus: 'inferred',
+    powerKw: {
+      max: 0.2,
+      typical: null,
+      idle: 0.007,
+      basis: 'measured wall power at maximum load (Apple)',
+    },
+    start: 'https://www.apple.com/shop/buy-mac/mac-studio',
+  },
+  'apple-mac-studio-m5ultra': {
+    title: 'Apple Mac Studio (M5 Ultra, 96GB)',
+    gpus: 1,
+    memoryGb: 96,
+    memoryKind: 'unified',
+    priceStatus: 'inferred',
+    powerKw: {
+      max: 0.385,
+      typical: null,
+      idle: 0.009,
+      basis: 'measured wall power at maximum load on the 512GB test configuration (Apple)',
+    },
+    start: 'https://www.apple.com/shop/buy-mac/mac-studio',
+  },
+  'nvidia-dgx-spark': {
+    title: 'NVIDIA DGX Spark (128GB)',
+    catalogHw: 'dgxspark',
+    gpus: 1,
+    memoryGb: 128,
+    memoryKind: 'unified',
+    powerKw: { max: 0.24, typical: null, basis: 'external power supply rating; GB10 TDP 140 W' },
+  },
+  'dell-pro-max-gb300': {
+    title: 'Dell Pro Max with GB300 (DGX Station class)',
+    gpus: 1,
+    memoryGb: 252,
+    memoryKind: 'gpu',
+    memoryNote: 'plus 496GB LPDDR5X CPU memory (748GB coherent)',
+    powerKw: {
+      max: 1.6,
+      typical: null,
+      basis: 'total system power (NVIDIA); needs a 20 A circuit',
+    },
+  },
+  'supermicro-sys-212gb-fnr-01-g2': {
+    title: 'Supermicro 2U, 2× RTX PRO 6000 Server Edition',
+    gpus: 2,
+    memoryGb: 192,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null, psuNameplateKw: 5.4 },
+  },
+  'supermicro-as-5126gs-tnrt-01-g2': {
+    title: 'Supermicro 5U, 2× RTX PRO 6000 Server Edition',
+    gpus: 2,
+    memoryGb: 192,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null, psuNameplateKw: 16.2 },
+  },
+  'supermicro-sys-422ga-nrt-01-g2': {
+    title: 'Supermicro 4U, 4× RTX PRO 6000 Server Edition',
+    gpus: 4,
+    memoryGb: 384,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null, psuNameplateKw: 12.8 },
+  },
+  'supermicro-sys-422ga-nrt-02-g2': {
+    title: 'Supermicro 4U, 8× RTX PRO 6000 Server Edition',
+    catalogHw: 'rtxproserver',
+    gpus: 8,
+    memoryGb: 768,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null, psuNameplateKw: 12.8 },
+  },
+  'lenovo-sr675-v3-ai-express': {
+    title: 'Lenovo ThinkSystem SR675 V3 AI Express',
+    gpus: null,
+    gpusNote: 'platform supports up to 8 RTX PRO 6000; GPU content of the listed price not shown',
+    memoryGb: null,
+    memoryKind: 'gpu',
+    quoteNote:
+      "the 'starting at' web price does not show its GPU content, so a configured GPU system needs a quote",
+    powerKw: { max: null, typical: null },
+  },
+  'hpe-dl380a-gen12': {
+    title: 'HPE ProLiant Compute DL380a Gen12',
+    gpus: null,
+    gpusNote: 'up to 10 double-wide GPUs',
+    memoryGb: null,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null },
+  },
+  'dell-poweredge-xe7745': {
+    title: 'Dell PowerEdge XE7745',
+    gpus: null,
+    memoryGb: null,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null },
+  },
+  'nvidia-dgx-b300': {
+    title: 'NVIDIA DGX B300 (8× B300)',
+    gpus: 8,
+    memoryGb: 2304,
+    memoryKind: 'gpu',
+    powerKw: { max: 14.5, typical: null, basis: 'power consumption (NVIDIA user guide)' },
+  },
+  'nvidia-gb300-nvl72': {
+    title: 'NVIDIA GB300 NVL72 (rack-scale)',
+    gpus: 72,
+    gpusStatus: 'inferred',
+    gpusNote: 'from the product name NVL72',
+    memoryGb: null,
+    memoryKind: 'gpu',
+    powerKw: { max: null, typical: null },
+  },
+};
+
+function buildOnprem() {
+  return onpremHardware.systems.map((s) => {
+    const cur = ONPREM[s.id];
+    if (!cur) throw new Error(`no curation for on-prem ${s.id}`);
+    const p = s.price;
+    const pv = p.value;
+    const listed = typeof pv === 'object' && pv ? (pv.amount ?? pv.amount_from ?? null) : null;
+    const quote = listed == null || Boolean(cur.quoteNote);
+    const from = pv?.amount_from != null || pv?.amount_starting_at != null;
+    const price = {
+      ...fact(quote ? null : listed, p.source_url, p.checked_at, cur.priceStatus ?? 'sourced', {
+        note:
+          [
+            quote ? (cur.quoteNote ?? 'quote required') : null,
+            pv?.amount_starting_at != null
+              ? `starting-at web price $${pv.amount_starting_at}`
+              : null,
+            typeof pv === 'object' && pv?.basis ? pv.basis : null,
+            p.note,
+          ]
+            .filter(Boolean)
+            .join('; ') || undefined,
+      }),
+      currency: 'USD',
+      quote,
+      from: from && !quote,
+      asOf: quote ? null : `as of ${p.checked_at}, US online price`,
+    };
+    const gpuSrc = typeof pv === 'object' && pv?.gpus ? p.source_url : s.memory?.source_url;
+    const rack = typeof s.rack_units?.value === 'number' ? s.rack_units.value : null;
+    if (cur.catalogHw && !catalog.hardware.some((h) => h.id === cur.catalogHw))
+      throw new Error(`on-prem ${s.id}: no catalog hardware ${cur.catalogHw}`);
+    return {
+      id: s.id,
+      vendor: s.vendor,
+      title: cur.title,
+      product: s.product,
+      class: s.class,
+      // Same machine as a catalog.json hardware entry (sizing via capacity.js), else null.
+      catalogHw: cur.catalogHw ?? null,
+      gpus: fact(
+        cur.gpus,
+        gpuSrc,
+        s.memory?.checked_at ?? p.checked_at,
+        cur.gpusStatus ?? 'sourced',
+        {
+          note: cur.gpusNote ?? (typeof pv === 'object' ? pv?.gpus : undefined),
+        },
+      ),
+      memoryGb: fact(cur.memoryGb, s.memory?.source_url, s.memory?.checked_at, 'sourced', {
+        note: [cur.memoryKind === 'unified' ? 'unified memory' : 'GPU memory', cur.memoryNote]
+          .filter(Boolean)
+          .join('; '),
+      }),
+      memoryKind: cur.memoryKind,
+      memory: rf(s.memory),
+      price,
+      power: rf(s.power),
+      powerKw: { ...cur.powerKw },
+      rackUnits: fact(rack, s.rack_units?.source_url, s.rack_units?.checked_at, 'sourced', {
+        note: rack == null ? (textOf(s.rack_units?.value) ?? undefined) : undefined,
+      }),
+      formFactor: rf(s.form_factor),
+      cooling: rf(s.cooling),
+      start: cur.start ?? p.source_url,
+    };
+  });
+}
+
+// Facility: EIA Table 5.6.A by state (cents per kWh, latest month), Uptime PUE 1.52 and the CBRE
+// colocation asking rate. Rights: one Uptime figure and one CBRE figure, cited with links; the
+// Uptime trend series and the search-summary PUE figures are not imported.
+const STATE_CODES = {
+  Alabama: 'AL',
+  Alaska: 'AK',
+  Arizona: 'AZ',
+  Arkansas: 'AR',
+  California: 'CA',
+  Colorado: 'CO',
+  Connecticut: 'CT',
+  Delaware: 'DE',
+  'District of Columbia': 'DC',
+  Florida: 'FL',
+  Georgia: 'GA',
+  Hawaii: 'HI',
+  Idaho: 'ID',
+  Illinois: 'IL',
+  Indiana: 'IN',
+  Iowa: 'IA',
+  Kansas: 'KS',
+  Kentucky: 'KY',
+  Louisiana: 'LA',
+  Maine: 'ME',
+  Maryland: 'MD',
+  Massachusetts: 'MA',
+  Michigan: 'MI',
+  Minnesota: 'MN',
+  Mississippi: 'MS',
+  Missouri: 'MO',
+  Montana: 'MT',
+  Nebraska: 'NE',
+  Nevada: 'NV',
+  'New Hampshire': 'NH',
+  'New Jersey': 'NJ',
+  'New Mexico': 'NM',
+  'New York': 'NY',
+  'North Carolina': 'NC',
+  'North Dakota': 'ND',
+  Ohio: 'OH',
+  Oklahoma: 'OK',
+  Oregon: 'OR',
+  Pennsylvania: 'PA',
+  'Rhode Island': 'RI',
+  'South Carolina': 'SC',
+  'South Dakota': 'SD',
+  Tennessee: 'TN',
+  Texas: 'TX',
+  Utah: 'UT',
+  Vermont: 'VT',
+  Virginia: 'VA',
+  Washington: 'WA',
+  'West Virginia': 'WV',
+  Wisconsin: 'WI',
+  Wyoming: 'WY',
+  'U.S. Total': 'US',
+};
+
+function buildFacility() {
+  const e = facility.electricity;
+  const month = e.latest_month;
+  const rows = [];
+  for (const r of e.rows) {
+    const code = STATE_CODES[r.area];
+    if (!code && r.type === 'state') throw new Error(`no state code for ${r.area}`);
+    if (!code) continue;
+    const cents = {
+      residential: num(r.residential_cents_per_kwh_for_reference?.[month]),
+      commercial: num(r.commercial_cents_per_kwh?.[month]),
+      industrial: num(r.industrial_cents_per_kwh?.[month]),
+    };
+    rows.push({ code, area: r.area, ...cents });
+  }
+  if (rows.length !== 52) throw new Error(`expected 50 states + DC + US total, got ${rows.length}`);
+  const [, cbre] = facility.colocation.references;
+  const [he] = facility.colocation.references;
+  return {
+    electricity: {
+      title: 'Average price of electricity to ultimate customers by end-use sector, by state',
+      citation: 'U.S. Energy Information Administration, Electric Power Monthly, Table 5.6.A',
+      source: e.source_url,
+      checked: e.checked_at,
+      status: 'sourced',
+      month,
+      released: e.release_date,
+      nextRelease: e.next_release_date,
+      unit: 'US cents per kWh',
+      preliminary: true,
+      caveats: [
+        'average revenue per kWh for all customers in the sector, not a tariff',
+        'demand charges, time-of-use and contract rates are not represented',
+        'utilities may class a site as commercial or industrial differently',
+        'residential averages are for home use only, never a facility tariff',
+        `${month.slice(0, 4)} values are preliminary`,
+      ],
+      rows,
+    },
+    pue: {
+      ...fact(facility.pue.value, facility.pue.source_url, facility.pue.checked_at, 'sourced', {
+        note: 'industry average annual PUE (self-reported survey mean, n=644), Uptime Institute Global Data Center Survey 2026; an assumption, not a property of any facility; small rooms and closets are not represented',
+      }),
+      citation: 'Uptime Institute Global Data Center Survey 2026',
+    },
+    colocation: {
+      quoteRequired: true,
+      note: 'colocation is quote-based; there is no national public rate card',
+      marketReference: {
+        ...fact(196.25, cbre.source_url, cbre.checked_at, 'sourced', {
+          note: 'average monthly asking rate for a 250–500 kW requirement in North American primary wholesale markets, H2 2025; broker market research, not an offer',
+        }),
+        unit: 'USD per kW-month',
+        citation: 'CBRE, North America Data Center Trends H2 2025',
+      },
+      examples: [
+        {
+          ...fact(
+            '$600/month cabinet with 1 Gbps, Fremont CA',
+            he.source_url,
+            he.checked_at,
+            'sourced',
+            {
+              note: 'promotion, one per customer; power allotment not stated, so not usable for GPU density',
+            },
+          ),
+          provider: 'Hurricane Electric',
+        },
+      ],
+    },
+  };
+}
+
+// Checklists: evidence questions, not verdicts. ABA Opinion 512 is linked at its official URL
+// (the text was read from an Internet Archive copy while americanbar.org was down).
+const CHECKLIST_DOMAINS = {
+  'us-healthcare-hipaa': { dataClass: 'health', short: 'hipaa' },
+  'us-legal-aba-512': { dataClass: 'legal', short: 'aba512' },
+  'us-public-sector-fedramp': { dataClass: 'public_sector', short: 'fedramp' },
+  'eu-gdpr-art28': { dataClass: 'eu_personal', short: 'gdpr28' },
+  'us-education-ferpa-coppa': { dataClass: 'student', short: 'ferpa' },
+};
+
+function buildChecklists() {
+  return checklists.domains.map((d) => {
+    const cur = CHECKLIST_DOMAINS[d.id];
+    if (!cur) throw new Error(`no curation for checklist ${d.id}`);
+    const official = d.sources.find((u) => !u.includes('web.archive.org')) ?? d.sources[0];
+    return {
+      id: d.id,
+      dataClass: cur.dataClass,
+      title: d.title,
+      appliesWhen: d.applies_when,
+      sources: d.sources.filter((u) => !u.includes('web.archive.org')),
+      ...(d.source_note ? { sourceNote: d.source_note } : {}),
+      questions: d.questions.map((q, i) => {
+        const archived = q.source_url.includes('web.archive.org');
+        return {
+          id: `${cur.short}-${String(i + 1).padStart(2, '0')}`,
+          question: q.question,
+          why: q.basis,
+          source: archived ? official : q.source_url,
+          checked: q.checked_at,
+          status: 'sourced',
+          ...(archived ? { readVia: q.source_url } : {}),
+        };
+      }),
+    };
+  });
+}
+
+// No verdict words anywhere in the phase-3 files (rules: show evidence, never approval).
+function assertNoVerdicts(name, body) {
+  const bad = /\b(compliant|approved)\b/i;
+  const walk = (v, path) => {
+    if (typeof v === 'string' && bad.test(v))
+      throw new Error(`${name}: verdict wording at ${path}: ${v}`);
+    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
+  };
+  walk(body, name);
+}
+
 // ---------------------------------------------------------------- write
 const RIGHTS_COMMON =
   'Facts copied from the providers’ own published pages or official price APIs, with attribution; list prices as of the checked date; no endorsement implied.';
@@ -1650,6 +2905,13 @@ const { plans, excluded: planExcluded } = buildPlans();
 const api = buildApi();
 const ep = buildEndpoints();
 const rent = buildRentals();
+const team = buildTeamAdmin(new Set(plans.map((p) => p.id)));
+const comp = buildCompliance(team);
+const onprem = buildOnprem();
+const fac = buildFacility();
+const lists = buildChecklists();
+const PHASE3_RIGHTS =
+  'Facts from vendor pricing, help-center, privacy, legal and trust pages, with attribution and the date checked. Certifications and agreements are what the vendor states, never a compliance verdict; null means not published on the fetched page (unknown, not "no").';
 
 const files = {
   'plans.json': {
@@ -1711,10 +2973,68 @@ const files = {
     providers: rent.providers,
     rentals: rent.rentals,
   },
+  'team-admin.json': {
+    ...header({
+      rights: PHASE3_RIGHTS,
+      research: 'phase3/team-admin.json',
+      requirements: REQUIREMENTS,
+      outcomes:
+        "'yes': the vendor states it is offered for this plan (conditions in the note); 'no': the vendor states it is not; 'not_confirmed': unclear, inferred or not published",
+    }),
+    plans: team,
+  },
+  'compliance.json': {
+    ...header({
+      rights: `${PHASE3_RIGHTS} FedRAMP status comes from the GSA marketplace data file (US government work).`,
+      research: 'phase3/compliance.json',
+      requirements: REQUIREMENTS,
+      fedramp: {
+        source: compliance.fedramp_marketplace_snapshot.source,
+        updated: compliance.fedramp_marketplace_snapshot.meta_last_change.slice(0, 10),
+        note: 'the GSA data file can lag the live marketplace',
+      },
+    }),
+    providers: comp,
+  },
+  'onprem.json': {
+    ...header({
+      rights:
+        'Prices are facts with a date: as of the checked date, US online price, possibly during a promotion. Re-check before showing one as a current offer. Specs from vendor spec pages and user guides, with attribution.',
+      research: 'phase3/onprem-hardware.json',
+      notes: [
+        'Prices exclude tax, shipping, support contracts, rack, PDU and network.',
+        'PSU ratings are nameplate capacity including redundancy, not power draw.',
+        'Quote-required systems have no price (null), never 0.',
+      ],
+    }),
+    systems: onprem,
+  },
+  'facility.json': {
+    ...header({
+      rights:
+        'EIA data are US government works (public domain), cited as: U.S. Energy Information Administration, Electric Power Monthly, Table 5.6.A. Uptime Institute and CBRE reports are © all rights reserved: one figure each is cited with attribution and a link; no tables or charts are reproduced. Colocation example from the provider’s own page.',
+      research: 'phase3/facility.json',
+    }),
+    ...fac,
+  },
+  'checklists.json': {
+    ...header({
+      rights:
+        'HHS, ED, eCFR, FTC and FedRAMP/GSA texts are US government works, cited with links. GDPR text from EUR-Lex, reused with acknowledgement. ABA Formal Opinion 512 is © ABA: questions paraphrase it and link the official URL. Vendor pages are cited only as examples.',
+      research: 'phase3/regulated-checklists.json',
+      disclaimer: checklists.disclaimer,
+    }),
+    domains: lists,
+  },
 };
+for (const name of ['team-admin.json', 'compliance.json', 'checklists.json'])
+  assertNoVerdicts(name, files[name]);
 for (const [name, body] of Object.entries(files)) {
   writeFileSync(join(here, name), `${JSON.stringify(body, null, 2)}\n`);
 }
 console.log(
   `plans ${plans.length}, api models ${api.models.length}, endpoints ${ep.endpoints.length} (${ep.models.length} models), rentals ${rent.rentals.length}`,
+);
+console.log(
+  `team-admin ${team.length} (${team.reduce((n, t) => n + t.planIds.length, 0)} plans), compliance ${comp.length}, onprem ${onprem.length}, facility ${fac.electricity.rows.length} rows, checklists ${lists.length} domains (${lists.reduce((n, d) => n + d.questions.length, 0)} questions)`,
 );

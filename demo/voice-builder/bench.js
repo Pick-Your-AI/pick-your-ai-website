@@ -25,6 +25,8 @@ import {
   projectionFor,
   sceneOf,
   sceneTag,
+  rackTag,
+  facilityLines,
 } from './bench/build.js';
 import { SLOT } from './domain.js';
 import { frontier, optionsOf } from './engine.js';
@@ -225,7 +227,10 @@ function detailsOf(slot, c, unit = null, dep = null) {
   return `<strong>${esc(f.title)}</strong>${lines.join('')}${f.hint ? sub(f.hint) : ''}`;
 }
 
-/** A route scene's bay in words: the cloud block (or rented server) or your device. */
+/**
+ * A route scene's bay in words: the cloud block (or rented server) or your device; for servers
+ * you run, the racks, the facility strip and the on-site/colocation sign; for a split, each leg.
+ */
 function sceneFacts(which, c) {
   const s = sceneOf(c);
   if (!s) return { title: '', lines: [] };
@@ -234,10 +239,70 @@ function sceneFacts(which, c) {
       title: cap(s.deviceWord),
       lines: [
         'Where you type and read the answers.',
-        `Where your data goes: ${s.privacy ?? 'unknown until a candidate is chosen'}.`,
+        s.kind === 'hybrid'
+          ? 'Each kind of data goes only to its own leg; nothing falls back to the other.'
+          : `Where your data goes: ${s.privacy ?? 'unknown until a candidate is chosen'}.`,
       ],
       hint: 'Click to change your device.',
     };
+  if (s.kind === 'rack') {
+    if (which === 'facility')
+      return {
+        title: 'Facility power',
+        lines: [
+          ...facilityLines(s.facility).map(cap),
+          ...(s.facility?.sub ? [s.facility.sub] : []),
+          'PUE 1.52 is an industry average assumption you can change.',
+        ],
+        hint: 'Click to change the electricity tariff.',
+      };
+    if (which === 'colo')
+      return {
+        title:
+          s.colo === true
+            ? 'Colocation'
+            : s.colo === false
+              ? 'On your own site'
+              : 'Where the servers stand',
+        lines:
+          s.colo === true
+            ? [
+                'Colocation price: quote required.',
+                s.facility?.coloRef ?? 'Market reference unknown.',
+              ]
+            : s.colo === false
+              ? ['Your own power, cooling and network.']
+              : ['On site or in colocation: not decided yet.'],
+        hint: 'Click to change the way.',
+      };
+    const [count, what] = rackTag(s);
+    return {
+      title: s.cand?.title ?? cap(s.routeWord),
+      lines: [
+        cap(count),
+        what,
+        s.rack.spare
+          ? 'The spare node is drawn dashed: it carries the load when one is down.'
+          : 'No spare node.',
+      ],
+      hint: s.chosen ? 'Click to change it.' : 'Click to choose.',
+    };
+  }
+  if (s.kind === 'hybrid') {
+    const leg = s.legs[Number(/^leg(\d+)$/.exec(which)?.[1] ?? -1)];
+    if (!leg) return { title: cap(s.routeWord), lines: [] };
+    return {
+      title: leg.cand?.title ?? cap(leg.routeWord),
+      lines: [
+        `${cap(leg.data)}: ${leg.share} of the work.`,
+        leg.local
+          ? 'Runs on servers you operate.'
+          : `Goes to ${leg.operator ?? 'an operator not chosen yet'}.`,
+        'No fallback: if this leg is down, its work waits.',
+      ],
+      hint: leg.cand ? 'Click to change it.' : 'Not chosen yet. Click to choose.',
+    };
+  }
   const [tag, sub2] = sceneTag(s);
   const lines = [cap(tag), sub2];
   if (s.rental?.hourly && s.rental.hourlySource)
@@ -871,7 +936,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     let before = null;
     for (const bay of bays) {
       const slot = bay.dep ? 'model' : bay.always ? bay.slots[0] : slotOfBay(bay, c);
-      if (!slot) continue;
+      // A route scene's bay stands for a step only when the schema has that step.
+      if (!slot || (bay.route && !SLOT(slot))) continue;
       keep.add(bay.id);
       let g = bayNodes.get(bay.id);
       if (!g) {

@@ -2,7 +2,14 @@
 // turns the derived context (`deriveContext(values)`) into keyed SVG parts, card text and the
 // shuttle's track, so Node can render any build offline and bench.js only animates.
 import * as k from './iso-kit.js';
-import { factValue, money, privacyText } from '../candidate-view.js';
+import {
+  dataClassWord,
+  facilityText,
+  factValue,
+  money,
+  privacyText,
+  shareText,
+} from '../candidate-view.js';
 
 // The frame is WIDTH wide; its height comes from the layout (340 for the card, taller when the
 // figure fills the left of a wide screen). The bench is re-fitted to every frame.
@@ -1918,7 +1925,12 @@ const ROUTE_WORD = {
   model_api: 'model API',
   hosted_weights: 'provider endpoint',
   rented_gpu: 'rented GPU',
+  own_server: 'your own servers',
+  buy_or_colo: 'servers to buy',
+  hybrid: 'split across two ways',
 };
+/** Routes drawn as a rack in a room: servers someone operates on their own site or in a colo. */
+const RACK_ROUTES = new Set(['own_server', 'buy_or_colo']);
 /** The kind of thing the user holds, from the declared device (no device: a laptop, unnamed). */
 const DEVICE_FORM = { phone: 'phone', windows: 'laptop', mac: 'laptop', gaming: 'desktop' };
 const DEVICE_WORD = {
@@ -1934,6 +1946,8 @@ const factText = (f) => factValue(f);
 export function sceneOf(c) {
   const route = c.route ?? null;
   if (!route || route === 'own_device' || !ROUTE_WORD[route]) return null;
+  if (route === 'hybrid') return hybridScene(c);
+  if (RACK_ROUTES.has(route)) return rackScene(c);
   const list = c.shortlist ?? [];
   const cand = c.candidate ?? list.find((x) => x.route === route) ?? null;
   const device = c.values?.device ?? null;
@@ -2044,7 +2058,14 @@ function datacenter(s) {
     out.push(D(leds, { size: 0.55, tone: 'hi', pulse: true }));
     out.push(L(k.planOutline(k.insetPlan(cab, 4), top, P, 2), { tone: 'faint' }));
   }
-  const word = s.route === 'assistant_app' ? 'APP' : s.route === 'model_api' ? 'API' : 'MODEL';
+  const word =
+    s.route === 'assistant_app'
+      ? 'APP'
+      : s.route === 'model_api'
+        ? 'API'
+        : s.route === 'rented_gpu'
+          ? 'GPU'
+          : 'MODEL';
   out.push(
     k.faceTextSvg(`${topPlane(39)} translate(${DC.x + 63 + 8} ${DC.y + 6 + 36})`, word, {
       size: 9,
@@ -2221,6 +2242,8 @@ function flowLabel(s) {
 }
 
 function routeBench(c, s, frame) {
+  if (s.kind === 'rack') return rackBench(c, s, frame);
+  if (s.kind === 'hybrid') return hybridBench(c, s, frame);
   setDepth(0);
   P = frame;
   cellHulls = [];
@@ -2280,10 +2303,495 @@ function routeBays(s) {
 
 /** Text alternative for a route scene. */
 export function describeScene(s) {
+  if (s.kind === 'rack') return describeRack(s);
+  if (s.kind === 'hybrid') return describeHybrid(s);
   const where = s.rental
     ? `a rented GPU server (${sceneTag(s).join(', ')})`
     : `${s.cand ? `${s.cand.title} from ${s.operator ?? 'an unknown operator'}` : `${/^[aeiou]/i.test(s.routeWord) ? 'an' : 'a'} ${s.routeWord} not chosen yet`} in a datacenter`;
   return `Your setup: ${s.deviceWord} connected to ${where}. Where your data goes: ${s.privacy ?? 'unknown until a candidate is chosen'}.`;
+}
+
+// ---------- servers you run: a rack in a room, and the split across two ways ----------
+// own_server and buy_or_colo: the servers stand in racks on a raised floor, one unit per node; a
+// spare node is drawn dashed (outline only). In front, the count tag and the facility strip (IT
+// power × PUE × the tariff's price); beside it, a sign saying on site or colocation (quote
+// required, with the market reference as a reference). Hybrid: each leg's scene, scaled down,
+// joined to your device by its own data-flow line labelled with its data and share. Legs never
+// connect to each other: no fallback is allowed, so no line is drawn between them.
+
+/** A rack scene's servers: the node count (spare included), the spare, the server and engine. */
+function rackOf(c, cand) {
+  const load = cand?.load ?? c.load ?? null;
+  const spare = Number(c.values?.nodesSpare ?? load?.spare ?? 0) > 0 ? 1 : 0;
+  const nodes = Number(load?.nodes ?? load?.atTarget?.nodes) || null;
+  const sol = load?.solution ?? null;
+  return {
+    nodes,
+    spare: nodes ? spare : 0,
+    server: sol?.hwShort ?? factText(factOf(cand, 'gpu')) ?? cand?.title ?? null,
+    perNode: sol?.count ?? null,
+    engine: sol?.engineName ?? null,
+  };
+}
+
+function rackScene(c) {
+  const route = c.route;
+  const list = c.shortlist ?? [];
+  const cand = c.candidate ?? list.find((x) => x.route === route) ?? null;
+  const device = c.values?.device ?? null;
+  const fac = cand?.facility ?? c.facility ?? null;
+  const facility = facilityText(fac);
+  return {
+    route,
+    kind: 'rack',
+    routeWord: ROUTE_WORD[route],
+    form: DEVICE_FORM[device] ?? 'laptop',
+    deviceWord: DEVICE_WORD[DEVICE_FORM[device] ?? 'unknown'],
+    deviceKnown: device != null,
+    cand,
+    chosen: Boolean(c.candidate),
+    rack: rackOf(c, cand),
+    facility,
+    // On site (own_server, or colo stated false), colocation, or not decided yet.
+    colo: fac?.colo ?? (route === 'own_server' ? false : null),
+    privacy: 'Stays on servers you operate',
+    rental: null,
+  };
+}
+
+function hybridScene(c) {
+  const device = c.values?.device ?? null;
+  const legs = (c.legs ?? []).map((leg, i) => {
+    const cand = leg.candidate ?? null;
+    const local = RACK_ROUTES.has(leg.route) || leg.route === 'own_device';
+    return {
+      key: leg.key ?? `leg${i}`,
+      route: leg.route ?? null,
+      routeWord: ROUTE_WORD[leg.route] ?? 'way not chosen',
+      cand,
+      local,
+      rack: local ? rackOf(c, cand) : null,
+      share: shareText(leg.share),
+      data: dataClassWord(leg.dataClass),
+      operator: cand ? (factText(factOf(cand, 'provider')) ?? cand.vendor ?? null) : null,
+    };
+  });
+  return {
+    route: 'hybrid',
+    kind: 'hybrid',
+    routeWord: ROUTE_WORD.hybrid,
+    form: DEVICE_FORM[device] ?? 'laptop',
+    deviceWord: DEVICE_WORD[DEVICE_FORM[device] ?? 'unknown'],
+    deviceKnown: device != null,
+    legs,
+    total: c.hybridTotal ?? null,
+    cand: null,
+    chosen: legs.length > 0 && legs.every((l) => l.cand),
+    privacy: null,
+    rental: null,
+  };
+}
+
+// Where the rack scene stands (world units).
+const ROOM = { x: -200, y: -92, w: 296, d: 110, r: 3 };
+const RACK = { w: 58, d: 66, pitch: 66, base: 4, unitH: 9, step: 11, per: 5, racks: 4 };
+const RACK_TAG = { x: -200, y: 22, w: 190, d: 20, r: 1.4 };
+const FAC_STRIP = { x: -200, y: 46, w: 400, d: 20, r: 1.4 };
+const SIGN = { x: 108, y: -24, w: 88, d: 4, r: 0.8 };
+const SIGN_H = 46;
+const rackTop = () => RACK.base + RACK.per * RACK.step + 1.2;
+
+/** The units of a rack scene, rack by rack: the last node is the spare when there is one. */
+function unitsOf(rack) {
+  const max = RACK.per * RACK.racks;
+  const n = Math.min(rack.nodes ?? 0, max);
+  const units = Array.from({ length: n }, (_, i) => ({ spare: rack.spare > 0 && i === n - 1 }));
+  const racks = [];
+  for (let i = 0; i < Math.max(1, Math.ceil(n / RACK.per)); i++)
+    racks.push(units.slice(i * RACK.per, (i + 1) * RACK.per));
+  return { racks, hidden: Math.max(0, (rack.nodes ?? 0) - max) };
+}
+
+/** One rack: plinth, back posts, its units bottom to top (a spare dashed), front posts, cap. */
+function rackSvg(plan, units, { unknown = false } = {}) {
+  const out = [`<path class="iso-halo" d="${k.haloOf(plan, 0, rackTop() + 2, P)}"/>`];
+  out.push(S(slab(plan, 0, RACK.base, 3, 0.4), { tone: 'mid' }));
+  const top = rackTop();
+  const post = ([x, y]) => k.pathOf([at([x, y, RACK.base]), at([x, y, top])]);
+  const [x0, y0, x1, y1] = [plan.x + 1, plan.y + 1, plan.x + plan.w - 1, plan.y + plan.d - 1];
+  out.push(L(post([x0, y0]) + post([x1, y0]), { tone: 'faint' }));
+  const inner = { x: plan.x + 3, y: plan.y + 3, w: plan.w - 6, d: plan.d - 6, r: 1 };
+  const face = inner.y + inner.d;
+  units.forEach((u, j) => {
+    const z = RACK.base + 0.6 + j * RACK.step;
+    if (u.spare) {
+      const g = slab(inner, z, RACK.unitH, 3, 0);
+      out.push(`<path class="bench-spare" d="${g.fill}"/>`);
+      out.push(`<g data-accent-for="spare">${L(g.outline, { tone: 'hi', dashed: true })}</g>`);
+      out.push(
+        k.faceTextSvg(`${frontPlane(face)} translate(${inner.x + 4} ${-(z + 2.4)})`, 'SPARE', {
+          size: 4.2,
+          tone: 'hi',
+        }),
+      );
+      return;
+    }
+    out.push(
+      `<g data-accent-for="route">${S(slab(inner, z, RACK.unitH, 3, 0.4), { tone: 'hi', crease: 'lo' })}</g>`,
+    );
+    out.push(
+      `<g transform="${frontPlane(face)}">${L(
+        `M${fx(inner.x + 4)} ${fx(-(z + RACK.unitH / 2))}h${fx(inner.w - 16)}`,
+        { tone: 'lo' },
+      )}</g>`,
+    );
+    out.push(
+      D(
+        [
+          at([inner.x + inner.w - 6, face, z + RACK.unitH / 2]),
+          at([inner.x + inner.w - 9, face, z + RACK.unitH / 2]),
+        ],
+        { size: 0.55, tone: 'hi', pulse: true },
+      ),
+    );
+  });
+  if (unknown)
+    out.push(
+      k.faceTextSvg(
+        `${frontPlane(face)} translate(${inner.x + 4} ${-(RACK.base + 12)})`,
+        'COUNT UNKNOWN',
+        { size: 4.2, tone: 'mid' },
+      ),
+    );
+  out.push(L(post([x0, y1]) + post([x1, y1]), { tone: 'lo' }));
+  out.push(S(slab(plan, top, 2, 3, 0.4), { tone: 'mid' }));
+  return out.join('');
+}
+
+/** The racks of a scene starting at (x, y), back to front, as keyed parts. */
+function racksParts(rack, at0, add, keyBase) {
+  const { racks } = unitsOf(rack);
+  const plans = racks.map((units, i) => ({
+    plan: { x: at0[0] + i * RACK.pitch, y: at0[1], w: RACK.w, d: RACK.d, r: 1.2 },
+    units,
+    i,
+  }));
+  [...plans]
+    .sort((a, b) => depth2([a.plan.x, a.plan.y]) - depth2([b.plan.x, b.plan.y]))
+    .forEach(({ plan, units, i }, rank) =>
+      add(
+        `${keyBase}:${i}:${units.map((u) => (u.spare ? 's' : 'n')).join('')}`,
+        10 + rank * 0.01,
+        rackSvg(plan, units, { unknown: rack.nodes == null }),
+      ),
+    );
+  return plans.map((p) => p.plan);
+}
+
+/** A plate lying on the bench with engraved lines (upper case, cut to fit). */
+function platePart(plan, lines, { size = 5.6, accent = '' } = {}) {
+  const per = Math.max(8, Math.floor((plan.w - 8) / (size * 0.62)));
+  const out = [S(slab(plan, 0, 0.9, 3, 0.3), { tone: 'lo', crease: 'none' })];
+  out.push(L(k.planOutline(k.insetPlan(plan, 1.6), 0.9, P, 2), { tone: 'faint' }));
+  lines.forEach((t, i) =>
+    out.push(
+      k.faceTextSvg(
+        `${topPlane(0.9)} translate(${plan.x + 5} ${plan.y + 8 + i * (size + 2)})`,
+        wrapWords(String(t).toUpperCase(), per, 1)[0] ?? '',
+        { size, tone: i === 0 ? 'hi' : 'mid' },
+      ),
+    ),
+  );
+  return accent ? `<g data-accent-for="${accent}">${out.join('')}</g>` : out.join('');
+}
+
+/** The raised floor of the room, with its tile grid. */
+function roomFloor(plan) {
+  const out = [`<path class="iso-halo" d="${k.haloOf(plan, 0, 3, P)}"/>`];
+  out.push(S(slab(plan, 0, 3, 4, 0.5), { tone: 'mid' }));
+  const tiles = [];
+  for (let x = plan.x + 24; x < plan.x + plan.w - 2; x += 24)
+    tiles.push(k.lineOnTop([x, plan.y + 2], [x, plan.y + plan.d - 2], 3, P));
+  for (let y = plan.y + 24; y < plan.y + plan.d - 2; y += 24)
+    tiles.push(k.lineOnTop([plan.x + 2, y], [plan.x + plan.w - 2, y], 3, P));
+  out.push(L(tiles.join(''), { tone: 'faint' }));
+  return out.join('');
+}
+
+/** The sign beside the room: on site, colocation (quote required, market reference) or open. */
+function signLines(s) {
+  if (s.colo === true)
+    return [
+      'COLOCATION',
+      'QUOTE REQUIRED',
+      'MARKET REFERENCE',
+      s.facility?.coloRate ?? 'UNKNOWN',
+      '(NOT A QUOTE)',
+    ];
+  if (s.colo === false) return ['ON YOUR SITE', 'YOUR POWER', 'AND COOLING'];
+  return ['ON SITE OR', 'COLOCATION:', 'NOT DECIDED'];
+}
+function signSvg(s) {
+  const foot = (x) => S(slab({ x, y: SIGN.y - 2, w: 6, d: 8, r: 1 }, 0, 4, 3), { tone: 'mid' });
+  const out = [foot(SIGN.x + 10), foot(SIGN.x + SIGN.w - 16)];
+  out.push(
+    `<g data-accent-for="colo">${S(slab(SIGN, 4, SIGN_H, 3, 0.4), { tone: 'hi', crease: 'lo' })}</g>`,
+  );
+  const face = SIGN.y + SIGN.d;
+  signLines(s)
+    .slice(0, 6)
+    .forEach((t, i) =>
+      out.push(
+        k.faceTextSvg(
+          `${frontPlane(face)} translate(${SIGN.x + 5} ${-(4 + SIGN_H - 8 - i * 7)})`,
+          String(t).toUpperCase(),
+          { size: 5, tone: i === 0 ? 'hi' : 'mid' },
+        ),
+      ),
+    );
+  return out.join('');
+}
+
+/** The count tag's two lines: servers (spare included and said), and what each one is. */
+export function rackTag(s) {
+  const r = s.rack;
+  if (r.nodes == null) return ['servers: count unknown', s.cand?.title ?? s.routeWord];
+  const what = [
+    r.perNode && r.server ? `${r.perNode} × ${r.server} each` : r.server,
+    r.engine,
+  ].filter(Boolean);
+  const { hidden } = unitsOf(r);
+  return [
+    `${r.nodes} ${r.nodes === 1 ? 'server' : 'servers'}${r.spare ? ', 1 spare (dashed)' : ''}${hidden ? `; ${hidden} not drawn` : ''}`,
+    what.join(' · ') || s.routeWord,
+  ];
+}
+
+/** The facility strip's two lines: power × PUE × price, and the month (partial says so). */
+export function facilityLines(f) {
+  if (!f) return ['facility: power, PUE and tariff not known yet', 'monthly energy unknown'];
+  return [
+    `power ${f.power} × PUE ${f.pue} × ${f.rate} · ${f.tariff}`,
+    f.unknown
+      ? 'monthly energy unknown'
+      : `about ${f.main}${f.period} energy${f.partial ? ', more not included' : ''}`,
+  ];
+}
+
+function rackBench(c, s, frame) {
+  setDepth(0);
+  P = frame;
+  cellHulls = [];
+  stations = [];
+  KINDS = FILL_KINDS;
+  const parts = [];
+  const add = (key, order, svg) => parts.push({ key, order, svg });
+  add('bench', 0, bench(c, [true, s.rack.nodes != null, s.facility != null]));
+  add('room', 2, roomFloor(ROOM));
+  const plans = racksParts(s.rack, [ROOM.x + 10, ROOM.y + 8], add, 'rack');
+  add(`racktag:${rackTag(s).join('|')}`, 11, platePart(RACK_TAG, rackTag(s), { accent: 'route' }));
+  add(
+    `facility:${facilityLines(s.facility).join('|')}`,
+    12,
+    platePart(FAC_STRIP, facilityLines(s.facility), { accent: 'facility' }),
+  );
+  add(`sign:${signLines(s).join('|')}`, 13, signSvg(s));
+  parts.sort((a, b) => a.order - b.order);
+  return { parts, shuttles: [], bays: rackBays(s, plans), extra: 0 };
+}
+
+/** Hit regions of the rack scene: the racks (the option), the facility strip, the sign. */
+function rackBays(s, plans) {
+  const bays = [];
+  const slot = s.cand?.action ? /^set:([^:]+):/.exec(s.cand.action)?.[1] : null;
+  const xs = plans.map((p) => p.x);
+  const all = {
+    x: Math.min(...xs) - 2,
+    y: ROOM.y + 6,
+    w: Math.max(...xs) - Math.min(...xs) + RACK.w + 4,
+    d: RACK.d + 4,
+    r: 2,
+  };
+  const bay = (id, slots, shape, empty) => ({
+    id,
+    slots,
+    d: shape.d,
+    top: shape.top,
+    unit: null,
+    dep: null,
+    always: true,
+    empty,
+    route: id,
+  });
+  bays.push(
+    bay('racks', slot ? [slot] : ['nodesSpare'], bayShape(all, 0, rackTop() + 2), !s.chosen),
+  );
+  bays.push(bay('facility', ['tariff'], bayShape(FAC_STRIP, 0, 1), !s.facility));
+  bays.push(
+    bay(
+      'colo',
+      ['route'],
+      bayShape({ ...SIGN, y: SIGN.y - 2, d: SIGN.d + 6 }, 0, SIGN_H + 4),
+      s.colo == null,
+    ),
+  );
+  return bays;
+}
+
+// The hybrid scene: two legs at the back (scaled), your device in front, a line to each leg.
+const LEG_AT = [
+  [-104, -48],
+  [104, -48],
+];
+/** Legs are drawn smaller: a datacenter block more so than a rack. */
+const LEG_SCALE = { local: 0.85, cloud: 0.62 };
+const HYB_DEVICE_AT = [0, 46];
+const HYB_DEVICE_SCALE = 0.72;
+const devicePlan = (form) => {
+  const x0 = DEVICE_AT[form];
+  return form === 'phone'
+    ? { x: x0, y: -44, w: 34, d: 64, r: 5 }
+    : form === 'laptop'
+      ? { x: x0, y: -44, w: 88, d: 62, r: 3 }
+      : { x: x0 - 6, y: -70, w: 92, d: 62, r: 3 };
+};
+const centreOf = (plan) => [plan.x + plan.w / 2, plan.y + plan.d / 2];
+/** The projection that draws a sub-scene centred on `centre` at bench point `target`, scaled. */
+const placed = (frame, centre, target, s) =>
+  unitProjection(frame, s, [target[0] - s * centre[0], target[1] - s * centre[1]]);
+
+/** A local leg's floor: room for its racks, centred on the origin. */
+const legRoom = (n) => {
+  const racks = Math.max(1, Math.min(RACK.racks, Math.ceil((n || 1) / RACK.per)));
+  const w = racks * RACK.pitch - (RACK.pitch - RACK.w) + 20;
+  return { x: -w / 2, y: -RACK.d / 2 - 10, w, d: RACK.d + 20, r: 3 };
+};
+
+function legBay(leg, i, shape) {
+  const slot = leg.cand?.action ? /^set:([^:]+):/.exec(leg.cand.action)?.[1] : null;
+  return {
+    id: `leg${i}`,
+    slots: [slot ?? 'legs'],
+    d: shape.d,
+    top: shape.top,
+    unit: null,
+    dep: null,
+    always: true,
+    empty: !leg.cand,
+    route: `leg${i}`,
+  };
+}
+
+/** One leg's data-flow line on the bench: dashed and moving (still under reduced motion). */
+function hybridFlow(from, to) {
+  const d = k.lineOnTop(from, to, 0.4, P);
+  return (
+    `<g class="bench-flow">${L(d, { tone: 'hi', className: 'bench-flow-line' })}</g>` +
+    D([at([...from, 0.4]), at([...to, 0.4])], { size: 1.1, tone: 'hi' })
+  );
+}
+
+function hybridBench(c, s, frame) {
+  setDepth(0);
+  P = frame;
+  cellHulls = [];
+  stations = [];
+  KINDS = FILL_KINDS;
+  const parts = [];
+  const add = (key, order, svg) => parts.push({ key, order, svg });
+  add('bench', 0, bench(c, [s.legs.length > 0, s.chosen, c.values?.device != null]));
+  const bays = [];
+  const dPlan = devicePlan(s.form);
+  const from = [HYB_DEVICE_AT[0], HYB_DEVICE_AT[1] - (dPlan.d * HYB_DEVICE_SCALE) / 2 - 2];
+  // A data-flow line from your device to each leg, labelled with its data and share.
+  s.legs.slice(0, 2).forEach((leg, i) => {
+    const to = LEG_AT[i];
+    const end = [to[0] * 0.62, to[1] + 30];
+    add(`hflow:${leg.key}`, 5, hybridFlow(from, end));
+    const mid = [(from[0] + end[0]) / 2, (from[1] + end[1]) / 2];
+    const lines = [
+      `${leg.data} · ${leg.share}`,
+      `to ${leg.cand?.title ?? `${leg.routeWord} (not chosen)`}`,
+    ];
+    const plan = { x: i === 0 ? mid[0] - 104 : mid[0] + 4, y: mid[1] - 6, w: 100, d: 19, r: 1.4 };
+    add(
+      `hlabel:${leg.key}:${lines.join('|')}`,
+      6,
+      platePart(plan, lines, { size: 5, accent: 'route' }),
+    );
+    // The leg's own scene, scaled down at the back.
+    if (leg.local) {
+      const room = legRoom(leg.rack?.nodes);
+      P = placed(frame, centreOf(room), to, LEG_SCALE.local);
+      const racks = [];
+      racksParts(leg.rack, [room.x + 10, room.y + 10], (_, __, svg) => racks.push(svg), 'r');
+      bays.push(legBay(leg, i, bayShape(room, 0, rackTop() + 2)));
+      const tag = rackTag({ rack: leg.rack, routeWord: leg.routeWord, cand: leg.cand });
+      add(`leg:${leg.key}:rack:${tag.join('|')}`, 10 + i * 0.01, roomFloor(room) + racks.join(''));
+    } else {
+      P = placed(frame, centreOf(DC), to, LEG_SCALE.cloud);
+      bays.push(legBay(leg, i, bayShape(DC, 0, 39)));
+      add(
+        `leg:${leg.key}:cloud:${leg.route}:${leg.cand?.key ?? '-'}`,
+        10 + i * 0.01,
+        datacenter(leg),
+      );
+    }
+    P = frame;
+  });
+  // No line between the legs: nothing falls back from one to the other.
+  if (s.legs.length > 1)
+    add(
+      'nofallback',
+      7,
+      k.faceTextSvg(`${topPlane(0.2)} translate(-34 -40)`, 'NO FALLBACK BETWEEN LEGS', {
+        size: 4.4,
+        tone: 'mid',
+      }),
+    );
+  P = placed(frame, centreOf(dPlan), HYB_DEVICE_AT, HYB_DEVICE_SCALE);
+  add(`device:${s.form}`, 20, deviceSvg(s.form));
+  const dev = bayShape(dPlan, 0, s.form === 'phone' ? 4 : 50);
+  P = frame;
+  bays.push({
+    id: 'device',
+    slots: ['device'],
+    d: dev.d,
+    top: dev.top,
+    unit: null,
+    dep: null,
+    always: true,
+    empty: !s.deviceKnown,
+    route: 'device',
+  });
+  parts.sort((a, b) => a.order - b.order);
+  return { parts, shuttles: [], bays, extra: 0 };
+}
+
+function describeRack(s) {
+  const [count, what] = rackTag(s);
+  const f = s.facility;
+  const where =
+    s.colo === true
+      ? `in a colocation facility (quote required${f?.coloRef ? `; ${f.coloRef}` : ''})`
+      : s.colo === false
+        ? 'on your own site'
+        : 'on site or in colocation, not decided yet';
+  return (
+    `Your setup: ${count} in racks ${where}; ${what}.` +
+    (f
+      ? ` Facility power: ${f.formula}, ${f.tariff}; ${f.main}${f.period}${f.partial ? ' known so far' : ''}.`
+      : ' Facility power, PUE and tariff not known yet.')
+  );
+}
+
+function describeHybrid(s) {
+  if (!s.legs.length) return 'Your setup: split across two ways, legs not set yet.';
+  const legs = s.legs.map(
+    (l) =>
+      `${l.share} of the work, ${l.data}, goes to ${l.cand?.title ?? `${l.routeWord} (not chosen yet)`}`,
+  );
+  return `Your setup: from ${s.deviceWord}, ${legs.join('; ')}. No fallback between the legs: if one is down its work waits.`;
 }
 
 // ---------- the figure ----------

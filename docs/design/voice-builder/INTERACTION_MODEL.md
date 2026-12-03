@@ -229,6 +229,14 @@ How to use the loop: talk to the demo, press **That's wrong** whenever it misrea
 | Fit status                   | Evaluator result on a `ResourceEstimate` (pass / fail / unknown)        |
 | Recorded turns + corrections | A regression set for the decision layer                                 |
 
+## 7b. Teams, regulated data, servers and hybrids
+
+- **Who it is for (`org`):** an organisation skips the personal path (needs, device) and is asked how its people get AI. Route tiles for an own server, servers to buy and a split are shown only to organisations or once one of those routes is chosen. The first screen has a "For a team or organisation" chip.
+- **People counts:** one number, three meanings. A typed split decides whether it is seats, people at the same moment, or the size of the organisation (`orgSize`). Seats are billed; the peak sizes servers only. "How many of the 40 use it at the same moment?" follows a seat count.
+- **Data and requirements:** `dataClass` asks for the kind of data, never the data. The first time a class is named, the reply says once not to share records here. `requirements` takes several answers. A typed must-vs-nice question moves a preference to `niceToHave` (`strength.preferSlot`), which never leaves a plan out. Chips toggle one requirement each, and "Nothing special" settles the step.
+- **Servers:** the spare-node question gives the load at target and with one node down. Tariff, state and PUE pickers sit on the shortlist and on the finished view; when unset they are labelled assumptions.
+- **Hybrid:** "keep X here, send Y out" maps to a preset split (`legs`). The next question asks for the share each way, which must add up to 100%. The scenario questions of each leg's route follow. No leg falls back to another.
+
 ## 8. Known limits
 
 - Domain coverage is the demo's: four Qwen models, two machines, llama.cpp recipes.
