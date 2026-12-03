@@ -27,11 +27,14 @@ import { createRail } from './rail.js';
 import { createOrb } from './orb.js';
 import { installTips, paintIcons, setIcon } from './icons.js';
 import { createMic, createPushToTalk, postJson } from './lifecycle.js';
+import { createLivePrices } from './live-prices.js';
 
 const $ = (id) => document.getElementById(id);
 // Icon buttons draw their icons from icons.js; one tooltip serves all of them.
 paintIcons();
 installTips();
+// Live rental and colocation prices land after the first render and re-render the rail.
+const livePrices = createLivePrices({ onUpdate: () => render() });
 // One recording file per conversation: a new id on page load and after every "start over".
 const newSession = () => new Date().toISOString().replace(/[:.]/g, '-');
 let session = newSession();
@@ -243,8 +246,8 @@ const routeView = (c) =>
         route: c.route ?? null,
         market: c.market ?? null,
         scenario: c.scenario ?? null,
-        shortlist: c.shortlist ?? [],
-        notConfirmed: c.notConfirmed ?? [],
+        shortlist: livePrices.decorate(c.shortlist ?? []),
+        notConfirmed: livePrices.decorate(c.notConfirmed ?? []),
         excluded: c.excluded ?? [],
         candidate: c.candidate ?? null,
         device: c.values?.device ?? null,
@@ -255,7 +258,7 @@ const routeView = (c) =>
         evidence: c.evidence ?? null,
         license: c.license ?? null,
         load: c.load ?? null,
-        facility: c.facility ?? null,
+        facility: livePrices.facility(c.facility ?? null),
         legs: c.legs ?? [],
         hybridTotal: c.hybridTotal ?? null,
         values: { nodesSpare: c.values?.nodesSpare ?? null },

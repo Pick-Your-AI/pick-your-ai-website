@@ -7,6 +7,7 @@ import {
   apiModels,
   apiQuote,
   checklistFor,
+  coloLine,
   complianceFor,
   endpointsFor,
   facilityCost,
@@ -28,7 +29,17 @@ import complianceFile from './offers/compliance.json' with { type: 'json' };
 import onpremFile from './offers/onprem.json' with { type: 'json' };
 import facilityFile from './offers/facility.json' with { type: 'json' };
 import checklistsFile from './offers/checklists.json' with { type: 'json' };
+import coloFile from './offers/colo.json' with { type: 'json' };
 import catalog from './catalog.json' with { type: 'json' };
+import {
+  UC,
+  coloFromSources,
+  coloRange,
+  freshnessLabel,
+  isFractional,
+  rentalFreshness,
+  ucRows,
+} from './offers/sources.js';
 
 const checks = [];
 const check = (name, fn) => checks.push([name, fn]);
@@ -96,6 +107,7 @@ check('every file has a snapshot header and rights note', () => {
     onpremFile,
     facilityFile,
     checklistsFile,
+    coloFile,
   ]) {
     assert.match(file.snapshot, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(file.market, 'US');
@@ -104,6 +116,7 @@ check('every file has a snapshot header and rights note', () => {
   assert.deepEqual(Object.keys(SNAPSHOT).sort(), [
     'api',
     'checklists',
+    'colo',
     'compliance',
     'endpoints',
     'facility',
@@ -114,9 +127,13 @@ check('every file has a snapshot header and rights note', () => {
   ]);
 });
 
-check('rights: no Vast.ai rows, no OpenRouter-derived sources', () => {
-  assert.ok(rentalsFile.rentals.every((r) => r.provider !== 'vast' && !/vast\.ai/.test(r.source)));
-  assert.ok(rentalsFile.providers.every((p) => p.id !== 'vast'));
+check('rights: Vast.ai only through United Compute, no OpenRouter-derived sources', () => {
+  for (const r of rentalsFile.rentals) {
+    assert.ok(r.provider !== 'vast' || r.via === 'unitedcompute', r.id);
+    assert.doesNotMatch(String(r.source ?? ''), /vast\.ai/, r.id);
+  }
+  assert.ok(rentalsFile.providers.every((p) => p.id !== 'vast' || p.via === 'unitedcompute'));
+  assert.match(rentalsFile.rights, /United Compute’s CC BY 4\.0 licence/);
   const endpointText = JSON.stringify({
     sources: endpointsFile.sources,
     providers: endpointsFile.providers,
@@ -134,7 +151,13 @@ check('every stored endpoint field resolves to a source with a checked date', ()
       assert.ok(s?.url && /^\d{4}-\d{2}-\d{2}$/.test(s.checked), `${e.id} → ${key}`);
     }
   }
-  for (const r of rentalsFile.rentals) assert.ok(r.source && r.checked, r.id);
+  for (const r of rentalsFile.rentals)
+    assert.ok(
+      r.via === 'unitedcompute'
+        ? r.ucGpu && r.provider && /^\d{4}-\d{2}-\d{2}T/.test(r.checkedAt)
+        : r.source && r.checked,
+      r.id,
+    );
 });
 
 check('every plan record source has url and checked', () => {
@@ -510,33 +533,345 @@ const rentalMath = (r) => {
 
 check('rentals: per-instance billing pays for whole instances', () => {
   const list = rentalsFor({ gpu: 'H100', count: 1, hoursPerMonth: 100 });
-  const p5 = list.find((r) => r.sku === 'p5.48xlarge');
-  assert.equal(p5.billing, 'per_instance');
-  assert.equal(p5.gpus, 8);
-  assert.equal(p5.units, 1);
-  assert.ok(close(p5.monthly.amount, p5.instanceHour.value * 100));
-  assert.match(p5.monthly.basis, /7 GPUs idle but billed/);
-  const p5small = list.find((r) => r.sku === 'p5.4xlarge');
-  assert.equal(p5small.gpus, 1);
-  assert.ok(close(p5small.monthly.amount, p5small.instanceHour.value * 100));
+  const eight = list.find((r) => r.billing === 'per_instance' && r.gpusPerUnit.value === 8);
+  assert.equal(eight.gpus, 8);
+  assert.equal(eight.units, 1);
+  assert.ok(close(eight.monthly.amount, eight.instanceHour.value * 100));
+  assert.match(eight.monthly.basis, /7 GPUs idle but billed/);
+  const one = list.find((r) => r.gpusPerUnit.value === 1);
+  assert.equal(one.gpus, 1);
+  assert.ok(close(one.monthly.amount, one.instanceHour.value * 100));
   for (const r of list) rentalMath(r);
 });
 
 check('rentals: per-GPU billing scales with count; multi-GPU-only SKUs round up', () => {
   const list = rentalsFor({ gpu: 'H100 80GB', count: 3, hoursPerMonth: 100 });
-  const runpod = list.find(
-    (r) => r.provider === 'runpod' && r.billing === 'per_gpu' && r.gpusPerUnit.value === 1,
-  );
-  assert.equal(runpod.gpus, 3);
-  assert.ok(close(runpod.monthly.amount, 3 * runpod.perGpuHour.value * 100));
-  const lambda8 = list.find((r) => r.provider === 'lambda' && r.gpusPerUnit.value === 8);
-  assert.equal(lambda8.gpus, 8);
-  assert.ok(close(lambda8.instanceHour.value, 8 * lambda8.perGpuHour.value));
-  assert.ok(close(lambda8.monthly.amount, lambda8.instanceHour.value * 100));
+  const single = list.find((r) => r.billing === 'per_gpu' && r.gpusPerUnit.value === 1);
+  assert.equal(single.gpus, 3);
+  assert.ok(close(single.monthly.amount, 3 * single.perGpuHour.value * 100));
+  const eight = list.find((r) => r.via === 'unitedcompute' && r.gpusPerUnit.value === 8);
+  assert.equal(eight.gpus, 8);
+  assert.ok(close(eight.instanceHour.value, 8 * eight.perGpuHour.value));
+  assert.ok(close(eight.monthly.amount, eight.instanceHour.value * 100));
   const cluster = rentalsFor({ gpu: 'H100', count: 4, commitment: 'reserved' }).find((r) =>
     /1-click/.test(r.id),
   );
   assert.ok(cluster.gpus >= 16, 'cluster minimum applies');
+});
+
+// ---------------------------------------------------------------- United Compute rows
+// A United Compute offer as /api/v1/offers returns it, for fixtures.
+const UPDATED = '2026-12-03T12:00:00.000Z';
+const ucOffer = (over = {}) => ({
+  offer_id: 'cloud|h100-sxm-80gb|default|on_demand',
+  gpu_id: 'h100-sxm-80gb',
+  gpu_name: 'H100 SXM',
+  vendor: 'NVIDIA',
+  vram_gb: 80,
+  provider_id: 'cloud',
+  provider_name: 'Cloud',
+  provider_url: 'https://example.invalid/cloud',
+  reseller: false,
+  via: null,
+  cloud_type: 'datacenter',
+  pricing: 'on_demand',
+  currency: 'USD',
+  gpu_count: 1,
+  price_per_hour: 2.5,
+  list_price_per_hour: 2.5,
+  in_stock: true,
+  stock_level: 'high',
+  regions: [{ id: 'US', location: 'United States', stock: 'high' }],
+  checked_at: '2026-12-03T11:50:00.000Z',
+  fresh: true,
+  ...over,
+});
+
+check('United Compute: MIG slices and fractional GPUs never become rental rows', () => {
+  const mig = ucOffer({
+    offer_id: 'q|rtx-pro-6000-mig-1g-24gb|default|on_demand',
+    gpu_id: 'rtx-pro-6000-mig-1g-24gb',
+    gpu_name: 'RTX PRO 6000 MIG slice 24GB',
+    vram_gb: 24,
+  });
+  // A slice listed under the whole card's id still says so in its name.
+  const named = ucOffer({
+    offer_id: 'q|b300-sxm-288gb|mig|on_demand',
+    gpu_id: 'b300-sxm-288gb',
+    gpu_name: 'B300 MIG 1g.34gb',
+  });
+  const half = ucOffer({ offer_id: 'q|h100-sxm-80gb|half|on_demand', gpu_count: 0.5 });
+  const whole = ucOffer();
+  assert.deepEqual([mig, named, half, whole].map(isFractional), [true, true, true, false]);
+  const { rows, dropped } = ucRows([mig, named, half, whole], { now: UPDATED });
+  assert.equal(dropped.fractional, 3);
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    ['uc:h100-80gb|cloud|datacenter|on_demand|1'],
+  );
+});
+
+check('United Compute: stale, sold-out, unmapped and 16-GPU offers are excluded', () => {
+  const offers = [
+    ucOffer({ offer_id: 'a|h100-sxm-80gb|x|on_demand', provider_id: 'a', fresh: false }),
+    // fresh by its flag, but checked more than 2 hours before the response
+    ucOffer({
+      offer_id: 'b|h100-sxm-80gb|x|on_demand',
+      provider_id: 'b',
+      checked_at: '2026-12-03T09:30:00.000Z',
+    }),
+    ucOffer({
+      offer_id: 'c|h100-sxm-80gb|x|on_demand',
+      provider_id: 'c',
+      in_stock: false,
+      price_per_hour: null,
+    }),
+    ucOffer({ offer_id: 'd|t4-16gb|x|on_demand', provider_id: 'd', gpu_id: 't4-16gb' }),
+    ucOffer({ offer_id: 'e|h100-sxm-80gb|x|on_demand|16x', provider_id: 'e', gpu_count: 16 }),
+    // availability not published: kept at its list price, labelled
+    ucOffer({
+      offer_id: 'f|a3-highgpu-1g@us-east4|x|spot',
+      provider_id: 'f',
+      pricing: 'spot',
+      in_stock: null,
+      price_per_hour: null,
+      list_price_per_hour: 3.1,
+    }),
+    ucOffer({ offer_id: 'g|h100-sxm-80gb|x|on_demand', provider_id: 'g' }),
+  ];
+  const { rows, dropped } = ucRows(offers, { now: UPDATED });
+  assert.deepEqual([dropped.stale, dropped.unpriced, dropped.unmapped, dropped.size], [2, 1, 1, 1]);
+  assert.deepEqual(
+    rows.map((r) => [r.provider, r.priceKind, r.stock, r.sku]),
+    [
+      ['f', 'list', 'not published', 'a3-highgpu-1g'],
+      ['g', 'rentable', 'high', 'H100 SXM'],
+    ],
+  );
+  // The snapshot holds only fresh offers: every row checked within 2 hours of United Compute's update.
+  const at = Date.parse(rentalsFile.sources.unitedcompute.updatedAt);
+  for (const r of rentalsFile.rentals.filter((x) => x.via === 'unitedcompute'))
+    assert.ok(at - Date.parse(r.checkedAt) <= 2 * 3600e3, r.id);
+});
+
+check('United Compute: credit on the file, every row and every rental it prices', () => {
+  assert.equal(UC.credit, 'Data: United Compute (unitedcompute.ai), CC BY 4.0');
+  assert.equal(rentalsFile.credit, UC.credit);
+  assert.equal(rentalsFile.sources.unitedcompute.licence, 'CC BY 4.0');
+  let n = 0;
+  for (const g of rentalGpus())
+    for (const r of rentalsFor({ gpu: g.gpu, commitment: 'any' })) {
+      if (r.via !== 'unitedcompute') {
+        assert.equal(r.credit, null, r.id);
+        continue;
+      }
+      n += 1;
+      assert.equal(r.credit, UC.credit, r.id);
+      assert.ok(r.terms.includes(UC.credit), r.id);
+      assert.ok(r.perGpuHour.note.includes(UC.credit), r.id);
+      assert.match(r.source, /^https:\/\/unitedcompute\.ai\/api\/v1\/offers\?/, r.id);
+      assert.ok(['on_demand', 'spot'].includes(r.commitment), r.id);
+      assert.ok([1, 2, 4, 8].includes(r.gpusPerUnit.value), r.id);
+    }
+  assert.equal(n, rentalsFile.rentals.filter((r) => r.via === 'unitedcompute').length);
+});
+
+check('freshness labels: live with the source’s time, else the snapshot date', () => {
+  const tz = { timeZone: 'UTC' };
+  assert.equal(
+    freshnessLabel({ live: true, checkedAt: '2026-12-03T14:05:59Z', ...tz }),
+    'live · checked 14:05',
+  );
+  assert.equal(
+    freshnessLabel({ live: true, checkedAt: '2026-10-29' }),
+    'live · updated 29 Oct 2026',
+  );
+  assert.equal(freshnessLabel({ checkedAt: '2026-12-03' }), 'snapshot · 3 Dec 2026');
+  assert.equal(freshnessLabel({ checkedAt: null }), 'snapshot · date unknown');
+  assert.equal(freshnessLabel({ live: true, checkedAt: 'soon' }), 'live · check time unknown');
+  const snap = { perGpuHour: 2.49, checked: '2026-12-03' };
+  assert.deepEqual(rentalFreshness(snap, null), { live: false, text: 'snapshot · 3 Dec 2026' });
+  const row = (p) => ({ perGpuHour: p, checkedAt: '2026-12-03T14:05:00Z' });
+  assert.equal(
+    rentalFreshness(snap, { updatedAt: '2026-12-03T14:06:00Z', row: row(2.49) }, tz).text,
+    'live · checked 14:05',
+  );
+  assert.equal(
+    rentalFreshness(snap, { updatedAt: '2026-12-03T14:06:00Z', row: row(2.1) }, tz).text,
+    'live · checked 14:05: now $2.10/GPU-h (snapshot $2.49/GPU-h)',
+  );
+  assert.equal(
+    rentalFreshness(snap, { updatedAt: '2026-12-03T14:06:00Z', row: null }, tz).text,
+    'live · checked 14:06: not offered now',
+  );
+});
+
+// ---------------------------------------------------------------- colocation ranges
+// Watt & Rack and Coloprice as their JSON files return them, reduced to the fields read.
+const wrFixture = {
+  updated: '2026-10-29',
+  rows: [
+    {
+      operator: 'A',
+      country: 'usa',
+      markets: ['Ashburn'],
+      product: 'Full',
+      price: 900,
+      currency: 'USD',
+      unit: 'per month',
+      kwStated: 2,
+      pricePerKw: 450,
+      checkedAt: '2026-09-26',
+      source: { url: 'https://example.invalid/a' },
+    },
+    {
+      operator: 'B',
+      country: 'usa',
+      markets: ['Ashburn', 'Dallas'],
+      product: 'Full',
+      price: 1500,
+      currency: 'USD',
+      unit: 'per month',
+      kwStated: 5,
+      pricePerKw: 300,
+      checkedAt: '2026-09-26',
+      source: { url: 'https://example.invalid/b' },
+    },
+    {
+      operator: 'C',
+      country: 'usa',
+      markets: ['Atlanta'],
+      product: '1U',
+      price: 99,
+      currency: 'USD',
+      unit: 'per month',
+      kwStated: null,
+      pricePerKw: null,
+      checkedAt: '2026-09-26',
+      source: { url: 'https://example.invalid/c' },
+    },
+    {
+      operator: 'D',
+      country: 'germany',
+      markets: ['Frankfurt'],
+      product: 'Per kW',
+      price: 380,
+      currency: 'EUR',
+      unit: 'per kW per month',
+      kwStated: null,
+      pricePerKw: 380,
+      checkedAt: '2026-09-26',
+      source: { url: 'https://example.invalid/d' },
+    },
+    {
+      operator: 'E',
+      country: 'usa',
+      markets: ['Toronto'],
+      product: 'Full',
+      price: 1000,
+      currency: 'USD',
+      unit: 'per month',
+      kwStated: 4,
+      pricePerKw: 250,
+      checkedAt: '2026-09-26',
+      source: { url: 'https://example.invalid/e' },
+    },
+  ],
+};
+const cpFixture = {
+  updated: '2026-10-01',
+  markets: [
+    {
+      slug: 'north-america',
+      name: { en: 'North America (avg)' },
+      wholesaleUsdKwMo: 196,
+      source: { url: 'https://example.invalid/cbre' },
+    },
+    {
+      slug: 'northern-virginia',
+      name: { en: 'Northern Virginia' },
+      wholesaleUsdKwMo: 173,
+      wholesaleRange: [160, 185],
+      source: { url: 'https://example.invalid/cbre' },
+    },
+    {
+      slug: 'frankfurt',
+      name: { en: 'Frankfurt' },
+      wholesaleUsdKwMo: 250,
+      wholesaleRange: [235, 265],
+      source: { url: 'https://example.invalid/cbre' },
+    },
+  ],
+};
+
+check('colocation: per-kW ranges by state and load; unknown regions stay unknown', () => {
+  const colo = coloFromSources(wrFixture, cpFixture);
+  assert.deepEqual(
+    colo.retail.map((r) => [r.operator, r.perKw, r.states]),
+    [
+      ['E', 250, []],
+      ['B', 300, ['TX', 'VA']],
+      ['A', 450, ['VA']],
+    ],
+  );
+  assert.equal(colo.excluded.usCardsWithoutKw, 1);
+  assert.deepEqual(colo.excluded.unmappedUsMarkets, ['Toronto']);
+  assert.deepEqual(
+    colo.wholesale.map((w) => w.market),
+    ['north-america', 'northern-virginia'],
+  );
+  const va = coloRange(colo, { state: 'va', itKw: 10 });
+  assert.deepEqual(
+    [va.tier, va.retail.low, va.retail.high, va.amountRange],
+    ['retail', 300, 450, { low: 3000, high: 4500 }],
+  );
+  assert.deepEqual([va.wholesale.low, va.wholesale.high], [160, 185]);
+  const big = coloRange(colo, { state: 'VA', itKw: 300 });
+  assert.deepEqual([big.tier, big.amountRange], ['wholesale', { low: 48000, high: 55500 }]);
+  // TX has a retail card but no wholesale benchmark: at 300 kW the fitting range is unknown.
+  const tx = coloRange(colo, { state: 'TX', itKw: 300 });
+  assert.deepEqual(
+    [tx.known, tx.tier, tx.wholesale, tx.amountRange],
+    [true, 'wholesale', null, null],
+  );
+  // The national range takes every US card (also markets without a state) and the NA benchmark.
+  const us = coloRange(colo, { itKw: 1 });
+  assert.deepEqual([us.retail.low, us.retail.high, us.wholesale.low], [250, 450, 196]);
+  for (const state of ['MT', 'ZZ', 'GA']) {
+    const r = coloRange(colo, { state, itKw: 20 });
+    assert.deepEqual(
+      [r.known, r.retail, r.wholesale, r.amountRange],
+      [false, null, null, null],
+      state,
+    );
+    const line = coloLine({ state, itKw: 20 }, colo);
+    assert.deepEqual(
+      [line.status, line.amount, line.amountRange],
+      ['reference', null, null],
+      state,
+    );
+    assert.match(line.label, /no published rate/);
+    assert.equal(line.rate, 196.25, 'the CBRE reference stays cited');
+  }
+  const unknownLoad = coloRange(colo, { state: 'VA' });
+  assert.deepEqual([unknownLoad.tier, unknownLoad.amountRange], [null, null]);
+});
+
+check('colocation snapshot: sourced, credited, US-only USD per-kW cards', () => {
+  assert.match(coloFile.snapshot, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(coloFile.credit, [
+    'Watt & Rack (wattandrack.com), CC BY 4.0',
+    'Source: Coloprice — https://coloprice.com, CC BY 4.0',
+  ]);
+  for (const r of coloFile.retail) {
+    assert.ok(r.perKw > 0 && (r.kw > 0 || r.unit === 'per kW per month'), r.product);
+    assert.match(r.source, /^https:\/\//, r.product);
+    assert.match(r.checked, /^\d{4}-\d{2}-\d{2}$/, r.product);
+  }
+  for (const w of coloFile.wholesale) assert.match(w.source, /^https:\/\//, w.market);
+  const line = coloLine({ state: 'VA', itKw: 20 });
+  assert.deepEqual(line.credit, coloFile.credit);
+  assert.ok(line.sources.every((s) => s.url && s.checked && s.note));
 });
 
 check('rentals: commitment variants and reserved billing every hour', () => {
@@ -848,8 +1183,10 @@ check(
     assert.equal(facilityCost({ state: 'TX', itKw: 10, tariff: 'cheap' }).monthly.amount, null);
     const colo = facilityCost({ state: 'VA', itKw: 20, colo: true });
     const ref = colo.lines.find((l) => l.key === 'colo');
-    assert.deepEqual([ref.amount, ref.rate, ref.status], [null, 196.25, 'reference']);
-    assert.match(ref.label, /not a price/);
+    assert.deepEqual([ref.amount, ref.rate, ref.status], [null, 196.25, 'range']);
+    assert.match(ref.label, /not a quote/);
+    assert.deepEqual(ref.amountRange, coloRange(coloFile, { state: 'VA', itKw: 20 }).amountRange);
+    assert.equal(ref.reference.citation, 'CBRE, North America Data Center Trends H2 2025');
     assert.ok(colo.monthly.unknowns.includes('colocation space and power fee (quote required)'));
     const states = facilityStates();
     assert.deepEqual(states[0], { code: 'US', area: 'US average' });

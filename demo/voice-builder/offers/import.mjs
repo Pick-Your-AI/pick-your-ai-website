@@ -3,12 +3,15 @@
 // Run: node demo/voice-builder/offers/import.mjs --from <research dir>
 // The research dir holds hosted-plans.json, api-prices.json, open-model-providers.json,
 // gpu-rental.json and hf-router-models.json (a saved GET of https://router.huggingface.co/v1/models).
-// Rights: Vast.ai rows and every OpenRouter-derived value are dropped here, never published.
+// Rights: Vast.ai rows from the research scrape and every OpenRouter-derived value are dropped
+// here, never published. Vast.ai offers reach rentals.json only through United Compute (CC BY 4.0,
+// offers/refresh.mjs); a re-import keeps the United Compute rows already in rentals.json.
 // Spot-check corrections (offers/SPOTCHECK.md) are applied in CORRECTIONS below.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import catalog from '../catalog.json' with { type: 'json' };
+import { mergeRentals } from './sources.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argFrom = process.argv.indexOf('--from');
@@ -1449,9 +1452,9 @@ function buildRentals() {
   for (const p of gpuRental.providers) {
     if (p.id === 'vast') {
       excluded.push({
-        name: 'Vast.ai marketplace (all rows)',
+        name: 'Vast.ai marketplace (all rows of the research scrape)',
         reason:
-          'Vast.ai Terms prohibit automated retrieval to compile a database without written permission',
+          'Vast.ai Terms prohibit automated retrieval to compile a database without written permission; Vast.ai offers appear only through United Compute (CC BY 4.0, rows with via: unitedcompute)',
         source: 'https://vast.ai/pricing',
       });
       continue;
@@ -2913,6 +2916,24 @@ const lists = buildChecklists();
 const PHASE3_RIGHTS =
   'Facts from vendor pricing, help-center, privacy, legal and trust pages, with attribution and the date checked. Certifications and agreements are what the vendor states, never a compliance verdict; null means not published on the fetched page (unknown, not "no").';
 
+// United Compute rows come from offers/refresh.mjs, not the research dir: keep the ones already in
+// rentals.json so a re-import changes only the hand-checked rows.
+function withUnitedCompute(hand) {
+  let current = null;
+  try {
+    current = JSON.parse(readFileSync(join(here, 'rentals.json'), 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const meta = current?.sources?.unitedcompute;
+  if (!meta) return hand;
+  return mergeRentals(hand, {
+    rows: current.rentals.filter((r) => r.via === 'unitedcompute'),
+    providers: current.providers.filter((p) => p.via === 'unitedcompute'),
+    meta,
+  });
+}
+
 const files = {
   'plans.json': {
     ...header({
@@ -2957,7 +2978,7 @@ const files = {
     models: ep.models,
     endpoints: ep.endpoints,
   },
-  'rentals.json': {
+  'rentals.json': withUnitedCompute({
     ...header({
       rights: `${RIGHTS_COMMON} AWS EC2 and Azure prices come from their price APIs; Runpod from its GraphQL API; no Vast.ai data.`,
       research: 'gpu-rental.json',
@@ -2965,14 +2986,14 @@ const files = {
       notes: [
         'Prices exclude tax, storage and data transfer unless the provider bundles them.',
         'Hyperscaler multi-GPU VMs bundle CPU, RAM and NVMe; their per-GPU figure is the instance price divided by GPU count.',
-        'Marketplace prices (Spheron, Runpod community cloud) are snapshots: show them as "from $X, as of <date>".',
+        'Marketplace prices (Spheron, Runpod community cloud, United Compute community rows) are snapshots: show them as "from $X, as of <date>".',
       ],
       excluded: rent.excluded,
     }),
     gpus: rent.gpus,
     providers: rent.providers,
     rentals: rent.rentals,
-  },
+  }),
   'team-admin.json': {
     ...header({
       rights: PHASE3_RIGHTS,

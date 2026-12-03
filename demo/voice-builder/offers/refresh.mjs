@@ -89,8 +89,11 @@ function rentalDiff(before, after) {
     .filter((r) => old.has(r.id) && old.get(r.id).perGpuHour !== r.perGpuHour)
     .map((r) => ({ id: r.id, from: old.get(r.id).perGpuHour, to: r.perGpuHour }))
     .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from));
+  const rechecked = [...now.values()].filter(
+    (r) => old.has(r.id) && old.get(r.id).checkedAt !== r.checkedAt,
+  ).length;
   const lines = [
-    `rentals.json: ${after.rentals.length} rows (${after.rentals.filter((r) => r.via === 'unitedcompute').length} United Compute, ${after.rentals.filter((r) => r.via !== 'unitedcompute').length} hand-checked); ${added.length} added, ${removed.length} removed, ${changed.length} price changes`,
+    `rentals.json: ${after.rentals.length} rows (${after.rentals.filter((r) => r.via === 'unitedcompute').length} United Compute, ${after.rentals.filter((r) => r.via !== 'unitedcompute').length} hand-checked); ${added.length} added, ${removed.length} removed, ${changed.length} price changes, ${rechecked} re-checked`,
     ...changed
       .slice(0, 10)
       .map(
@@ -109,14 +112,14 @@ function coloDiff(before, after) {
   const oldW = new Map((before?.wholesale ?? []).map((w) => [w.market, w]));
   const changedRetail = [...now].filter(([k, r]) => old.has(k) && old.get(k).perKw !== r.perKw);
   const changedWholesale = after.wholesale.filter(
-    (w) =>
-      oldW.has(w.market) &&
-      ['low', 'mid', 'high'].some((f) => oldW.get(w.market)[f] !== w[f]),
+    (w) => oldW.has(w.market) && ['low', 'mid', 'high'].some((f) => oldW.get(w.market)[f] !== w[f]),
   );
   return [
     `colo.json: ${after.retail.length} US retail rate cards with kW, ${after.wholesale.length} US wholesale benchmarks; retail ${[...now.keys()].filter((k) => !old.has(k)).length} added, ${[...old.keys()].filter((k) => !now.has(k)).length} removed, ${changedRetail.length} changed; wholesale ${changedWholesale.length} changed`,
     ...changedRetail.map(([k, r]) => `  ${k}: ${usd(old.get(k).perKw)} → ${usd(r.perKw)}/kW-month`),
-    ...changedWholesale.map((w) => `  ${w.market}: ${oldW.get(w.market).mid} → ${w.mid} USD/kW-month`),
+    ...changedWholesale.map(
+      (w) => `  ${w.market}: ${oldW.get(w.market).mid} → ${w.mid} USD/kW-month`,
+    ),
     after.excluded.unmappedUsMarkets.length
       ? `  US markets without a state (national range only): ${after.excluded.unmappedUsMarkets.join(', ')}`
       : null,
@@ -140,7 +143,7 @@ try {
     fetchUcOffers(),
     getJson(UC.providersApi),
   ]);
-  const uc = ucRows(offers, { now: updatedAt, gpus: rentalsBefore.gpus });
+  const uc = ucRows(offers, { now: updatedAt });
   const rentals = mergeRentals(rentalsBefore, {
     rows: uc.rows,
     providers: uc.providers,

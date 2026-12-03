@@ -119,78 +119,102 @@ const PRICING_WORD = { on_demand: 'on demand', spot: 'spot (the cloud can stop i
 const CLOUD_WORD = { datacenter: 'data center', community: 'marketplace host' };
 
 /**
- * One demo rental row from a United Compute offer, or null when it is not a rentable whole-GPU
- * offer of a demo GPU. The row has the rentals.json shape plus `via: 'unitedcompute'`.
+ * One compact demo rental row from a United Compute offer, or null when it is not a fresh,
+ * priced, whole-GPU on-demand or spot offer of a demo GPU. Its id is stable across refreshes (demo
+ * GPU, cloud, cloud type, pricing, machine size); `ucExpand` gives the full rentals.json shape.
  */
-export function ucRow(o, gpus = new Map()) {
+export function ucRow(o) {
   const gpu = UC_GPU[o.gpu_id];
   const price = ucPrice(o);
   if (!gpu || !price || isFractional(o) || !UC_COUNTS.includes(o.gpu_count)) return null;
-  if (o.pricing !== 'on_demand' && o.pricing !== 'spot') return null;
-  const count = o.gpu_count;
+  if ((o.pricing !== 'on_demand' && o.pricing !== 'spot') || !isFresh(o)) return null;
   const product = productOf(o);
-  const sku = !product || product === o.gpu_id ? o.gpu_name : product;
   const cloud = o.cloud_type === 'community' ? 'community' : 'datacenter';
-  const regions = (o.regions ?? []).map((r) => ({
-    id: r.id,
-    location: r.location ?? null,
-    stock: r.stock ?? null,
-  }));
-  const named = regions.map((r) => r.location ?? r.id);
+  const named = (o.regions ?? []).map((r) => r.location ?? r.id);
   const notes = [
-    price.kind === 'list' ? 'list price; the cloud does not publish availability' : null,
-    cloud === 'community' ? 'marketplace host: hardware and reliability vary by host' : null,
     o.reseller ? 'resells another cloud’s GPUs' : null,
     o.via ? `listed through ${o.via}` : null,
   ].filter(Boolean);
   return {
-    id: `uc:${gpu}|${o.provider_id}|${product || o.gpu_id}|${cloud}|${o.pricing}|${count}`,
-    offerId: o.offer_id,
+    id: `uc:${gpu}|${o.provider_id}|${cloud}|${o.pricing}|${o.gpu_count}`,
+    via: 'unitedcompute',
     provider: o.provider_id,
-    sku,
     gpu,
+    ucGpu: o.gpu_id,
     gpuLabel: o.gpu_name,
-    vramGb: o.vram_gb ?? gpus.get(gpu)?.vramGb ?? null,
-    gpusPerUnit: count,
-    minGpus: 1,
-    billing: count === 1 ? 'per_gpu' : 'per_instance',
+    sku: !product || product === o.gpu_id ? o.gpu_name : product,
+    vramGb: o.vram_gb ?? null,
+    gpusPerUnit: o.gpu_count,
     commitment: o.pricing,
-    term: `${CLOUD_WORD[cloud]}, ${PRICING_WORD[o.pricing]}${count > 1 ? `, whole ${count}-GPU machine` : ''}`,
-    perGpuHour: round4(price.value),
-    instanceHour: round4(price.value * count),
-    derived: count > 1 ? 'instanceHour' : null,
-    priceKind: price.kind,
     cloudType: cloud,
+    perGpuHour: round4(price.value),
+    priceKind: price.kind,
     stock: price.kind === 'list' ? 'not published' : (o.stock_level ?? null),
     region: named.length
       ? named.length > 3
         ? `${named.slice(0, 3).join(', ')} +${named.length - 3} more`
         : named.join(', ')
       : null,
-    regions,
-    notes,
-    unknowns: [],
-    status: {},
-    via: 'unitedcompute',
-    source: `${UC.api}?${new URLSearchParams({ gpu: o.gpu_id, provider: o.provider_id, pricing: o.pricing, gpu_count: String(count), in_stock: 'any' })}`,
-    checked: String(o.checked_at).slice(0, 10),
+    ...(notes.length ? { notes } : {}),
     checkedAt: o.checked_at,
   };
 }
 
+/** The United Compute query that reproduces one compact row's price. */
+export const ucSourceUrl = (r) =>
+  `${UC.api}?${new URLSearchParams({ gpu: r.ucGpu, provider: r.provider, pricing: r.commitment, gpu_count: String(r.gpusPerUnit), in_stock: 'any' })}`;
+
+/** A compact United Compute row in the full rentals.json row shape (billing, term, source…). */
+export function ucExpand(r) {
+  const count = r.gpusPerUnit;
+  return {
+    ...r,
+    minGpus: 1,
+    billing: count === 1 ? 'per_gpu' : 'per_instance',
+    term: `${CLOUD_WORD[r.cloudType]}, ${PRICING_WORD[r.commitment]}${count > 1 ? `, whole ${count}-GPU machine` : ''}`,
+    instanceHour: round4(r.perGpuHour * count),
+    derived: count > 1 ? 'instanceHour' : null,
+    notes: [
+      r.priceKind === 'list' ? 'list price; the cloud does not publish availability' : null,
+      r.cloudType === 'community'
+        ? 'marketplace host: hardware and reliability vary by host'
+        : null,
+      ...(r.notes ?? []),
+      UC.credit,
+    ].filter(Boolean),
+    unknowns: [],
+    status: {},
+    source: ucSourceUrl(r),
+    checked: String(r.checkedAt).slice(0, 10),
+  };
+}
+
+/** Clouds kept per demo GPU × machine size × pricing × cloud type: the cheapest ones. */
+export const UC_PER_GROUP = 4;
+
 /**
- * Demo rental rows from United Compute offers: whole GPUs of demo GPU types, fresh, priced, one
- * row per provider × product × cloud type × pricing × machine size (the cheapest listing, ties by
- * offer id). `now` is the response's `updated_at`. Returns the rows (sorted), the providers they
- * cite and what was dropped, by reason.
+ * Demo rental rows from United Compute offers: whole GPUs of demo GPU types, fresh, priced. One
+ * row per cloud × demo GPU × cloud type × pricing × machine size (its cheapest listing, ties by
+ * product), then the `perGroup` cheapest clouds of each GPU × size × pricing × cloud type. `now`
+ * is the response's `updated_at`. Returns the rows (sorted by id), the clouds they cite and what
+ * was dropped, by reason.
  */
-export function ucRows(offers, { now, gpus = [] } = {}) {
-  const table = new Map(gpus.map((g) => [g.gpu, g]));
-  const dropped = { fractional: 0, stale: 0, unpriced: 0, unmapped: 0, size: 0, duplicate: 0 };
+export function ucRows(offers, { now, perGroup = UC_PER_GROUP } = {}) {
+  const dropped = {
+    fractional: 0,
+    stale: 0,
+    unpriced: 0,
+    unmapped: 0,
+    size: 0,
+    duplicate: 0,
+    beyondCheapest: 0,
+  };
   const seen = new Set();
   const best = new Map();
   const listings = new Map();
   const providers = new Map();
+  const cheaper = (a, b) =>
+    a.perGpuHour < b.perGpuHour || (a.perGpuHour === b.perGpuHour && a.sku < b.sku);
   for (const o of offers ?? []) {
     if (seen.has(o.offer_id)) {
       dropped.duplicate += 1;
@@ -201,29 +225,35 @@ export function ucRows(offers, { now, gpus = [] } = {}) {
     else if (!isFresh(o, now)) dropped.stale += 1;
     else if (!UC_GPU[o.gpu_id]) dropped.unmapped += 1;
     else if (!UC_COUNTS.includes(o.gpu_count)) dropped.size += 1;
-    else if (!ucPrice(o)) dropped.unpriced += 1;
     else {
-      const row = ucRow(o, table);
+      const row = ucRow(o);
       if (!row) {
         dropped.unpriced += 1;
         continue;
       }
       listings.set(row.id, (listings.get(row.id) ?? 0) + 1);
       const prev = best.get(row.id);
-      if (
-        !prev ||
-        row.perGpuHour < prev.perGpuHour ||
-        (row.perGpuHour === prev.perGpuHour && row.offerId < prev.offerId)
-      )
-        best.set(row.id, row);
+      if (!prev || cheaper(row, prev)) best.set(row.id, row);
       if (!providers.has(o.provider_id) || (o.provider_url && !providers.get(o.provider_id).url))
         providers.set(o.provider_id, { name: o.provider_name, url: o.provider_url ?? null });
     }
   }
-  const rows = [...best.values()]
+  const groups = new Map();
+  for (const r of best.values()) {
+    const g = `${r.gpu}|${r.cloudType}|${r.commitment}|${r.gpusPerUnit}`;
+    groups.set(g, [...(groups.get(g) ?? []), r]);
+  }
+  const rows = [...groups.values()]
+    .flatMap((list) => {
+      const sorted = list.sort((a, b) =>
+        cheaper(a, b) ? -1 : cheaper(b, a) ? 1 : a.id < b.id ? -1 : 1,
+      );
+      dropped.beyondCheapest += Math.max(0, sorted.length - perGroup);
+      return sorted.slice(0, perGroup);
+    })
     .map((r) => {
       const n = listings.get(r.id);
-      return n > 1 ? { ...r, notes: [...r.notes, `cheapest of ${n} listings`] } : r;
+      return n > 1 ? { ...r, notes: [...(r.notes ?? []), `cheapest of ${n} listings`] } : r;
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const used = new Set(rows.map((r) => r.provider));
@@ -238,14 +268,13 @@ export function ucRows(offers, { now, gpus = [] } = {}) {
         machineReadable: UC.docs,
         checked: null,
         billing: null,
-        note: `prices via United Compute; ${UC.credit}`,
+        note: UC.credit,
         via: 'unitedcompute',
       }))
       .sort((a, b) => (a.id < b.id ? -1 : 1)),
     dropped,
   };
 }
-
 
 export const RENTALS_RIGHTS =
   'Hand-checked rows (no `via`): facts copied from the providers’ own published pages or official price APIs, with attribution; list prices as of each row’s checked date; AWS EC2 and Azure from their price APIs, Runpod from its GraphQL API. Rows with `via: unitedcompute`: the United Compute GPU price API, CC BY 4.0 (Data: United Compute (unitedcompute.ai)); prices are United Compute’s observations at `checkedAt`. Vast.ai marketplace offers appear only through United Compute: we rely on United Compute’s CC BY 4.0 licence for them, not on Vast.ai’s terms, and nothing is fetched from Vast.ai directly. No endorsement implied.';
@@ -268,7 +297,9 @@ export function mergeRentals(base, uc) {
     (p) => p.via !== 'unitedcompute' && handIds.has(p.id),
   );
   const have = new Set(handProviders.map((p) => p.id));
-  const { rentals: _r, providers: _p, sources: _s, ...header } = base;
+  const header = Object.fromEntries(
+    Object.entries(base).filter(([k]) => !['rentals', 'providers', 'sources'].includes(k)),
+  );
   return {
     ...header,
     snapshot: String(uc.meta?.updatedAt ?? base.snapshot).slice(0, 10),
@@ -283,10 +314,9 @@ export function mergeRentals(base, uc) {
         licenceUrl: UC.licenceUrl,
         credit: UC.credit,
         updatedAt: uc.meta?.updatedAt ?? null,
-        kept: 'whole GPUs (1, 2, 4 or 8 per machine), on demand and spot, fresh (checked within 2 hours), priced; cheapest listing per cloud × product × cloud type × pricing × machine size',
+        kept: `whole GPUs (1, 2, 4 or 8 per machine), on demand and spot, fresh (checked within 2 hours), priced; per demo GPU × cloud × cloud type × pricing × machine size its cheapest listing, then the ${UC_PER_GROUP} cheapest clouds per demo GPU × machine size × pricing × cloud type`,
         providersTracked: [...tracked].sort(),
         dropped: uc.meta?.dropped ?? null,
-        handRowsSuperseded: hand.length - kept.length,
       },
     },
     gpus: base.gpus,
@@ -322,6 +352,33 @@ export function freshnessLabel({ live = false, checkedAt = null, timeZone } = {}
     timeZone,
   }).format(at);
   return `live · checked ${time}`;
+}
+
+const perHour = (v) => `$${Number(v).toFixed(2)}/GPU-h`;
+
+/**
+ * The freshness words for one United Compute rental row. `snapshot` = { perGpuHour, checked } (the
+ * committed row); `live` = null before or without a live fetch, else { updatedAt, row } where row
+ * is the same offer in the fetched data ({ perGpuHour, checkedAt }) or null when it is not offered
+ * now. Returns { live, text }: "snapshot · 3 Dec 2026", "live · checked 14:05", "live · checked
+ * 14:05: now $2.10/GPU-h (snapshot $2.49/GPU-h)" or "live · checked 14:05: not offered now".
+ */
+export function rentalFreshness(snapshot, live, { timeZone } = {}) {
+  if (!live) return { live: false, text: freshnessLabel({ checkedAt: snapshot?.checked }) };
+  if (!live.row)
+    return {
+      live: true,
+      text: `${freshnessLabel({ live: true, checkedAt: live.updatedAt, timeZone })}: not offered now`,
+    };
+  const head = freshnessLabel({ live: true, checkedAt: live.row.checkedAt, timeZone });
+  const was = snapshot?.perGpuHour;
+  return {
+    live: true,
+    text:
+      was != null && live.row.perGpuHour !== was
+        ? `${head}: now ${perHour(live.row.perGpuHour)} (snapshot ${perHour(was)})`
+        : head,
+  };
 }
 
 // ---------------------------------------------------------------- colocation
@@ -475,8 +532,13 @@ export function coloRange(colo, { state, itKw } = {}) {
         low: Math.min(...cards.map((r) => r.perKw)),
         high: Math.max(...cards.map((r) => r.perKw)),
         cards: cards.length,
-        kwMin: Math.min(...cards.map((r) => r.kw ?? Infinity)),
-        kwMax: Math.max(...cards.map((r) => r.kw ?? 0)),
+        // Rack sizes of the cards that state kW (a per-kW price list states none): null if none.
+        kwMin: cards.some((r) => r.kw)
+          ? Math.min(...cards.filter((r) => r.kw).map((r) => r.kw))
+          : null,
+        kwMax: cards.some((r) => r.kw)
+          ? Math.max(...cards.filter((r) => r.kw).map((r) => r.kw))
+          : null,
         operators: uniqSorted(cards.map((r) => r.operator)),
         sources: cards.map((r) => ({
           label: `${r.operator}: ${r.product}`,

@@ -16,6 +16,8 @@ import complianceFile from './offers/compliance.json' with { type: 'json' };
 import onpremFile from './offers/onprem.json' with { type: 'json' };
 import facilityFile from './offers/facility.json' with { type: 'json' };
 import checklistsFile from './offers/checklists.json' with { type: 'json' };
+import coloFile from './offers/colo.json' with { type: 'json' };
+import { UC, coloRange, ucExpand } from './offers/sources.js';
 
 export const SNAPSHOT = Object.freeze({
   plans: plansFile.snapshot,
@@ -26,6 +28,7 @@ export const SNAPSHOT = Object.freeze({
   compliance: complianceFile.snapshot,
   onprem: onpremFile.snapshot,
   facility: facilityFile.snapshot,
+  colo: coloFile.snapshot,
   checklists: checklistsFile.snapshot,
 });
 
@@ -596,6 +599,9 @@ export function openModels() {
 }
 
 // ---------------------------------------------------------------- GPU rentals
+// rentals.json holds hand-checked rows and compact United Compute rows (`via: 'unitedcompute'`,
+// CC BY 4.0), expanded here to one shape.
+const RENTAL_ROWS = rentalsFile.rentals.map((r) => (r.via === 'unitedcompute' ? ucExpand(r) : r));
 const GPU_TABLE = rentalsFile.gpus.map((g) => ({ ...g, re: new RegExp(g.pattern) }));
 const RENTAL_PROVIDERS = new Map(rentalsFile.providers.map((p) => [p.id, p]));
 
@@ -621,7 +627,8 @@ export function rentalGpus() {
  * Rental offers for `count` GPUs of one kind. Billing follows the provider's unit: a per-instance
  * price (or a per-GPU price sold only in multi-GPU instances) bills whole instances, so idle GPUs
  * are paid for. Reserved capacity bills every hour of the month. Storage and data transfer are
- * never included, so every total is partial with those named.
+ * never included, so every total is partial with those named. Rows read through United Compute
+ * carry `via: 'unitedcompute'`, its `credit`, `checkedAt` (its check time), `cloudType` and `stock`.
  * commitment: 'on_demand' | 'spot' | 'reserved' | 'flex' | 'serverless' | 'any'.
  */
 export function rentalsFor({
@@ -634,8 +641,9 @@ export function rentalsFor({
   if (!key) return [];
   const want = Math.max(1, Math.ceil(finite(count) ?? 1));
   const hours = Math.max(0, finite(hoursPerMonth) ?? HOURS_PER_MONTH);
-  return rentalsFile.rentals
-    .filter((r) => r.gpu === key && (commitment === 'any' || r.commitment === commitment))
+  return RENTAL_ROWS.filter(
+    (r) => r.gpu === key && (commitment === 'any' || r.commitment === commitment),
+  )
     .map((r) => {
       const p = RENTAL_PROVIDERS.get(r.provider);
       const needed = Math.max(want, r.minGpus);
@@ -643,7 +651,7 @@ export function rentalsFor({
       const billedGpus = units * r.gpusPerUnit;
       const continuous = r.commitment === 'reserved';
       const billedHours = continuous ? HOURS_PER_MONTH : hours;
-      const unknowns = ['storage', 'data transfer (egress)', ...r.unknowns];
+      const unknowns = ['storage', 'data transfer (egress)', ...(r.unknowns ?? [])];
       const amount = r.instanceHour == null ? null : cents(units * r.instanceHour * billedHours);
       const basis = [
         `${units} × ${r.gpusPerUnit === 1 ? 'GPU' : `${r.gpusPerUnit}-GPU instance`} × ${usd(r.instanceHour ?? 0)}/h × ${billedHours} h`,
@@ -655,13 +663,16 @@ export function rentalsFor({
       ]
         .filter(Boolean)
         .join(', ');
+      const viaUc = r.via === 'unitedcompute';
       const fact = (value, unit, derived) => ({
         value,
         ...(unit ? { unit } : {}),
         source: r.source,
         checked: r.checked,
         status: value == null ? 'unknown' : 'sourced',
-        ...(derived ? { note: derived } : {}),
+        ...(derived || viaUc
+          ? { note: [derived, viaUc ? UC.credit : null].filter(Boolean).join('; ') }
+          : {}),
       });
       return {
         id: r.id,
@@ -676,7 +687,7 @@ export function rentalsFor({
         gpusPerUnit: fact(
           r.gpusPerUnit,
           'GPUs',
-          r.status.gpusPerUnit === 'inferred' ? 'GPU count inferred' : null,
+          r.status?.gpusPerUnit === 'inferred' ? 'GPU count inferred' : null,
         ),
         billing: r.billing,
         commitment: r.commitment,
@@ -693,9 +704,14 @@ export function rentalsFor({
         ),
         monthly: { amount, currency: CURRENCY, basis, partial: amount != null, unknowns },
         region: fact(r.region, null, null),
-        terms: [p?.billing, ...r.notes].filter(Boolean).join('; '),
+        terms: [p?.billing, ...(r.notes ?? [])].filter(Boolean).join('; '),
         source: r.source,
         checked: r.checked,
+        checkedAt: r.checkedAt ?? null,
+        via: r.via ?? null,
+        credit: viaUc ? UC.credit : null,
+        cloudType: r.cloudType ?? null,
+        stock: r.stock ?? null,
         start: { url: p?.pricingUrl ?? r.source, kind: 'official' },
         affiliate: null,
       };
@@ -1072,13 +1088,82 @@ const STATE_ROWS = new Map(ELECTRICITY.rows.map((r) => [r.code, r]));
 const TARIFFS = ['residential', 'commercial', 'industrial'];
 const DEFAULT_PUE = facilityFile.pue.value;
 const COLO_REF = facilityFile.colocation.marketReference;
+const COLO_DATASETS = [
+  {
+    label: `${coloFile.sources.wattandrack.name}: published colocation retail prices (${coloFile.sources.wattandrack.licence})`,
+    url: coloFile.sources.wattandrack.url,
+    checked: coloFile.sources.wattandrack.updated,
+    status: 'sourced',
+    note: coloFile.sources.wattandrack.credit,
+  },
+  {
+    label: `${coloFile.sources.coloprice.name}: colocation price index, ${coloFile.sources.coloprice.period} (${coloFile.sources.coloprice.licence})`,
+    url: coloFile.sources.coloprice.url,
+    checked: coloFile.sources.coloprice.updated,
+    status: 'sourced',
+    note: coloFile.sources.coloprice.credit,
+  },
+];
+
+/**
+ * The colocation line for `code` and `kw` from colocation data shaped like offers/colo.json (the
+ * snapshot, or the same shape fetched live): the published per-kW ranges (retail operator rate
+ * cards; the wholesale benchmark), the fitting range × kW as `amountRange`, and the CBRE market
+ * reference kept as `rate`. Amount stays null: a range is not a quote. A state with no published
+ * rate keeps only the reference, with status 'reference'.
+ */
+export function coloLine({ state, itKw } = {}, colo = coloFile) {
+  const r = coloRange(colo, { state, itKw });
+  const code = r.state;
+  const kw = finite(itKw) != null && itKw >= 0 ? itKw : null;
+  const area = code === 'US' ? 'the US' : (STATE_ROWS.get(code)?.area ?? code);
+  const fit = r.tier === 'wholesale' ? r.wholesale : r.tier === 'retail' ? r.retail : null;
+  const notes = [
+    r.retail
+      ? `retail: ${r.retail.cards} operator rate card${r.retail.cards === 1 ? '' : 's'} (${r.retail.operators.join(', ')})${r.retail.kwMax != null ? ` for racks of ${r.retail.kwMin}–${r.retail.kwMax} kW` : ''}; list prices, power included unless metered`
+      : `retail: no published rate card with a stated kW for ${area}`,
+    r.wholesale
+      ? `wholesale: ${r.wholesale.markets.join(', ')}, a broker benchmark for 250–500 kW (via Coloprice, from CBRE), not an offer`
+      : `wholesale: no published benchmark for ${area}`,
+    r.tier && !fit
+      ? `no published ${r.tier} rate for ${area} at ${kw} kW: the fee stays unknown`
+      : null,
+    r.tier === 'retail' && fit?.kwMax != null && kw > fit.kwMax
+      ? `${kw} kW is above the largest published rack (${fit.kwMax} kW): expect a quote`
+      : null,
+  ].filter(Boolean);
+  return {
+    key: 'colo',
+    label: r.known
+      ? `Colocation: published rates for ${area}, a range, not a quote`
+      : `Colocation: no published rate for ${area}; market reference, not a price (${COLO_REF.citation})`,
+    quantity: kw,
+    unit: 'kW',
+    rate: COLO_REF.value,
+    rateUnit: COLO_REF.unit,
+    amount: null,
+    amountRange: r.amountRange,
+    tier: r.tier,
+    retail: r.retail,
+    wholesale: r.wholesale,
+    reference: { ...COLO_REF },
+    source: COLO_REF.source,
+    checked: COLO_REF.checked,
+    status: r.known ? 'range' : 'reference',
+    note: notes.join('; '),
+    snapshot: colo.snapshot ?? null,
+    credit: [...(colo.credit ?? [])],
+    sources: r.known ? COLO_DATASETS.map((s) => ({ ...s })) : [],
+  };
+}
 
 /**
  * Monthly facility energy for `itKw` of IT load: itKw × PUE × hours × the EIA average price for
  * `state` (a state code or 'US') and `tariff`. Lines split IT energy and the PUE overhead; with
- * `colo`, a CBRE market-reference line is added (amount null: a reference, not a price) and the
- * colocation fee is a named unknown. Demand charges, network and the room's equipment are always
- * unknowns, so a known amount is a partial subtotal. Unknown state, tariff, load or PUE: amount null.
+ * `colo`, a colocation line is added (coloLine: published per-kW ranges for the state and the CBRE
+ * reference; amount null, a range is not a quote) and the colocation fee is a named unknown.
+ * Demand charges, network and the room's equipment are always unknowns, so a known amount is a
+ * partial subtotal. Unknown state, tariff, load or PUE: amount null.
  */
 export function facilityCost({ state, tariff, itKw, hoursPerMonth, pue, colo = false } = {}) {
   const code = String(state ?? 'US')
@@ -1123,21 +1208,7 @@ export function facilityCost({ state, tariff, itKw, hoursPerMonth, pue, colo = f
       known && p != null ? kw * (p - 1) * hours : null,
     ),
   ];
-  if (colo) {
-    lines.push({
-      key: 'colo',
-      label: `Colocation: market reference, not a price (${COLO_REF.citation})`,
-      quantity: kw,
-      unit: 'kW',
-      rate: COLO_REF.value,
-      rateUnit: COLO_REF.unit,
-      amount: null,
-      source: COLO_REF.source,
-      checked: COLO_REF.checked,
-      status: 'reference',
-      note: COLO_REF.note,
-    });
-  }
+  if (colo) lines.push(coloLine({ state: code, itKw: kw ?? undefined }));
   const [it, overhead] = lines;
   const amount =
     it.amount == null || overhead.amount == null ? null : cents(it.amount + overhead.amount);

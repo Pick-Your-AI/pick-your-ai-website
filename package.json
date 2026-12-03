@@ -28,6 +28,7 @@
     "fonts:subset": "node scripts/subset-fonts.mjs",
     "demo:voice": "node demo/voice-builder/server.mjs",
     "demo:voice:eval": "node demo/voice-builder/eval.mjs",
+    "demo:voice:prices": "node demo/voice-builder/offers/refresh.mjs",
     "demo:voice:timings": "node demo/voice-builder/timings.mjs"
   },
   "dependencies": {

@@ -5,6 +5,7 @@
 // "Show source" popover, a small non-modal dialog with the source link, date and status.
 // Unknown stays "unknown" with its reason, never 0; an inferred value says it is inferred.
 import { impliedRequirements } from './offers.js';
+import { freshnessLabel } from './offers/sources.js';
 
 export const esc = (s) =>
   String(s ?? '').replace(
@@ -51,6 +52,7 @@ export const KIND_WORD = {
 const STATUS_WORD = {
   vendor_states: 'Vendor states (not independently checked)',
   reference: 'Market reference, not a price',
+  range: 'Published range, not a quote',
   user: 'You set this',
   assumed: 'Assumption',
   sourced: 'Sourced',
@@ -762,6 +764,52 @@ export function facilityText(f) {
       : cur === 'USD'
         ? `${(Number(rate) * 100).toFixed(1)}¢/kWh`
         : `${money(rate, cur)}/kWh`;
+  // Colocation: the published per-kW range that fits the load (retail rate cards, or the
+  // wholesale benchmark from 250 kW), × kW when the load is known, then where it came from
+  // ("snapshot · date" or "live · …"), then the CBRE market reference. Never a quote.
+  const fit =
+    ref?.tier === 'wholesale' ? ref.wholesale : ref?.tier === 'retail' ? ref.retail : null;
+  const shown = ref?.tier ? fit : (ref?.retail ?? ref?.wholesale ?? null);
+  const perKw = (r) =>
+    r.low === r.high ? `${money(r.low, 'USD')}` : `${money(r.low, 'USD')}–${money(r.high, 'USD')}`;
+  const amountRange = ref?.amountRange;
+  const rangeText = shown
+    ? `Published ${shown === ref.wholesale ? 'wholesale benchmark' : 'retail rate cards'} ${perKw(shown)} per kW-month` +
+      (amountRange && f.itKw != null
+        ? ` (≈ ${perKw(amountRange)}/month at ${n1(f.itKw)} kW)`
+        : '') +
+      ', not a quote'
+    : ref?.tier
+      ? `No published ${ref.tier} rate here`
+      : null;
+  const freshness =
+    ref?.freshness ?? (ref?.snapshot ? freshnessLabel({ checkedAt: ref.snapshot }) : null);
+  const refWords = ref
+    ? refRate != null
+      ? `Market reference ${money(refRate, cur)} per kW-month (not a quote)`
+      : 'Market reference unknown'
+    : null;
+  const reference = ref?.reference ?? (ref?.source ? ref : null);
+  const coloSources = [
+    ...(ref?.sources ?? []),
+    ...(shown?.sources ?? []).map((s) => ({
+      label: s.label,
+      url: s.url,
+      checked: s.checked ?? null,
+      status: 'sourced',
+    })),
+    ...(reference?.source
+      ? [
+          {
+            label: reference.citation ? `${reference.citation}: market reference` : reference.label,
+            url: reference.source,
+            checked: reference.checked ?? null,
+            status: 'reference',
+            note: reference.note,
+          },
+        ]
+      : []),
+  ].filter((s) => s.url);
   return {
     main: m.amount == null ? 'unknown' : `${money(m.amount, cur)}${m.partial ? '+' : ''}`,
     period: m.amount == null ? '' : '/month',
@@ -777,15 +825,13 @@ export function facilityText(f) {
     formula: `${f.itKw != null ? `${n1(f.itKw)} kW` : '? kW'} × PUE ${pue ?? '?'} × ${perKwh ?? '? per kWh'} × ${n0(hours)} h`,
     colo: f.colo ? 'Colocation: quote required' : 'On your own site',
     coloRate: refRate != null ? `${money(refRate, cur)} per kW-month` : null,
-    coloRef: ref
-      ? refRate != null
-        ? `Market reference ${money(refRate, cur)} per kW-month (not a quote)`
-        : 'Market reference unknown'
-      : null,
+    coloRef: ref ? [rangeText, rangeText && freshness, refWords].filter(Boolean).join(' · ') : null,
     sources: all.filter((s, i) => all.findIndex((o) => o.url === s.url) === i),
     pueSources: src(assumption('pue')),
     rateSources: src(assumption('price') ?? line('it')),
-    refSources: src(ref),
+    refSources: coloSources.filter(
+      (s, i) => coloSources.findIndex((o) => o.url === s.url && o.label === s.label) === i,
+    ),
   };
 }
 
