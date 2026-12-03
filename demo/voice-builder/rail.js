@@ -616,6 +616,7 @@ export function createRail(
     );
   }
   const glyphFor = (action, slot) => {
+    if (action === 'add') return 'model';
     if (action === 'reset') return 'reset';
     if (action === 'close') return 'close';
     if (action.startsWith('clear:')) return 'remove';
@@ -710,6 +711,124 @@ export function createRail(
     );
   }
 
+  // ----- models on this machine: one row per model, the machine's verdict -----
+  // Users per model: the stepper moves between these round numbers; any whole number from 1 to
+  // 1,000 can be typed.
+  const USER_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+  const USERS_MIN = USER_STEPS[0];
+  const USERS_MAX = USER_STEPS.at(-1);
+  const BINDING_ICON = { memory: 'ram', bandwidth: 'gpu', compute: 'cpu', swap: 'swap' };
+  const bitsText = (it) =>
+    has(it.bits) ? `${it.bits}-bit${it.format ? ` ${String(it.format).toUpperCase()}` : ''}` : '';
+
+  function membersHtml(sec) {
+    const rows = sec.items.map((it) => {
+      const name = it.title || it.placeholder;
+      const sub = [bitsText(it), it.engine].filter(Boolean).join(' · ');
+      const users = Number(it.users) || USERS_MIN;
+      const up = USER_STEPS.find((n) => n > users);
+      const down = [...USER_STEPS].reverse().find((n) => n < users);
+      const who = `${it.ordinalText} model, ${name}`;
+      const assumed = (stated) => (stated ? '' : `<span class="rm-assumed">assumed</span>`);
+      const lim = it.bindingText
+        ? `<span class="rm-lim">${iconSvg(BINDING_ICON[it.binding] ?? 'engine', 13)}<span>${esc(it.bindingText)}</span></span>`
+        : '';
+      const label = [
+        `${who[0].toUpperCase()}${who.slice(1)}`,
+        sub,
+        it.speedText,
+        it.bindingText,
+        it.focused ? 'In view' : 'Show its steps',
+      ]
+        .filter(Boolean)
+        .join('. ');
+      const step = (n, dir, word) =>
+        n == null
+          ? `<button type="button" class="rm-step" disabled aria-label="${esc(word)}">${dir}</button>`
+          : `<button type="button" class="rm-step" data-key="${esc(`${it.key}-${word}`)}" data-action="${esc(`set:users@${it.dep}:${n}`)}" aria-label="${esc(`${word}: ${n}`)}">${dir}</button>`;
+      const profiles = (it.profiles ?? [])
+        .map(
+          (p) =>
+            `<option value="${esc(p.id)}"${p.id === it.profile ? ' selected' : ''}>${esc(p.label)}</option>`,
+        )
+        .join('');
+      return (
+        `<li class="rm${it.focused ? ' is-focused' : ''}" data-key="${esc(it.key)}">` +
+        `<button type="button" class="rm-pick" data-action="dep:${esc(it.dep)}" aria-pressed="${it.focused ? 'true' : 'false'}" aria-label="${esc(label)}">` +
+        `<span class="rt-g">${modelGlyph({ params: has(it.paramsB) ? it.paramsB : null, active: has(it.activeB) ? it.activeB : null, moe: has(it.activeB) })}</span>` +
+        `<span class="rm-t"><span class="rm-l">${esc(name)}</span>` +
+        (sub ? `<span class="rm-s">${esc(sub)}</span>` : '') +
+        `<span class="rm-speed">${esc(it.speedText)}</span>${lim}` +
+        (it.focused ? `<span class="mk mk-cur">${DOT}in view</span>` : '') +
+        `</span></button>` +
+        `<div class="rm-ctl" data-key="${esc(`${it.key}-ctl`)}">` +
+        // How the users use it matters to the load model only, so it is offered once there is a mix.
+        (it.inMix
+          ? `<label class="rm-prof"><span class="rail-sr">How ${esc(name)} is used</span>` +
+            `<select data-set="profile@${esc(it.dep)}">${profiles}</select>${assumed(it.profileStated)}</label>`
+          : '') +
+        `<span class="rm-users" role="group" aria-label="${esc(`Users of ${name}`)}">` +
+        step(down, '−', 'Fewer users') +
+        `<input type="number" inputmode="numeric" min="${USERS_MIN}" max="${USERS_MAX}" step="1" value="${users}" data-set="users@${esc(it.dep)}" aria-label="${esc(`Users of ${name}`)}">` +
+        step(up, '+', 'More users') +
+        `<span class="rm-u" aria-hidden="true">${users === 1 ? 'user' : 'users'}</span>${assumed(it.usersStated)}</span>` +
+        (it.removable
+          ? toolHtml(
+              `data-key="${esc(`${it.key}-drop`)}" data-action="drop:${esc(it.dep)}"`,
+              'remove',
+              `Remove ${name} from this machine`,
+            )
+          : '') +
+        `</div></li>`
+      );
+    });
+    return `<ul class="rm-list" role="list" data-key="ml-${esc(sec.key)}" aria-label="Models on this machine">${rows.join('')}</ul>`;
+  }
+
+  /** Fits / swaps / doesn't fit, memory as weights | reserved cache | busy cache, and the limit. */
+  function mixFitHtml(sec) {
+    const it = sec.items[0];
+    if (!it) return '';
+    const tone = { yes: 'ok', swap: 'warn', no: 'bad' }[it.fit] ?? 'm';
+    const text = String(it.fitText ?? '');
+    const shape = '✓◐✗?⇄'.includes([...text][0]) ? [...text][0] : '?';
+    let bar = '';
+    if (has(it.poolGb) && it.poolGb > 0 && has(it.usedGb)) {
+      const scale = Math.max(it.poolGb, it.usedGb);
+      const pct = (gb) => `${(clamp((gb ?? 0) / scale) * 100 || 0).toFixed(2)}%`;
+      const over = it.usedGb > it.poolGb;
+      const words = [it.memText, it.weightsText, it.reservedText, it.busyText].join('. ');
+      bar =
+        `<div class="rmx-bar${over ? ' is-over' : ''}" role="img" aria-label="${esc(`Memory: ${words}`)}" data-key="${esc(`${sec.key}-bar`)}">` +
+        `<span class="rmx-seg rmx-w" style="width:${pct(it.weightsGb)}"></span>` +
+        `<span class="rmx-seg rmx-r" style="width:${pct(it.reservedGb)}"></span>` +
+        `<span class="rmx-seg rmx-b" style="width:${pct(it.busyGb)}"></span>` +
+        (over ? `<span class="rmx-pool" style="left:${pct(it.poolGb)}"></span>` : '') +
+        `</div>` +
+        `<p class="rmx-mem" aria-hidden="true">${esc(it.memText)}</p>` +
+        `<ul class="rmx-legend" role="list" aria-hidden="true">` +
+        [
+          ['rmx-w', it.weightsText],
+          ['rmx-r', it.reservedText],
+          ['rmx-b', it.busyText],
+        ]
+          .map(([cls, t]) => `<li><i class="rmx-sw ${cls}"></i>${esc(t)}</li>`)
+          .join('') +
+        `</ul>`;
+    }
+    const lim = it.bindingText
+      ? `<p class="rmx-lim">${iconSvg(BINDING_ICON[it.binding] ?? 'engine', 14)}<span>${esc(it.bindingText)}</span></p>`
+      : '';
+    return (
+      `<div class="rmx" data-key="mf-${esc(sec.key)}" role="group" aria-label="This machine with all its models">` +
+      `<p class="rmx-fit t-${tone}"><span class="rs-shape" aria-hidden="true">${esc(shape)}</span><span>${esc(text.replace(/^[✓◐✗?⇄]\s*/, ''))}</span></p>` +
+      bar +
+      lim +
+      (it.note ? `<p class="rmx-note">${esc(it.note)}</p>` : '') +
+      `</div>`
+    );
+  }
+
   /** A question with its tools in a small right-aligned toolbar beside it. */
   const headHtml = (k, text, tools, id = '') =>
     `<div class="rg-head" data-key="hd-${esc(k)}"><h2 class="rg-q"${id ? ` id="${esc(id)}"` : ''} data-key="h-${esc(k)}">${esc(text)}</h2>` +
@@ -784,6 +903,8 @@ export function createRail(
       } else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
       else if (sec.type === 'table') s += tableHtml({ ...sec, key: k });
       else if (sec.type === 'datasheet') s += sheetButtons(sec, k);
+      else if (sec.type === 'members') s += membersHtml({ ...sec, key: k });
+      else if (sec.type === 'membersFit') s += mixFitHtml({ ...sec, key: k });
       else if (sec.type === 'chips') {
         const own = ownOf(sec);
         if (own.length) s += tiles({ ...sec, key: k, items: own }, group);
@@ -1191,6 +1312,43 @@ export function createRail(
     moveTo(list[j]);
   });
 
+  // A model's usage (select) and users (number field): a change is one click action. Typing commits
+  // on Enter or when the field is left; arrow keys and the spinner settle for a moment first, so
+  // one held key is one turn.
+  let typed = null;
+  const commitField = (el) => {
+    clearTimeout(typed);
+    typed = null;
+    let value = el.value;
+    if (el.type === 'number') {
+      const n = Math.round(Number(value));
+      if (!Number.isFinite(n)) return;
+      value = String(clamp(n, USERS_MIN, USERS_MAX));
+      el.value = value;
+    }
+    delete el.dataset.dirty;
+    if (value !== el.getAttribute('value') || el.tagName === 'SELECT')
+      onAction(`set:${el.dataset.set}:${value}`, el.getBoundingClientRect());
+  };
+  body.addEventListener('input', (e) => {
+    const el = e.target.closest?.('input[data-set]');
+    if (el) el.dataset.dirty = '1';
+  });
+  body.addEventListener('change', (e) => {
+    const el = e.target.closest?.('[data-set]');
+    if (!el) return;
+    if (el.tagName === 'SELECT') return commitField(el);
+    clearTimeout(typed);
+    typed = setTimeout(() => commitField(el), 450);
+  });
+  body.addEventListener('keydown', (e) => {
+    const el = e.target.closest?.('input[data-set]');
+    if (el && e.key === 'Enter') {
+      e.preventDefault();
+      commitField(el);
+    }
+  });
+
   body.addEventListener('focusin', (e) => {
     const tile = e.target.closest('.rt');
     if (!tile) return;
@@ -1264,6 +1422,15 @@ export function createRail(
     patchChildren(body, next);
 
     for (const list of body.querySelectorAll('.rg-tiles')) rove(list);
+    // Fields show the build's values unless someone is typing in them.
+    for (const el of body.querySelectorAll('[data-set]')) {
+      if (el.dataset.dirty && el === document.activeElement) continue;
+      const want =
+        el.tagName === 'SELECT'
+          ? (el.querySelector('option[selected]')?.value ?? el.value)
+          : el.getAttribute('value');
+      if (el.value !== want) el.value = want;
+    }
     if (sheets.size) loadSheet().catch(() => {});
     for (const t of body.querySelectorAll('.rt:not([aria-describedby])'))
       t.setAttribute('aria-describedby', keysHint.id);

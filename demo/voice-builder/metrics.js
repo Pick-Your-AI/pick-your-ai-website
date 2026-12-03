@@ -70,6 +70,10 @@ export function sectionHeight(sec) {
       return summaryHeight(sec.lines) + 12;
     case 'table':
       return tableHeight(sec.rows) + 12;
+    case 'members':
+      return sec.items.length * 72 + 8;
+    case 'membersFit':
+      return sec.items.length ? 104 : 0;
     default:
       throw new Error(`Unknown section type ${sec.type}`);
   }

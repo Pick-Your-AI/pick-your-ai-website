@@ -12,13 +12,19 @@ export const PROMPTS = schema.prompts;
 export const CONVERSATION = schema.conversation;
 export const BUDGET = schema.budget;
 
-export const makeContext = (values, detail = 2) => deriveContext(values, detail);
+/**
+ * Context for the decided values (all members of the repeatable group, group.js): `focus` is the
+ * member the conversation is about, `view` the member whose answers are the plain fields.
+ */
+export const makeContext = (values, detail = 2, focus = 0, view = focus) =>
+  deriveContext(values, detail, focus, view);
 
-const envOf = (c, scope = {}, changed) => ({
+const envOf = (c, scope = {}, changed, changedAny) => ({
   answers: c.values,
   context: c,
   item: scope.item,
   changed,
+  changedAny,
 });
 
 /**
@@ -88,7 +94,9 @@ function buildOptions(spec, c) {
 
 function slotScope(slot, c, extra = {}) {
   const options = slot.kind === 'choice' ? slot.options(c) : [];
-  const selected = options.find((o) => String(o.value) === String(c.values[slot.id]));
+  const selected =
+    options.find((o) => String(o.value) === String(c.values[slot.id])) ??
+    (c.values[slot.id] != null ? slot.option(c, c.values[slot.id]) : undefined);
   return {
     ...c,
     options,
@@ -181,7 +189,7 @@ export function renderSections(slot, specs, c, r, scope) {
 }
 
 function facts(spec, c, value, slot) {
-  const option = slot.options(c).find((o) => String(o.value) === String(value));
+  const option = slot.option(c, value);
   const scope = { ...c, item: option?.item, option };
   const rows = [];
   for (const row of spec) {
@@ -219,6 +227,15 @@ function buildSlot(spec) {
     // A yes on this slot asks for a suggestion on the step at hand ("I don't know which one").
     requestsSuggestion: Boolean(spec.requestsSuggestion),
     jev: spec.jev,
+    // A number step ({ min, max }): the listed options are what Jev chooses from; any whole number
+    // in the range is a valid answer too (a stepper, or the exact number the speaker said).
+    range: spec.range ?? null,
+    // Steps that win when both are answered in the same utterance ("50 users" is a number of users,
+    // not also a number of sessions at once).
+    yieldsTo: spec.yieldsTo ?? [],
+    // Changing this step re-reads the finished build's summary (false for figures that only tune
+    // the load, such as a number of users).
+    summarize: spec.summarize !== false,
     // An alias resolves to an option by position ({ index }) or to the first option whose item
     // satisfies a condition ({ first }); unresolvable aliases resolve to undefined.
     aliases: (c) => [
@@ -273,7 +290,7 @@ function buildSlot(spec) {
   if (spec.facts) slot.facts = (c, value) => facts(spec.facts, c, value, slot);
   if (spec.say)
     slot.say = (c, value) => {
-      const option = slot.options(c).find((o) => String(o.value) === String(value));
+      const option = slot.option(c, value);
       const scope = { ...c, item: option?.item, option };
       return resolve(spec.say, scope, envOf(c, scope));
     };
@@ -286,6 +303,15 @@ function buildSlot(spec) {
         slot: e.slot,
         value: resolve(e.value, { ...c, item: option.item }, envOf(c)),
       }));
+  /** The option for a value: a listed one, or for a number step any whole number in its range. */
+  slot.option = (c, value) => {
+    if (slot.kind !== 'choice') return undefined;
+    const listed = slot.options(c).find((o) => String(o.value) === String(value));
+    if (listed || !spec.range) return listed;
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < spec.range.min || n > spec.range.max) return undefined;
+    return buildOptions({ options: { ...spec.options, list: [{ n }] } }, c)[0];
+  };
   return slot;
 }
 
@@ -317,16 +343,34 @@ export function completeView(c) {
   return renderSections(COMPLETE, spec.sections, c, { hl: () => false, act: () => '' }, scope);
 }
 
+const MEMBERS = { id: 'members' };
+
+/**
+ * The members of the repeatable group (models on this machine), with the finished build
+ * (`complete`) and whenever there are several. Empty when the view's condition does not hold.
+ */
+export function membersView(c, complete) {
+  const spec = schema.views.members;
+  if (!spec) return [];
+  const cc = { ...c, complete };
+  if (!holds(spec.when, envOf(cc))) return [];
+  return renderSections(MEMBERS, spec.sections, cc, { hl: () => false, act: () => '' }, cc);
+}
+
 export function completeSay(c) {
   const spec = schema.views.complete;
   return holds(spec.when, envOf(c)) ? resolve(spec.say, { ...c, item: c.chosen }, envOf(c)) : '';
 }
 
-/** What changed in the build, said out loud after a turn. */
-export function consequences(c, changed) {
+/**
+ * What changed in the build, said out loud after a turn. `changed`: steps of the model in view
+ * (and shared steps); `changedAny`: steps changed for any model on the machine.
+ */
+export function consequences(c, changed, changedAny = changed) {
+  const env = envOf(c, {}, changed, changedAny);
   return schema.consequences
-    .filter((x) => holds(x.when, envOf(c, {}, changed)))
-    .map((x) => resolve(x.say, c, envOf(c, {}, changed)))
+    .filter((x) => holds(x.when, env))
+    .map((x) => resolve(x.say, c, env))
     .filter(Boolean);
 }
 

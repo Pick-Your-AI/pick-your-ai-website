@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { capacityOf, capacityGrid, solve } from './capacity.js';
 import { deriveContext } from './providers.js';
+import catalog from './catalog.json' with { type: 'json' };
+import { decodeRate, machineOf, placeArtifact } from './estimator.js';
 
 const checks = [];
 const check = (name, fn) => checks.push([name, fn]);
@@ -98,6 +100,41 @@ check('engine that cannot run the version: fits false, no throw', () => {
   assert.equal(r.fits, false);
   assert.equal(r.reasonCode, 'engine_incompatible');
   assert.equal(capacityOf({ modelId: 'nope', hwId: 'm5max' }).reasonCode, 'unknown_model');
+});
+
+check('each engine decodes at its measured efficiency; MoE models add its step cost', () => {
+  const engine = (id) => catalog.engines.find((e) => e.id === id);
+  const model = (id) => catalog.models.find((m) => m.id === id);
+  const hw = (id, e) =>
+    machineOf(
+      catalog.hardware.find((h) => h.id === id),
+      { ram: 128, engine: e && engine(e) },
+    );
+  const rate = (m, q, h, e) => {
+    const mm = model(m);
+    const a = mm.artifacts.find((x) => x.q === q);
+    const w = hw(h, e);
+    return decodeRate(mm, placeArtifact(mm, a, w, { contextTokens: 4096 }), w);
+  };
+  const dense = rate('q27', 'FP8', 'pro6000', 'vllm');
+  assert.equal(dense.efficiency, 0.8);
+  assert.equal(dense.stepSeconds, 0);
+  assert.ok(close(1 / dense.perStream, Math.max(dense.peakSeconds / 0.8, dense.computeSeconds)));
+  const moe = rate('q36', 'FP8', 'pro6000', 'vllm');
+  assert.equal(moe.stepSeconds, engine('vllm').moeStepMs / 1000);
+  assert.ok(
+    close(1 / moe.perStream, Math.max(moe.peakSeconds / 0.8, moe.computeSeconds) + moe.stepSeconds),
+  );
+  // No engine chosen yet: the fastest engine that runs the file on that machine.
+  const open = rate('q36', 'UD-Q4_K_M', 'desktop5090', null);
+  const each = ['llamacpp', 'ollama', 'lmstudio'].map(
+    (e) => rate('q36', 'UD-Q4_K_M', 'desktop5090', e).perStream,
+  );
+  assert.ok(close(open.perStream, Math.max(...each)));
+  for (const e of catalog.engines) {
+    assert.ok(e.decodeEfficiency > 0 && e.decodeEfficiency <= 1, e.id);
+    assert.ok(e.calibration?.source && e.calibration?.note, e.id);
+  }
 });
 
 check('single stream matches the bench readout', () => {

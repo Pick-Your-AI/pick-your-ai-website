@@ -222,15 +222,20 @@ function resolve(base, ram, count, deployments) {
     s.slotTokens = Math.max(...s.groups.map((g) => g.contextTokens));
     const memo = new Map();
     s.stepFor = (held) => (n) => {
-      if (n <= 0) return { t: 0, mem: 0, comp: 0 };
+      if (n <= 0) return { t: 0, mem: 0, comp: 0, peak: 0 };
       const key = `${n}|${held}`;
       if (memo.has(key)) return memo.get(key);
       const p = { artifact: s.artifact, sessions: n, kvGb: 0, totalGb: 1, ramGb: 0, fit: 'gpu' };
       const kvReadGb = s.kvPerToken != null ? n * s.kvPerToken * held : n > 1 ? null : 0;
       const r = kvReadGb == null ? null : decodeRate(s.model, p, s.hw, { kvReadGb });
       const v = r
-        ? { t: 1 / r.perStream, mem: r.memorySeconds, comp: r.computeSeconds ?? 0 }
-        : { t: null, mem: null, comp: null };
+        ? {
+            t: 1 / r.perStream,
+            mem: r.memorySeconds,
+            comp: r.computeSeconds ?? 0,
+            peak: r.peakSeconds,
+          }
+        : { t: null, mem: null, comp: null, peak: null };
       memo.set(key, v);
       return v;
     };
@@ -569,9 +574,9 @@ export function loadOf(input) {
   // (pq) number of streams at once.
   const bandwidthAt = (qq) => {
     const ns = r.st.map((m) => Math.min(quantileOf(m.dist, qq), m.cap));
-    const mem = r.st.reduce((a, m, k) => a + (m.step(ns[k]).mem ?? 0), 0);
+    const peak = r.st.reduce((a, m, k) => a + (m.step(ns[k]).peak ?? 0), 0);
     const round = r.st.reduce((a, m, k) => a + (m.step(ns[k]).t ?? 0), 0) / (1 - r.rho);
-    return round > 0 ? Math.min(1, (mem / round) * A.decodeEfficiency) : 0;
+    return round > 0 ? Math.min(1, peak / round) : 0;
   };
 
   const out = r.st.flatMap((m) =>
@@ -675,7 +680,11 @@ export function loadOf(input) {
     assumptions: notes,
     assumptionNotes: [
       ...notes.map(noteOf),
-      ...new Set(served.flatMap((s) => s.groups.map((g) => g.profile.note)).filter(Boolean)),
+      ...new Set(
+        served
+          .flatMap((s) => [s.engine.calibration?.note, ...s.groups.map((g) => g.profile.note)])
+          .filter(Boolean),
+      ),
     ],
   };
 }

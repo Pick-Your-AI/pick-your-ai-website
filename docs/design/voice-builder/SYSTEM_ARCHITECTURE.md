@@ -55,6 +55,8 @@ Partial transcripts run steps 3–6 as a preview only: matching options are high
 
 The engine is generic: changing the domain means editing the JSON files, not the code.
 
+**Several models on one machine.** `group.js` makes a group of slots repeatable (`schema.json` `groups`): member 0 keeps the plain slot ids, member k stores `model@1`, `users@1`, …, and `state.dep` names the member the conversation is about. The engine works on that member's projection, so every rule is the same for one model or several; history frames, undo and recordings keep the whole map. `providers.js` derives `c.members` always and, once there is a mix (more than one model, or users stated), `c.deployments` (one entry per model: `key` `d0`…, `index`, `model`, `chosen`, `engine`, `contextTokens`, `users`, `profile`, `result`, `resident`) and `c.mix` (the `load.js` result, memoised per input). `engine.context()` is the member in view; `engine.buildContext()` is member 0 with every member listed, which the figure, overview and comparison read.
+
 ## 4. Local server (`server.mjs`)
 
 Listens on `127.0.0.1:5180` only (`npm run demo:voice`). Reads keys from `.env` at start.

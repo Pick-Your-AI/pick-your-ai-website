@@ -2,6 +2,8 @@
 // catalog's shape; it computes numbers (estimates, compatibility) and never produces user-facing text.
 import catalog from './catalog.json' with { type: 'json' };
 import { artifactKey, maxCountOf, solve } from './capacity.js';
+import { GROUP, MAX_MEMBERS, memberKey, membersOf, project } from './group.js';
+import { loadOf } from './load.js';
 import {
   capacityGb,
   enginesFor,
@@ -162,8 +164,8 @@ function solutionsFor(modelId, contextTokens, concurrency) {
   return solved.get(key);
 }
 
-/** Everything templates and conditions can refer to, derived from the decided values. */
-export function deriveContext(values, detail = 2) {
+/** One member's context (one model on the machine), from its projected values. */
+function deriveOne(values, detail) {
   const hw = hardwareFor(values);
   const entry = catalog.models.find((m) => m.id === values.model);
   const model = entry ? withNames(entry) : null;
@@ -209,6 +211,144 @@ export function deriveContext(values, detail = 2) {
   };
 }
 
+/** loadOf() per input: the context is derived many times per turn. */
+const loads = new Map();
+function loadFor(input) {
+  const key = JSON.stringify(input);
+  if (!loads.has(key)) {
+    if (loads.size > 16) loads.clear();
+    loads.set(key, loadOf(input));
+  }
+  return loads.get(key);
+}
+
+const PROFILES = new Map((catalog.usageProfiles ?? []).map((p) => [p.id, p]));
+
+/** Why loadOf() refused the mix, for the words: the model, and its context against its profile. */
+function mixProblemOf(mix, ready) {
+  const p = mix?.problems?.[0];
+  if (!p) return null;
+  const m = ready[p.index];
+  const profile = PROFILES.get(m?.profile?.id);
+  return {
+    kind: p.code === 'context_too_small' ? 'context' : 'other',
+    code: p.code,
+    name: m?.name ?? null,
+    profile: m?.profile?.label ?? null,
+    needTokens: profile ? (profile.promptTokens ?? 0) + profile.outputTokens : null,
+    contextTokens: m?.contextTokens ?? null,
+  };
+}
+
+// The limit that matters most when several apply: a model that cannot stay loaded, then memory,
+// then the shared bandwidth, then compute.
+const BINDING_ORDER = ['swap', 'memory', 'bandwidth', 'compute'];
+
+/**
+ * Everything templates and conditions can refer to, derived from the decided values.
+ * `focus` is the member (deployment) the conversation is about: its own answers become the plain
+ * fields (`model`, `chosen`, `engine`, …), as with a single model. `members` lists every model on
+ * the machine; `deployments` and `mix` (the load model, load.js) only exist once a mix does: more
+ * than one model, or users stated for one.
+ */
+export function deriveContext(values, detail = 2, focus = 0, view = focus) {
+  const own = deriveOne(project(values, view), detail);
+  const defaults = GROUP?.defaults ?? {};
+  const ks = [...new Set([...membersOf(values), focus])].sort((a, b) => a - b);
+  const members = ks.map((k) => {
+    const v = project(values, k);
+    const c = k === view ? own : deriveOne(v, detail);
+    const profile = PROFILES.get(v.profile ?? defaults.profile) ?? null;
+    return {
+      key: memberKey(k),
+      index: k,
+      ordinal: k + 1,
+      focused: k === focus,
+      model: c.model,
+      name: c.model ? `${c.model.l1} ${c.model.l2}` : null,
+      chosen: c.chosen,
+      engine: c.engine,
+      contextTokens: c.opts.contextTokens,
+      users: Number(v.users ?? defaults.users ?? 1),
+      usersStated: v.users != null,
+      profile: profile ? { id: profile.id, label: profile.label } : null,
+      profileStated: v.profile != null,
+      ready: Boolean(c.chosen && c.engine),
+      result: null,
+      resident: null,
+      tps: null,
+      status: 'pending',
+    };
+  });
+  const active = members.length > 1 || members.some((m) => m.usersStated);
+  const ready = members.filter((m) => m.ready);
+  let mix = null;
+  if (active && own.hwReady && ready.length) {
+    mix = loadFor({
+      hwId: values.hw,
+      ram: values.ram != null ? Number(values.ram) : null,
+      count: Number(values.count ?? 1),
+      deployments: ready.map((m) => ({
+        modelId: m.model.id,
+        recipe: m.chosen.key,
+        engineId: m.engine.id,
+        contextTokens: m.contextTokens,
+        users: m.users,
+        profile: m.profile?.id ?? defaults.profile,
+      })),
+    });
+    ready.forEach((m, i) => {
+      const r = mix.deployments[i] ?? null;
+      m.result = r;
+      m.resident = r ? r.loaded : null;
+      m.tps = r?.perStreamTps?.pq ?? null;
+      m.status = !r ? 'pending' : !r.loaded ? 'swapped' : m.tps == null ? 'unknown' : 'known';
+    });
+  }
+  const results = ready.map((m) => m.result).filter(Boolean);
+  // Memory of the whole machine, in three parts: weights (with each engine's own overhead), cache
+  // reserved up front, and cache that grows with busy sessions (at the percentile). A model that
+  // two deployments share is counted once.
+  const counted = results.filter((r) => r.loaded && !r.sharesModelWith.some((j) => j < r.index));
+  const sum = (f) => counted.reduce((a, r) => a + (f(r) ?? 0), 0);
+  const memory = mix?.machine
+    ? {
+        weightsGb: sum((r) => r.memory.weightsGb),
+        reservedGb: sum((r) => r.memory.kvReservedGb),
+        busyGb: Math.max(0, mix.machine.memoryGb.pq - mix.machine.memoryGb.fixed),
+        usedGb: mix.machine.memoryGb.pq,
+        poolGb: mix.machine.poolGb,
+      }
+    : null;
+  const binding =
+    mix?.fit === 'no'
+      ? 'memory'
+      : (BINDING_ORDER.find((b) => results.some((r) => r.binding === b)) ?? null);
+  return {
+    ...own,
+    focus,
+    focusDep: memberKey(focus),
+    members,
+    canAddMember: members.length < MAX_MEMBERS,
+    canRemoveMember: members.length > 1,
+    deployments: active ? members : null,
+    mixActive: active,
+    mix,
+    // 'invalid': the load model could not take the mix (an engine that cannot run a version, …).
+    mixFit: mix ? (mix.machine ? mix.fit : 'invalid') : null,
+    // Why the load model could not take the mix: which model, and for a context too short for
+    // its usage profile, how much it needs.
+    mixProblem: mixProblemOf(mix, ready),
+    // The member in view has its model, version and engine, so the mix says how it does.
+    mixReady: Boolean(mix && own.chosen && own.engine),
+    mixMemory: memory,
+    mixBinding: binding,
+    mixSwapped: members.filter((m) => m.status === 'swapped').map((m) => m.name),
+    mixSize: ready.length,
+    profiles: (catalog.usageProfiles ?? []).map((p) => ({ id: p.id, label: p.label })),
+  };
+}
+
 /** Named collections that slot options are built from ("options": { "from": … }). */
 export const COLLECTIONS = {
   families: () => catalog.families,
@@ -216,6 +356,7 @@ export const COLLECTIONS = {
     catalog.models.map((m) => ({ ...withNames(m), fit: modelStatus(m, c.hw, c.opts) })),
   hardware: (c) => hardwareForModel(c),
   ram: () => catalog.ram,
+  usageProfiles: () => catalog.usageProfiles ?? [],
   bitWidths: () =>
     [...new Set(catalog.models.flatMap((m) => m.artifacts.map((a) => a.bits)))]
       .filter((bits) => bits < A.fullPrecisionBits)

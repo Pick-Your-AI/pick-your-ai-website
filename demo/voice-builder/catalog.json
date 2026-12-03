@@ -2148,6 +2148,14 @@
         "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
         "checked": "2026-12-02"
       },
+      "decodeEfficiency": 0.7,
+      "moeStepMs": 1.7,
+      "calibration": {
+        "note": "Measured: single-stream decode on an RTX 4090 (Qwen3.8-27B Q4_K_M at 0, 16K and 32K context) reaches 0.70–0.72 of peak bandwidth. Mixture-of-experts models add 1.2–3.6 ms per step beyond that (median 1.7 ms; gpt-oss-20b, Qwen3-Coder-30B-A3B, Qwen3.6-35B-A3B on RTX 3090/4090/5090). [assumption] CUDA only; the same values are used on Metal, Vulkan and ROCm",
+        "source": "https://llm-speed.com/data",
+        "credit": "Data from llm-speed (CC BY 4.0), v2026-11-06",
+        "checked": "2026-12-02"
+      },
       "memory": {
         "kv": "slots",
         "note": "The KV cache for --ctx-size tokens is allocated when the server starts and shared by the --parallel slots (each slot gets ctx ÷ parallel unless --kv-unified)",
@@ -2207,6 +2215,14 @@
         "source": "https://docs.ollama.com/faq",
         "checked": "2026-12-02"
       },
+      "decodeEfficiency": 0.7,
+      "moeStepMs": 1.7,
+      "calibration": {
+        "note": "[assumption] Ollama runs llama.cpp's GGML kernels, so llama.cpp's values are used. Measured dense rows agree (llama3.1 8B and qwen2.5-coder Q4_K_M on an RTX 4090 48 GB: 0.58–0.75 of peak bandwidth); one MoE row on an M5 Max (Qwen3.6-35B-A3B Q6_K) shows about 5.6 ms per step, so MoE speeds on Apple silicon may be lower than estimated",
+        "source": "https://llm-speed.com/data",
+        "credit": "Data from llm-speed (CC BY 4.0), v2026-11-06",
+        "checked": "2026-12-02"
+      },
       "memory": {
         "kv": "slots",
         "note": "Parallel requests multiply the context allocated when the model loads (2K context × 4 parallel = 8K)",
@@ -2262,6 +2278,14 @@
         "split": null,
         "setting": "one Apple GPU per machine; several Macs count as separate copies here (MLX distributed inference is not modelled)",
         "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+        "checked": "2026-12-02"
+      },
+      "decodeEfficiency": 0.7,
+      "moeStepMs": 9.6,
+      "calibration": {
+        "note": "Measured: mlx-lm single-stream decode of Qwen2.5 7B/14B/32B 4-bit on an M3 Ultra (819 GB/s) and M3 Pro (150 GB/s) reaches 0.66–0.80 of peak bandwidth (median 0.73). [assumption] The MoE cost per step comes from one row: Qwen3-Next-80B-A3B 4-bit on an M3 Ultra at 80 tokens/s, against about 350 from bandwidth alone",
+        "source": "https://llm-speed.com/data",
+        "credit": "Data from llm-speed (CC BY 4.0), v2026-11-06",
         "checked": "2026-12-02"
       },
       "memory": {
@@ -2321,6 +2345,14 @@
         "split": "tensor",
         "setting": "--tensor-parallel-size N",
         "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
+        "checked": "2026-12-02"
+      },
+      "decodeEfficiency": 0.8,
+      "moeStepMs": 2.4,
+      "calibration": {
+        "note": "Measured: vLLM 0.33/0.34 on one RTX PRO 6000, Qwen3.8-27B BF16 and FP8, random prompts, 1–128 concurrent requests: 0.8 of peak bandwidth matches time per output token within 5% on average. Single-stream mixture-of-experts rows on the same GPU (Qwen3.6-35B-A3B FP8, Gemma 4 26B-A4B BF16) take 2.2–2.6 ms per step more than that, dense models do not. [assumption] that fixed cost (2.4 ms) applies at every batch size; a private check against another dataset (no data licence, not cited) found a cost of the same size",
+        "source": "https://github.com/spheronai/gpu-benchmarks",
+        "credit": "Data from Spheron GPU benchmarks (CC BY 4.0)",
         "checked": "2026-12-02"
       },
       "memory": {
@@ -2387,6 +2419,14 @@
         "split": "layer",
         "setting": "GPU allocation controls (enable GPUs, fill order) since LM Studio 0.3.14",
         "source": "https://lmstudio.ai/blog/lmstudio-v0.3.14",
+        "checked": "2026-12-02"
+      },
+      "decodeEfficiency": 0.7,
+      "moeStepMs": 1.7,
+      "calibration": {
+        "note": "[assumption] LM Studio runs GGUF models on llama.cpp, so llama.cpp's measured values are used; no LM Studio measurements were found",
+        "source": "https://llm-speed.com/data",
+        "credit": "Data from llm-speed (CC BY 4.0), v2026-11-06",
         "checked": "2026-12-02"
       },
       "memory": {
@@ -2487,7 +2527,7 @@
     "systemRamBandwidthGBs": 89.6,
     "systemRamBandwidthNote": "DDR5-5600 dual channel: 5600 MT/s × 8 bytes × 2 channels (assumption for desktops)",
     "decodeEfficiency": 0.6,
-    "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating",
+    "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating, used only for an engine without its own measured decodeEfficiency (see each engine's calibration)",
     "minUsableTps": 10,
     "minUsableTpsNote": "[assumption] slowest estimated speed a suggested best-quality or lightest build may have",
     "fastTps": 30,

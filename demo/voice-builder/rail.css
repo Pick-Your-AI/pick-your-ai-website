@@ -1036,3 +1036,275 @@
     left: auto;
   }
 }
+
+/* ---------- models on this machine (several models, one machine) ---------- */
+.rm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px 6px;
+  border: 1px solid var(--r-line);
+  border-radius: 22px;
+}
+.rm.is-focused {
+  border-color: rgb(var(--accent-rgb) / 0.55);
+  background: rgb(var(--accent-rgb) / 0.06);
+}
+.rm-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 0;
+  padding: 2px 10px 2px 2px;
+  border: 0;
+  border-radius: 26px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rm-pick:hover {
+  background: rgb(var(--ink-rgb) / 0.05);
+}
+/* The row in view is marked by its outline and "in view", not by the page's pressed-button fill. */
+.rm-pick[aria-pressed='true'] {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+.rm-pick:focus-visible,
+.rm-step:focus-visible,
+.rm select:focus-visible,
+.rm input:focus-visible {
+  outline: 2px solid var(--r-fg);
+  outline-offset: 2px;
+}
+.rm-t {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+}
+.rm-l {
+  color: var(--r-fg);
+  font-size: 15px;
+  font-weight: 600;
+}
+.rm-s,
+.rm-speed {
+  color: var(--r-muted);
+  font-size: 12px;
+}
+.rm-speed {
+  color: var(--r-text);
+  font-variant-numeric: tabular-nums;
+}
+.rm-lim,
+.rmx-lim {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--r-text);
+  font-size: 12px;
+}
+.rm-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-left: 58px;
+}
+.rm-prof {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rm select,
+.rm input {
+  box-sizing: border-box;
+  height: 32px;
+  border: 1px solid var(--r-line);
+  border-radius: 16px;
+  background: rgb(var(--ink-rgb) / 0.03);
+  color: var(--r-fg);
+  font:
+    500 13px/1 system-ui,
+    sans-serif;
+}
+.rm select {
+  max-width: 170px;
+  padding: 0 10px;
+}
+.rm select option {
+  background: var(--bg, Canvas);
+  color: var(--r-fg);
+}
+.rm-users {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rm input {
+  width: 64px;
+  padding: 0 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.rm input::-webkit-inner-spin-button,
+.rm input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+.rm-step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--r-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--r-fg);
+  font:
+    600 16px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.rm-step:hover:not(:disabled) {
+  background: rgb(var(--ink-rgb) / 0.08);
+}
+.rm-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rm-u {
+  color: var(--r-muted);
+  font-size: 12px;
+}
+.rm-assumed {
+  padding: 1px 6px;
+  border: 1px dashed var(--r-line);
+  border-radius: 8px;
+  color: var(--r-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.rm-ctl .ra.ra-ic {
+  margin-left: auto;
+}
+
+/* The machine's verdict: memory as weights (solid) | reserved cache (hatched) | busy cache
+   (dotted), each named in the legend, so the parts never rely on colour. */
+.rmx {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rmx-fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rmx-bar {
+  position: relative;
+  display: flex;
+  height: 14px;
+  overflow: hidden;
+  border: 1px solid var(--r-line);
+  border-radius: 7px;
+  background: var(--r-track);
+}
+.rmx-seg {
+  display: block;
+  height: 100%;
+  transition: width 0.6s var(--r-ease);
+}
+.rmx-w {
+  background: var(--r-accent);
+}
+.rmx-r {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--accent-rgb) / 0.85) 0 2px,
+    transparent 2px 5px
+  );
+}
+.rmx-b {
+  background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.9) 1.1px, transparent 1.4px) 0 0 /
+    5px 5px;
+}
+.rmx-bar.is-over {
+  border-color: var(--r-bad);
+}
+.rmx-pool {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--r-fg);
+}
+.rmx-mem,
+.rmx-note {
+  margin: 0;
+  color: var(--r-text);
+  font-size: 12px;
+}
+.rmx-note {
+  color: var(--r-muted);
+  font-size: 11px;
+}
+.rmx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  color: var(--r-muted);
+  font-size: 11.5px;
+  list-style: none;
+}
+.rmx-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rmx-sw {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border: 1px solid var(--r-line);
+  border-radius: 3px;
+}
+.rmx-lim {
+  margin: 0;
+}
+@media not all and (min-width: 1200px) and (orientation: landscape) {
+  .rm-list,
+  .rmx {
+    margin-inline: 12px;
+  }
+  .rm-ctl {
+    padding-left: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rmx-seg {
+    transition: none;
+  }
+}

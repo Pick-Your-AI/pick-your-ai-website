@@ -14,6 +14,29 @@
       { "slot": "engine", "fields": ["item.name"] }
     ]
   },
+  "groups": [
+    {
+      "id": "deployments",
+      "about": "Several models on one machine. Each member (deployment) answers these steps on its own; every other step (machine, RAM, units, sessions) is shared. Member 0 keeps the plain slot ids; member k stores `<slot>@<k>`.",
+      "key": "d",
+      "max": 4,
+      "slots": [
+        "family",
+        "bundle",
+        "model",
+        "wayOut",
+        "precision",
+        "recipe",
+        "engine",
+        "ctx",
+        "usage",
+        "purpose",
+        "users",
+        "profile"
+      ],
+      "defaults": { "users": 1, "profile": "chat" }
+    }
+  ],
   "conversation": {
     "leeway": 2,
     "confidentlyAddressed": 0.8,
@@ -102,6 +125,11 @@
     "soundsLike": "speaker_said comes from a speech recognizer and may contain mishearings. Read it aloud: which of these options does it sound most like, if any?",
     "noneOfThese": "None of these",
     "confirm": "Does the speaker say yes, agree, or confirm?",
+    "addMember": "Does the speaker want to run another model on the same machine, in addition to the model(s) already chosen (for example \"also run …\", \"add a coding model\", \"a second model for …\")? Replacing, switching or changing the current model does not count.",
+    "member": "Which of the models already on this machine does the speaker single out, by position (\"the first\", \"the second one\") or by its current name, to change, remove or ask about? A model named only as a new choice does not count.",
+    "memberOption": "The {ordinal|phrase:word.ordinal} model on the machine ({name})",
+    "memberNew": "The {ordinal|phrase:word.ordinal} model on the machine (not chosen yet)",
+    "dropMember": "Does the speaker want to remove one of the models from the machine, without replacing it (for example \"drop the second model\", \"remove the coding model\")?",
     "route": "Does the speaker say anything about {label} ({examples})?",
     "literacy": {
       "instructions": "How much AI and hardware expertise do the words in speaker_said show?",
@@ -1185,6 +1213,7 @@
       "static": true,
       "relevant": true,
       "required": false,
+      "yieldsTo": ["users"],
       "question": "{@ask.concurrency}",
       "jev": "How many sessions, users or requests must the system serve at the same time (concurrently)? Count it only when the speaker says the number is about sessions, users, people, requests or concurrency; a bare number, a context length in tokens (such as 256K) or a model size is not a number of sessions.",
       "options": {
@@ -2641,6 +2670,105 @@
         "icon": "chat"
       },
       "render": []
+    },
+    {
+      "id": "users",
+      "label": "number of users of this model",
+      "topic": "how many users",
+      "plural": "Numbers of users (people or agents using this model)",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "relevant": true,
+      "required": false,
+      "range": { "min": 1, "max": 1000 },
+      "summarize": false,
+      "question": "{@ask.users}",
+      "jev": "How many people or agents will use this model (users, a team, colleagues, agents)? Count it only when the speaker gives a number of users, people, team members or agents; sessions or requests at the same time, a model size (such as 27B) or a context length is not a number of users.",
+      "options": {
+        "list": [
+          { "n": 1, "describe": "One user or agent" },
+          { "n": 2, "describe": "Two users or agents" },
+          { "n": 5, "describe": "About 5 users or agents (3 to 7)" },
+          { "n": 10, "describe": "About 10 users or agents (8 to 14)" },
+          { "n": 20, "describe": "About 20 users or agents (15 to 34)" },
+          { "n": 50, "describe": "About 50 users or agents (35 to 74)" },
+          { "n": 100, "describe": "About 100 users or agents (75 to 149)" },
+          { "n": 200, "describe": "About 200 users or agents (150 to 349)" },
+          { "n": 500, "describe": "About 500 users or agents (350 to 749)" },
+          { "n": 1000, "describe": "About a thousand users or agents (750 and up)" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                "right": { "literal": 1 }
+              },
+              "text": "{@users.label.one}"
+            },
+            { "text": "{@users.label.many}" }
+          ],
+          "spoken": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                "right": { "literal": 1 }
+              },
+              "text": "{@users.spoken.one}"
+            },
+            { "text": "{@users.spoken.many}" }
+          ],
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": {
+        "label": "{option.label}",
+        "icon": "chat"
+      },
+      "facts": [{ "label": "Users", "value": "{item.n|int}", "spoken": "{item.n|int} users" }],
+      "render": []
+    },
+    {
+      "id": "profile",
+      "label": "how its users use it",
+      "topic": "how they use it",
+      "plural": "Usage profiles (chat, code completion, coding agents, documents, batch)",
+      "icon": "chat",
+      "kind": "choice",
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "context", "pointer": "/deployments" } }
+      },
+      "required": false,
+      "summarize": false,
+      "question": "{@ask.profile}",
+      "jev": "How do the users of this model use it: chatting, code completion while typing, autonomous coding agents, questions over documents, or batch jobs? Count it only when the speaker says what the users, people or agents do with this model; the kind of work the model is for (such as coding in general) is not enough.",
+      "options": {
+        "from": "usageProfiles",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.id|phrase:profile.spoken}",
+          "describe": "{item.id|phrase:profile.describe}"
+        }
+      },
+      "pill": {
+        "label": "{option.label}",
+        "icon": "chat"
+      },
+      "facts": [
+        { "label": "Usage", "value": "{item.label}", "spoken": "{item.id|phrase:profile.spoken}" },
+        { "label": "Prompt", "value": "{item.promptTokens|int} tokens" },
+        { "label": "Reply", "value": "{item.outputTokens|int} tokens" },
+        { "label": "Pause between requests", "value": "{item.thinkSeconds|int} s" },
+        { "label": "Basis", "value": "{item.note}" }
+      ],
+      "render": []
     }
   ],
   "views": {
@@ -2878,6 +3006,122 @@
           }
         }
       ]
+    },
+    "members": {
+      "about": "Models on this machine: one row per member (deployment) of the deployments group, the machine's verdict from the load model (load.js), and a way to add a model. Shown with the finished build, and whenever there is a mix.",
+      "when": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/deployments" } } },
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/complete" } },
+            "right": { "literal": true }
+          }
+        ]
+      },
+      "sections": [
+        { "type": "heading", "text": "{@heading.members}" },
+        {
+          "type": "membersFit",
+          "items": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "context", "pointer": "/mixMemory" } }
+              },
+              "key": "fit",
+              "fit": "{mix.fit}",
+              "fitText": "{mix.fit|phrase:members.fit}",
+              "weightsGb": "{mixMemory.weightsGb}",
+              "reservedGb": "{mixMemory.reservedGb}",
+              "busyGb": "{mixMemory.busyGb}",
+              "usedGb": "{mixMemory.usedGb}",
+              "poolGb": "{mixMemory.poolGb}",
+              "memText": "{@members.memory}",
+              "weightsText": "{@members.weights}",
+              "reservedText": "{@members.reserved}",
+              "busyText": "{@members.busy}",
+              "binding": "{mixBinding}",
+              "bindingText": "{mixBinding|phrase:members.binding}",
+              "note": "{@members.note}"
+            },
+            {
+              "when": {
+                "op": "all",
+                "args": [
+                  { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/mix" } } },
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "context", "pointer": "/mixMemory" } }
+                    }
+                  }
+                ]
+              },
+              "key": "fit",
+              "fit": "invalid",
+              "fitText": "{@members.fit.invalid}"
+            }
+          ]
+        },
+        {
+          "type": "members",
+          "each": "members",
+          "item": {
+            "key": "member-{each.key}",
+            "dep": "{each.key}",
+            "index": "{each.index}",
+            "focused": "{each.focused}",
+            "title": "{each.name}",
+            "placeholder": "{@members.new}",
+            "paramsB": "{each.model.paramsB}",
+            "activeB": "{each.model.activeParamsB}",
+            "bits": "{each.chosen.bits}",
+            "format": "{each.chosen.format}",
+            "engine": "{each.engine.name}",
+            "users": "{each.users}",
+            "usersStated": "{each.usersStated}",
+            "profile": "{each.profile.id}",
+            "profileLabel": "{each.profile.label}",
+            "profileStated": "{each.profileStated}",
+            "profiles": "{profiles}",
+            "status": "{each.status}",
+            "speedText": "{each.status|phrase:members.speed}",
+            "binding": "{each.result.binding}",
+            "bindingText": "{each.result.binding|phrase:members.binding}",
+            "removable": "{canRemoveMember}",
+            "inMix": "{mixActive}",
+            "ordinalText": "{each.ordinal|phrase:word.ordinal}"
+          }
+        },
+        {
+          "type": "chips",
+          "items": [
+            {
+              "when": {
+                "op": "all",
+                "args": [
+                  {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "context", "pointer": "/chosen" } }
+                  },
+                  {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "context", "pointer": "/canAddMember" } },
+                    "right": { "literal": true }
+                  }
+                ]
+              },
+              "key": "add",
+              "label": "{@members.add}",
+              "action": "add",
+              "w": 150
+            }
+          ]
+        }
+      ]
     }
   },
   "consequences": [
@@ -2885,6 +3129,13 @@
       "when": {
         "op": "all",
         "args": [
+          {
+            "op": "not",
+            "arg": {
+              "op": "exists",
+              "value": { "ref": { "scope": "context", "pointer": "/mixReady" } }
+            }
+          },
           {
             "op": "eq",
             "left": {
@@ -2986,6 +3237,13 @@
       "when": {
         "op": "all",
         "args": [
+          {
+            "op": "not",
+            "arg": {
+              "op": "exists",
+              "value": { "ref": { "scope": "context", "pointer": "/mixReady" } }
+            }
+          },
           { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/chosen/tps" } } },
           {
             "op": "any",
@@ -2998,6 +3256,30 @@
         ]
       },
       "say": "{@consequence.speed}"
+    },
+    {
+      "about": "Several models on one machine (or users stated for one): whether the mix fits, each model's speed per user at busy times, and what limits it, all estimates from load.js.",
+      "when": {
+        "op": "all",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/mixReady" } } },
+          {
+            "op": "any",
+            "args": [
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "users" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "profile" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "model" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "recipe" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "engine" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "ctx" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "hw" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "ram" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changedAny", "slot": "count" } } }
+            ]
+          }
+        ]
+      },
+      "say": "{mixFit|phrase:mix.line}"
     }
   ]
 }

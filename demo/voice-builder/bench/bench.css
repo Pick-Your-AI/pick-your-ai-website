@@ -395,8 +395,48 @@
   stroke: var(--anatomy-lo);
   stroke-width: 0.6;
 }
+/* Several models: each model's cells in its own pattern; its weights full strength, the cache it
+   reserves lighter, the cache it needs only at busy moments (95th percentile) lightest. */
+.bench-cell[data-m='0'] {
+  fill: var(--anatomy-hi);
+}
+.bench-cell[data-m='1'] {
+  fill: url(#bench-m1);
+}
+.bench-cell[data-m='2'] {
+  fill: url(#bench-m2);
+}
+.bench-cell[data-m='3'] {
+  fill: url(#bench-m3);
+}
+.bench-cell[data-m='4'] {
+  fill: url(#bench-m4);
+}
+.bench-cell[data-m='5'] {
+  fill: url(#bench-m5);
+}
+.bench-cell[data-p='w'] {
+  opacity: 0.88;
+}
+.bench-cell[data-p='r'] {
+  opacity: 0.5;
+}
+.bench-cell[data-p='b'] {
+  opacity: 0.28;
+}
+.bench-pat-ink {
+  stroke: var(--anatomy-hi);
+  stroke-width: 0.55;
+}
+.bench-well-over {
+  fill: none;
+}
 .bench-ghost {
   opacity: 0.9;
+}
+/* Dashed outlines: where something is not (yet) on the machine (the parking area, overflow). */
+.bench-svg .iso-line[data-dashed] {
+  stroke-dasharray: 2.4 1.8;
 }
 .bench-ghost .iso-fill,
 .bench-ghost .iso-top,

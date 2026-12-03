@@ -16,9 +16,20 @@ import {
   consequences,
   machineView,
   makeContext,
+  membersView,
   phrases,
   prompt,
 } from './domain.js';
+import {
+  MAX_MEMBERS,
+  embed,
+  isMemberSlot,
+  memberIndex,
+  membersOf,
+  project,
+  removeMember,
+  splitKey,
+} from './group.js';
 import { RIGHT_BOTTOM, RIGHT_TOP, sectionHeight } from './metrics.js';
 
 // take: apply a slot answer; asked: same, for the step whose question is on screen (the speaker is
@@ -50,7 +61,30 @@ export const initialState = () => ({
 
 export const detailOf = (state) =>
   state.detailOverride ?? Math.max(1, Math.min(5, Math.round(state.literacy) + 1));
-export const context = (state) => makeContext(state.values, detailOf(state));
+
+// ---------- repeatable groups (group.js) ----------
+// `values` holds every member's answers; `dep` is the member the conversation is about. The engine
+// works on that member's projection (its answers under the plain slot ids), so every rule below is
+// the same for one model or several. A lensed state carries the projection in `values` and the
+// full answers in `full`; the states the engine hands out are never lensed.
+export const memberOf = (state) => state.dep ?? 0;
+const lens = (state) =>
+  state.full
+    ? state
+    : { ...state, full: state.values, values: project(state.values, memberOf(state)) };
+const fullValues = (state) =>
+  state.full ? embed(state.full, memberOf(state), state.values) : state.values;
+
+/** The context of the member the conversation is about: what every step and phrase sees. */
+export const context = (state) =>
+  makeContext(fullValues(state), detailOf(state), memberOf(state), memberOf(state));
+/**
+ * The build as a whole, seen from its first member (c.model, c.chosen, c.engine are member 0's),
+ * with every member in c.members / c.deployments and the focused one named by c.focusDep: what
+ * the figure draws.
+ */
+export const buildContext = (state) =>
+  makeContext(fullValues(state), detailOf(state), memberOf(state), 0);
 
 const keyOf = (slotId, value) => `${slotId}_${String(value)}`.replace(/[^A-Za-z0-9_]/g, '_');
 
@@ -66,7 +100,7 @@ export function optionsOf(slot, c) {
 }
 
 const findOption = (slot, c, value) =>
-  optionsOf(slot, c).find((o) => String(o.value) === String(value));
+  optionsOf(slot, c).find((o) => String(o.value) === String(value)) ?? slot.option?.(c, value);
 
 /** Open questions: relevant, required, unanswered; higher `priority` first, then schema order. */
 export function frontier(c) {
@@ -101,6 +135,7 @@ function factsTable(c, slot, values) {
 }
 
 export function viewModel(state) {
+  state = lens(state);
   const c = context(state);
   const left = [];
   for (const slot of SLOTS) {
@@ -185,6 +220,8 @@ export function viewModel(state) {
     displayed.push(id);
   }
   if (!open.length && !state.focus && !state.inspect && !state.compare) push(completeView(c));
+  // The models on this machine: with the finished build, and whenever there are several.
+  if (!state.inspect && !state.compare) push(membersView(c, !open.length && !state.focus));
 
   return {
     detail: detailOf(state),
@@ -202,6 +239,7 @@ export function viewModel(state) {
  * any other step that the utterance names ("tell me about vLLM" before the engine step is open).
  */
 export function visibleOptions(state, vm, text = '') {
+  state = lens(state);
   const c = context(state);
   const out = [];
   const seen = new Set();
@@ -270,6 +308,7 @@ function candidates(slot, options, text, state) {
 
 /** One Jev request for an utterance. `only` limits slot questions (second pass of routing). */
 export function jevRequest(state, text, vm, { glossary = [], only = null } = {}) {
+  state = lens(state);
   const c = context(state);
   const visible = visibleOptions(state, vm, text);
   const questions = {};
@@ -334,6 +373,19 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
   questions.intent_can_see = noul(P.canSee);
   questions.intent_more_detail = noul(P.moreDetail);
   questions.intent_less_detail = noul(P.lessDetail);
+  // Several models on one machine: add one, single one out, remove one.
+  const members = c.members ?? [];
+  if (c.values.model != null && c.canAddMember)
+    questions.intent_add_member = noul(`${P.addMember}${P.scope}`);
+  if (members.length > 1) {
+    questions.intent_member = choice(`${P.member}${P.scope}`, {
+      ...Object.fromEntries(
+        members.map((m) => [m.key, prompt(m.name ? P.memberOption : P.memberNew, m)]),
+      ),
+      none: P.noneShort,
+    });
+    questions.intent_drop_member = noul(`${P.dropMember}${P.scope}`);
+  }
   // The speech act gates every navigation intent: mentioning an option while stating a choice
   // ("I have an RTX 5090") is deciding, not asking about it.
   questions.intent_act = choice(`${P.act.instructions}${P.scope}`, P.act.criteria);
@@ -443,6 +495,14 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
       speaker_said: text,
       options_on_screen: vm.sections.flatMap(sectionLabels),
       already_decided: vm.left.map((p) => p.label),
+      // Only with several models, so that "the second one" can be resolved.
+      ...(members.length > 1
+        ? {
+            models_on_this_machine: members.map((m) =>
+              prompt(m.name ? P.memberOption : P.memberNew, m),
+            ),
+          }
+        : {}),
     },
     questions,
   };
@@ -450,6 +510,7 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
   return {
     body,
     keys,
+    members: members.map((m) => m.key),
     visible,
     facts,
     sounds,
@@ -486,11 +547,33 @@ function sectionLabels(sec) {
   if (sec.type === 'chips') return sec.items.map((x) => x.label);
   if (sec.type === 'summary') return sec.lines.map((l) => l[1]);
   if (sec.type === 'table') return [sec.cols.join(' / ')];
+  if (sec.type === 'members')
+    return sec.items.map((m) =>
+      [m.ordinalText, m.title ?? m.placeholder, m.engine, m.profileLabel]
+        .filter(Boolean)
+        .join(', '),
+    );
+  if (sec.type === 'membersFit') return sec.items.map((x) => x.fitText);
   return [];
 }
 
 // ---------- answers → actions ----------
+/**
+ * The number the speaker said for a number step: Jev picks the nearest listed option ("about 50"),
+ * and a number in the words within a factor of 1.75 of it, in range, is taken as said ("for 37
+ * users"). Numbers glued to letters ("27B", "128K") are sizes, not counts.
+ */
+function statedNumber(range, picked, text) {
+  const near = (String(text).match(/(?<![\w.])\d[\d,]*(?!\w|\.\d)/g) ?? [])
+    .map((s) => Number(s.replace(/,/g, '')))
+    .filter((n) => Number.isInteger(n) && n >= range.min && n <= range.max)
+    .filter((n) => n / picked <= 1.75 && picked / n <= 1.75)
+    .sort((a, b) => Math.abs(Math.log(a / picked)) - Math.abs(Math.log(b / picked)));
+  return near[0] ?? picked;
+}
+
 export function resolveAnswers(state, answers, request, partial) {
+  state = lens(state);
   const T = partial ? THRESHOLDS.partial : THRESHOLDS.final;
   const p = (a) =>
     a?.type === 'choice' && a.choice !== 'none' ? (a.probabilities?.[a.choice] ?? 0) : 0;
@@ -498,7 +581,14 @@ export function resolveAnswers(state, answers, request, partial) {
   const actions = [];
   const hints = {};
   // An unaddressed utterance changes nothing; the app stays silent instead of "Sorry, I didn't catch that".
-  const addressed = (answers.intent_addressed?.noul ?? 1) >= 0.5;
+  // A borderline reading counts when the speaker clearly states a choice for the build ("They're
+  // coding agents." reads like a remark, but answers a step with certainty).
+  const addressedP = answers.intent_addressed?.noul ?? 1;
+  const decisive =
+    answers.intent_act?.choice === 'decide' &&
+    p(answers.intent_act) >= T.take &&
+    SLOTS.some((s) => p(answers[`slot_${s.id}`]) >= 0.95);
+  const addressed = addressedP >= 0.5 || (!partial && addressedP >= 0.4 && decisive);
   if (!addressed) return { actions, hints, addressed };
 
   if (!partial) {
@@ -524,6 +614,31 @@ export function resolveAnswers(state, answers, request, partial) {
       actions.push({ type: 'profile', profile: { listOptions: false } });
   }
 
+  // Several models on one machine: which one this utterance is about. Adding a model ("also run
+  // Qwen 27B for 50 users") or singling one out ("switch the second one to vLLM") points the
+  // turn's answers at that model; removing one ("drop the second model") changes nothing else.
+  let view = state;
+  let asked = request.asked;
+  if (!partial) {
+    const act = p(answers.intent_act) >= T.take ? answers.intent_act.choice : 'decide';
+    const deciding = act !== 'ask' && act !== 'compare';
+    const named =
+      p(answers.intent_member) >= T.take ? memberIndex(answers.intent_member.choice) : null;
+    const current = memberOf(state);
+    const retarget = (k) => {
+      view = { ...state, dep: k, values: project(state.full, k) };
+      asked = null; // the step on screen belongs to the other model
+    };
+    if (deciding && named != null && yes('intent_drop_member'))
+      actions.push({ type: 'dropMember', member: named });
+    else if (deciding && yes('intent_add_member')) {
+      actions.push({ type: 'addMember' });
+      retarget(Math.max(current, ...membersOf(state.full)) + 1);
+    } else if (named != null && named !== current) {
+      actions.push({ type: 'member', member: named });
+      retarget(named);
+    }
+  }
   const setSlots = new Set();
   // Steps that do not apply yet are read last: a step that this utterance's other answers make
   // relevant ("the new Qwen model" opens the Qwen models) is read with the normal threshold.
@@ -536,7 +651,7 @@ export function resolveAnswers(state, answers, request, partial) {
     if (!a) continue;
     if (slot.kind === 'boolean') {
       // A request for a suggestion counts every time it is made, not only the first time.
-      if (yes(name) && (!state.values[slot.id] || slot.requestsSuggestion)) {
+      if (yes(name) && (!view.values[slot.id] || slot.requestsSuggestion)) {
         actions.push({ type: 'set', slot: slot.id, value: true });
         setSlots.add(slot.id);
         const named = answers.suggest_slot;
@@ -554,17 +669,13 @@ export function resolveAnswers(state, answers, request, partial) {
     const mapped = request.keys[name]?.[a.choice];
     if (!mapped) continue;
     if (early(slot) && !opened) {
-      const values = { ...state.values };
+      const values = { ...view.values };
       for (const x of actions)
         if (x.type === 'set' && x.value !== undefined) values[x.slot] = x.value;
       opened = makeContext(values);
     }
     const threshold =
-      slot.id === request.asked
-        ? T.asked
-        : early(slot) && !slot.relevant(opened)
-          ? T.early
-          : T.take;
+      slot.id === asked ? T.asked : early(slot) && !slot.relevant(opened) ? T.early : T.take;
     if (prob >= threshold) {
       if (mapped.unsupported) {
         if (!partial) actions.push({ type: 'unsupported', slot: slot.id });
@@ -572,25 +683,42 @@ export function resolveAnswers(state, answers, request, partial) {
         // Resolved when the turn is applied, after the other answers ("the newest one that fits").
         actions.push({ type: 'set', slot: slot.id, alias: mapped.alias });
         setSlots.add(slot.id);
-      } else if (String(mapped.value) !== String(state.values[slot.id])) {
-        actions.push({ type: 'set', slot: slot.id, value: mapped.value });
-        setSlots.add(slot.id);
+      } else {
+        // A number step takes the number said ("37 users"), not only the nearest listed one.
+        const value = slot.range
+          ? statedNumber(slot.range, mapped.value, request.text)
+          : mapped.value;
+        if (String(value) !== String(view.values[slot.id])) {
+          actions.push({ type: 'set', slot: slot.id, value });
+          setSlots.add(slot.id);
+        }
       }
     } else if (prob >= T.hint && !mapped.unsupported) {
       hints[slot.id] = mapped.value;
     }
   }
+  // A step yields to another answered in the same utterance ("50 users" is not also 50 sessions).
+  const yielded = new Set();
+  for (const slot of SLOTS)
+    if (setSlots.has(slot.id) && slot.yieldsTo.some((id) => setSlots.has(id))) {
+      setSlots.delete(slot.id);
+      yielded.add(slot.id);
+      actions.splice(
+        actions.findIndex((x) => x.type === 'set' && x.slot === slot.id),
+        1,
+      );
+    }
   // Below-threshold readings per slot, best first: evidence for rules 4c and 11 below.
   const unsure = (slot) => {
     const a = answers[`slot_${slot.id}`];
-    if (a?.type !== 'choice' || setSlots.has(slot.id)) return [];
+    if (a?.type !== 'choice' || setSlots.has(slot.id) || yielded.has(slot.id)) return [];
     return (
       Object.entries(a.probabilities ?? {})
         .map(([k, prob]) => ({ k, prob, mapped: request.keys[`slot_${slot.id}`]?.[k] }))
         .filter((x) => x.mapped?.value !== undefined && x.prob >= T.hint)
         // An option that cannot be chosen (it was already explained why) is not worth asking about.
-        .filter((x) => !findOption(slot, context(state), x.mapped.value)?.disabled)
-        .filter((x) => String(x.mapped.value) !== String(state.values[slot.id]))
+        .filter((x) => !findOption(slot, context(view), x.mapped.value)?.disabled)
+        .filter((x) => String(x.mapped.value) !== String(view.values[slot.id]))
         .sort((x, y) => y.prob - x.prob)
     );
   };
@@ -696,7 +824,9 @@ export function resolveAnswers(state, answers, request, partial) {
     // 5. Prefer the non-destructive reading: no clear when the same turn navigates or sets that
     //    step, and none while asking or comparing ("What engine?" is not "remove the model").
     const cleared = act === 'ask' || act === 'compare' ? null : top('intent_clear');
-    if (cleared && !setSlots.has(cleared.value) && !focus && !inspected && !compare)
+    // Removing one model of several is not also removing a step of the model in view.
+    const dropping = actions.some((a) => a.type === 'dropMember');
+    if (cleared && !dropping && !setSlots.has(cleared.value) && !focus && !inspected && !compare)
       actions.push({ type: 'clear', slot: cleared.value });
     if (focus) actions.push({ type: 'focus', slot: focus.value });
     if (inspected) actions.push({ type: 'inspect', slot: inspected.slot, value: inspected.value });
@@ -753,9 +883,19 @@ export function resolveAnswers(state, answers, request, partial) {
     const chatty = addressedP >= CONVERSATION.confidentlyAddressed || aimedAtAssistant;
     const explain = top('intent_explain');
     const building = actions.some((a) =>
-      ['set', 'unsupported', 'clear', 'focus', 'inspect', 'compare', 'fact', 'list'].includes(
-        a.type,
-      ),
+      [
+        'set',
+        'unsupported',
+        'clear',
+        'focus',
+        'inspect',
+        'compare',
+        'fact',
+        'list',
+        'addMember',
+        'member',
+        'dropMember',
+      ].includes(a.type),
     );
     if (explain && !inspected && !compare && !fact)
       actions.push({ type: 'explain', term: explain.value });
@@ -784,11 +924,11 @@ export function resolveAnswers(state, answers, request, partial) {
     //     decided in the same turn; failing that, an option on screen that the words sound like.
     const substantive = () => actions.some((a) => !['repeat', 'noted'].includes(a.type));
     const navigating = actions.some((a) =>
-      ['focus', 'inspect', 'compare', 'fact', 'clear'].includes(a.type),
+      ['focus', 'inspect', 'compare', 'fact', 'clear', 'dropMember'].includes(a.type),
     );
     if (!navigating && (act === 'decide' || act === 'other' || act === 'social')) {
       const candidates = SLOTS.map((slot) => ({ slot, top: unsure(slot) }))
-        .filter((x) => x.top.length >= 2 || (x.top.length === 1 && x.slot.id === request.asked))
+        .filter((x) => x.top.length >= 2 || (x.top.length === 1 && x.slot.id === asked))
         .sort((x, y) => y.top[0].prob - x.top[0].prob)[0];
       if (candidates)
         actions.push({
@@ -852,17 +992,28 @@ export async function interpret(state, text, vm, ask, { partial = false, glossar
   return { ...resolved, data, request, routed: routed ? [...routed] : null };
 }
 
-/** Click actions: "set:slot:value", "clear:slot", "close", "reset", "undo". */
+/**
+ * Click actions: "set:slot:value", "clear:slot", "focus:slot", "close", "reset", "undo". A step of
+ * another model on the machine is named `slot@d1` ("set:users@d1:50", "focus:model@d1"): that
+ * model comes into view first. "dep:d1" brings a model into view, "add" adds one, "drop:d1"
+ * removes one.
+ */
 export function parseAction(state, action) {
-  const [verb, slotId, raw] = action.split(':');
+  const [verb, target, raw] = action.split(':');
+  const [slotId, memberName] = String(target ?? '').split('@');
+  const member = memberName != null ? memberIndex(memberName) : null;
+  const into = member != null && member !== memberOf(state) ? [{ type: 'member', member }] : [];
   if (verb === 'set') {
     const slot = SLOT(slotId);
-    const opt = findOption(slot, context(state), raw);
-    return [{ type: 'set', slot: slotId, value: opt ? opt.value : raw }];
+    const opt = findOption(slot, context({ ...state, dep: member ?? memberOf(state) }), raw);
+    return [...into, { type: 'set', slot: slotId, value: opt ? opt.value : raw }];
   }
-  if (verb === 'clear') return [{ type: 'clear', slot: slotId }];
-  if (verb === 'focus') return [{ type: 'focus', slot: slotId }];
+  if (verb === 'clear') return [...into, { type: 'clear', slot: slotId }];
+  if (verb === 'focus') return [...into, { type: 'focus', slot: slotId }];
   if (verb === 'detail') return [{ type: 'detail', delta: Number(slotId) }];
+  if (verb === 'dep') return [{ type: 'member', member: memberIndex(target) }];
+  if (verb === 'add') return [{ type: 'addMember' }];
+  if (verb === 'drop') return [{ type: 'dropMember', member: memberIndex(target) }];
   return [{ type: verb }];
 }
 
@@ -949,6 +1100,7 @@ function derive(prev, next, events, explicit) {
 }
 
 export function applyTurn(state, actions) {
+  state = lens(state);
   let next = {
     ...state,
     values: { ...state.values },
@@ -961,7 +1113,13 @@ export function applyTurn(state, actions) {
   // The same action can arrive more than once in a turn (each partial transcript re-reads the
   // utterance; the final pass reads it again): apply it once.
   const queue = [...new Map(actions.map((a) => [JSON.stringify(a), a])).values()];
-  const before = JSON.stringify(state.values);
+  const before = JSON.stringify(state.full);
+  /** Bring member k (another model on the machine) into view; the one in view is written back. */
+  const switchTo = (k) => {
+    next.full = embed(next.full, memberOf(next), next.values);
+    next.dep = k;
+    next.values = project(next.full, k);
+  };
   let navigated = false;
   const explicit = new Set(); // slots the speaker set directly this turn
   const touched = new Set(); // slots set this turn, directly or by a side effect
@@ -975,6 +1133,7 @@ export function applyTurn(state, actions) {
       if (a.type === 'reset') {
         next = {
           ...initialState(),
+          full: {},
           literacy: state.literacy,
           detailOverride: state.detailOverride,
           profile: state.profile ?? initialState().profile,
@@ -983,7 +1142,12 @@ export function applyTurn(state, actions) {
         events.push(a);
       } else if (a.type === 'undo') {
         if (next.past.length) {
-          next.values = { ...next.past.at(-1) };
+          // The model in view stays in view if it still exists after undoing.
+          const full = { ...next.past.at(-1) };
+          const k = membersOf(full).includes(memberOf(next)) ? memberOf(next) : 0;
+          next.full = full;
+          next.dep = k;
+          next.values = project(full, k);
           next.past = next.past.slice(0, -1);
           events.push(a);
         } else events.push({ type: 'note', text: phrases.say('reply.nothing_to_undo') });
@@ -1078,6 +1242,45 @@ export function applyTurn(state, actions) {
         next.focus = a.slot; // its options on screen, and the lower on-screen threshold applies
         events.push(a);
         navigated = true;
+      } else if (a.type === 'addMember') {
+        // Another model on the same machine: a new member comes into view, its steps open.
+        const ks = membersOf(fullValues(next));
+        if (ks.length >= MAX_MEMBERS) {
+          events.push({
+            type: 'note',
+            text: phrases.say('reply.member.full', { max: MAX_MEMBERS }),
+          });
+          continue;
+        }
+        const k = Math.max(memberOf(next), ...ks) + 1;
+        switchTo(k);
+        next.focus = next.inspect = next.compare = null;
+        events.push({ type: 'addMember', member: k });
+        navigated = true;
+      } else if (a.type === 'member') {
+        if (a.member === memberOf(next) || !membersOf(fullValues(next)).includes(a.member))
+          continue;
+        switchTo(a.member);
+        next.focus = next.inspect = next.compare = null;
+        events.push(a);
+        navigated = true;
+      } else if (a.type === 'dropMember') {
+        const full = fullValues(next);
+        const cur = memberOf(next);
+        const ks = [...new Set([...membersOf(full), cur])];
+        if (!ks.includes(a.member)) continue;
+        if (ks.length < 2) {
+          events.push({ type: 'note', text: phrases.say('reply.member.only') });
+          continue;
+        }
+        const name = c.members.find((m) => m.index === a.member)?.name ?? null;
+        const k = cur === a.member ? Math.max(0, cur - 1) : cur > a.member ? cur - 1 : cur;
+        next.full = removeMember(full, a.member);
+        next.dep = k;
+        next.values = project(next.full, k);
+        next.focus = next.inspect = next.compare = null;
+        events.push({ type: 'dropMember', member: a.member, name });
+        navigated = true;
       } else {
         events.push(a); // flag, repeat: handled by the app; social, explain, offtopic: narration
       }
@@ -1098,6 +1301,14 @@ export function applyTurn(state, actions) {
     events.push(a);
   }
 
+  // A change to the shared steps (another machine) can leave another model's answers invalid.
+  const cur = memberOf(next);
+  for (const k of membersOf(fullValues(next)))
+    if (k !== cur) {
+      switchTo(k);
+      invalidate(next, events);
+    }
+  if (memberOf(next) !== cur) switchTo(cur);
   invalidate(next, events);
   derive(state, next, events, explicit);
   invalidate(next, events);
@@ -1111,7 +1322,16 @@ export function applyTurn(state, actions) {
     next.pending = null;
     if (next.focus === dropped.slot) next.focus = null;
     navigated = actions.some((a) =>
-      ['undo', 'focus', 'inspect', 'compare', 'close'].includes(a.type),
+      [
+        'undo',
+        'focus',
+        'inspect',
+        'compare',
+        'close',
+        'addMember',
+        'member',
+        'dropMember',
+      ].includes(a.type),
     );
   }
   // Leeway: count consecutive off-topic turns; anything on topic resets the count.
@@ -1120,6 +1340,9 @@ export function applyTurn(state, actions) {
   );
   if (events.some((e) => e.type === 'offtopic')) next.offTopic = (state.offTopic ?? 0) + 1;
   else if (onTopic) next.offTopic = 0;
+  next.values = fullValues(next);
+  delete next.full;
+  if (!next.dep) delete next.dep;
   const changed = JSON.stringify(next.values) !== before;
   if (changed && !events.some((e) => e.type === 'undo' || e.type === 'reset'))
     next.past = [...state.past, JSON.parse(before)].slice(-20);
@@ -1146,6 +1369,15 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   const c = context(next);
   const say = (key, scope = {}) => phrases.say(key, { ...c, ...scope }, { detail: c.detail });
   const parts = [];
+  // Which model on the machine this turn is about, before what was decided for it.
+  for (const e of events) {
+    const member = (k) => c.members.find((m) => m.index === k);
+    if (e.type === 'addMember') parts.push(say('reply.member.added', { ordinal: e.member + 1 }));
+    if (e.type === 'member' && member(e.member)?.name)
+      parts.push(say('reply.member.focus', { ordinal: e.member + 1, name: member(e.member).name }));
+    if (e.type === 'dropMember')
+      parts.push(say('reply.member.removed', { name: e.name ?? say('members.new') }));
+  }
   // Acknowledge what was decided, except steps that another answer in this turn made moot, and a
   // preference whose step was chosen in the same turn (the chosen version already says it).
   const setNow = new Set(events.filter((e) => e.type === 'set').map((e) => e.slot));
@@ -1195,10 +1427,25 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
         : say('reply.derived', { because: e.because, spoken }),
     );
   });
-  const changedSlots = new Set(
-    SLOTS.filter((s) => String(pc.values[s.id]) !== String(c.values[s.id])).map((s) => s.id),
+  // What changed: for the model in view (as with one model; after switching to another model, only
+  // the shared steps and what this turn set for it), and for any model on the machine
+  // ("users@1" counts as "users").
+  const before = fullValues(prev);
+  const after = fullValues(next);
+  const changedAny = new Set(
+    [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((k) => String(before[k]) !== String(after[k]))
+      .map((k) => splitKey(k).id),
   );
-  parts.push(...consequences(c, changedSlots));
+  const sameMember = memberOf(prev) === memberOf(next);
+  const changedSlots = new Set(
+    SLOTS.filter((s) =>
+      sameMember || !isMemberSlot(s.id) || setNow.has(s.id)
+        ? String(pc.values[s.id]) !== String(c.values[s.id])
+        : false,
+    ).map((s) => s.id),
+  );
+  parts.push(...consequences(c, changedSlots, changedAny));
   parts.push(...new Set(events.filter((e) => e.type === 'note').map((e) => e.text)));
   say1('noted', () => parts.push(say('reply.noted')));
 
@@ -1258,8 +1505,10 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (filled >= 2 && steps.length >= 2)
       parts.push(say('reply.still_open', { topics: steps.map((s) => s.topic) }));
     if (question) parts.push(question);
-    // The finished build is summarised when it changed, not after every remark.
-    else if (c.chosen && changedSlots.size) parts.push(completeSay(c));
+    // The finished build is summarised when it changed, not after every remark, and not for a
+    // figure that only tunes the load (a number of users).
+    else if (c.chosen && [...changedSlots].some((id) => SLOT(id)?.summarize !== false))
+      parts.push(completeSay(c));
   }
   // A suggestion when a step opens, and the options read aloud only when asked for or for someone
   // who cannot see the screen (reading every option by default is tiring).

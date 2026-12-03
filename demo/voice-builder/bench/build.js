@@ -75,6 +75,8 @@ let P = projectionFor();
 // Screen outlines of the memory cells, recorded by whichever board draws them, per card or
 // machine (hit regions for the context, captions for each card's share).
 let cellHulls = [];
+// The stations of several models on the dock in the frame being drawn: their projections (bays).
+let stations = [];
 /** Depth toward the viewer of a floor point, for the frame being drawn. */
 function depth2([x, y]) {
   const { cosA, sinA } = k.cameraOf(P);
@@ -213,12 +215,22 @@ function spansOf(bands, cellGb, count) {
 
 const FILL_KINDS = ['w', 'kv', 'oh', 'os'];
 /**
+ * Fill kinds per cell for the frame being drawn: one model fills weights, KV cache, engine
+ * overhead; several models each fill weights (`w`), reserved cache (`r`) and busy-time cache at
+ * the 95th percentile (`b`), in their own pattern (`w0`, `r0`, `b0`, `w1`, …). Set by buildBench.
+ */
+let KINDS = FILL_KINDS;
+const mixKinds = (n) => [
+  ...Array.from({ length: n }, (_, i) => [`w${i}`, `r${i}`, `b${i}`]).flat(),
+  'os',
+];
+/**
  * Fill rectangles for one cell window in its own plane. `axis` 'up' fills from the bottom
  * (local v decreasing), 'along' fills along local u. Every kind always has a rect (zero size when
  * absent), so a changed build morphs the same nodes and bench.js can tween them.
  */
 function cellFill(win, spans, axis, index) {
-  return FILL_KINDS.map((kind) => {
+  return KINDS.map((kind) => {
     const span = spans.find((s) => s.kind === kind) ?? { from: 0, to: 0 };
     const [a, b] = [span.from, span.to];
     let r;
@@ -226,7 +238,10 @@ function cellFill(win, spans, axis, index) {
       const y = win.y + win.h * (1 - b);
       r = { x: win.x, y, w: win.w, h: win.h * (b - a) };
     } else r = { x: win.x + win.w * a, y: win.y, w: win.w * (b - a), h: win.h };
-    return `<rect class="bench-cell" data-kind="${kind}" data-i="${index}" data-tween="" x="${fx(r.x)}" y="${fx(r.y)}" width="${fx(r.w)}" height="${fx(r.h)}"/>`;
+    // A model's own cells: its pattern (data-m) and which part of its memory (data-p).
+    const m = /^([wrb])(\d+)$/.exec(kind);
+    const model = m ? ` data-m="${Math.min(5, Number(m[2]))}" data-p="${m[1]}"` : '';
+    return `<rect class="bench-cell" data-kind="${kind}"${model} data-i="${index}" data-tween="" x="${fx(r.x)}" y="${fx(r.y)}" width="${fx(r.w)}" height="${fx(r.h)}"/>`;
   }).join('');
 }
 
@@ -247,6 +262,35 @@ export function cardsOf(hw) {
   };
 }
 
+/** Several models on one machine (`c.deployments` with more than one entry), else null. */
+export function mixOf(c) {
+  const list = c.deployments;
+  return list && list.length > 1 ? list : null;
+}
+
+/**
+ * One deployment's memory on the machine (estimates from the load model): its weights (with the
+ * engine's overhead), the cache its engine reserves up front, and the cache that grows only while
+ * it is busy, at the 95th percentile of streams. A swapped-out or not yet ready model holds none,
+ * and deployments that share one loaded copy (same model, version and engine) count it once, at
+ * the first of them.
+ */
+export function deploymentMemory(d) {
+  const r = d.result;
+  const m = r?.memory;
+  if (!m || d.resident !== true || r.sharesModelWith?.some((j) => j < r.index))
+    return { weights: 0, reserved: 0, busy: 0 };
+  const streams = r.streams?.p95 ?? r.streams?.pq ?? 0;
+  return {
+    weights: m.weightsGb ?? 0,
+    reserved: m.kvReservedGb ?? 0,
+    busy: m.allocation === 'dynamic' ? (m.kvPerSessionGb ?? 0) * streams : 0,
+  };
+}
+/** A deployment's model, by name; a member still being chosen by its place ("Model 2"). */
+export const deploymentName = (d) =>
+  d.name ?? d.model?.name ?? `Model ${(d.index ?? 0) + 1}, not chosen yet`;
+
 /** Bands in the GPU-addressable memory for the chosen version, for a card holding `share` of it. */
 function memoryBands(c, share = 1) {
   const ch = c.chosen;
@@ -258,6 +302,19 @@ function memoryBands(c, share = 1) {
     reserved.push({ kind: 'os', gb: cap - pool, tail: true });
   } else if (c.hw && c.opts.reserve)
     reserved.push({ kind: 'os', gb: A.reserveGb * share, tail: true });
+  const mix = mixOf(c);
+  if (mix)
+    return {
+      bands: mix.flatMap((d) => {
+        const m = deploymentMemory(d);
+        return [
+          { kind: `w${d.index}`, gb: m.weights * share },
+          { kind: `r${d.index}`, gb: m.reserved * share },
+          { kind: `b${d.index}`, gb: m.busy * share },
+        ];
+      }),
+      reserved,
+    };
   if (!ch || !ch.fits) return { bands: [], reserved };
   const oh = A.engineOverheadGb;
   const weights = Math.max(0, ch.gpuGb - ch.kvGb - oh);
@@ -274,16 +331,22 @@ function memoryBands(c, share = 1) {
 /** One bank's memory in GB: model weights, KV cache, engine overhead, kept, free. */
 function bankOf(c, capacity, share) {
   const { bands, reserved } = memoryBands(c, share);
-  const gb = (kind) => bands.find((b) => b.kind === kind)?.gb ?? 0;
+  const gb = (kind) => bands.reduce((n, b) => n + (b.kind.startsWith(kind) ? b.gb : 0), 0);
   const kept = reserved.reduce((n, r) => n + r.gb, 0);
-  const used = gb('w') + gb('kv') + gb('oh');
+  const mix = Boolean(mixOf(c));
+  // Several models: weights carry their engine's overhead; the cache is reserved plus busy-time.
+  const weights = gb('w');
+  const kv = mix ? gb('r') + gb('b') : gb('kv');
+  const overhead = mix ? 0 : gb('oh');
+  const used = weights + kv + overhead;
   return {
     capacity,
-    weights: gb('w'),
-    kv: gb('kv'),
-    overhead: gb('oh'),
+    weights,
+    kv,
+    overhead,
     kept,
     free: Math.max(0, capacity - used - kept),
+    over: Math.max(0, used - (capacity - kept)),
   };
 }
 
@@ -313,22 +376,34 @@ export function memoryOf(c) {
       idle: false,
       ...bankOf(c, hw.capacityGb, 1),
     }));
+  const mix = mixOf(c);
   return {
     unified: hw.memory === 'unified',
     ...bankOf(c, hw.capacityGb, 1),
-    loaded: Boolean(c.chosen?.fits),
+    loaded: mix ? mix.some((d) => d.resident === true) : Boolean(c.chosen?.fits),
     ram,
     units,
+    // Several models: each one's own share of the machine's memory.
+    models: mix
+      ? mix.map((d) => ({
+          key: d.key,
+          index: d.index,
+          label: deploymentName(d),
+          resident: d.resident,
+          ...deploymentMemory(d),
+        }))
+      : null,
   };
 }
 
 /** Cell spans for a bank holding `share` of the load, with reserved memory at its end. */
 function bankSpans(c, cells, share = 1) {
   const { bands, reserved } = memoryBands(c, share);
-  const spans = spansOf(bands, cells.gb, cells.count);
   const tail = reserved.reduce((n, r) => n + r.gb, 0);
+  const total = cells.gb * cells.count;
+  // What is loaded stops where the kept memory starts; anything past it is drawn off the machine.
+  const spans = spansOf(clampBands(bands, total - tail), cells.gb, cells.count);
   if (tail > 0) {
-    const total = cells.gb * cells.count;
     const tailSpans = spansOf(
       [
         { kind: 'gap', gb: total - tail },
@@ -340,6 +415,19 @@ function bankSpans(c, cells, share = 1) {
     tailSpans.forEach((list, i) => spans[i].push(...list.filter((s) => s.kind === 'os')));
   }
   return spans;
+}
+
+/** Bands cut off at `room` GB (in order); `from` skips that many GB first (the overflow's start). */
+function clampBands(bands, room, from = 0) {
+  const out = [];
+  let at0 = 0;
+  for (const b of bands) {
+    const a = Math.max(at0, from);
+    const e = Math.min(at0 + b.gb, from + room);
+    if (e > a) out.push({ ...b, gb: e - a });
+    at0 += b.gb;
+  }
+  return out;
 }
 
 /** Screen points of a floor plan raised from z0 to z1 (for the hull of a hit region). */
@@ -1285,32 +1373,40 @@ const HOLDER_H = 4;
 const TRACK = { x: 18, y: -40, w: 94, d: 82, r: 22 };
 const PLATES_Z = DOCK_H + HOLDER_H;
 
-function holder() {
-  const out = [`<path class="iso-halo" d="${k.haloOf(DOCK, 0, DOCK_H, P)}"/>`];
-  out.push(S(slab(DOCK, 0, DOCK_H, 8, 1), { tone: 'mid' }));
-  // Track: a groove the shuttle runs in, round the holder.
-  out.push(L(k.planOutline(k.insetPlan(TRACK, -2.2), DOCK_H, P, 10), { tone: 'lo' }));
-  out.push(L(k.planOutline(k.insetPlan(TRACK, 2.2), DOCK_H, P, 10), { tone: 'lo' }));
-  out.push(L(k.planOutline(TRACK, DOCK_H, P, 10), { tone: 'faint' }));
-  out.push(screws(DOCK, 5, DOCK_H, 0.45));
-  // Bus socket on the dock's left end, facing the board.
-  out.push(
-    S(slab({ x: DOCK.x + 3, y: 4, w: 7, d: 18, r: 0.8 }, DOCK_H, 4, 2, 0.4), { tone: 'mid' }),
-  );
-  out.push(
-    D(pinRows({ x: DOCK.x + 3, y: 4, w: 7, d: 18 }, DOCK_H + 4), { size: 0.35, tone: 'lo' }),
-  );
-  // The holder: a slotted base with an end post at each end.
-  out.push(
-    `<g data-accent-for="family">${S(slab(HOLDER, DOCK_H, HOLDER_H, 3, 0.6), { tone: 'mid' })}</g>`,
-  );
+/** The dock's slab. */
+const dockSlab = () =>
+  `<path class="iso-halo" d="${k.haloOf(DOCK, 0, DOCK_H, P)}"/>` +
+  S(slab(DOCK, 0, DOCK_H, 8, 1), { tone: 'mid' });
+
+/** The dock's screws and the bus socket on its left end, facing the board. */
+const dockFittings = () =>
+  screws(DOCK, 5, DOCK_H, 0.45) +
+  S(slab({ x: DOCK.x + 3, y: 4, w: 7, d: 18, r: 0.8 }, DOCK_H, 4, 2, 0.4), { tone: 'mid' }) +
+  D(pinRows({ x: DOCK.x + 3, y: 4, w: 7, d: 18 }, DOCK_H + 4), { size: 0.35, tone: 'lo' });
+
+/** The track a model's shuttle runs in. */
+const stationTrack = () =>
+  L(k.planOutline(k.insetPlan(TRACK, -2.2), DOCK_H, P, 10), { tone: 'lo' }) +
+  L(k.planOutline(k.insetPlan(TRACK, 2.2), DOCK_H, P, 10), { tone: 'lo' }) +
+  L(k.planOutline(TRACK, DOCK_H, P, 10), { tone: 'faint' });
+
+/** The holder: a slotted base the plates stand in (an end post at each end, holderPosts). */
+function stationHolder() {
   const slots = [];
   for (let x = HOLDER.x + 6; x <= HOLDER.x + HOLDER.w - 6; x += 2.8)
     slots.push(k.lineOnTop([x, HOLDER.y + 3], [x, HOLDER.y + HOLDER.d - 3], PLATES_Z, P));
-  out.push(L(k.planOutline(k.insetPlan(HOLDER, 2.4), PLATES_Z, P, 2), { tone: 'lo' }));
-  out.push(L(slots.join(''), { tone: 'faint' }));
-  return out.join('');
+  return (
+    `<g data-accent-for="family">${S(slab(HOLDER, DOCK_H, HOLDER_H, 3, 0.6), { tone: 'mid' })}</g>` +
+    L(k.planOutline(k.insetPlan(HOLDER, 2.4), PLATES_Z, P, 2), { tone: 'lo' }) +
+    L(slots.join(''), { tone: 'faint' })
+  );
 }
+
+/** One model: the dock with its track and holder. */
+const holder = () => dockSlab() + stationTrack() + dockFittings() + stationHolder();
+/** Several models: the dock alone, and per model a station (track and holder) on it. */
+const dockBase = () => dockSlab() + dockFittings();
+const station = () => stationTrack() + stationHolder();
 
 const POSTS = [
   { x: HOLDER.x - 1.5, y: HOLDER.y + HOLDER.d / 2 - 3, w: 3, d: 6, r: 0.8 },
@@ -1472,6 +1568,136 @@ function shuttleSvg() {
     S(k.cylinder(x, y, 0.8, DOCK_H + 2.6, 30, P, 12), { tone: 'hi', crease: 'lo' }) +
     `<g class="bench-tip">${S(k.cylinder(x, y, 1.8, DOCK_H + 32.6, 2.2, P, 18, 0.3), { tone: 'hi', lit: true })}</g>`
   );
+}
+
+// ---------- several models: stations on the dock, parking, overflow ----------
+// One model has the dock to itself. Several each get a smaller copy of the dock's station (track,
+// holder, plates, posts, shuttle), drawn by swapping in a scaled projection, in a grid on the dock.
+const STATION_C = [65, 1]; // centre of a station (its track with margin) in dock coordinates
+const STATION = { w: 100, d: 88 };
+
+/** Grid places on the dock for `n` stations: scale `s`, shift `t`, centre on the bench. */
+function stationsOf(n) {
+  const cols = n <= 2 ? n : n <= 4 ? 2 : 3;
+  const rows = Math.ceil(n / cols);
+  const cw = (DOCK.w - 6) / cols;
+  const cd = (DOCK.d - 6) / rows;
+  const s = Math.min(1, cw / STATION.w, cd / STATION.d);
+  return Array.from({ length: n }, (_, i) => {
+    const centre = [
+      DOCK.x + 3 + cw * ((i % cols) + 0.5),
+      DOCK.y + 3 + cd * (Math.floor(i / cols) + 0.5),
+    ];
+    return { s, t: [centre[0] - s * STATION_C[0], centre[1] - s * STATION_C[1]], centre };
+  });
+}
+/** A station's projection: scaled about the dock, its base kept on the dock's top. */
+const stationProjection = (base, st) => ({
+  ...base,
+  origin: k.iso([st.t[0], st.t[1], DOCK_H * (1 - st.s)], base),
+  scale: base.scale * st.s,
+});
+
+/**
+ * Cars on a model's track: one, and one more each time its busy moments (streams at the 95th
+ * percentile) grow fourfold: up to 2 streams one car, 3–14 two, 15–62 three, more four.
+ */
+export const carsFor = (streamsP95) =>
+  Math.max(
+    1,
+    Math.min(4, 1 + Math.floor(Math.log(1 + Math.max(0, streamsP95 ?? 0)) / Math.log(4))),
+  );
+
+// Swapped-out models wait behind the dock, in a dashed parking area, each with its reload time.
+const PARK = { x: 12, y: -93, w: 126, d: 20, r: 3 };
+const secondsText = (s) => (s >= 10 ? Math.round(s).toString() : s.toFixed(1));
+
+function parking(list) {
+  const out = [L(k.planOutline(PARK, 0, P, 3), { tone: 'mid', dashed: true })];
+  const w = PARK.w / Math.max(1, list.length);
+  const size = list.length >= 3 ? 2.8 : 3.6;
+  list.forEach((d, i) => {
+    const x0 = PARK.x + i * w;
+    // The model's plates, lying in a short stack: loaded again when a request needs it.
+    const g = plateGeometry(d.model, d.chosen?.bits ?? 8);
+    const stack = { x: x0 + 4, y: PARK.y + 5, w: Math.min(w * 0.32, 18), d: PARK.d - 10, r: 1 };
+    const layers = Math.max(2, Math.min(6, Math.round(g.count / 2)));
+    const body = [];
+    for (let j = 0; j < layers; j++)
+      body.push(
+        S(slab(stack, j * 1.3, 0.8, 1, 0), { tone: j === layers - 1 ? 'hi' : 'mid', crease: 'lo' }),
+      );
+    const reload = d.result?.swap?.reloadSeconds;
+    const tx = stack.x + stack.w + 3;
+    out.push(
+      `<g data-accent-for="model" data-dep="${d.key}">${body.join('')}` +
+        k.faceTextSvg(`${topPlane(0)} translate(${tx} ${PARK.y + 9})`, deploymentName(d), {
+          size,
+          tone: 'mid',
+        }) +
+        k.faceTextSvg(
+          `${topPlane(0)} translate(${tx} ${PARK.y + 9 + size * 1.6})`,
+          reload != null ? `RELOAD ~${secondsText(reload)} S EST.` : 'SWAPPED OUT',
+          { size: size * 0.86, tone: 'hi' },
+        ) +
+        `</g>`,
+    );
+  });
+  return out.join('');
+}
+
+/**
+ * Memory that does not fit, drawn past the machine's edge: dashed cells in a row in front of the
+ * board zone, filled with the models' patterns, behind a word label. Null when everything fits.
+ */
+function overflowOf(c) {
+  const hw = c.hw;
+  if (!hw || !mixOf(c)) return null;
+  const { bands, reserved } = memoryBands(c, 1);
+  const room = hw.capacityGb - reserved.reduce((n, r) => n + r.gb, 0);
+  const over = bands.reduce((n, b) => n + b.gb, 0) - room;
+  if (!(over > 0.05)) return null;
+  let gb = cellsOf(cardsOf(hw).perGb, hw.memory === 'unified' ? 4 : 2).gb;
+  while (over / gb > 16) gb *= 2;
+  const count = Math.ceil(over / gb - 1e-9);
+  const spans = spansOf(clampBands(bands, over, room), gb, count);
+  const y0 = ZONE.y + ZONE.d + 2.5;
+  const x0 = ZONE.x + 4;
+  const plans = Array.from({ length: count }, (_, i) => ({
+    x: x0 + i * 7,
+    y: y0,
+    w: 5.8,
+    d: 8,
+    r: 0.5,
+  }));
+  const out = [];
+  const wells = [];
+  const fills = [];
+  plans.forEach((p, i) => {
+    out.push(L(k.planOutline(p, 0.8, P, 1), { tone: 'mid', dashed: true }));
+    const win = { x: p.x + 0.6, y: p.y + 0.6, w: p.w - 1.2, h: p.d - 1.2 };
+    wells.push(
+      `<path class="bench-well bench-well-over" d="${rectPath(win.x, win.y, win.w, win.h)}"/>`,
+    );
+    fills.push(cellFill(win, spans[i], 'along', i));
+  });
+  out.push(
+    `<g transform="${topPlane(0.8)}">${wells.join('')}<g class="bench-fills" data-axis="along">${fills.join('')}</g></g>`,
+  );
+  // The word label after the row: what it is, how much (an estimate).
+  const tx = x0 + count * 7 + 3;
+  out.push(
+    k.faceTextSvg(`${topPlane(0)} translate(${tx} ${y0 + 4.4})`, "DOESN'T FIT", {
+      size: 3.8,
+      tone: 'hi',
+    }),
+    k.faceTextSvg(
+      `${topPlane(0)} translate(${tx} ${y0 + 8.6})`,
+      `+${over >= 10 ? Math.round(over) : over.toFixed(1)} GB EST.`,
+      { size: 3, tone: 'mid' },
+    ),
+  );
+  return { over, svg: out.join('') };
 }
 
 // ---------- engine ----------
@@ -1693,6 +1919,9 @@ export function buildBench(
   const frame = projectionFor(region, lay.extra, azimuth);
   P = frame;
   cellHulls = [];
+  stations = [];
+  const mix = mixOf(c);
+  KINDS = mix ? mixKinds(mix.length) : FILL_KINDS;
   const v = c.values;
   const hw = c.hw;
   const decided = STEPS.map((s) => v[s] != null && v[s] !== false);
@@ -1730,8 +1959,54 @@ export function buildBench(
   }
   if (v.usage) add(`out:${v.usage}`, 45, output(c));
   const ch = c.chosen;
-  let shuttle = null;
-  if (v.family || c.model) {
+  // Each loaded model's token shuttle: where its slots are, its track, its pace, how many cars.
+  const shuttles = [];
+  if (mix) {
+    // Several models: each loaded one at its own station on the dock, back to front; models
+    // swapped out wait in the parking area behind it.
+    const resident = mix.filter((d) => d.resident !== false);
+    const parked = mix.filter((d) => d.resident === false);
+    add('dock', 30, dockBase());
+    if (resident.length) add('bus', 29, bus());
+    const places = stationsOf(resident.length);
+    resident
+      .map((d, i) => ({ d, st: places[i] }))
+      .sort((a, b) => depth2(a.st.centre) - depth2(b.st.centre))
+      .forEach(({ d, st }, rank) => {
+        const o = 30.1 + rank * 0.5;
+        P = stationProjection(frame, st);
+        // A member still being chosen (no model yet) gets an empty station: track and holder.
+        const chosen = d.model && d.chosen ? { ...d.chosen, fits: true } : null;
+        const g = d.model ? plateGeometry(d.model, chosen ? chosen.bits : 8) : null;
+        stations.push({ dep: d.key, proj: P, top: g ? PLATES_Z + g.h + 2.2 : PLATES_Z + 10 });
+        add(`station:${d.key}`, o, station());
+        add(`shuttle:${d.key}:back`, o + 0.1, '');
+        if (d.model)
+          add(
+            `plates:${d.key}:${d.model.id}:${chosen?.key ?? '-'}:${chosen ? 'docked' : 'ghost'}`,
+            o + 0.2,
+            plates({ model: d.model, chosen }),
+          );
+        add(`posts:${d.key}`, o + 0.3, holderPosts());
+        add(`shuttle:${d.key}:front`, o + 0.4, '');
+        // Only a loaded model runs: its speed and streams come from the load model.
+        if (chosen && d.resident === true && d.result)
+          shuttles.push({
+            key: d.key,
+            back: `shuttle:${d.key}:back`,
+            front: `shuttle:${d.key}:front`,
+            plates: `plates:${d.key}:`,
+            svg: shuttleSvg(),
+            lap: lapSeconds(d.result?.perStreamTps?.p50),
+            cars: carsFor(d.result?.streams?.p95),
+            ...shuttleTrack(g),
+          });
+        P = frame;
+      });
+    if (parked.length) add(`park:${parked.map((d) => d.key).join('+')}`, 28, parking(parked));
+    const over = overflowOf(c);
+    if (over) add('overflow', 46, over.svg);
+  } else if (v.family || c.model) {
     add('holder', 30, holder());
     add('shuttle:back', 31, '');
     if (c.model) {
@@ -1740,14 +2015,23 @@ export function buildBench(
       if (state === 'docked') {
         add('bus', 29, bus());
         const g = plateGeometry(c.model, ch.bits);
-        shuttle = { svg: shuttleSvg(), lap: lapSeconds(ch.tps), ...shuttleTrack(g) };
+        shuttles.push({
+          key: 'main',
+          back: 'shuttle:back',
+          front: 'shuttle:front',
+          plates: 'plates:',
+          svg: shuttleSvg(),
+          lap: lapSeconds(ch.tps),
+          cars: 1,
+          ...shuttleTrack(g),
+        });
       }
     }
     add('posts', 33, holderPosts());
     add('shuttle:front', 34, '');
   }
   parts.sort((a, b) => a.order - b.order);
-  return { parts, shuttle, bays: baysOf(c), extra: lay.extra };
+  return { parts, shuttles, bays: baysOf(c), extra: lay.extra };
 }
 
 /** Convex hull of screen points (monotone chain), as a closed path. */
@@ -1782,8 +2066,8 @@ function baysOf(c) {
   const v = c.values;
   const hw = c.hw;
   const bays = [];
-  const add = (id, slots, shape, unit = null) =>
-    bays.push({ id, slots, d: shape.d, top: shape.top, unit });
+  const add = (id, slots, shape, unit = null, dep = null) =>
+    bays.push({ id, slots, d: shape.d, top: shape.top, unit, dep });
   if (!hw) add('hw', ['hw'], bayShape(BENCH, 0, 0));
   else {
     const tall = hw.memory === 'unified' ? 24 : (hw.gpusPerMachine ?? 1) > 1 ? 34 : 50;
@@ -1833,12 +2117,36 @@ function baysOf(c) {
       label: n > 1 ? `Units: ${n}, change` : `Add another ${word}`,
     });
   }
-  let dockTop = 0;
-  if (c.model) {
-    const g = plateGeometry(c.model, c.chosen ? c.chosen.bits : 8);
-    dockTop = PLATES_Z + g.h + 2.2 + (c.chosen && !c.chosen.fits ? 16 : 0);
-  } else if (v.family) dockTop = PLATES_Z + 10;
-  add('dock', ['family', 'model', 'recipe'], bayShape(DOCK, 0, dockTop));
+  const mix = mixOf(c);
+  if (mix) {
+    // Several models: the dock is the family; each station and each parked model is its model.
+    add('dock', ['family'], bayShape(DOCK, 0, DOCK_H));
+    const plan = { x: STATION_C[0] - 50, y: STATION_C[1] - 44, w: 100, d: 88, r: 6 };
+    const frame = P;
+    for (const st of stations) {
+      P = st.proj;
+      add(`dock:${st.dep}`, ['model', 'recipe'], bayShape(plan, DOCK_H, st.top), null, st.dep);
+    }
+    P = frame;
+    const parked = mix.filter((d) => d.resident === false);
+    const w = PARK.w / Math.max(1, parked.length);
+    parked.forEach((d, i) =>
+      add(
+        `park:${d.key}`,
+        ['model'],
+        bayShape({ x: PARK.x + i * w + 1, y: PARK.y + 1, w: w - 2, d: PARK.d - 2, r: 2 }, 0, 6),
+        null,
+        d.key,
+      ),
+    );
+  } else {
+    let dockTop = 0;
+    if (c.model) {
+      const g = plateGeometry(c.model, c.chosen ? c.chosen.bits : 8);
+      dockTop = PLATES_Z + g.h + 2.2 + (c.chosen && !c.chosen.fits ? 16 : 0);
+    } else if (v.family) dockTop = PLATES_Z + 10;
+    add('dock', ['family', 'model', 'recipe'], bayShape(DOCK, 0, dockTop));
+  }
   add('engine', ['engine'], bayShape(ENGINE_ZONE, 0, c.engine ? 20 : 0));
   add('usage', ['usage'], bayShape(OUT_ZONE, 0, v.usage === 'chat' ? 57 : v.usage ? 17 : 0));
   add('purpose', ['purpose'], bayShape(PURPOSE_PLATE, 0, 1));
@@ -1899,20 +2207,54 @@ export function describeBench(c, open) {
     bits.push(
       `${countText(hw) || hw.label}${hw.ramGb != null ? ` with ${hw.ramGb} GB system RAM` : ''}`,
     );
-  if (c.model) bits.push(`model ${c.model.name}`);
+  const mix = mixOf(c);
   const ch = c.chosen;
-  if (ch) {
-    bits.push(`version ${ch.key}, ${ch.bits}-bit, ${gb1(ch.gb)} GB file`);
-    if (!ch.fits) bits.push(`does not fit: needs about ${gb1(ch.totalGb)} GB`);
-    else if (ch.offloaded)
+  if (mix) {
+    // Several models: each with its version, users, speed and memory; then whether they fit.
+    for (const d of mix) {
+      const r = d.result ?? {};
+      const m = deploymentMemory(d);
+      const parts = [`model ${deploymentName(d)}`];
+      if (d.chosen) parts.push(`version ${d.chosen.key}`);
+      if (d.engine) parts.push(`on ${d.engine.name}`);
+      parts.push(`${d.users ?? 0} users`);
+      if (d.resident === false)
+        parts.push(
+          r.swap?.reloadSeconds != null
+            ? `swapped out, reloads in about ${gb1(r.swap.reloadSeconds)} s (estimate)`
+            : 'swapped out',
+        );
+      else {
+        if (r.perStreamTps)
+          parts.push(`about ${tok(r.perStreamTps.p50)} tokens per second per stream (estimate)`);
+        parts.push(
+          `${gb1(m.weights + m.reserved + m.busy)} GB of memory at busy moments (estimate)`,
+        );
+      }
+      bits.push(parts.join(', '));
+    }
+    const mc = c.mix?.machine;
+    if (c.mix?.fit === 'no')
+      bits.push(`does not fit: ${c.mix.reason ?? 'needs more memory than there is'}`);
+    else if (mc?.memoryGb && mc.poolGb)
       bits.push(
-        `${gb1(ch.gpuGb)} GB on the GPU and ${gb1(ch.ramGb)} GB spilled to system RAM (estimate)`,
+        `${gb1(mc.memoryGb.pq)} of ${Math.round(mc.poolGb)} GB in use at busy moments (estimate)`,
       );
-    else bits.push(`${gb1(ch.gpuGb)} of ${Math.round(ch.capacityGb)} GB used (estimate)`);
-    if (ch.fits && ch.kvGb) bits.push(`KV cache ${gb1(ch.kvGb)} GB`);
-    if (ch.fits && ch.tps) bits.push(`about ${tok(ch.tps)} tokens per second (estimate)`);
-  } else if (c.model) bits.push('version not chosen, so fit is unknown');
-  if (c.engine) bits.push(`engine ${c.engine.name}`);
+  } else {
+    if (c.model) bits.push(`model ${c.model.name}`);
+    if (ch) {
+      bits.push(`version ${ch.key}, ${ch.bits}-bit, ${gb1(ch.gb)} GB file`);
+      if (!ch.fits) bits.push(`does not fit: needs about ${gb1(ch.totalGb)} GB`);
+      else if (ch.offloaded)
+        bits.push(
+          `${gb1(ch.gpuGb)} GB on the GPU and ${gb1(ch.ramGb)} GB spilled to system RAM (estimate)`,
+        );
+      else bits.push(`${gb1(ch.gpuGb)} of ${Math.round(ch.capacityGb)} GB used (estimate)`);
+      if (ch.fits && ch.kvGb) bits.push(`KV cache ${gb1(ch.kvGb)} GB`);
+      if (ch.fits && ch.tps) bits.push(`about ${tok(ch.tps)} tokens per second (estimate)`);
+    } else if (c.model) bits.push('version not chosen, so fit is unknown');
+  }
+  if (c.engine && !mix) bits.push(`engine ${c.engine.name}`);
   if (c.contextLabel && c.values.ctx != null) bits.push(`context ${c.contextLabel}`);
   if (c.values.usage)
     bits.push(c.values.usage === 'chat' ? 'used through a chat app' : 'used through an API');
@@ -1924,20 +2266,30 @@ export function describeBench(c, open) {
 
 export { esc };
 
-/** Patterns for the memory cells: KV cache dotted, engine overhead hatched, reserved cross-hatched. */
+/**
+ * Patterns for the memory cells: KV cache dotted, engine overhead hatched, reserved cross-hatched;
+ * with several models, each model's own pattern (the first is solid): hatched, cross-hatched,
+ * striped, dotted, ruled.
+ */
 export const DEFS =
   '<defs>' +
   '<pattern id="bench-kv" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><rect class="bench-pat-bg" width="1.6" height="1.6"/><circle class="bench-pat-kv" cx="0.8" cy="0.8" r="0.42"/></pattern>' +
   '<pattern id="bench-oh" width="1.8" height="1.8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="bench-pat-bg" width="1.8" height="1.8"/><path class="bench-pat-line" d="M0 0.9H1.8"/></pattern>' +
   '<pattern id="bench-os" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="bench-pat-faint" d="M0 1H2M1 0V2"/></pattern>' +
+  '<pattern id="bench-m1" width="1.5" height="1.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="bench-pat-bg" width="1.5" height="1.5"/><path class="bench-pat-ink" d="M0 0.75H1.5"/></pattern>' +
+  '<pattern id="bench-m2" width="1.8" height="1.8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="bench-pat-bg" width="1.8" height="1.8"/><path class="bench-pat-ink" d="M0 0.9H1.8M0.9 0V1.8"/></pattern>' +
+  '<pattern id="bench-m3" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><rect class="bench-pat-bg" width="1.6" height="1.6"/><path class="bench-pat-ink" d="M0 0.8H1.6"/></pattern>' +
+  '<pattern id="bench-m4" width="1.5" height="1.5" patternUnits="userSpaceOnUse"><rect class="bench-pat-bg" width="1.5" height="1.5"/><circle class="bench-pat-kv" cx="0.75" cy="0.75" r="0.5"/></pattern>' +
+  '<pattern id="bench-m5" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><rect class="bench-pat-bg" width="1.6" height="1.6"/><path class="bench-pat-ink" d="M0.8 0V1.6"/></pattern>' +
   '</defs>';
 
 /** The whole figure as one still SVG (the reduced-motion frame; also used for offline renders). */
 export function staticSvg(c, { label = '', accent = '', purposeLabel = '', height = HEIGHT } = {}) {
-  const { parts, shuttle } = buildBench(c, { purposeLabel, region: frameRegion(height) });
+  const { parts, shuttles } = buildBench(c, { purposeLabel, region: frameRegion(height) });
+  const fronts = new Map(shuttles.map((s) => [s.front, s]));
   const body = parts
     .map((p) => {
-      if (p.key === 'shuttle:front' && shuttle) return `<g class="bench-part">${shuttle.svg}</g>`;
+      if (fronts.has(p.key)) return `<g class="bench-part">${fronts.get(p.key).svg}</g>`;
       return `<g class="bench-part" data-key="${esc(p.key)}">${p.svg}</g>`;
     })
     .join('');

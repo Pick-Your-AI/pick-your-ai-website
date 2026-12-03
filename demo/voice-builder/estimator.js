@@ -67,6 +67,8 @@ export function machineOf(base, { ram = null, count = 1, engine = null } = {}) {
     gpus,
     split,
     machines: unit === 'machine' ? n : 1,
+    // The engine whose measured decode calibration applies (decodeRate); null = not chosen.
+    engineId: engine?.id ?? null,
     vramGb:
       base.memory === 'dedicated' ? base.vramGb * (split || gpus === 1 ? gpus : 1) : base.vramGb,
     gpuBandwidthGBs: base.gpuBandwidthGBs * speedup,
@@ -101,16 +103,35 @@ export function weightsReadGb(model, artifact, sessions = 1) {
   return (artifact.gb * (shared + touched * perExpert)) / total;
 }
 
+const ENGINE_BY_ID = new Map(ENGINES.map((e) => [e.id, e]));
+
+/**
+ * Decode calibration of one engine: its measured share of peak bandwidth (`decodeEfficiency`,
+ * else the generic assumption) and, for mixture-of-experts models (an `experts` record, even
+ * with unknown counts), its fixed cost per decode step (`moeStepMs`).
+ */
+function calibrationOf(engine, model) {
+  return {
+    engineId: engine?.id ?? null,
+    efficiency: engine?.decodeEfficiency ?? A.decodeEfficiency,
+    stepSeconds: model.experts !== undefined ? (engine?.moeStepMs ?? 0) / 1000 : 0,
+  };
+}
+
 /**
  * Decode speed of a placement serving `p.sessions` sessions together (continuous batching): each
  * step reads the weights (above) plus every session's KV cache at the assumed average fill, from
- * GPU memory or, for the share of the model placed in system RAM, from RAM; `decodeEfficiency` is
- * the share of peak bandwidth reached. A step is also capped by compute: 2 × active parameters
- * FLOPs per token against the machine's dense FP16/BF16 tensor rate × `computeUtilisation`
- * (only where the vendor states that rate). Returns steps per second as per-stream tokens/s,
- * per-stream × sessions as aggregate, which limit applied and the seconds one step takes on
- * memory and on compute; null when a needed input is unknown. `kvReadGb` replaces the KV bytes
- * read per step (the load model passes the tokens its sessions actually hold).
+ * GPU memory or, for the share of the model placed in system RAM, from RAM, at the engine's
+ * measured share of peak bandwidth (`decodeEfficiency`). A step is also capped by compute:
+ * 2 × active parameters FLOPs per token against the machine's dense FP16/BF16 tensor rate ×
+ * `computeUtilisation` (only where the vendor states that rate). Mixture-of-experts models add
+ * the engine's fixed cost per step (`moeStepMs`). The engine is the machine's (`hw.engineId`,
+ * set by machineOf); without one, the engine that runs this file fastest here (the readout is an
+ * upper bound until an engine is chosen). Returns steps per second as per-stream tokens/s,
+ * per-stream × sessions as aggregate, which limit applied, the seconds one step takes on memory,
+ * on compute and as fixed cost, and the calibration used; null when a needed input is unknown.
+ * `kvReadGb` replaces the KV bytes read per step (the load model passes the tokens its sessions
+ * actually hold).
  */
 export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
   const total = model.paramsB;
@@ -122,23 +143,38 @@ export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
   const ramShare = p.ramGb > 0 ? Math.min(1, p.ramGb / p.totalGb) : 0;
   if (ramShare && !A.systemRamBandwidthGBs) return null;
   const kvGb = kvReadGb ?? p.kvGb * A.kvAverageFill;
-  const seconds =
+  const peakSeconds =
     (weightsGb * (1 - ramShare) + kvGb) / bandwidth +
     (ramShare ? (weightsGb * ramShare) / A.systemRamBandwidthGBs : 0);
-  const memorySteps = (A.decodeEfficiency ?? 1) / seconds;
   const flopsPerStep = 2 * (model.activeParamsB ?? total) * 1e9 * sessions;
-  const computeSteps = hw.tflopsFp16
-    ? (hw.tflopsFp16 * 1e12 * A.computeUtilisation) / flopsPerStep
+  const computeSeconds = hw.tflopsFp16
+    ? flopsPerStep / (hw.tflopsFp16 * 1e12 * A.computeUtilisation)
     : null;
-  const computeBound = computeSteps != null && computeSteps < memorySteps;
-  const steps = computeBound ? computeSteps : memorySteps;
+  const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
+  const candidates = engine
+    ? [engine]
+    : p.artifact
+      ? enginesFor(hw, p.artifact, p.ramGb > 0 ? p : null)
+      : [];
+  const options = (candidates.length ? candidates : [null]).map((e) => {
+    const c = calibrationOf(e, model);
+    const memorySeconds = peakSeconds / c.efficiency;
+    const step = Math.max(memorySeconds, computeSeconds ?? 0) + c.stepSeconds;
+    return { c, memorySeconds, step };
+  });
+  const best = options.reduce((a, b) => (b.step < a.step ? b : a));
+  const perStream = 1 / best.step;
   return {
-    perStream: steps,
-    aggregate: steps * sessions,
-    bound: computeBound ? 'compute' : 'bandwidth',
-    computeKnown: computeSteps != null,
-    memorySeconds: 1 / memorySteps,
-    computeSeconds: computeSteps != null ? 1 / computeSteps : null,
+    perStream,
+    aggregate: perStream * sessions,
+    bound: computeSeconds != null && computeSeconds > best.memorySeconds ? 'compute' : 'bandwidth',
+    computeKnown: computeSeconds != null,
+    memorySeconds: best.memorySeconds,
+    computeSeconds,
+    stepSeconds: best.c.stepSeconds,
+    peakSeconds,
+    efficiency: best.c.efficiency,
+    calibratedBy: best.c.engineId,
     weightsReadGb: weightsGb,
     kvReadGb: kvGb,
   };

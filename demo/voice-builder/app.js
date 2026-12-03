@@ -10,6 +10,7 @@ import { createCapacityMap } from './capacity-map.js';
 import { createCompare } from './compare.js';
 import {
   applyTurn,
+  buildContext,
   context,
   initialState,
   interpret,
@@ -132,6 +133,7 @@ const snap = (s) => ({
   literacy: s.literacy,
   detailOverride: s.detailOverride,
   past: s.past,
+  dep: s.dep ?? 0,
 });
 
 function record(entry) {
@@ -151,7 +153,7 @@ const rail = createRail($('rail'), {
   // Overview: one tile per decided part; selecting one moves the figure to that part.
   onOverview: () => {
     overviewOpen = true;
-    rail.showOverview(partDescriptions(context(state)));
+    rail.showOverview(partDescriptions(buildContext(state)));
   },
   onOverviewClose: () => {
     overviewOpen = false;
@@ -187,8 +189,8 @@ const capmap = createCapacityMap($('capmap'), {
 // "Switch to this build" commits the same actions as a click turn.
 const clickActions = (actions) => actions.flatMap((a) => parseAction(state, a));
 const compare = createCompare($('compare'), {
-  current: () => context(state),
-  build: (actions) => context(applyTurn(state, clickActions(actions)).state),
+  current: () => buildContext(state),
+  build: (actions) => buildContext(applyTurn(state, clickActions(actions)).state),
   onSwitch: (actions) => {
     compare.close();
     if (actions.length === 1) onClick(actions[0]);
@@ -222,13 +224,57 @@ function capacityBase(values) {
     reserve: Boolean(values.reserve),
   };
 }
-function renderGauges() {
-  const base = capacityBase(state.values);
-  const current = {
-    contextTokens: Number(state.values.ctx ?? CATALOG.assumptions.defaultContextTokens),
-    concurrency: Number(state.values.concurrency ?? 1),
+/**
+ * With several models on the machine (or users stated), the speedometer shows the model in view as
+ * the load model sees it (load.js): its per-user speed at busy times (the percentile), the whole
+ * machine's memory, and what limits it. The fields are those of a capacityOf() result.
+ */
+function mixGauge(c) {
+  const d = c.deployments?.find((m) => m.focused);
+  if (!c.mix || !d?.ready) return null;
+  const m = c.mix.machine;
+  const fits = c.mixFit === 'yes' || c.mixFit === 'swap';
+  const reason = c.mixFit === 'invalid' ? phrases.say('members.fit.invalid', c) : null;
+  const label = [
+    d.name,
+    `busy times (p${Math.round(c.mix.percentile * 100)})`,
+    `${d.users} × ${d.profile?.label ?? ''}`.trim(),
+    d.status === 'swapped' ? 'swapped out' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    result: {
+      fits,
+      reasonCode: c.mixFit === 'no' ? 'too_big' : fits ? null : 'speed_unknown',
+      reason,
+      perStreamTps: fits ? d.tps : null,
+      aggregateTps: null,
+      memory: m
+        ? {
+            capacityGb: m.poolGb,
+            poolGb: m.poolGb,
+            usedGb: m.memoryGb.pq,
+            weightsGb: c.mixMemory?.weightsGb ?? null,
+          }
+        : null,
+      bound: ['bandwidth', 'compute'].includes(d.result?.binding) ? d.result.binding : null,
+      powerW: m?.powerW ?? null,
+      electricityUsdPerHour: m?.electricityUsdPerHour ?? null,
+      machines: m?.machines ?? 1,
+    },
+    label,
   };
+}
+function renderGauges() {
+  // The model in view: with several on the machine, the one the conversation is about.
   const c = context(state);
+  const base = capacityBase(c.values);
+  const current = {
+    contextTokens: Number(c.values.ctx ?? CATALOG.assumptions.defaultContextTokens),
+    concurrency: Number(c.values.concurrency ?? 1),
+  };
+  const mix = base ? mixGauge(c) : null;
   const label = base
     ? [
         base.count > 1 ? `${base.count} × ${c.hw?.short}` : c.hw?.short,
@@ -238,10 +284,12 @@ function renderGauges() {
         .filter(Boolean)
         .join(' · ')
     : '';
-  speedo.update(base ? capacityOf({ ...base, ...current }) : null, {
-    label,
-    concurrency: current.concurrency,
-  });
+  if (mix) speedo.update(mix.result, { label: mix.label, concurrency: null });
+  else
+    speedo.update(base ? capacityOf({ ...base, ...current }) : null, {
+      label,
+      concurrency: current.concurrency,
+    });
   $('capmap-toggle').hidden = !base;
   $('speedo').hidden = !base;
   if (!base) {
@@ -249,6 +297,7 @@ function renderGauges() {
     syncMapToggle();
   } else if (!$('capmap').hidden) {
     // Rows are the session counts the conversation offers, so a picked cell is always a valid choice.
+    // With several models it maps the one in view, alone on the machine (its name heads the map).
     const sessions = SLOT('concurrency')?.options(c) ?? [];
     capmap.update(base, current, { concurrencies: sessions.map((o) => Number(o.value)) });
   }
@@ -327,8 +376,8 @@ function syncMode() {
 function render() {
   vm = viewModel(state);
   rail.update({ ...vm, note });
-  if (overviewOpen) rail.showOverview(partDescriptions(context(state)));
-  bench.update(context(state), arrivals ? { from: arrivals } : undefined);
+  if (overviewOpen) rail.showOverview(partDescriptions(buildContext(state)));
+  bench.update(buildContext(state), arrivals ? { from: arrivals } : undefined);
   arrivals = null;
   renderGauges();
   compare.update();

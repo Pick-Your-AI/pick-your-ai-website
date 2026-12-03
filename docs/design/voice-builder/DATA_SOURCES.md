@@ -84,7 +84,7 @@ Emits contract `ResourceEstimate` records with `estimator_id: "pyai-formula"`, a
 
 `decode tokens/s ≤ effective_bandwidth / bytes_read_per_token`, where bytes per token ≈ active weights (MoE: active share) + KV read. Shown as a ceiling or a relative word until calibrated against LocalScore / #61 measurements.
 
-As implemented in the demo (`estimator.js`): active bytes = artifact file size × active ÷ total parameters; the share placed in system RAM is read at `systemRamBandwidthGBs` (DDR5-5600 dual channel, 89.6 GB/s, assumption), the rest at the machine's vendor-stated memory bandwidth; each step also reads the session's KV cache at `kvAverageFill` (half the context, assumption); the result is multiplied by `decodeEfficiency` (0.6, assumption). Long contexts therefore lower the figure (Qwen3.8 Flash-Next 4-bit on an M5 Ultra: about 194 tokens/s with an empty cache, about 104 at 256K). It is still a ceiling (no prefill, no measured kernels) and is labelled "est." everywhere. Several sessions at once: §8 and PICKER_ARCHITECTURE.md §5c.
+As implemented in the demo (`estimator.js`): active bytes = artifact file size × active ÷ total parameters; the share placed in system RAM is read at `systemRamBandwidthGBs` (DDR5-5600 dual channel, 89.6 GB/s, assumption), the rest at the machine's vendor-stated memory bandwidth; each step also reads the session's KV cache at `kvAverageFill` (half the context, assumption). The bytes are read at the engine's **measured** share of peak bandwidth (`decodeEfficiency` per engine: vLLM 0.8, llama.cpp / Ollama / LM Studio 0.7, MLX 0.7; 0.6 assumption only for an engine without one), and mixture-of-experts models add the engine's measured fixed cost per step (`moeStepMs`: vLLM 2.4 ms, llama.cpp family 1.7 ms, MLX 9.6 ms); see the table below and [LOAD_MODEL.md §7](LOAD_MODEL.md#7-calibration-against-measurements). Before an engine is chosen the fastest engine that runs the file on that machine is assumed. Long contexts lower the figure (Qwen3.8 Flash-Next on an M5 Ultra: 4-bit GGUF with llama.cpp about 164 tokens/s with an empty cache and 100 at 256K; 4-bit MLX 71 and 56). It is still an estimate (no prefill in the single-session figure) and is labelled "est." everywhere. Several sessions at once: §8 and PICKER_ARCHITECTURE.md §5c.
 
 **Headroom ("I still want to use my computer")**
 
@@ -174,6 +174,17 @@ Prices are list prices on the date checked (GeForce: NVIDIA's launch prices; str
 
 None of these has a fixed maximum; the model uses the memory limit and reports the default and the setting to change. LM Studio's MLX runtime is the one engine here without batching: one session at a time.
 
+Decode calibration per engine (`decodeEfficiency`, `moeStepMs`, `calibration` with note, source and credit in `catalog.json`):
+
+| Engine            | Share of peak bandwidth | MoE cost per step | Basis                                                                                                                                                                                |
+| ----------------- | ----------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| vLLM              | 0.8                     | 2.4 ms            | Spheron (CC BY 4.0), one RTX PRO 6000: Qwen3.8-27B BF16/FP8 at 1–128 concurrent requests; MoE single-stream rows (Qwen3.6-35B-A3B FP8, Gemma 4 26B-A4B) 2.2–2.6 ms over bandwidth    |
+| llama.cpp         | 0.7                     | 1.7 ms            | llm-speed (CC BY 4.0): RTX 4090 Qwen3.8-27B Q4_K_M at 0–32K context (0.70–0.72); MoE rows on RTX 3090/4090/5090 1.2–3.6 ms (median). CUDA only, used on every backend `[assumption]` |
+| Ollama, LM Studio | 0.7                     | 1.7 ms            | `[assumption]` llama.cpp's values (both run llama.cpp kernels); Ollama dense rows agree (0.58–0.75); one Ollama MoE row on an M5 Max suggests about 5.6 ms there                     |
+| MLX               | 0.7                     | 9.6 ms            | llm-speed: mlx-lm Qwen2.5 7B/14B/32B 4-bit on M3 Ultra / M3 Pro (0.66–0.80, median 0.73); MoE cost from one row (Qwen3-Next-80B-A3B 4-bit, M3 Ultra) `[assumption]`                  |
+
+SGLang is not in the catalog's engines; Spheron also measures it, so it can be calibrated the same way when it is added.
+
 For several models on one machine (`load.js`, [LOAD_MODEL.md](LOAD_MODEL.md)) each engine also records how it allocates KV memory (`memory.kv`: slots for llama.cpp, Ollama and LM Studio; a reserved pool for vLLM; dynamic for MLX) and whether it swaps models in and out (`loading`: Ollama and LM Studio do; llama.cpp only in router mode; vLLM and MLX keep one model per process), each with its source. Usage profiles (`usageProfiles`) take request sizes from Azure's public LLM traces and GitHub Copilot's coding-agent traces (CC BY); think times are assumptions.
 
 ### Assumptions (`catalog.assumptions`)
@@ -195,7 +206,7 @@ Model facts used: the KV-cache shape (`kv`, §5) and, for mixture-of-experts mod
 
 ### Worked requirement `[estimate]`
 
-`solve({ modelId: 'qflash', concurrency: 512, contextTokens: 262144 })` — Qwen3.8 Flash-Next, 512 sessions of 256K at ≥ 10 tokens/s each. One session's cache at 256K is 6.4 GB (12 full-attention layers × 2 KV heads × 256 × 2 bytes × 2), so 512 sessions need about 3.3 TB of cache on top of the weights. No desktop, workstation or Mac reaches it within 8 machines (a Mac Studio M5 Ultra holds 42–47 such sessions, but with all of them running each gets under 4 tokens/s; it keeps 13–15 at ≥ 10 tokens/s). The catalog's answer is 5–6 RTX PRO Servers (40–48 GPUs) with vLLM: 5 servers with UD-Q2_K_XL (about 16 tokens/s each, 8,300 total, 31.5 kW, about $5.70/hour) or 6 with UD-Q4_K_XL, FP8 or Q8_0 (15–18 tokens/s each, 37.8 kW, about $6.80/hour); price not public.
+`solve({ modelId: 'qflash', concurrency: 512, contextTokens: 262144 })` — Qwen3.8 Flash-Next, 512 sessions of 256K at ≥ 10 tokens/s each. One session's cache at 256K is 6.4 GB (12 full-attention layers × 2 KV heads × 256 × 2 bytes × 2), so 512 sessions need about 3.3 TB of cache on top of the weights. No desktop, workstation or Mac reaches it within 8 machines (a Mac Studio M5 Ultra holds 42–47 such sessions, but with all of them running each gets about 4 tokens/s; it keeps 14–18 at ≥ 10 tokens/s). The catalog's answer is 5–6 RTX PRO Servers (40–48 GPUs) with vLLM: 5 servers with UD-Q2_K_XL (about 21 tokens/s each, 10,500 total, 31.5 kW, about $5.70/hour) or 6 with UD-Q4_K_XL, FP8 or Q8_0 (19–22 tokens/s each, 37.8 kW, about $6.80/hour); price not public.
 
 [rtxwp]: https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf
 [rtx50]: https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics

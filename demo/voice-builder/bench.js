@@ -16,6 +16,9 @@ import {
   countText,
   cardsOf,
   memoryOf,
+  mixOf,
+  deploymentMemory,
+  deploymentName,
   AZIMUTH,
   VIEW_TURNS,
   frameRegion,
@@ -31,8 +34,10 @@ const TWEEN = ['x', 'y', 'width', 'height'];
 export const WIDE_QUERY = '(min-width: 1200px) and (orientation: landscape)';
 const RAIL_GAP = 24; // px between the bench's fit area and the rail floating on the right
 
-const swatch = (fill) =>
-  `<svg viewBox="0 0 12 9" aria-hidden="true"><rect x="0.5" y="0.5" width="11" height="8" rx="1" style="fill:${fill};stroke:var(--anatomy-lo);stroke-width:1px"/></svg>`;
+const swatch = (fill, opacity = 1) =>
+  `<svg viewBox="0 0 12 9" aria-hidden="true"><rect x="0.5" y="0.5" width="11" height="8" rx="1" style="fill:${fill};fill-opacity:${opacity};stroke:var(--anatomy-lo);stroke-width:1px"/></svg>`;
+/** A model's own pattern on the memory cells (several models): the first solid, then patterned. */
+const modelFill = (i) => (i === 0 ? 'var(--anatomy-hi)' : `url(#bench-m${Math.min(5, i)})`);
 const gb = (n) => (n >= 100 ? Math.round(n).toString() : n.toFixed(1));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -48,6 +53,9 @@ function slotsOfPart(key) {
       lan: ['count', 'hw'],
       ram: ['ram'],
       holder: ['family', 'model'],
+      dock: ['family'],
+      station: ['model'],
+      park: ['model'],
       plates: ['recipe', 'model'],
       bus: ['recipe'],
       engine: ['engine'],
@@ -79,7 +87,7 @@ function slotOfBay(bay, c) {
 
 // A caption is a title and lines: plain text, or a memory row (its fill swatch, what, how much).
 const text = (t) => ({ text: t });
-const mem = (fill, label, value) => ({ fill, label, value });
+const mem = (fill, label, value, opacity = 1) => ({ fill, label, value, opacity });
 
 /** The memory cells, in words: replaces a legend (each fill pattern named beside its swatch). */
 function memoryLines(c, unit = null) {
@@ -96,6 +104,22 @@ function memoryLines(c, unit = null) {
     ),
   ];
   if (m.idle) return [...out, text('Idle: this engine runs on one GPU.')];
+  if (all.models) {
+    // Several models: each one's memory in its own pattern (machine totals), then what is left.
+    for (const d of all.models)
+      if (d.resident)
+        out.push(
+          mem(modelFill(d.index), d.label, `${gb(d.weights + d.reserved + d.busy)} GB`, 0.88),
+        );
+    if (m.kept > 0) out.push(mem('url(#bench-os)', 'kept for the system', `${gb(m.kept)} GB`));
+    out.push(mem('var(--anatomy-shade-0)', 'free', `${gb(m.free)} GB`));
+    if (all.over > 0)
+      out.push(text(`Doesn't fit: ${gb(all.over)} GB more than there is (estimate).`));
+    out.push(
+      text('Each model: weights solid, cache it reserves lighter, cache at busy moments lightest.'),
+    );
+    return out;
+  }
   if (all.loaded)
     out.push(
       mem('var(--anatomy-hi)', 'model weights', `${gb(m.weights)} GB`),
@@ -185,14 +209,95 @@ function factsOf(slot, c, unit = null) {
 
 const sub = (t) => `<span class="bench-caption-sub">${esc(t)}</span>`;
 /** A bay's caption as HTML: memory rows get their fill swatch beside them, like a legend. */
-function detailsOf(slot, c, unit = null) {
-  const f = factsOf(slot, c, unit);
+function detailsOf(slot, c, unit = null, dep = null) {
+  const f = dep ? deploymentFacts(c, dep) : factsOf(slot, c, unit);
   const lines = f.lines.map((l) =>
     l.text != null
       ? sub(l.text)
-      : `<span class="bench-caption-row">${l.fill ? swatch(l.fill) : '<span></span>'}<span>${esc(l.label)}</span><span>${esc(l.value)}</span></span>`,
+      : `<span class="bench-caption-row">${l.fill ? swatch(l.fill, l.opacity) : '<span></span>'}<span>${esc(l.label)}</span><span>${esc(l.value)}</span></span>`,
   );
   return `<strong>${esc(f.title)}</strong>${lines.join('')}${f.hint ? sub(f.hint) : ''}`;
+}
+
+/**
+ * One of several models on the machine, in words and numbers (estimates from the load model):
+ * its version and engine, its users and streams, its speed, its memory, what limits it, and, when
+ * swapped out, how long a reload takes.
+ */
+function deploymentFacts(c, key) {
+  const d = mixOf(c)?.find((x) => x.key === key);
+  if (!d) return { title: key, lines: [] };
+  const r = d.result ?? {};
+  const m = deploymentMemory(d);
+  const lines = [];
+  const ch = d.chosen;
+  if (ch) lines.push(text(`${ch.key} · ${ch.bits}-bit · ${gb(ch.gb)} GB file`));
+  lines.push(
+    text(
+      `${d.engine?.name ?? 'engine'} · ${d.users ?? 0} users${d.profile?.label ? `, ${d.profile.label}` : ''}`,
+    ),
+  );
+  if (r.streams)
+    lines.push(
+      text(
+        `${r.streams.p50} streams typical, ${r.streams.p95 ?? r.streams.pq} at busy moments (95th percentile, estimate)`,
+      ),
+    );
+  if (r.perStreamTps && d.resident === true)
+    lines.push(
+      text(
+        `about ${Math.round(r.perStreamTps.p50)} tokens/s per stream typical, ${Math.round(r.perStreamTps.pq)} busy (estimate)`,
+      ),
+    );
+  const shares = (r.sharesModelWith ?? []).filter((j) => j < r.index);
+  if (d.resident === true && shares.length)
+    lines.push(
+      text(`Shares one loaded copy with model ${shares[0] + 1} (its memory is counted there)`),
+    );
+  else if (d.resident === true) {
+    const i = d.index;
+    lines.push(
+      mem(modelFill(i), 'weights', `${gb(m.weights)} GB`, 0.88),
+      mem(modelFill(i), 'cache reserved', `${gb(m.reserved)} GB`, 0.5),
+      mem(modelFill(i), 'cache at busy moments', `${gb(m.busy)} GB`, 0.28),
+    );
+  } else if (d.resident === false)
+    lines.push(
+      text(
+        r.swap?.reloadSeconds != null
+          ? `Swapped out: loading it again takes about ${Math.round(r.swap.reloadSeconds * 10) / 10} s (estimate)`
+          : 'Swapped out: loaded again when a request needs it',
+      ),
+    );
+  else lines.push(text('Not placed yet: its version or engine is still open.'));
+  if (r.binding) lines.push(text(`Limited by ${r.binding}`));
+  return {
+    title: `${deploymentName(d)}${d.resident === false ? ' (swapped out)' : ''}`,
+    lines,
+    hint: 'Click to change it.',
+  };
+}
+
+/** A deployment's key numbers for the overview (estimates; unknown numbers stay absent). */
+function deploymentValue(d) {
+  const r = d.result ?? {};
+  const m = deploymentMemory(d);
+  return numbers({
+    users: d.users,
+    streamsP50: r.streams?.p50,
+    streamsP95: r.streams?.p95 ?? r.streams?.pq,
+    tpsP50: r.perStreamTps?.p50,
+    tpsP95: r.perStreamTps?.pq,
+    memoryGb: m.weights + m.reserved + m.busy,
+    weightsGb: m.weights,
+    reservedGb: m.reserved,
+    busyGb: m.busy,
+    resident: d.resident,
+    reloadSeconds: r.swap?.reloadSeconds,
+    maxUsers: r.maxUsers,
+    binding: r.binding,
+    bits: d.chosen?.bits,
+  });
 }
 
 /** Which parts the overview lists, in build order (one per decided step that stands on the bench). */
@@ -272,7 +377,22 @@ function partValue(slot, c) {
  */
 export function partDescriptions(c) {
   const out = [];
+  const mix = mixOf(c);
   for (const slot of PART_SLOTS) {
+    // Several models: one entry per deployment takes the place of the single model and version.
+    if (mix && (slot === 'model' || slot === 'recipe')) {
+      if (slot === 'recipe') continue;
+      for (const d of mix) {
+        const f = deploymentFacts(c, d.key);
+        out.push({
+          slot: `model@${d.key}`,
+          title: f.title,
+          lines: f.lines.map((l) => (l.text != null ? l.text : `${l.label}: ${l.value} est.`)),
+          value: deploymentValue(d),
+        });
+      }
+      continue;
+    }
     if (slot === 'count') {
       if (!(c.hw && (c.hw.gpus > 1 || c.hw.machines > 1))) continue;
     } else if (!decided(c, slot) || !relevant(c, slot)) continue;
@@ -510,41 +630,45 @@ export function createBench(root, { onAction = () => {} } = {}) {
     return duration + delay;
   }
 
-  // ---------- shuttle ----------
-  // The car is moved by its own `transform` attribute inside the part (which owns the CSS
-  // enter/leave transform and its spring transition): a transition on the moving element would
-  // chase every frame's position with an overshooting spring, and an entering transform would
-  // replace the position outright.
-  let shuttle = null; // { el, car, svg, data }
-  let phase = 0; // where on the lap, 0..1; kept across redraws so the car never restarts
-  let lap = 0; // seconds per lap now: eases toward the build's lap so speed changes glide
+  // ---------- shuttles ----------
+  // Every loaded model has a runner: its cars lap the model's track at its pace (one car, more
+  // when the model is busier). Each car is moved by its own `transform` attribute inside its part
+  // (which owns the CSS enter/leave transform and its spring transition): a transition on the
+  // moving element would chase every frame's position with an overshooting spring, and an
+  // entering transform would replace the position outright.
+  const runners = new Map(); // key → { data, cars: [{ el, car }], svg, phase, lap, hot }
   let laps = 0;
-  let hot = -1; // index of the lit layer plate
   let frame = 0;
   let last = 0;
   let visible = true;
 
-  function placeShuttle() {
-    const { samples } = shuttle.data;
+  /** The layer plate a runner's lead car is passing lights up, like the shuttle's tip. */
+  function lightPlate(r, index) {
+    if (index === r.hot) return;
+    const scope = `[data-key^="${r.data.plates}"]`;
+    svg.querySelector(`${scope} .bench-plate[data-hot]`)?.removeAttribute('data-hot');
+    if (index >= 0)
+      svg.querySelector(`${scope} .bench-plate[data-i="${index}"]`)?.setAttribute('data-hot', '');
+    r.hot = index;
+  }
+
+  function placeRunner(r) {
+    const { samples } = r.data;
     const n = samples.length;
-    const at = (((phase % 1) + 1) % 1) * n;
-    const i = Math.floor(at) % n;
-    const t = at - Math.floor(at);
-    const a = samples[i];
-    const b = samples[(i + 1) % n];
-    const [, , front, plateIndex] = a;
-    const dx = a[0] + (b[0] - a[0]) * t;
-    const dy = a[1] + (b[1] - a[1]) * t;
-    shuttle.car.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`);
-    const slot = nodes.get(front ? 'shuttle:front' : 'shuttle:back');
-    if (slot && shuttle.el.parentNode !== slot) slot.append(shuttle.el);
-    // The layer the token is passing lights up, like the shuttle's tip.
-    if (plateIndex !== hot) {
-      svg.querySelector('.bench-plate[data-hot]')?.removeAttribute('data-hot');
-      if (plateIndex >= 0)
-        svg.querySelector(`.bench-plate[data-i="${plateIndex}"]`)?.setAttribute('data-hot', '');
-      hot = plateIndex;
-    }
+    r.cars.forEach((c, k) => {
+      const at = ((((r.phase + k / r.cars.length) % 1) + 1) % 1) * n;
+      const i = Math.floor(at) % n;
+      const t = at - Math.floor(at);
+      const a = samples[i];
+      const b = samples[(i + 1) % n];
+      const [, , front, plateIndex] = a;
+      const dx = a[0] + (b[0] - a[0]) * t;
+      const dy = a[1] + (b[1] - a[1]) * t;
+      c.car.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`);
+      const slot = nodes.get(front ? r.data.front : r.data.back);
+      if (slot && c.el.parentNode !== slot) slot.append(c.el);
+      if (k === 0) lightPlate(r, plateIndex);
+    });
   }
 
   /** Token counter on the engine: the laps run so far, in binary on its six lamps. */
@@ -559,20 +683,27 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
     frame = 0;
-    if (!shuttle || still.matches || !visible) return;
-    if (!lap) lap = shuttle.data.lap;
-    lap += (shuttle.data.lap - lap) * Math.min(1, dt / 0.8);
-    phase += dt / lap;
-    if (phase >= 1) {
-      phase -= 1;
-      laps = (laps + 1) % 64;
-      showCount();
+    if (!runners.size || still.matches || !visible) return;
+    let lead = true;
+    for (const r of runners.values()) {
+      // Speed changes glide: the lap time eases toward the model's own.
+      if (!r.lap) r.lap = r.data.lap;
+      r.lap += (r.data.lap - r.lap) * Math.min(1, dt / 0.8);
+      r.phase += dt / r.lap;
+      if (r.phase >= 1) {
+        r.phase -= 1;
+        if (lead) {
+          laps = (laps + 1) % 64;
+          showCount();
+        }
+      }
+      lead = false;
+      placeRunner(r);
     }
-    placeShuttle();
     frame = requestAnimationFrame(tick);
   }
   const run = () => {
-    if (!frame && shuttle && visible && !still.matches) {
+    if (!frame && runners.size && visible && !still.matches) {
       last = 0;
       frame = requestAnimationFrame(tick);
     }
@@ -586,30 +717,45 @@ export function createBench(root, { onAction = () => {} } = {}) {
   ).observe(svg);
   still.addEventListener('change', run);
 
-  function setShuttle(data, delay) {
-    if (!data) {
-      if (shuttle) leave(shuttle.el);
-      shuttle = null;
-      return;
+  /** The runners of the loaded models; each keeps its place on the lap across redraws. */
+  function setShuttles(list, delay) {
+    const keep = new Set(list.map((d) => d.key));
+    for (const [key, r] of runners) {
+      if (keep.has(key)) continue;
+      lightPlate(r, -1);
+      r.cars.forEach((c) => leave(c.el));
+      runners.delete(key);
     }
-    if (!shuttle) {
-      const el = document.createElementNS(NS, 'g');
-      el.classList.add('bench-part', 'bench-shuttle');
-      const car = document.createElementNS(NS, 'g');
-      el.append(car);
-      shuttle = { el, car, svg: '', data };
-      if (delay >= 0) enter(el, delay);
-    } else shuttle.data = data;
-    // The car is drawn at the track's start in the current projection: redraw it when that moved.
-    if (shuttle.svg !== data.svg) {
-      shuttle.car.innerHTML = data.svg;
-      shuttle.svg = data.svg;
+    for (const data of list) {
+      let r = runners.get(data.key);
+      if (!r) {
+        // Runners start spread round their laps, so several models' cars do not move in step.
+        r = { data, cars: [], svg: '', phase: (runners.size * 0.37) % 1, lap: 0, hot: -1 };
+        runners.set(data.key, r);
+      }
+      r.data = data;
+      while (r.cars.length < data.cars) {
+        const el = document.createElementNS(NS, 'g');
+        el.classList.add('bench-part', 'bench-shuttle');
+        const car = document.createElementNS(NS, 'g');
+        el.append(car);
+        r.cars.push({ el, car });
+        r.svg = '';
+        if (delay >= 0) enter(el, delay);
+      }
+      while (r.cars.length > data.cars) leave(r.cars.pop().el);
+      // Cars are drawn at the track's start in the current projection: redraw when that moved.
+      if (r.svg !== data.svg) {
+        for (const c of r.cars) c.car.innerHTML = data.svg;
+        r.svg = data.svg;
+      }
+      lightPlate(r, -1);
+      placeRunner(r);
     }
-    svg.querySelector('.bench-plate[data-hot]')?.removeAttribute('data-hot');
-    hot = -1;
-    placeShuttle();
     run();
   }
+  const carsIn = (g) =>
+    [...runners.values()].flatMap((r) => r.cars).filter((c) => g.contains(c.el));
 
   // ---------- bays: hover, focus, activate ----------
   let tipBay = null;
@@ -621,6 +767,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
       g.dataset.slot,
       c,
       g.dataset.unit != null ? Number(g.dataset.unit) : null,
+      g.dataset.dep ?? null,
     );
     tip.hidden = false;
     // Hang the caption above the bay; without room there, beside it (clear of the rail), else below.
@@ -673,7 +820,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const g = bayOf(e);
     if (!g?.dataset.slot) return;
     e.preventDefault();
-    onAction(`focus:${g.dataset.slot}`);
+    // One of several models: its deployment travels with the step (`focus:model@d1`).
+    onAction(`focus:${g.dataset.slot}${g.dataset.dep ? `@${g.dataset.dep}` : ''}`);
   };
   svg.addEventListener('click', activate);
   svg.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && activate(e));
@@ -683,7 +831,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const keep = new Set();
     let before = null;
     for (const bay of bays) {
-      const slot = bay.always ? bay.slots[0] : slotOfBay(bay, c);
+      const slot = bay.dep ? 'model' : bay.always ? bay.slots[0] : slotOfBay(bay, c);
       if (!slot) continue;
       keep.add(bay.id);
       let g = bayNodes.get(bay.id);
@@ -704,12 +852,19 @@ export function createBench(root, { onAction = () => {} } = {}) {
       g.dataset.top = bay.top.join(',');
       if (bay.unit != null) g.dataset.unit = String(bay.unit);
       else delete g.dataset.unit;
+      if (bay.dep) g.dataset.dep = bay.dep;
+      else delete g.dataset.dep;
       g.toggleAttribute('data-empty', !filled);
       const which = bay.unit != null ? ` (${memoryOf(c)?.units?.[bay.unit]?.label ?? ''})` : '';
+      const dep = bay.dep ? mixOf(c)?.find((d) => d.key === bay.dep) : null;
       g.setAttribute(
         'aria-label',
-        bay.label ??
-          (filled ? `${label}: ${valueOf(c, slot)}, change${which}` : `${label}: choose${which}`),
+        dep
+          ? `${deploymentName(dep)}${dep.resident === false ? ', swapped out' : ''}: change`
+          : (bay.label ??
+              (filled
+                ? `${label}: ${valueOf(c, slot)}, change${which}`
+                : `${label}: choose${which}`)),
       );
       g.querySelector('.bay-hit').setAttribute('d', bay.d);
       g.querySelector('.bay-edge').setAttribute('d', bay.d);
@@ -746,7 +901,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const before0 = projectionFor(region, extra, azimuth);
     const {
       parts,
-      shuttle: track,
+      shuttles: tracks,
       bays,
       extra: grown,
     } = buildBench(c, { purposeLabel: purposeLabel(c), region, azimuth });
@@ -760,7 +915,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
       if (keys.has(key)) continue;
       nodes.delete(key);
       sources.delete(key);
-      if (shuttle && g.contains(shuttle.el)) layer.append(shuttle.el);
+      for (const c of carsIn(g)) layer.append(c.el);
       gone.push(g);
     }
     // Back to front (paint order), 40 ms apart.
@@ -800,7 +955,7 @@ export function createBench(root, { onAction = () => {} } = {}) {
       }
       before = g;
     }
-    setShuttle(track, instant ? -1 : 60 + entering * 90);
+    setShuttles(tracks, instant ? -1 : 60 + entering * 90);
     drawBays(c, bays);
 
     const open = frontier(c).map((s) => s.label);
@@ -996,8 +1151,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     }
     region = r;
     azimuth = next.azimuth;
-    // Keep the shuttle (and its place on the lap): the redraw below re-seats and redraws it.
-    if (shuttle) shuttle.el.remove();
+    // Keep the shuttles (and their places on the lap): the redraw below re-seats and redraws them.
+    for (const r of runners.values()) for (const c of r.cars) c.el.remove();
     for (const g of nodes.values()) g.remove();
     nodes.clear();
     sources.clear();
@@ -1025,9 +1180,9 @@ export function createBench(root, { onAction = () => {} } = {}) {
 
   // ---------- focus: bring one part close, the rest stays in view, dimmed ----------
   const FOCUS_KINDS = {
-    family: ['holder', 'plates', 'posts', 'shuttle'],
-    model: ['holder', 'plates', 'posts', 'shuttle'],
-    recipe: ['plates', 'holder', 'posts', 'shuttle', 'bus'],
+    family: ['holder', 'dock', 'station', 'plates', 'posts', 'shuttle'],
+    model: ['holder', 'station', 'plates', 'posts', 'shuttle', 'park'],
+    recipe: ['plates', 'holder', 'station', 'posts', 'shuttle', 'bus'],
     hw: ['board', 'gpu', 'unit', 'switch', 'lan'],
     count: ['gpu', 'unit', 'switch'],
     ram: ['ram'],
@@ -1058,11 +1213,19 @@ export function createBench(root, { onAction = () => {} } = {}) {
     };
     camFrame = requestAnimationFrame(step);
   }
-  /** The parts that stand for `slot`, and their outline box in frame units (null: none drawn). */
-  function partsOf(slot) {
+  /**
+   * The parts that stand for `slot`, and their outline box in frame units (null: none drawn).
+   * `slot@d1` narrows it to one of several models: that deployment's station, plates, posts and
+   * shuttle, or its place in the parking area.
+   */
+  function partsOf(target) {
+    const [slot, dep] = target.split('@');
     const kinds = FOCUS_KINDS[slot];
+    const mine = (key) => !dep || (key.split(':')[1] ?? '').split('+').includes(dep);
     const els = kinds
-      ? [...nodes.entries()].filter(([key]) => kinds.includes(key.split(':')[0])).map(([, g]) => g)
+      ? [...nodes.entries()]
+          .filter(([key]) => kinds.includes(key.split(':')[0]) && mine(key))
+          .map(([, g]) => g)
       : [];
     // The context lives in the memory cells: their bays outline them.
     const boxes = (
@@ -1146,7 +1309,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     },
     /**
      * Bring the part standing for `slot` close (hw, count, ram, family, model, recipe, engine,
-     * ctx, usage, purpose), centred in the free region with the rest dimmed; null: the full view.
+     * ctx, usage, purpose; with several models `model@d1` or `recipe@d1` for one of them),
+     * centred in the free region with the rest dimmed; null: the full view.
      */
     focusPart(slot = null) {
       focusSlot = slot;

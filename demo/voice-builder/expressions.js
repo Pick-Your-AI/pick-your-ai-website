@@ -7,6 +7,8 @@
 //   { ref: { scope: 'context', pointer } }       JSON pointer into the derived context (see providers.js)
 //   { ref: { scope: 'item', pointer } }          JSON pointer into the option or row being rendered
 //   { ref: { scope: 'changed', slot } }          true when the slot's value changed this turn
+//   { ref: { scope: 'changedAny', slot } }       same, for any member of a repeatable group (group.js):
+//                                                "users" changed for any model on the machine
 //
 // As in the contract, a missing value is unknown, and unknown is never true: callers treat it as false.
 export const UNKNOWN = undefined;
@@ -28,6 +30,7 @@ function operand(o, env) {
   if (!r) throw new Error(`Unsupported operand ${JSON.stringify(o)}`);
   if (r.scope === 'answer') return env.answers?.[r.slot] ?? UNKNOWN;
   if (r.scope === 'changed') return Boolean(env.changed?.has(r.slot));
+  if (r.scope === 'changedAny') return Boolean((env.changedAny ?? env.changed)?.has(r.slot));
   if (r.scope === 'context') return pointerGet(env.context, r.pointer);
   if (r.scope === 'item') return pointerGet(env.item, r.pointer);
   throw new Error(`Unknown ref scope ${r.scope}`);
