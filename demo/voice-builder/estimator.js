@@ -1,12 +1,18 @@
 // Formula estimator ("pyai-formula", confidence: estimated). See DATA_SOURCES.md §5.
 // Memory = artifact file size + KV cache + engine overhead. A weights-only size can prove a miss,
 // never a fit, so every fit here is an estimate. Speed is an upper bound from memory bandwidth.
-// Parameters come from catalog.json "assumptions". fit: 'gpu' | 'unified' | 'offload' | 'none'
+// Parameters come from catalog.json "assumptions".
+// fit: 'gpu' | 'unified' | 'offload' | 'none' | 'unknown' ('unknown': the model's cache size per
+// token is not in the catalog, so only a weights-only miss can be proven, never a fit).
 import catalog from './catalog.json' with { type: 'json' };
+import { engineRulesPass } from './canonical.js';
 
 const A = catalog.assumptions;
 const ENGINES = catalog.engines ?? [];
-const RANK = { gpu: 2, unified: 2, offload: 1, none: 0 };
+const RANK = { gpu: 2, unified: 2, offload: 1, unknown: 0.5, none: 0 };
+/** Fits the estimator can state (as estimates); 'unknown' and 'none' are not fits. */
+export const FITS = new Set(['gpu', 'unified', 'offload']);
+export const fitsKnown = (p) => FITS.has(p.fit);
 
 export const capacityGb = (hw) => (hw.memory === 'unified' ? hw.unifiedGb : hw.vramGb);
 export const totalMemoryGb = (hw) =>
@@ -21,15 +27,38 @@ export const gpuShare = (hw) => hw.gpuShare ?? A.unifiedGpuShare;
 export const backendsOf = (hw) => hw.backends ?? [hw.backend];
 export const formatOf = (artifact) => artifact.format ?? 'gguf';
 export const runtimesOf = (e) => e.runtimes ?? [{ formats: e.formats, backends: e.backends }];
+/**
+ * Does this engine run a file of this format on this machine? The contract's engine rules
+ * (canonical.js) must pass, and one of the engine's runtimes must take both (the runtime relation
+ * only narrows what the contract admits).
+ */
 export const runs = (e, format, hw) =>
+  engineRulesPass(e, format, hw) &&
   runtimesOf(e).some(
     (r) => r.formats.includes(format) && r.backends.some((b) => backendsOf(hw).includes(b)),
   );
 
-/** Engines that run this artifact on this machine (and can spill to RAM if the placement needs it). */
+/**
+ * Sessions one engine serves at once with files of this format on one machine: its stated
+ * maximum when it batches them (Infinity when none is stated), else one at a time.
+ */
+export const sessionLimit = (e, format) =>
+  e.concurrency?.batching !== false &&
+  (!e.concurrency?.batchingFormats || e.concurrency.batchingFormats.includes(format))
+    ? (e.concurrency?.max ?? Infinity)
+    : 1;
+
+/**
+ * Engines that run this artifact on this machine, can spill to RAM if the placement needs it, and
+ * serve the placement's sessions at once.
+ */
 export function enginesFor(hw, artifact, p) {
+  const format = formatOf(artifact);
   return ENGINES.filter(
-    (e) => runs(e, formatOf(artifact), hw) && !(p?.ramGb > 0 && e.offload === false),
+    (e) =>
+      runs(e, format, hw) &&
+      !(p?.ramGb > 0 && e.offload === false) &&
+      (p?.sessions ?? 1) <= sessionLimit(e, format),
   );
 }
 
@@ -76,10 +105,21 @@ export function machineOf(base, { ram = null, count = 1, engine = null } = {}) {
   };
 }
 
+/**
+ * KV cache of one session (GB); null when the model's cache shape is not in the catalog.
+ * Standard attention keeps a key and a value per KV head: 2 × layers × kvHeads × headDim elements
+ * per token. Multi-head latent attention (catalog `kv.mla`, from config.json kv_lora_rank and
+ * qk_rope_head_dim) keeps one compressed latent plus the decoupled RoPE key instead:
+ * (kvLoraRank + ropeHeadDim) × layers elements per token (DeepSeek-V2, arXiv:2405.04434, §2.1
+ * and Table 1). Elements are `kvBytesPerElement` bytes each.
+ */
 export function kvCacheGb(model, contextTokens) {
-  if (!model.kv) return 0;
-  const { layers, kvHeads, headDim } = model.kv;
-  return (2 * layers * kvHeads * headDim * A.kvBytesPerElement * contextTokens) / 1e9;
+  if (!model.kv) return null;
+  const { layers, kvHeads, headDim, mla } = model.kv;
+  const perToken = mla
+    ? layers * (mla.kvLoraRank + mla.ropeHeadDim)
+    : 2 * layers * kvHeads * headDim;
+  return (perToken * A.kvBytesPerElement * contextTokens) / 1e9;
 }
 
 /**
@@ -136,13 +176,14 @@ function calibrationOf(engine, model) {
 export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
   const total = model.paramsB;
   const bandwidth = hw.gpuBandwidthGBs;
-  if (p.fit === 'none' || !total || !bandwidth) return null;
+  if (!FITS.has(p.fit) || !total || !bandwidth) return null;
   const sessions = p.sessions ?? 1;
   const weightsGb = weightsReadGb(model, p.artifact, sessions);
   if (weightsGb == null) return null;
   const ramShare = p.ramGb > 0 ? Math.min(1, p.ramGb / p.totalGb) : 0;
   if (ramShare && !A.systemRamBandwidthGBs) return null;
-  const kvGb = kvReadGb ?? p.kvGb * A.kvAverageFill;
+  const kvGb = kvReadGb ?? (p.kvGb != null ? p.kvGb * A.kvAverageFill : null);
+  if (kvGb == null) return null;
   const peakSeconds =
     (weightsGb * (1 - ramShare) + kvGb) / bandwidth +
     (ramShare ? (weightsGb * ramShare) / A.systemRamBandwidthGBs : 0);
@@ -185,11 +226,17 @@ export function decodeTokensPerSecond(model, p, hw) {
   return decodeRate(model, p, hw)?.perStream ?? null;
 }
 
-/** Where one artifact would live on a machine, with `sessions` sessions of `contextTokens` each. */
+/**
+ * Where one artifact would live on a machine, with `sessions` sessions of `contextTokens` each.
+ * Without the model's cache size (kvGb null) the weights alone can only prove a miss: such a
+ * placement is 'none' when even the weights do not fit, else 'unknown' (never a fit).
+ */
 export function placeArtifact(model, artifact, hw, { reserve, contextTokens, sessions = 1 }) {
   const reserveGb = reserve ? A.reserveGb : 0;
-  const kvGb = kvCacheGb(model, contextTokens) * sessions;
-  const totalGb = artifact.gb + kvGb + A.engineOverheadGb;
+  const kvPer = kvCacheGb(model, contextTokens);
+  const kvGb = kvPer == null ? null : kvPer * sessions;
+  const totalGb = artifact.gb + (kvGb ?? 0) + A.engineOverheadGb;
+  const fitOr = (fit) => (fit === 'none' || kvGb != null ? fit : 'unknown');
   let p;
   if (hw.memory === 'unified') {
     const poolGb = hw.unifiedGb * gpuShare(hw) - reserveGb;
@@ -201,12 +248,21 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens, ses
       poolGb,
       gpuGb: Math.min(totalGb, poolGb),
       ramGb: 0,
-      fit: totalGb <= poolGb ? 'unified' : 'none',
+      fit: fitOr(totalGb <= poolGb ? 'unified' : 'none'),
     };
   } else {
     const poolGb = hw.vramGb - reserveGb;
     if (totalGb <= poolGb)
-      p = { artifact, sessions, kvGb, totalGb, poolGb, gpuGb: totalGb, ramGb: 0, fit: 'gpu' };
+      p = {
+        artifact,
+        sessions,
+        kvGb,
+        totalGb,
+        poolGb,
+        gpuGb: totalGb,
+        ramGb: 0,
+        fit: fitOr('gpu'),
+      };
     else {
       const spillGb = totalGb - poolGb;
       const ramFreeGb = hw.ramGb ? hw.ramGb - A.osRamGb : 0;
@@ -218,7 +274,7 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens, ses
         poolGb,
         gpuGb: poolGb,
         ramGb: spillGb,
-        fit: spillGb <= ramFreeGb ? 'offload' : 'none',
+        fit: fitOr(spillGb <= ramFreeGb ? 'offload' : 'none'),
       };
     }
   }
@@ -240,22 +296,31 @@ export function modelFit(model, hw, opts, usable = () => true) {
 }
 
 /**
+ * The placement the "fastest" preference means: the highest estimated speed among every usable
+ * placement that fits, else (no speed known) the smallest one without RAM offload.
+ */
+export function fastestPlacement(model, hw, opts, usable = () => true) {
+  const fits = placements(model, hw, opts).filter((p) => fitsKnown(p) && usable(p));
+  return fits.some((p) => p.tps)
+    ? fits.reduce((a, b) => ((b.tps ?? 0) > (a.tps ?? 0) ? b : a))
+    : (fits.filter((p) => p.fit !== 'offload').at(-1) ?? null);
+}
+
+/**
  * Tags for up to three distinct recommendations among usable placements (largest first).
- * best: largest that fits. headroom: smallest that fits. fastest: highest estimated speed among
- * the rest, else the smallest remaining one without RAM offload.
+ * best: largest that fits. headroom: smallest that fits. fastest: fastestPlacement() when it is
+ * neither of those (a placement shows one tag; the preference itself reads fastestPlacement).
  */
 export function recipeTags(model, hw, opts, usable = () => true) {
-  const fits = placements(model, hw, opts).filter((p) => p.fit !== 'none' && usable(p));
+  const fits = placements(model, hw, opts).filter((p) => fitsKnown(p) && usable(p));
   const tags = new Map();
   if (!fits.length) return tags;
   const best = fits[0];
   const headroom = fits[fits.length - 1];
-  const rest = fits.filter((p) => p !== best && p !== headroom);
-  const fastest = rest.some((p) => p.tps)
-    ? rest.reduce((a, b) => ((b.tps ?? 0) > (a.tps ?? 0) ? b : a))
-    : rest.filter((p) => p.fit !== 'offload').at(-1);
+  const fastest = fastestPlacement(model, hw, opts, usable)?.artifact;
   tags.set(best.artifact, 'best');
-  if (fastest) tags.set(fastest.artifact, 'fastest');
+  if (fastest && fastest !== best.artifact && fastest !== headroom.artifact)
+    tags.set(fastest, 'fastest');
   if (headroom !== best) tags.set(headroom.artifact, 'headroom');
   return tags;
 }
@@ -276,7 +341,7 @@ export function waysOut(model, hw, opts, models, usable = () => true) {
     smallestGb,
     capacityGb: totalMemoryGb(hw),
     alternative:
-      alternatives.find((m) => modelFit(m, hw, opts, (p) => usable(m, p)) !== 'none') ?? null,
+      alternatives.find((m) => FITS.has(modelFit(m, hw, opts, (p) => usable(m, p)))) ?? null,
     scaleOutGpus: Math.ceil(smallestGb / A.scaleOutGpu.gb),
     scaleOutGpuName: A.scaleOutGpu.name,
     ramServerGb: 2 ** Math.ceil(Math.log2(smallestGb)),

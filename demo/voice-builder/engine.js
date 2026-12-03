@@ -294,9 +294,16 @@ export function visibleOptions(state, vm, text = '') {
   const c = context(state);
   const out = [];
   const seen = new Set();
-  const add = (slot, o) => {
+  const said = new Set(wordsOf(text).filter((w) => w.length > 2 || /\d/.test(w)));
+  const names = (o) => said.size > 0 && wordsOf(`${o.label} ${o.spoken}`).some((w) => said.has(w));
+  const named = new Set(); // keys of the options the utterance names
+  // `marked`: options on screen or of an answered step, which the utterance may name (those go
+  // first when the list is cut); options of other steps it names are appended as extras.
+  const add = (slot, o, marked = true) => {
     const k = keyOf(slot.id, o.value);
-    if (seen.has(k) || !slot.facts) return;
+    if (!slot.facts) return;
+    if (marked && names(o)) named.add(k);
+    if (seen.has(k)) return;
     seen.add(k);
     out.push({
       slot: slot.id,
@@ -312,17 +319,21 @@ export function visibleOptions(state, vm, text = '') {
     if (c.values[slot.id] == null || !slot.relevant(c)) continue;
     for (const o of optionsOf(slot, c)) add(slot, o);
   }
-  const said = new Set(wordsOf(text).filter((w) => w.length > 2 || /\d/.test(w)));
   if (said.size) {
     for (const slot of SLOTS) {
       if (!slot.facts || slot.kind !== 'choice' || !(slot.relevant(c) || slot.isStatic(c)))
         continue;
-      for (const o of slot.options(c)) {
-        if (wordsOf(`${o.label} ${o.spoken}`).some((w) => said.has(w))) add(slot, o);
-      }
+      for (const o of slot.options(c)) if (names(o)) add(slot, o, false);
     }
   }
-  return out.slice(0, BUDGET.maxOptionsPerQuestion);
+  // When the list is cut, the options the utterance names go first ("compare llama.cpp with
+  // vLLM" after a finished build keeps both engines); the rest keep their order.
+  const max = BUDGET.maxOptionsPerQuestion;
+  if (out.length <= max) return out;
+  const kept = new Set(
+    [...out.filter((o) => named.has(o.key)), ...out.filter((o) => !named.has(o.key))].slice(0, max),
+  );
+  return out.filter((o) => kept.has(o));
 }
 
 // ---------- Jev questions ----------
@@ -642,15 +653,57 @@ function sectionLabels(sec) {
 }
 
 // ---------- answers → actions ----------
+// Spelled-out numbers as digits ("thirty-seven users" → "37 users", "a hundred" → "100"): a run of
+// number words starting with a unit or tens word, or "a"/"an" before a hundred/thousand/million.
+const UNITS = Object.fromEntries(
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'
+    .split(' ')
+    .map((w, i) => [w, i]),
+);
+const TENS = Object.fromEntries(
+  'twenty thirty forty fifty sixty seventy eighty ninety'
+    .split(' ')
+    .map((w, i) => [w, 20 + 10 * i]),
+);
+const MULTIPLIERS = { hundred: 100, thousand: 1e3, million: 1e6 };
+const NUMBER_WORDS = (() => {
+  const lead = [...Object.keys(UNITS), ...Object.keys(TENS)].join('|');
+  const any = `${lead}|${Object.keys(MULTIPLIERS).join('|')}`;
+  return new RegExp(
+    `(?<![\\w.])(?:an?[\\s-]+(?=(?:hundred|thousand|million)\\b)|(?:${lead})\\b)(?:[\\s-]*(?:and[\\s-]+)?(?:${any})\\b)*`,
+    'gi',
+  );
+})();
+function spelledAsDigits(text) {
+  return String(text).replace(NUMBER_WORDS, (phrase) => {
+    let total = 0;
+    let current = 0;
+    for (const w of phrase.toLowerCase().split(/[\s-]+/)) {
+      if (w === 'and' || !w) continue;
+      if (w === 'a' || w === 'an') current = 1;
+      else if (w in UNITS) current += UNITS[w];
+      else if (w in TENS) current += TENS[w];
+      else if (w === 'hundred') current = (current || 1) * 100;
+      else {
+        total += (current || 1) * MULTIPLIERS[w];
+        current = 0;
+      }
+    }
+    return String(total + current);
+  });
+}
+
 /**
  * The number the speaker said for a number step: Jev picks the nearest listed option ("about 50"),
- * and a number in the words within a factor of 1.75 of it (or the range's own `tolerance`, for
- * steps whose listed options are far apart), in range, is taken as said ("for 37 users"). Numbers
- * glued to letters ("27B", "128K") are sizes, not counts, except for a step whose range says it
- * takes units (`units`: "20k requests", "1.5 thousand tokens").
+ * and a number in the words (digits or spelled out) within a factor of 1.75 of it (or the range's
+ * own `tolerance`, for steps whose listed options are far apart), in range, is taken as said ("for
+ * 37 users", "for thirty-seven users"). Numbers glued to letters ("27B", "128K") are sizes, not
+ * counts, except for a step whose range says it takes units (`units`: "20k requests", "1.5
+ * thousand tokens").
  */
 const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6 };
-function statedNumber(range, picked, text) {
+function statedNumber(range, picked, words) {
+  const text = spelledAsDigits(words);
   const said = range.units
     ? [
         ...String(text).matchAll(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(k|m|thousand|million)?\b/gi),
@@ -1501,6 +1554,22 @@ export function applyTurn(state, actions) {
     if (touched.has(a.slot) || next.values[a.slot] == null) continue;
     delete next.values[a.slot];
     events.push(a);
+  }
+
+  // An answer that belongs to another step's answer (a model to its family): a family set this
+  // turn drops a model of another family, unless this turn chose that model, which then sets it.
+  for (const slot of SLOTS) {
+    const link = slot.belongsTo;
+    const v = next.values[slot.id];
+    const owner = link && next.values[link.slot];
+    if (!link || v == null || owner == null || !touched.has(link.slot)) continue;
+    const own = findOption(slot, context(next), v)?.item?.[link.field];
+    if (own == null || String(own) === String(owner)) continue;
+    if (explicit.has(slot.id)) next.values[link.slot] = own;
+    else {
+      delete next.values[slot.id];
+      events.push({ type: 'dropped', slot: slot.id, value: v });
+    }
   }
 
   // A change to the shared steps (another machine) can leave another model's answers invalid.

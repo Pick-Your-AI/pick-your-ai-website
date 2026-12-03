@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLOT, makeContext } from './domain.js';
 import { applyTurn, initialState, interpret, narrate, viewModel } from './engine.js';
-import { clean } from './hearing.js';
+import { clean, mergeDictionaries } from './hearing.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 try {
@@ -23,7 +23,16 @@ const SESSIONS = join(here, 'sessions');
 // Labelled recordings can also live in a private folder (they hold real people's words, and this
 // repo is public): `--evals <dir>` or VOICE_EVALS_DIR, read from <dir>/sessions. A file there wins
 // over a local file with the same name.
-const dictionary = JSON.parse(await readFile(join(here, 'dictionary.json'), 'utf8'));
+// The dictionary the page uses: the tracked seed plus this machine's learned entries (if any).
+const readJson = (file) =>
+  readFile(join(here, file), 'utf8').then(JSON.parse, (error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+const dictionary = mergeDictionaries(
+  await readJson('dictionary.json'),
+  await readJson('dictionary.local.json'),
+);
 
 const args = process.argv.slice(2);
 const sessionFilter = args.includes('--session') ? args[args.indexOf('--session') + 1] : null;
@@ -108,15 +117,19 @@ function buildCases(records) {
           ? 'accepted'
           : `ignored (${t.reason})`,
       note: correction?.note ?? null,
-      // Steps that existed when an accepted turn was recorded. Answers to steps added since then
-      // cannot be judged against that baseline; they are reported as "new", not as failures.
+      // Steps that existed when an accepted turn was recorded: the ones Jev was asked about, and
+      // every step answered in the recorded snapshots (a value derived this turn, such as the
+      // version a "best quality" preference picks, is known without its own question). Answers to
+      // steps added since cannot be judged against that baseline; they are reported as "new".
       known:
         !correction && t.jev?.answers
-          ? new Set(
-              Object.keys(t.jev.answers)
+          ? new Set([
+              ...Object.keys(t.jev.answers)
                 .filter((k) => k.startsWith('slot_'))
                 .map((k) => k.slice(5)),
-            )
+              ...Object.keys(t.before?.values ?? {}),
+              ...Object.keys(t.after?.values ?? {}),
+            ])
           : null,
     });
   }
@@ -134,7 +147,19 @@ async function ask(body) {
   return data;
 }
 
+// Navigation and the person's settings ("quiet please", "read the options aloud") are scored too.
 const NAV = ['focus', 'inspect', 'compare'];
+// Recorded in snapshots since they carry them: compared when the expected state has the field.
+const SETTINGS = ['muted', 'profile'];
+// A step asked or answered in the recording is known. A later model's step ("model@1") is known
+// when the step is and the recording already had that model on the machine: recordings made
+// before several models were supported do not penalise answers about a second one.
+function isKnown(known, key) {
+  if (known.has(key)) return true;
+  const [slot, member] = String(key).split('@');
+  if (!known.has(slot)) return false;
+  return member == null || [...known].some((k) => k.endsWith(`@${member}`));
+}
 
 // A difference counts only for a step that applies in at least one of the two builds: a stored
 // answer to a step that is hidden in both (e.g. the model family once a model is chosen) changes
@@ -144,7 +169,10 @@ const NAV = ['focus', 'inspect', 'compare'];
 // matters is where the conversation goes.
 function diff(got, expected, known) {
   const out = [];
-  const gc = makeContext(got.values);
+  // A route the recording never had (reported as "new") must not also park the recorded answers
+  // of the other route and fail them: those are judged on the recorded route.
+  const newRoute = known && !isKnown(known, 'route') && got.values.route !== expected.values.route;
+  const gc = makeContext(newRoute ? { ...got.values, route: expected.values.route } : got.values);
   const ec = makeContext(expected.values);
   const active = (c, values, s) => {
     const slot = SLOT(s);
@@ -160,10 +188,10 @@ function diff(got, expected, known) {
         field: s,
         got: got.values[s] ?? null,
         expected: expected.values[s] ?? null,
-        isNew: Boolean(known && !known.has(s)),
+        isNew: Boolean(known && !isKnown(known, s)),
       });
   }
-  for (const n of NAV) {
+  for (const n of [...NAV, ...SETTINGS.filter((k) => k in expected)]) {
     if (JSON.stringify(got[n] ?? null) !== JSON.stringify(expected[n] ?? null))
       out.push({ field: n, got: got[n] ?? null, expected: expected[n] ?? null });
   }

@@ -17,6 +17,7 @@ import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
 import { CURRENCIES, formatMoney, formatRate, regionGroups, resolvePrice } from './electricity.js';
 import { makeContext } from './domain.js';
+import { mixGauge } from './gauge.js';
 import {
   KIND_WORD,
   costSources,
@@ -82,16 +83,33 @@ export function measure(c) {
   };
   const contextTokens = Number(v.ctx ?? A.defaultContextTokens);
   const concurrency = Number(v.concurrency ?? 1);
-  const r = capacityOf({ ...base, contextTokens, concurrency });
+  const single = capacityOf({ ...base, contextTokens, concurrency });
+  // Several models on the machine, or users stated: the load model's figures, as the speedometer
+  // shows them (gauge.js mixGauge): each user's speed at busy times and the whole machine's
+  // memory. Which other context lengths that workload would fit is not estimated (unknown).
+  const mix = mixGauge(c)?.result ?? null;
+  const r = mix
+    ? {
+        ...single,
+        ...mix,
+        memory: { ...single.memory, ...mix.memory },
+        maxConcurrency: null,
+        usableConcurrency: null,
+        usdPerMillionTokens: null,
+      }
+    : single;
+  const verdict = (q) => (q.fits ? true : NO_FIT.has(q.reasonCode) ? false : null);
   const contexts = CATALOG.contexts
     .filter((x) => !c.model?.contextMax || x.tokens <= c.model.contextMax)
-    .map((x) => {
-      const q =
+    .map((x) => ({
+      tokens: x.tokens,
+      fits:
         x.tokens === contextTokens
-          ? r
-          : capacityOf({ ...base, contextTokens: x.tokens, concurrency });
-      return { tokens: x.tokens, fits: q.fits ? true : NO_FIT.has(q.reasonCode) ? false : null };
-    });
+          ? verdict(r)
+          : mix
+            ? null
+            : verdict(capacityOf({ ...base, contextTokens: x.tokens, concurrency })),
+    }));
   const largest = contexts.filter((x) => x.fits).at(-1)?.tokens ?? null;
   return {
     r,
@@ -532,11 +550,15 @@ function partsRect(root) {
 
 /**
  * Mount the view in `host`. `current()` is your build's context; `build(actions)` the context of
- * your build with `actions` applied (no turn). `onSwitch(actions)` commits them. `figure` is the
+ * your build with `actions` applied (no turn). `onSwitch(actions)` commits them and closes the
+ * view; `onCommit(actions)` commits a choice made in your own column and keeps it open. `figure` is the
  * build figure that flies into your column; `aside` the page parts that move out of the way
  * (made inert while the view is open); `dock` stays usable below the view.
  */
-export function createCompare(host, { current, build, onSwitch, figure, aside = [], dock }) {
+export function createCompare(
+  host,
+  { current, build, onSwitch, onCommit, figure, aside = [], dock },
+) {
   const uid = Math.random().toString(36).slice(2, 8);
   let entries = []; // [{ key, actions }] (a variant of your build) or [{ key, cand, snap }]
   let active = 0; // column with the roving tab stop
@@ -1304,6 +1326,8 @@ export function createCompare(host, { current, build, onSwitch, figure, aside = 
       return show(Number(b.dataset.remove) + 1);
     }
     if (b.dataset.ram != null) {
+      // Your own column (index -1): the RAM is a choice for your build.
+      if (Number(b.dataset.entry) < 0) return onCommit([`set:ram:${b.dataset.ram}`]);
       const entry = entries[Number(b.dataset.entry)];
       entry.actions = [...entry.actions, `set:ram:${b.dataset.ram}`];
       entry.key = entry.actions.join(' ');

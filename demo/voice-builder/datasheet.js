@@ -87,6 +87,7 @@ export function sheetData(c) {
           engineId: engine?.id,
           contextTokens,
           concurrency,
+          reserve: Boolean(v.reserve),
         })
       : null;
   const memWord = hw?.memory === 'unified' ? say('unified') : say('vram');

@@ -1208,7 +1208,10 @@ export function createRail(
 
   // ---------- roving focus ----------
   function rove(list) {
-    const tiles = [...list.querySelectorAll(':scope > .rl > .rt')];
+    // Tiles on their way out (inert, removed after the leave animation) never hold the tab stop.
+    const tiles = [...list.querySelectorAll(':scope > .rl > .rt')].filter(
+      (t) => !t.closest('.leaving'),
+    );
     if (!tiles.length || tiles.some((t) => t.tabIndex === 0)) return;
     const pick =
       tiles.find((t) => t.classList.contains('is-current')) ??

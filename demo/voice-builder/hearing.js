@@ -104,7 +104,10 @@ export function stripEcho(text, sources) {
 }
 
 function meaningfulOnly(text, words) {
-  const meaningful = words.some((w) => !FILLER.has(norm(w)) && norm(w).length >= 2);
+  // A number is an answer on its own ("4" for "How many machines?"), however short.
+  const meaningful = words.some(
+    (w) => !FILLER.has(norm(w)) && (norm(w).length >= 2 || /^\p{N}+$/u.test(norm(w))),
+  );
   return { text: meaningful ? text : '', echo: '' };
 }
 
@@ -146,4 +149,38 @@ export function keyterms(dictionary, derived) {
     .map((t) => t.trim())
     .filter((t) => t && t.length <= 20 && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
     .slice(0, 50);
+}
+
+// The dictionary in use is the reviewed, tracked seed (dictionary.json) plus what this machine
+// learned (dictionary.local.json, gitignored: corrections may hold personal speech). Learning only
+// ever writes the local part; moving an entry into the seed is a reviewed edit by hand.
+const EMPTY = { keyterms: [], replacements: [] };
+
+/** Add a confirmed "heard → meant" pair (and `meant` as a recognizer hint) to a dictionary. */
+export function learnCorrection(dictionary, { heard, meant }) {
+  const out = {
+    ...EMPTY,
+    ...dictionary,
+    keyterms: [...(dictionary?.keyterms ?? [])],
+    replacements: (dictionary?.replacements ?? []).map((r) => ({ ...r, heard: [...r.heard] })),
+  };
+  const h = heard.toLowerCase();
+  if (h && h !== meant.toLowerCase()) {
+    const entry = out.replacements.find((r) => r.meant.toLowerCase() === meant.toLowerCase());
+    if (entry) {
+      if (!entry.heard.includes(h)) entry.heard.push(h);
+    } else out.replacements.push({ heard: [h], meant });
+  }
+  if (meant.length <= 20 && !out.keyterms.some((k) => k.toLowerCase() === meant.toLowerCase()))
+    out.keyterms.push(meant);
+  return out;
+}
+
+/** The seed with the local entries learned on top of it (the seed's other fields kept). */
+export function mergeDictionaries(seed, local) {
+  let out = { ...EMPTY, ...seed };
+  for (const r of local?.replacements ?? [])
+    for (const heard of r.heard) out = learnCorrection(out, { heard, meant: r.meant });
+  for (const meant of local?.keyterms ?? []) out = learnCorrection(out, { heard: '', meant });
+  return out;
 }

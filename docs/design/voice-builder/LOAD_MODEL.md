@@ -35,8 +35,11 @@ A deployment has `users` (people or agents in an active session) and a usage pro
 
 - Each user alternates think time Z and service time S (waiting for and receiving a reply). The share of time a user is busy is `p = S ÷ (Z + S)`; their request rate is `1 ÷ (Z + S)`.
 - Users act independently `[assumption]`, so the number of active streams of a deployment is **Binomial(users, p)**: the finite-population form of the Poisson/Erlang model, which it approaches when there are many users who are each rarely busy. Deployments of the same model, version and engine share one loaded copy, and their streams add up (a convolution of binomials).
-- S depends on speed, and speed depends on how many streams are active. The model iterates (damped) to the fixed point: `S = TTFT + (outputTokens − 1) × round`. Slower answers mean fewer requests per hour, so the loop corrects itself and closed populations stay stable.
-- Reported per deployment: streams p50 / p95 / p99 and at the chosen percentile, busy share, requests per user-hour. With several machines, users are spread evenly and the stream figures are per machine.
+- S depends on speed, and speed depends on how many streams are active. The model iterates (damped) to the fixed point: `S = TTFT + (outputTokens − 1) × round × stretch`. Slower answers mean fewer requests per hour, so the loop corrects itself and closed populations stay stable.
+- **Waiting for a slot.** An engine serves at most its slots at once (one, for an engine that does not batch that format). Streams beyond them wait: a stream gains a token only in rounds it is served, so `stretch = E[active] ÷ E[min(active, slots)]` lengthens each request and lowers its per-stream speed. Throughput therefore stays bounded by what the engine can serve (100 users on a one-slot engine share one stream's speed), and so do the maximum-user figures.
+- Reported per deployment: streams p50 / p95 / p99 and at the chosen percentile, busy share, requests per user-hour. With several machines, users are whole people: each machine gets ⌊users ÷ machines⌋ and the first `users mod machines` get one more. The fullest machine sets fit, memory and speed (the stream figures are per machine); throughput and mean streams add up what each machine actually serves.
+- **Memory reserve.** With "keep memory free for other apps" the pool is reduced by `reserveGb` (catalog assumption) per machine, as in the single-model estimate.
+- **Unknown cache.** A model without a cache shape (`kv` null) has unknown speed and an unknown fit as soon as one of its users is active; its cache is never counted as zero.
 
 ## 2. Shared bandwidth and compute
 
@@ -69,6 +72,8 @@ A deployment has `users` (people or agents in an active session) and a usage pro
 | vLLM, MLX          | one model per process, no automatic unloading (mlx_lm.server replaces its model when a request names another; one server per model is assumed)                                          | as §3; [mlx_lm `server.py`](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/server.py) |
 
 If the mix does not fit, models on swapping engines are unloaded, the most-often-idle first (these engines only unload idle models), until the rest fits or the engine's limit on loaded models is met. The result is `fit: 'swap'`. A swapped model's binding is `swap`, with a reload time (`file size ÷ modelLoadGBs`, an assumption of 2 GB/s) and `pOthersIdle`, the chance that all loaded swapping models are idle at the same time (only then can it be loaded). If it still does not fit: `no`, or `unknown` when an engine could spill to system RAM, which is not modelled for a mix.
+
+A swapped model must still fit on its own when it is loaded: if one needs more than the whole pool (weights, overhead and its cache), no amount of evicting helps and the mix is `no` (reason: that model's own need against the pool), not `swap`.
 
 ## 5. Outputs
 

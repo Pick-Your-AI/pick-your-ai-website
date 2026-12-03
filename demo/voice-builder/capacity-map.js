@@ -168,6 +168,7 @@ export function createCapacityMap(host, { onPick } = {}) {
   let base = null;
   let shown = null; // the input the map was drawn from: base + engine shown + pinned version
   let options = null; // session counts given by the caller as rows, ascending; null = doubling
+  let contextOptions = null; // context lengths given by the caller as columns; null = doubling
   let current = null;
   let engineId = null; // engine shown; the build's own unless a chip picked another
   let mode = 'per';
@@ -353,7 +354,7 @@ export function createCapacityMap(host, { onPick } = {}) {
     }
     const b = { ...base, engineId };
     const count = b.count ?? 1;
-    contexts = contextsFor(model);
+    contexts = contextOptions ?? contextsFor(model);
     // Probe the smallest context with one session: the version capacity picked, and the most
     // sessions that fit, which sets the top of the concurrency axis.
     const probe = capacityOf({ ...b, contextTokens: contexts[0], concurrency: 1 });
@@ -535,14 +536,19 @@ export function createCapacityMap(host, { onPick } = {}) {
   /**
    * `concurrencies` (optional): the session counts to use as rows, e.g. the concurrency step's
    * options; trimmed to the build. Without it the rows double from 1 past the memory limit.
+   * `contexts` (optional): the context lengths to use as columns, e.g. the context step's
+   * options, so every cell can be picked; without it they double from 4K to the model's maximum.
    */
-  function update(nextBase, nextCurrent, { concurrencies } = {}) {
+  function update(nextBase, nextCurrent, { concurrencies, contexts: columns } = {}) {
     const same = (k) => nextBase?.[k] === base?.[k];
     const rebuilt = !['modelId', 'recipe', 'hwId', 'count', 'engineId'].every(same);
     base = nextBase ?? null;
     current = nextCurrent ?? null;
     options = concurrencies?.length
       ? [...new Set(concurrencies.map(Number).filter((n) => n >= 1))].sort((a, b) => a - b)
+      : null;
+    contextOptions = columns?.length
+      ? [...new Set(columns.map(Number).filter((n) => n > 0))].sort((a, b) => a - b)
       : null;
     if (rebuilt) engineId = base?.engineId ?? null;
     render();

@@ -37,8 +37,10 @@ Partial transcripts run steps 3–6 as a preview only: matching options are high
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `index.html`                                     | One dark playground: build figure, option rail, voice band, input row, diagnostics drawer                                                                                                           |
 | `app.js`                                         | Turn loop: partial previews, final turns, recording, dictionary form, voice state ("stop" / "go on")                                                                                                |
-| `mic-worklet.js`, `stt.js`                       | Audio capture and the realtime speech-to-text client                                                                                                                                                |
-| `hearing.js`                                     | Transcript clean-up, echo filter, dictionary replacements, recognizer keyterms                                                                                                                      |
+| `mic-worklet.js`, `stt.js`                       | Audio capture and the realtime speech-to-text client; one idempotent release of microphone, socket and audio context on every failure, close or stop                                                |
+| `lifecycle.js`                                   | The talk button's single capture (Stop also cancels a start in progress), the push-to-talk gate (closed on release anywhere and on window blur), and checked writes (`postJson`: non-2xx throws)    |
+| `canonical.js`                                   | Evaluates the research contract's engine rules from `contracts/v1/baseline/core-ruleset.json` (served read-only by `server.mjs`) with pass / fail / unknown outcomes                                |
+| `hearing.js`                                     | Transcript clean-up, echo filter, dictionary replacements, recognizer keyterms, merging the learned dictionary over the reviewed seed                                                               |
 | `engine.js`                                      | Jev request building, answer resolution, `applyTurn`, `narrate`, `viewModel`                                                                                                                        |
 | `domain.js`, `expressions.js`, `template.js`     | Slots from `schema.json`; conditions in the contract's rule-expression format; templated wording                                                                                                    |
 | `providers.js`, `estimator.js`                   | Options from `catalog.json`; fit, memory placement and tokens-per-second estimates; suggested builds; route candidates (`c.shortlist`, `c.candidate`) from `offers.js`                              |
@@ -73,7 +75,7 @@ Listens on `127.0.0.1:5180` only (`npm run demo:voice`). Reads keys from `.env` 
 | `POST /api/decide`     | Forwards `{ state, questions }` to Jev, adds the round-trip time | TypeSafe `/v1/systemone` (`JEV_MODEL`, default `jev-latest`) |
 | `POST /api/tts`        | Text (1–1000 characters) to streamed mp3                         | ElevenLabs `/v1/text-to-speech/{voice}/stream` (Flash v2.5)  |
 | `POST /api/trace`      | Appends one JSON line per turn or correction                     | `sessions/<session>.jsonl`                                   |
-| `POST /api/dictionary` | Adds a "heard → meant" pair from the page                        | `dictionary.json`                                            |
+| `POST /api/dictionary` | Adds a "heard → meant" pair from the page                        | `dictionary.local.json` (gitignored; the seed is read-only)  |
 
 Every POST passes a same-origin check: the `Origin` header must match `Host`, or `X-Forwarded-Host` when the page comes through `tailscale serve`. Other sites cannot drive the proxy from a visitor's browser.
 
@@ -91,15 +93,16 @@ Tailnet access is optional: `tailscale serve --bg --https=5180 http://127.0.0.1:
 
 ## 6. Data and storage
 
-| Data                     | Where                                            | In git | Notes                                                              |
-| ------------------------ | ------------------------------------------------ | ------ | ------------------------------------------------------------------ |
-| API keys                 | `.env` (repo root)                               | No     | `.env.example` lists the names with empty values                   |
-| Catalog, schema, wording | `catalog.json`, `schema.json`, `phrasebook.json` | Yes    | Imported by the browser as JSON modules                            |
-| Route offers             | `offers/*.json` (via `offers.js`)                | Yes    | Demo-only snapshots (US), field-level sources and check dates      |
-| Dictionary               | `dictionary.json`                                | Yes    | Grows when the user saves a "heard → meant" pair                   |
-| Session recordings       | `sessions/*.jsonl`                               | No     | Speech transcripts, Jev answers, before/after state per turn       |
-| Review labels            | `sessions/review-labels.jsonl`                   | No     | Expected outcomes for replay evaluation                            |
-| Listener profile         | Browser `localStorage`                           | —      | Only "read the options aloud"; nothing else is kept between visits |
+| Data                     | Where                                            | In git | Notes                                                                                                  |
+| ------------------------ | ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
+| API keys                 | `.env` (repo root)                               | No     | `.env.example` lists the names with empty values                                                       |
+| Catalog, schema, wording | `catalog.json`, `schema.json`, `phrasebook.json` | Yes    | Imported by the browser as JSON modules                                                                |
+| Route offers             | `offers/*.json` (via `offers.js`)                | Yes    | Demo-only snapshots (US), field-level sources and check dates                                          |
+| Dictionary (seed)        | `dictionary.json`                                | Yes    | Reviewed shared seed, read-only for the server; entries are promoted into it by a reviewed manual edit |
+| Dictionary (learned)     | `dictionary.local.json`                          | No     | "Heard → meant" pairs saved on this machine (may hold personal speech); merged over the seed when read |
+| Session recordings       | `sessions/*.jsonl`                               | No     | Speech transcripts, Jev answers, before/after state per turn                                           |
+| Review labels            | `sessions/review-labels.jsonl`                   | No     | Expected outcomes for replay evaluation                                                                |
+| Listener profile         | Browser `localStorage`                           | —      | Only "read the options aloud"; nothing else is kept between visits                                     |
 
 ## 7. Security and privacy
 

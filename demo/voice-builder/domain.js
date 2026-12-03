@@ -431,6 +431,10 @@ function buildSlot(spec) {
         : []),
     ],
     derive: spec.derive ?? null,
+    // An answer that belongs to another step's answer ({ slot, field }: a model to its family).
+    // Changing that step drops an answer of this one that no longer belongs; choosing this step
+    // directly makes that step follow it (engine.js applyTurn).
+    belongsTo: spec.belongsTo ?? null,
     relevant: (c) =>
       inRouteOf(spec.id, c.route ?? c.values?.route) && holds(spec.relevant, envOf(c)),
     // Still asked while unanswered, or until `openUntil` holds: an answer that does not settle the

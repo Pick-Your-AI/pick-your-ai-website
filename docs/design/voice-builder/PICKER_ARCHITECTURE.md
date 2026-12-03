@@ -55,10 +55,10 @@ erDiagram
 
 Lessons the wider catalog forced into the model:
 
-- **Compatibility is a relation, not a product.** LM Studio runs GGUF on CUDA, Metal and Vulkan, but MLX only on Metal. Engines therefore list runtimes, each a set of formats on a set of backends; a flat "formats × backends" list made MLX look runnable on an RTX 5090.
+- **Compatibility is a relation, not a product, and the contract decides first.** Whether an engine can run a file on a machine is evaluated from the research contract's own rules (`rule.engine.model.format`, `rule.engine.accelerator.backend` in `contracts/v1/baseline/core-ruleset.json`, read as data by `canonical.js`) with the contract's outcomes pass / fail / unknown / skipped; only an all-pass counts, unknown never does. The catalog's runtime relation can only narrow that: LM Studio runs GGUF on CUDA, Metal and Vulkan, but MLX only on Metal, which the contract cannot express yet (proposal: §6 item 2). Offload support and the sessions an engine serves at once (`concurrency.max`, `batching`) narrow it further per placement.
 - **A version is identified by more than its quantization name.** `BF16` exists as GGUF and as safetensors for the same model, and gpt-oss has three different "4-bit" files. Versions get a stable key (quantization name, plus format when needed) and a display name that adds the variant only when two versions would otherwise read the same.
 - **Parameter counts from names are not enough.** Several models differ from their names (Qwen3.5-122B weighs 125.1 B; a "Flash" model is 180 B with 6 B active). Total and active parameters are separate fields with a source.
-- **The KV cache does not follow one formula.** Hybrid attention, sliding windows, MLA and compressed caches all appear in 20 models; the field stays optional and the estimate says so when it is missing.
+- **The KV cache does not follow one formula.** Standard and grouped-query attention store 2 × layers × KV heads × head size per token; hybrid models count only their full-attention layers; multi-head latent attention (`kv.mla`) stores one compressed latent plus the RoPE key, (kv_lora_rank + qk_rope_head_dim) × layers per token (DeepSeek-V2, [arXiv:2405.04434](https://arxiv.org/abs/2405.04434) §2.1). Each `kv` record cites the model's `config.json` and a check date. Where a cache cannot be derived (DeepSeek V4.1 Flash: per-layer compressed sparse attention with cross-layer sharing), `kv` stays null and every fit and speed for that model is **unknown**: weights alone can only prove a miss.
 - **Unified memory needs a per-machine GPU share** where the vendor documents one (AMD: up to 96 of 128 GB); elsewhere an assumption, shown as such.
 
 ## 3. Decision graph
@@ -120,7 +120,7 @@ flowchart LR
 ```
 
 - **Catalog**: a snapshot with sources per record (here a JSON file; in the product the research catalog). Adding a model, machine or engine is a data change.
-- **Evaluation**: pure functions from (state, catalog) to placements, compatibility and estimates. This is where the product evaluator and `ResourceEstimate` plug in; unknown stays unknown.
+- **Evaluation**: pure functions from (state, catalog) to placements, compatibility and estimates. Engine compatibility already runs through the contract rules (`canonical.js`); the product evaluator and `ResourceEstimate` plug in here too; unknown stays unknown.
 - **Conversation**: Jev classifies each utterance against the current decision schema; generic resolution rules turn answers into actions; the hearing layer cleans speech before that.
 - **Planner and narration**: the open questions that fit on screen, and replies composed from phrase templates (seeded variants, never generated text).
 - **Recorder and evaluator**: every turn is recorded; corrections become regression cases.

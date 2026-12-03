@@ -7,7 +7,8 @@
 //   time), so streams are binomial. S depends on speed and speed on streams: a fixed point.
 // - Decode: models take turns; a round lasts the sum of every active model's step time
 //   (estimator.js decodeRate: weights + KV read, compute cap), stretched by the share of time
-//   spent reading prompts; every active stream gains one token per round.
+//   spent reading prompts; every stream the engine serves gains one token per round, and streams
+//   beyond its slots wait (a request's time stretches by active ÷ served streams).
 // - Memory: weights + overhead + KV as the engine allocates it (slots, reserved pool, dynamic);
 //   engines that swap models in on demand unload the ones that do not fit.
 import catalog from './catalog.json' with { type: 'json' };
@@ -226,7 +227,7 @@ function resolve(base, ram, count, deployments) {
       const key = `${n}|${held}`;
       if (memo.has(key)) return memo.get(key);
       const p = { artifact: s.artifact, sessions: n, kvGb: 0, totalGb: 1, ramGb: 0, fit: 'gpu' };
-      const kvReadGb = s.kvPerToken != null ? n * s.kvPerToken * held : n > 1 ? null : 0;
+      const kvReadGb = s.kvPerToken != null ? n * s.kvPerToken * held : null;
       const r = kvReadGb == null ? null : decodeRate(s.model, p, s.hw, { kvReadGb });
       const v = r
         ? {
@@ -284,6 +285,11 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
       m.Et = expect(m.dist, m.tAt);
       const busy = 1 - pZero(m.dist);
       m.EtActive = busy > 1e-12 ? m.Et / busy : m.tAt(1);
+      // Streams beyond the engine's slots (one, for an engine that does not batch) wait for one:
+      // a stream advances only in rounds it is served, so a request's time stretches by the
+      // active streams over the streams served at once (1 when every active stream is served).
+      const served = expect(m.dist, (n) => Math.min(n, m.cap));
+      m.stretch = served > 1e-12 ? expect(m.dist, (n) => n) / served : 1;
     }
     rho = prefillKnown
       ? Math.min(
@@ -298,8 +304,8 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
       for (const x of m.groups) {
         // The first token comes out of the round that finishes reading the prompt; the other
         // O − 1 tokens take one round each.
-        x.ttft = x.prefill / (1 - rho) + m.round;
-        const next = x.ttft + (x.g.O - 1) * m.round;
+        x.ttft = x.prefill / (1 - rho) + m.round * m.stretch;
+        const next = x.ttft + (x.g.O - 1) * m.round * m.stretch;
         change = Math.max(change, Math.abs(next - x.S) / Math.max(next, 1e-9));
         x.S = 0.5 * x.S + 0.5 * next;
       }
@@ -356,10 +362,14 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
     resident = resident.filter((m) => m !== out);
     swapped.push(out);
   }
+  // A model swapped in on demand still has to fit on its own; evicting others cannot make room
+  // for one that is bigger than the whole pool.
+  const tooBig = swapped.filter((m) => needGb([m]) > pool);
+  const tooBigGb = tooBig.length ? Math.max(...tooBig.map((m) => needGb([m]))) : null;
   const fixedGb = resident.reduce((a, m) => a + m.fixedGb, 0);
   const dyn = dynamicPart(resident);
   const memoryQ = fixedGb + valueQuantile(dyn, q);
-  const overflow = memoryQ > pool;
+  const overflow = memoryQ > pool || tooBig.length > 0;
   const offloadable =
     overflow &&
     base.memory === 'dedicated' &&
@@ -385,7 +395,8 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
         .filter((_, k) => m.dist.lo + k > 0)
         .map(([v, w]) => [v, w / busy]);
     });
-    const R = sumOf(parts, bins).map(([v, w]) => [v / (1 - rho), w]);
+    // A waiting stream gets no tokens, so its speed is the round time stretched by the queue.
+    const R = sumOf(parts, bins).map(([v, w]) => [(v * m.stretch) / (1 - rho), w]);
     m.r50 = valueQuantile(R, 0.5);
     m.rQ = valueQuantile(R, q);
     m.pBelowFloor = floor > 0 ? tailAbove(R, 1 / floor) : 0;
@@ -411,6 +422,8 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
     swapped,
     fit,
     offloadNeeded: !kvUnknown && overflow && offloadable,
+    tooBig,
+    tooBigGb,
     fixedGb,
     memoryQ,
     memory50: fixedGb + valueQuantile(dyn, 0.5),
@@ -428,7 +441,8 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
  * @param {string} input.hwId catalog hardware id
  * @param {number} [input.ram] system RAM in GB (machines with separate RAM)
  * @param {number} [input.count=1] GPUs in the machine (catalog scaleOut 'gpu') or identical
- *   machines ('machine'); every deployment's users are spread evenly over the machines
+ *   machines ('machine'); every deployment's users are spread over the machines as whole users
+ * @param {boolean} [input.reserve=false] hold back catalog `reserveGb` for other applications
  * @param {Array<{modelId: string, recipe?: string, engineId: string, contextTokens?: number,
  *   users: number, profile?: string|object}>} input.deployments `profile` is a usage profile id
  *   (chat, completion, agent, rag, batch) or an object overriding promptTokens, cachedShare,
@@ -457,6 +471,7 @@ export function loadOf(input) {
     percentile = 0.95,
     minPerStreamTps = A.minUsableTps,
     findMaxUsers = true,
+    reserve = false,
   } = input;
   const keys = new Set([
     'decodeEfficiency',
@@ -499,13 +514,21 @@ export function loadOf(input) {
 
   const view = machineOf(base, { ram, count: n });
   const machines = view.machines;
-  const pool = base.memory === 'unified' ? base.unifiedGb * gpuShare(base) : view.vramGb;
+  const pool =
+    (base.memory === 'unified' ? base.unifiedGb * gpuShare(base) : view.vramGb) -
+    (reserve ? A.reserveGb : 0);
   if (base.memory === 'unified') keys.add('unifiedGpuShare');
+  if (reserve) keys.add('reserveGb');
   if (served.some((s) => s.hw.split === 'tensor')) keys.add('multiGpuScaling');
   const ctx = { served, pool, q: percentile, floor: minPerStreamTps, base, ram };
-  const perMachine = deployments.map((d) =>
-    Math.ceil(Math.max(0, Math.floor(Number(d.users) || 0)) / machines),
+  // Users are whole people spread over identical machines: some hold one more than others (8 on
+  // 3 machines: 3, 3, 2). The first machine holds every deployment's larger share; it sets fit,
+  // memory and speed. Throughput and active streams add up what each machine actually serves.
+  const usersOf = (d) => Math.max(0, Math.floor(Number(d.users) || 0));
+  const loads = Array.from({ length: machines }, (_, k) =>
+    deployments.map((d) => Math.floor(usersOf(d) / machines) + (k < usersOf(d) % machines ? 1 : 0)),
   );
+  const perMachine = loads[0];
 
   // Most users of one deployment, the others fixed: its model stays loaded, memory fits and its
   // per-stream speed at the percentile stays at or above the floor.
@@ -553,13 +576,23 @@ export function loadOf(input) {
   const maxUsers = new Map(served.flatMap((s) => s.groups.map((g) => [g, maxUsersOf(s, g)])));
 
   const r = evaluate(ctx, perMachine);
+  // Every distinct machine load, evaluated once, with how many machines carry it.
+  const fleet = new Map();
+  for (const users of loads) {
+    const key = users.join(',');
+    if (!fleet.has(key))
+      fleet.set(key, { n: 0, r: key === perMachine.join(',') ? r : evaluate(ctx, users) });
+    fleet.get(key).n += 1;
+  }
+  const overFleet = (f) => [...fleet.values()].reduce((a, { n, r: res }) => a + n * f(res), 0);
+  const modelIn = (res, m) => res.st.find((o) => o.s === m.s);
   if (r.prefillKnown) keys.add('prefillUtilisation').add('loadPrefillNote');
   if (r.swapped.length) keys.add('modelLoadGBs');
   if (r.fit === 'unknown' && !served.some((s) => s.kvPerToken == null)) keys.add('loadOffloadNote');
 
   // Power: rated maximum while any stream is active, stated idle power otherwise.
   const ratedW = powerOf(view);
-  const busy = 1 - r.st.reduce((a, m) => a * pZero(m.dist), 1);
+  const busy = overFleet((res) => 1 - res.st.reduce((a, m) => a * pZero(m.dist), 1)) / machines;
   const idle = base.power?.scope === 'system' ? (base.power.idleWatts ?? null) : null;
   if (ratedW != null) keys.add('powerNote').add('electricityUsdPerKwh');
   if (base.power?.platform) keys.add(base.power.platform);
@@ -601,7 +634,7 @@ export function loadOf(input) {
         busyShare: x.p,
         requestsPerUserHour: 3600 / (x.g.Z + x.S),
         streams: {
-          mean: expect(m.dist, (v) => v) * machines,
+          mean: overFleet((res) => expect(modelIn(res, m).dist, (v) => v)),
           p50: quantileOf(m.dist, 0.5),
           p95: quantileOf(m.dist, 0.95),
           p99: quantileOf(m.dist, 0.99),
@@ -612,7 +645,12 @@ export function loadOf(input) {
         pQueued: Number.isFinite(m.cap) ? pAbove(m.dist, m.cap) : 0,
         perStreamTps: r.speedKnown ? { p50: 1 / m.r50, pq: 1 / m.rQ } : null,
         pBelowFloor: r.speedKnown ? m.pBelowFloor : null,
-        aggregateTps: r.speedKnown ? x.rate * x.g.O * machines : null,
+        aggregateTps: r.speedKnown
+          ? overFleet((res) => {
+              const y = modelIn(res, m).groups.find((g) => g.g === x.g);
+              return y.rate * y.g.O;
+            })
+          : null,
         ttftSeconds: r.speedKnown && (r.prefillKnown || !(x.g.prefillFlops > 0)) ? x.ttft : null,
         swap: loaded
           ? null
@@ -644,7 +682,9 @@ export function loadOf(input) {
   const swappedNames = r.swapped.map((m) => `${m.s.model.l1} ${m.s.model.l2}`).join(', ');
   const reason =
     r.fit === 'no'
-      ? `Needs about ${Math.round(r.memoryQ)} GB at the ${Math.round(percentile * 100)}th percentile of streams; ${Math.round(pool)} GB available`
+      ? r.tooBig.length
+        ? `${r.tooBig.map((m) => `${m.s.model.l1} ${m.s.model.l2}`).join(', ')} needs about ${Math.round(r.tooBigGb)} GB on its own; ${Math.round(pool)} GB available`
+        : `Needs about ${Math.round(r.memoryQ)} GB at the ${Math.round(percentile * 100)}th percentile of streams; ${Math.round(pool)} GB available`
       : r.fit === 'swap'
         ? `${swappedNames} cannot stay loaded next to the others and is swapped in on demand`
         : r.fit === 'unknown'

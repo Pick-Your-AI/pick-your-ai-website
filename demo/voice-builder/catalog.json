@@ -185,7 +185,14 @@
       "spoken": "Qwen 3.8, the 2.4 trillion parameter model",
       "describe": "Qwen3.8 2.4T-A95B: the newest and by far the largest Qwen model, 2.4 trillion parameters",
       "contextMax": 262144,
-      "kv": null,
+      "kv": {
+        "layers": 23,
+        "kvHeads": 4,
+        "headDim": 256,
+        "note": "23 of 92 layers use full attention (layer_types, full_attention_interval 4); the other 69 are linear attention with a small fixed state",
+        "source": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/blob/main/config.json",
+        "checked": "2026-12-02"
+      },
       "artifacts": [
         {
           "q": "BF16",

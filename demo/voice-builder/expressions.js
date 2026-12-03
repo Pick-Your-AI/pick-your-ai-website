@@ -10,6 +10,8 @@
 //   { ref: { scope: 'changed', slot } }          true when the slot's value changed this turn
 //   { ref: { scope: 'changedAny', slot } }       same, for any member of a repeatable group (group.js):
 //                                                "users" changed for any model on the machine
+//   { ref: { scope: 'catalog', kind, pointer } }   the contract's own scopes (canonical.js): the
+//   { ref: { scope: 'selection', kind, pointer } } catalog record or selection of that kind
 //
 // As in the contract, a missing value is unknown, and unknown is never true: callers treat it as false.
 export const UNKNOWN = undefined;
@@ -35,6 +37,8 @@ function operand(o, env) {
   if (r.scope === 'context') return pointerGet(env.context, r.pointer);
   if (r.scope === 'item') return pointerGet(env.item, r.pointer);
   if (r.scope === 'option') return pointerGet(env.option, r.pointer);
+  if (r.scope === 'catalog') return pointerGet(env.catalog?.[r.kind], r.pointer);
+  if (r.scope === 'selection') return pointerGet(env.selection?.[r.kind], r.pointer);
   throw new Error(`Unknown ref scope ${r.scope}`);
 }
 

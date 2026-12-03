@@ -2310,6 +2310,7 @@
       "plural": "Models",
       "icon": "model",
       "kind": "choice",
+      "belongsTo": { "slot": "family", "field": "family" },
       "static": true,
       "relevant": {
         "op": "any",
@@ -3350,7 +3351,7 @@
               "spoken": "the fastest version",
               "describe": "The fastest version",
               "match": {
-                "tag": "fastest"
+                "fastest": true
               }
             },
             {
@@ -3473,6 +3474,14 @@
             }
           ],
           "disabled": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/fitUnknown" } },
+                "right": { "literal": true }
+              },
+              "text": "{@recipe.fit_unknown}"
+            },
             {
               "when": {
                 "op": "eq",
@@ -3912,6 +3921,14 @@
           "sub": "{item.formats|list}",
           "icon": "engine",
           "disabled": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/limited" } },
+                "right": { "literal": true }
+              },
+              "text": "{@engine.session_limit}"
+            },
             {
               "when": {
                 "op": "eq",

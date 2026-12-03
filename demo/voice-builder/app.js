@@ -5,7 +5,7 @@
 import { SLOT, hearingTerms, phrases } from './domain.js';
 import { CATALOG, coverage } from './providers.js';
 import { capacityOf } from './capacity.js';
-import { createSpeedometer } from './gauge.js';
+import { createSpeedometer, mixGauge } from './gauge.js';
 import { createCapacityMap } from './capacity-map.js';
 import { createCompare } from './compare.js';
 import {
@@ -26,6 +26,7 @@ import { createBench, partDescriptions } from './bench.js';
 import { createRail } from './rail.js';
 import { createOrb } from './orb.js';
 import { installTips, paintIcons, setIcon } from './icons.js';
+import { createMic, createPushToTalk, postJson } from './lifecycle.js';
 
 const $ = (id) => document.getElementById(id);
 // Icon buttons draw their icons from icons.js; one tooltip serves all of them.
@@ -58,6 +59,9 @@ function showNote(text) {
     }, NOTE_MS);
 }
 let turnNo = 0;
+// Bumped by every change to the conversation that does not come from the turn being interpreted
+// (a click, start over, undo, a correction): an interpretation that started before it is stale.
+let revision = 0;
 let lastTurn = null; // { turn, before }
 let lastReply = '';
 let correcting = null; // { turn } while the user demonstrates what should have happened
@@ -137,12 +141,15 @@ const snap = (s) => ({
   dep: s.dep ?? 0,
 });
 
+/** Append one record to the session file; resolves true once the server stored it. */
 function record(entry) {
-  fetch('/api/trace', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ session, at: new Date().toISOString(), ...entry }),
-  }).catch((error) => showError(`Could not save the recording: ${error.message}`));
+  return postJson('/api/trace', { session, at: new Date().toISOString(), ...entry }).then(
+    () => true,
+    (error) => {
+      showError(`Could not save the recording: ${error.message}`);
+      return false;
+    },
+  );
 }
 
 // ---------- view: build figure (centre), option rail (right), voice band (bottom) ----------
@@ -197,6 +204,9 @@ const compare = createCompare($('compare'), {
     if (actions.length === 1) onClick(actions[0]);
     else commit({ kind: 'click', action: actions.join(' ') }, clickActions(actions), null);
   },
+  // A choice made in your own column (its RAM size): a click turn, the view stays open.
+  onCommit: (actions) =>
+    commit({ kind: 'click', action: actions.join(' ') }, clickActions(actions), null),
   figure: $('bench'),
   aside: [$('rail'), document.querySelector('.stage .gauges'), $('notes-box')],
   dock: document.querySelector('.dock'),
@@ -243,48 +253,6 @@ function capacityBase(values) {
     reserve: Boolean(values.reserve),
   };
 }
-/**
- * With several models on the machine (or users stated), the speedometer shows the model in view as
- * the load model sees it (load.js): its per-user speed at busy times (the percentile), the whole
- * machine's memory, and what limits it. The fields are those of a capacityOf() result.
- */
-function mixGauge(c) {
-  const d = c.deployments?.find((m) => m.focused);
-  if (!c.mix || !d?.ready) return null;
-  const m = c.mix.machine;
-  const fits = c.mixFit === 'yes' || c.mixFit === 'swap';
-  const reason = c.mixFit === 'invalid' ? phrases.say('members.fit.invalid', c) : null;
-  const label = [
-    d.name,
-    `busy times (p${Math.round(c.mix.percentile * 100)})`,
-    `${d.users} × ${d.profile?.label ?? ''}`.trim(),
-    d.status === 'swapped' ? 'swapped out' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return {
-    result: {
-      fits,
-      reasonCode: c.mixFit === 'no' ? 'too_big' : fits ? null : 'speed_unknown',
-      reason,
-      perStreamTps: fits ? d.tps : null,
-      aggregateTps: null,
-      memory: m
-        ? {
-            capacityGb: m.poolGb,
-            poolGb: m.poolGb,
-            usedGb: m.memoryGb.pq,
-            weightsGb: c.mixMemory?.weightsGb ?? null,
-          }
-        : null,
-      bound: ['bandwidth', 'compute'].includes(d.result?.binding) ? d.result.binding : null,
-      powerW: m?.powerW ?? null,
-      electricityUsdPerHour: m?.electricityUsdPerHour ?? null,
-      machines: m?.machines ?? 1,
-    },
-    label,
-  };
-}
 function renderGauges() {
   // The model in view: with several on the machine, the one the conversation is about.
   const c = context(state);
@@ -318,7 +286,12 @@ function renderGauges() {
     // Rows are the session counts the conversation offers, so a picked cell is always a valid choice.
     // With several models it maps the one in view, alone on the machine (its name heads the map).
     const sessions = SLOT('concurrency')?.options(c) ?? [];
-    capmap.update(base, current, { concurrencies: sessions.map((o) => Number(o.value)) });
+    // Columns likewise: the context lengths the context step offers for this model.
+    const contexts = (SLOT('ctx')?.options(c) ?? []).filter((o) => !o.disabled);
+    capmap.update(base, current, {
+      concurrencies: sessions.map((o) => Number(o.value)),
+      contexts: contexts.map((o) => Number(o.value)),
+    });
   }
   syncAvoid();
 }
@@ -419,6 +392,7 @@ function showHeard(message) {
 
 // ---------- voice ----------
 const voice = createVoice({
+  onError: (error) => showError(error.message),
   onState: (s) => {
     $('voice-status').textContent = {
       idle: '',
@@ -453,6 +427,7 @@ function reply(text, { quietTurn = false } = {}) {
 
 // ---------- turns ----------
 function commit(input, actions, jev, before = state) {
+  revision += 1;
   const { state: next, events } = applyTurn(state, actions);
   if (events.some((e) => e.type === 'flag')) return startCorrection('voice', input.text);
   const replayOnly = events.length > 0 && events.every((e) => e.type === 'repeat');
@@ -593,6 +568,7 @@ async function runPartial(text) {
   }
   partialBusy = true;
   const current = utterance;
+  const rev = revision;
   try {
     const { actions, hints, addressed, data, request, routed } = await interpret(
       state,
@@ -604,7 +580,7 @@ async function runPartial(text) {
         glossary: dictionary.glossary ?? [],
       },
     );
-    if (current !== utterance) return;
+    if (current !== utterance || rev !== revision) return;
     showJev(data, text, true, request, routed);
     if (!addressed) return;
     const preview = Object.fromEntries(
@@ -698,6 +674,7 @@ function onFinal(raw, kind) {
       );
     try {
       t.start = performance.now();
+      const rev = revision;
       mode.jev = true;
       syncMode();
       const calls = [];
@@ -718,6 +695,13 @@ function onFinal(raw, kind) {
       );
       mode.jev = false;
       syncMode();
+      if (rev !== revision) {
+        // The build changed while Jev read this (a click, start over, undo): its answer was read
+        // against a conversation that is gone, so it is dropped rather than applied to the new one.
+        showHeard(`Not applied: "${heard.text}" (the build changed while I was reading it)`);
+        record({ type: 'discarded', reason: 'state changed', input, before: snap(state) });
+        return;
+      }
       showJev(data, heard.text, false, request, routed);
       const jev = {
         model: data.model,
@@ -756,6 +740,7 @@ function startCorrection(via, said) {
     return;
   }
   correcting = { turn: lastTurn.turn };
+  revision += 1;
   record({ type: 'flag', turn: lastTurn.turn, via, said: said ?? null });
   state = { ...lastTurn.before, literacy: state.literacy, hints: {} };
   showNote(null);
@@ -765,15 +750,21 @@ function startCorrection(via, said) {
   reply(phrases.say('reply.flag'));
 }
 
-function endCorrection(save) {
+async function endCorrection(save) {
   if (!correcting) return;
   if (save) {
-    record({
+    const button = $('correction-save');
+    button.disabled = true;
+    const saved = await record({
       type: 'correction',
       turn: correcting.turn,
       expected: snap(state),
       note: $('correction-note').value.trim() || null,
     });
+    button.disabled = false;
+    // Only a stored correction is acknowledged; otherwise the form, its note and the turn stay
+    // so it can be saved again (record() showed why it failed).
+    if (!saved) return;
     reply(phrases.say('reply.correction_saved'));
   }
   correcting = null;
@@ -801,24 +792,22 @@ $('dictionary-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const heard = $('dictionary-heard').value;
   const meant = $('dictionary-meant').value;
-  const res = await fetch('/api/dictionary', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ heard, meant }),
-  });
-  const data = await res.json();
-  if (!res.ok) return showError(data.error);
+  let data;
+  try {
+    data = await postJson('/api/dictionary', { heard, meant });
+  } catch (error) {
+    return showError(error.message);
+  }
   dictionary = data;
   $('dictionary-heard').value = '';
   $('dictionary-meant').value = '';
   renderDictionary();
   showHeard(
-    `Dictionary updated. Corrections apply now; recognizer hints apply the next time you press Start talking.`,
+    `Saved on this computer (dictionary.local.json). Corrections apply now; recognizer hints apply the next time you press Start talking.`,
   );
 });
 
 // ---------- controls ----------
-let stt = null;
 const micBtn = $('mic');
 const pushToTalk = () => $('ptt').checked;
 
@@ -832,10 +821,7 @@ function setMicStatus(status) {
     }[status] ?? status;
   mode.mic = status === 'listening';
   syncMode();
-  if (status === 'stopped') {
-    stt = null;
-    syncMicButton(false);
-  }
+  syncMicButton(status !== 'stopped');
 }
 /** The talk button: a mic and "Start talking" ("Talk" on phones), or "Stop" while it listens. */
 function syncMicButton(on) {
@@ -846,43 +832,33 @@ function syncMicButton(on) {
   setIcon(micBtn, on ? 'mic-off' : 'mic');
 }
 
-micBtn.addEventListener('click', async () => {
+// One capture at a time: "Stop" also cancels one that is still starting (lifecycle.js).
+const mic = createMic({ start: startStt, onStatus: setMicStatus, onError: showError });
+micBtn.addEventListener('click', () => {
   showError('');
-  if (stt) return stt.stop();
-  syncMicButton(true);
-  setMicStatus('connecting');
-  try {
-    stt = await startStt({
-      onPartial,
-      onCommitted: (t) => onFinal(t, 'speech'),
-      onStatus: setMicStatus,
-      onError: showError,
-      keyterms: keyterms(dictionary, derivedTerms()),
-      gated: pushToTalk(),
-      onVoice: (at) => (speech.voice = at),
-      onLevel: (rms) => (micRaw = rms),
-    });
-  } catch (error) {
-    showError(error.message);
-    setMicStatus('stopped');
-  }
+  mic.toggle({
+    onPartial,
+    onCommitted: (t) => onFinal(t, 'speech'),
+    keyterms: keyterms(dictionary, derivedTerms()),
+    gated: pushToTalk(),
+    onVoice: (at) => (speech.voice = at),
+    onLevel: (rms) => (micRaw = rms),
+  });
 });
 
-// Push to talk: hold Space (outside text fields) to open the microphone.
+// Push to talk: hold Space (outside text fields) to open the microphone; the release closes it
+// wherever focus went, and so does leaving the window.
 const typing = (e) =>
   e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-$('ptt').addEventListener('change', () => stt?.setGate(!pushToTalk()));
-document.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || typing(e) || !pushToTalk() || !stt) return;
-  e.preventDefault();
-  voice.stop();
-  stt.setGate(true);
+const ptt = createPushToTalk({
+  enabled: pushToTalk,
+  handle: mic.handle,
+  onOpen: () => voice.stop(),
 });
-document.addEventListener('keyup', (e) => {
-  if (e.code !== 'Space' || typing(e) || !pushToTalk() || !stt) return;
-  e.preventDefault();
-  stt.setGate(false);
-});
+$('ptt').addEventListener('change', () => ptt.reset());
+document.addEventListener('keydown', (e) => ptt.keydown(e, typing(e)) && e.preventDefault());
+document.addEventListener('keyup', (e) => ptt.keyup(e) && e.preventDefault());
+addEventListener('blur', () => ptt.blur());
 
 $('type-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -917,6 +893,7 @@ function goTo(index) {
   if (index < 0 || index >= history.frames.length || index === history.at) return;
   voice.stop();
   history.at = index;
+  revision += 1;
   const frame = history.frames[index];
   // The person's preferences (read options aloud, voice off) are not part of the build's history.
   state = { ...frame.state, profile: state.profile, muted: state.muted, hints: {} };

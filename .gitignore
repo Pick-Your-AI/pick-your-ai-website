@@ -21,3 +21,6 @@ playwright-report-visual/
 
 # Local voice demo session recordings (transcripts, may contain personal speech)
 demo/voice-builder/sessions/
+# Speech corrections learned on this machine (may contain personal speech); the reviewed seed is
+# demo/voice-builder/dictionary.json
+demo/voice-builder/dictionary.local.json

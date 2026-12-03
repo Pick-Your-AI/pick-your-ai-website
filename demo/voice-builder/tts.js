@@ -1,4 +1,5 @@
-// Talk back: ElevenLabs text to speech through the local server (/api/tts), one utterance at a time.
+// Talk back: ElevenLabs text to speech through the local server (/api/tts), one utterance at a time;
+// a reply longer than one request allows is said as consecutive parts, split between sentences.
 // stop() cuts the voice immediately (barge-in). echoSources() says what the microphone may be hearing
 // from the speakers right now, anchored at the current playback position, for hearing.js to drop.
 // Ask it once when a speech segment starts: if nothing is playing then, the segment is not echo.
@@ -18,10 +19,41 @@ const AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 const timeout = (ms, message) =>
   new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms));
 
-export function createVoice({ onState }) {
+/** Most characters one /api/tts request takes (server.mjs enforces it). */
+export const TTS_MAX_CHARS = 1000;
+
+/**
+ * A reply as parts of at most `max` characters, split between sentences (a sentence longer than
+ * that between words), in order. Short replies are one part.
+ */
+export function splitSpeech(text, max = TTS_MAX_CHARS) {
+  const parts = [];
+  let current = '';
+  const add = (piece) => {
+    if (!current) current = piece;
+    else if (current.length + 1 + piece.length <= max) current += ` ${piece}`;
+    else {
+      parts.push(current);
+      current = piece;
+    }
+  };
+  for (const sentence of String(text)
+    .trim()
+    .split(/(?<=[.!?…])\s+/)) {
+    if (sentence.length <= max) add(sentence);
+    else
+      for (const word of sentence.split(/\s+/))
+        for (let i = 0; i < word.length; i += max) add(word.slice(i, i + max));
+  }
+  if (current) parts.push(current);
+  return parts;
+}
+
+export function createVoice({ onState, onError = () => {} }) {
   const audio = new Audio();
   let controller = null;
   let speaking = '';
+  let queue = []; // the parts of the reply still to say after the one playing
   let bytes = 0; // mp3 bytes received for the current utterance
   let recent = { text: '', until: 0 };
   let url = null;
@@ -130,7 +162,8 @@ export function createVoice({ onState }) {
     controller?.abort();
     controller = null;
     const heardSoFar = speaking && !audio.paused ? played() : '';
-    if (speaking) unplayed = rest();
+    if (speaking) unplayed = [rest(), ...queue].join(' ');
+    queue = [];
     audio.pause();
     release();
     if (speaking) finish(heardSoFar);
@@ -139,7 +172,13 @@ export function createVoice({ onState }) {
   audio.addEventListener('ended', () => {
     const text = speaking;
     release();
-    finish(text);
+    if (!queue.length) return finish(text);
+    // The next part of the same reply: the part just heard can still echo for a moment.
+    recent = { text, until: performance.now() + ECHO_TAIL_MS };
+    speakPart(queue.shift()).catch((error) => {
+      queue = [];
+      onError(error);
+    });
   });
 
   /** Plays `stream` through MediaSource; resolves once audio plays, the rest keeps streaming in. */
@@ -197,10 +236,17 @@ export function createVoice({ onState }) {
     });
   }
 
+  /** Say a reply: its first part now, the rest as each part ends (stop() drops them). */
   async function say(text) {
     stop();
     unplayed = '';
     if (!text) return null;
+    const [first, ...more] = splitSpeech(text);
+    queue = more;
+    return speakPart(first);
+  }
+
+  async function speakPart(text) {
     meterContext();
     wakeMeter();
     const ctl = new AbortController();

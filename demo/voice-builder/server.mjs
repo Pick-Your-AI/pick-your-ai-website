@@ -5,8 +5,11 @@
 import { createServer } from 'node:http';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { learnCorrection, mergeDictionaries } from './hearing.js';
+import { TTS_MAX_CHARS } from './tts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -27,7 +30,14 @@ const MAX_BODY_BYTES = 1_000_000;
 const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'SAz9YHcvj6GT2YYXdXww';
 const TTS_MODEL = process.env.ELEVENLABS_TTS_MODEL || 'eleven_flash_v2_5';
 const SESSIONS_DIR = join(here, 'sessions');
+// The dictionary: the reviewed seed is tracked in git and only read here; what the page learns
+// goes to a gitignored local file (corrections may hold personal speech). Promoting an entry into
+// the seed is a reviewed edit of dictionary.json by hand.
 const DICTIONARY_FILE = join(here, 'dictionary.json');
+const LOCAL_DICTIONARY_FILE =
+  process.env.VOICE_DICTIONARY_LOCAL || join(here, 'dictionary.local.json');
+// The research contract's baseline rules (canonical.js reads them as a JSON module).
+const CONTRACT_BASELINE = join(repoRoot, 'contracts', 'v1', 'baseline');
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -112,8 +122,8 @@ async function decide(req, res) {
 async function speak(req, res) {
   if (!ELEVENLABS_API_KEY) return send(res, 503, { error: 'ELEVENLABS_API_KEY is empty in .env' });
   const { text } = await readJson(req);
-  if (typeof text !== 'string' || !text.trim() || text.length > 1000) {
-    throw httpError(400, 'Expected { text } with 1 to 1000 characters');
+  if (typeof text !== 'string' || !text.trim() || text.length > TTS_MAX_CHARS) {
+    throw httpError(400, `Expected { text } with 1 to ${TTS_MAX_CHARS} characters`);
   }
   const upstream = await fetch(
     `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}/stream?output_format=mp3_44100_64`,
@@ -131,13 +141,25 @@ async function speak(req, res) {
     });
   }
   res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
-  Readable.fromWeb(upstream.body).pipe(res);
+  // The upstream can fail after the headers were sent: end this response, keep the server up.
+  await pipeline(Readable.fromWeb(upstream.body), res).catch((error) => {
+    console.warn(`Text to speech stream ended early: ${error.message}`);
+  });
 }
 
-// The dictionary: recognizer hints (keyterms) and "heard → meant" corrections. Tracked in git so the
-// team shares it; the page adds entries through POST /api/dictionary.
+async function readJsonFile(file, fallback) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    throw error;
+  }
+}
+
+/** The dictionary in use: the tracked seed with this machine's learned entries on top. */
 async function readDictionary() {
-  return JSON.parse(await readFile(DICTIONARY_FILE, 'utf8'));
+  const seed = JSON.parse(await readFile(DICTIONARY_FILE, 'utf8'));
+  return mergeDictionaries(seed, await readJsonFile(LOCAL_DICTIONARY_FILE, null));
 }
 
 async function addToDictionary(req, res) {
@@ -147,17 +169,12 @@ async function addToDictionary(req, res) {
   const m = trim(meant);
   if (!m || m.length > 40 || h.length > 40)
     throw httpError(400, 'Expected { meant, heard? } of at most 40 characters');
-  const dictionary = await readDictionary();
-  if (h && h !== m.toLowerCase()) {
-    const entry = dictionary.replacements.find((r) => r.meant.toLowerCase() === m.toLowerCase());
-    if (entry) {
-      if (!entry.heard.includes(h)) entry.heard.push(h);
-    } else dictionary.replacements.push({ heard: [h], meant: m });
-  }
-  if (m.length <= 20 && !dictionary.keyterms.some((k) => k.toLowerCase() === m.toLowerCase()))
-    dictionary.keyterms.push(m);
-  await writeFile(DICTIONARY_FILE, `${JSON.stringify(dictionary, null, 2)}\n`);
-  send(res, 200, dictionary);
+  const local = learnCorrection(
+    await readJsonFile(LOCAL_DICTIONARY_FILE, { keyterms: [], replacements: [] }),
+    { heard: h, meant: m },
+  );
+  await writeFile(LOCAL_DICTIONARY_FILE, `${JSON.stringify(local, null, 2)}\n`);
+  send(res, 200, await readDictionary());
 }
 
 // One JSON line per turn or correction, in a gitignored folder (sessions/<session>.jsonl).
@@ -172,10 +189,18 @@ async function saveTrace(req, res) {
 
 async function serveStatic(pathname, res) {
   const relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
-  const file = normalize(join(here, relative));
+  // canonical.js imports ../../contracts/v1/baseline/*.json: served read-only from the repository.
+  const contract = normalize(join(repoRoot, relative));
+  const isContract = contract.startsWith(CONTRACT_BASELINE + sep);
+  const file = isContract ? contract : normalize(join(here, relative));
   const type = CONTENT_TYPES[extname(file)];
-  // Recordings stay private to the machine: never served, even though eval reports are .json.
-  if (!file.startsWith(here + sep) || file.startsWith(SESSIONS_DIR) || !type)
+  // Recordings and learned corrections stay private to the machine: never served.
+  if (
+    !(isContract || file.startsWith(here + sep)) ||
+    file.startsWith(SESSIONS_DIR) ||
+    file === LOCAL_DICTIONARY_FILE ||
+    !type
+  )
     return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
   try {
     send(res, 200, await readFile(file), type);

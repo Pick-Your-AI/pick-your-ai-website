@@ -129,6 +129,7 @@ function planCost(plan, seats, us) {
     .join(', ');
   return {
     price,
+    units: count,
     monthlyCost: { amount, currency: CURRENCY, basis, partial: unknowns.length > 0, unknowns },
   };
 }
@@ -191,7 +192,7 @@ export function plansFor({
     const hard = [];
     const soft = [];
     const notes = [];
-    const { price, monthlyCost } = planCost(plan, seatCount, us);
+    const { price, monthlyCost, units = null } = planCost(plan, seatCount, us);
     privacyCheck(plan, dataBoundary, hard, soft, notes);
     if (plan.seats?.max != null && seatCount > plan.seats.max)
       hard.push(`up to ${plan.seats.max} seats`);
@@ -245,6 +246,8 @@ export function plansFor({
         ? { ...monthlyCost, basis: `you already pay this; ${monthlyCost.basis}`, marginalAmount: 0 }
         : monthlyCost,
       seats: plan.seats && { ...plan.seats },
+      // Seats, people or subscriptions billed (the monthly cost's multiplier); null: no price.
+      billedUnits: units,
       entitlements: plan.entitlements.map((e) => ({ ...e })),
       needs: coverage,
       privacy: {

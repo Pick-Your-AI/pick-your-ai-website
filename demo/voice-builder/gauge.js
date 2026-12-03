@@ -4,10 +4,56 @@
 // Unknown speed shows a dashed "?" dial, never a guess. Shared formatters and the speed bands
 // are exported for the capacity map (capacity-map.js).
 import catalog from './catalog.json' with { type: 'json' };
+import { phrases } from './domain.js';
 
 const A = catalog.assumptions;
 const NS = 'http://www.w3.org/2000/svg';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+/**
+ * With several models on the machine (or users stated), the model in view as the load model sees
+ * it (load.js): its per-user speed at busy times (the percentile), the whole machine's memory, and
+ * what limits it, as the fields of a capacityOf() result, with a label naming that basis. null
+ * when the build has no mix or the model in view is not ready. The speedometer and the comparison
+ * both read it, so they show the same workload.
+ */
+export function mixGauge(c) {
+  const d = c.deployments?.find((m) => m.focused);
+  if (!c.mix || !d?.ready) return null;
+  const m = c.mix.machine;
+  const fits = c.mixFit === 'yes' || c.mixFit === 'swap';
+  const reason = c.mixFit === 'invalid' ? phrases.say('members.fit.invalid', c) : null;
+  const label = [
+    d.name,
+    `busy times (p${Math.round(c.mix.percentile * 100)})`,
+    `${d.users} × ${d.profile?.label ?? ''}`.trim(),
+    d.status === 'swapped' ? 'swapped out' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    result: {
+      fits,
+      reasonCode: c.mixFit === 'no' ? 'too_big' : fits ? null : 'speed_unknown',
+      reason,
+      perStreamTps: fits ? d.tps : null,
+      aggregateTps: null,
+      memory: m
+        ? {
+            capacityGb: m.poolGb,
+            poolGb: m.poolGb,
+            usedGb: m.memoryGb.pq,
+            weightsGb: c.mixMemory?.weightsGb ?? null,
+          }
+        : null,
+      bound: ['bandwidth', 'compute'].includes(d.result?.binding) ? d.result.binding : null,
+      powerW: m?.powerW ?? null,
+      electricityUsdPerHour: m?.electricityUsdPerHour ?? null,
+      machines: m?.machines ?? 1,
+    },
+    label,
+  };
+}
 
 // ---------- shared: bands and number formats ----------
 

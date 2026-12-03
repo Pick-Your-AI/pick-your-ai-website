@@ -197,7 +197,9 @@ export function capacityOf(input) {
   if (reserve) used.push('reserveGb');
   const opts = { reserve, contextTokens };
 
-  // Version: the one asked for, else the largest that holds one session.
+  // Version: the one asked for, else the largest that holds one session on this engine (one that
+  // cannot spill to system RAM only takes versions that stay in GPU memory).
+  const offloadAllowed = hw.memory === 'dedicated' && engine?.offload !== false;
   let artifact =
     recipe != null ? model.artifacts.find((a) => artifactKey(model, a) === String(recipe)) : null;
   if (recipe != null && !artifact)
@@ -205,11 +207,11 @@ export function capacityOf(input) {
   if (!artifact) {
     const fitting = [...model.artifacts]
       .sort((a, b) => b.gb - a.gb)
-      .filter(
-        (a) =>
-          (!engine || runs(engine, formatOf(a), hw)) &&
-          placeArtifact(model, a, hw, { ...opts, sessions: 1 }).fit !== 'none',
-      );
+      .filter((a) => {
+        if (engine && !runs(engine, formatOf(a), hw)) return false;
+        const p = placeArtifact(model, a, hw, { ...opts, sessions: 1 });
+        return p.fit !== 'none' && !(p.ramGb > 0 && !offloadAllowed);
+      });
     artifact = fitting[0] ?? [...model.artifacts].sort((a, b) => a.gb - b.gb)[0];
   }
   const format = formatOf(artifact);
@@ -246,9 +248,8 @@ export function capacityOf(input) {
 
   // Memory: one machine holds the weights, overhead and the cache of its share of the sessions.
   const kvKnown = Boolean(model.kv);
-  const kvPer = kvKnown ? kvCacheGb(model, contextTokens) : null;
+  const kvPer = kvCacheGb(model, contextTokens);
   const one = placeArtifact(model, artifact, hw, { ...opts, sessions: 1 });
-  const offloadAllowed = hw.memory === 'dedicated' && engine?.offload !== false;
   if (one.ramGb > 0) used.push('osRamGb', 'systemRamBandwidthGBs');
   const memoryOf = (p) => ({
     capacityGb: capacityGb(hw),
@@ -270,18 +271,25 @@ export function capacityOf(input) {
         : `Needs about ${gb(one.totalGb)} GB, more than the ${gb(one.poolGb)} GB of GPU memory, and ${engine.name} does not spill to system RAM`,
       { ...shared, ...money, memory: memoryOf(one), maxConcurrency: 0, assumptions: used },
     );
+  // Without the cache size the weights alone cannot show a fit: unknown, for one session too.
+  if (!kvKnown)
+    return fail(inp, 'kv_unknown', 'Cache size per session unknown for this model', {
+      ...shared,
+      ...money,
+      memory: memoryOf(one),
+      assumptions: used,
+    });
 
   // Sessions one machine holds: free memory over one session's cache, then the engine's limit.
   const ramFree = offloadAllowed && hw.ramGb ? hw.ramGb - A.osRamGb : 0;
   const freeGb = one.poolGb + ramFree - artifact.gb - A.engineOverheadGb;
-  const memMax = kvKnown ? Math.floor(freeGb / kvPer + 1e-9) : 1;
+  const memMax = Math.floor(freeGb / kvPer + 1e-9);
   const engineMax = shared.batching ? (engine?.concurrency?.max ?? Infinity) : 1;
   const perMachine = Math.min(memMax, engineMax);
   const limitedBy = engineMax < memMax ? 'engine' : 'memory';
-  const maxConcurrency = kvKnown || perMachine < memMax ? perMachine * hw.machines : null;
-  const usable = kvKnown
-    ? usablePerMachine(model, artifact, hw, opts, perMachine, minPerStreamTps) * hw.machines
-    : null;
+  const maxConcurrency = perMachine * hw.machines;
+  const usable =
+    usablePerMachine(model, artifact, hw, opts, perMachine, minPerStreamTps) * hw.machines;
 
   // Speed at the requested load: sessions spread evenly over the machines. An engine that does
   // not batch serves one session at a time, so all sessions together get one session's speed.
@@ -310,14 +318,6 @@ export function capacityOf(input) {
         : null,
     assumptions: p.ramGb > 0 ? [...used, 'osRamGb', 'systemRamBandwidthGBs'] : used,
   };
-  if (concurrency > 1 && !kvKnown)
-    return fail(inp, 'kv_unknown', 'Cache size per session unknown for this model', {
-      ...fields,
-      maxConcurrency: null,
-      perStreamTps: null,
-      aggregateTps: null,
-      usdPerMillionTokens: null,
-    });
   if (sessions > engineMax)
     return fail(
       inp,
@@ -375,6 +375,8 @@ export function solve({
   contextTokens,
   minPerStreamTps = A.minUsableTps,
   maxCount = 8,
+  // Memory held back for other applications (catalog `reserveGb`), as in capacityOf.
+  reserve = false,
   limit = 50,
 }) {
   const none = (reasonCode, reason, closest = null) =>
@@ -386,8 +388,7 @@ export function solve({
       'context_too_long',
       `${model.l1} ${model.l2} reads at most ${model.contextMax.toLocaleString('en-US')} tokens`,
     );
-  if (concurrency > 1 && !model.kv)
-    return none('kv_unknown', 'Cache size per session unknown for this model');
+  if (!model.kv) return none('kv_unknown', 'Cache size per session unknown for this model');
   const out = [];
   let anyEngine = false;
   let anyFits = false;
@@ -428,6 +429,7 @@ export function solve({
           engineId: engine.id,
           contextTokens,
           minPerStreamTps,
+          reserve,
         };
         if (base.scaleOut?.unit === 'gpu') {
           const top = Math.min(maxCount, maxCountOf(base));

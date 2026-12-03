@@ -11,12 +11,14 @@ import {
   formatOf,
   machineOf,
   modelFit,
+  FITS,
+  fastestPlacement,
+  sessionLimit,
   placeArtifact,
   placements,
   recipeTags,
   runs,
   runtimesOf,
-  backendsOf,
   totalMemoryGb,
   kvCacheGb,
   waysOut,
@@ -53,11 +55,13 @@ function placed(model, p, hw) {
       : '',
     full: p.artifact.bits >= A.fullPrecisionBits,
     fit: p.fit,
-    fits: p.fit !== 'none',
+    fits: FITS.has(p.fit),
+    // The cache size is unknown, so whether it fits is unknown (never a fit).
+    fitUnknown: p.fit === 'unknown',
     runnable: !ENGINES.length || engines.length > 0,
     engines: engines.map((e) => e.id),
     engineNames: engines.map((e) => e.name),
-    usable: p.fit !== 'none' && (!ENGINES.length || engines.length > 0),
+    usable: FITS.has(p.fit) && (!ENGINES.length || engines.length > 0),
     tps: p.tps,
     totalGb: p.totalGb,
     gpuGb: p.gpuGb,
@@ -167,11 +171,11 @@ function hardwareFor(values) {
 
 /** solve() per (model, context, concurrency): slot options are read many times per turn. */
 const solved = new Map();
-function solutionsFor(modelId, contextTokens, concurrency) {
-  const key = `${modelId}|${contextTokens}|${concurrency}`;
+function solutionsFor(modelId, contextTokens, concurrency, reserve) {
+  const key = `${modelId}|${contextTokens}|${concurrency}|${reserve}`;
   if (!solved.has(key)) {
     if (solved.size > 32) solved.clear();
-    solved.set(key, solve({ modelId, contextTokens, concurrency }));
+    solved.set(key, solve({ modelId, contextTokens, concurrency, reserve }));
   }
   return solved.get(key);
 }
@@ -195,7 +199,7 @@ function deriveOne(values, detail) {
     ready && artifact ? placed(model, placeArtifact(model, artifact, hw, opts), hw) : null;
   const solutions =
     model && concurrency != null && !values.hw
-      ? solutionsFor(model.id, opts.contextTokens, concurrency)
+      ? solutionsFor(model.id, opts.contextTokens, concurrency, opts.reserve)
       : null;
   return {
     values,
@@ -216,7 +220,7 @@ function deriveOne(values, detail) {
       ready && fit === 'none'
         ? waysOut(model, hw, opts, catalog.models, (m, p) => usable(hw)(p))
         : null,
-    contextLabel: catalog.contexts.find((x) => x.tokens === opts.contextTokens)?.label,
+    contextLabel: contextsOf(model).find((x) => x.tokens === opts.contextTokens)?.label,
     otherHardware: catalog.hardware.filter((h) => h.id !== values.hw),
     hwReady: Boolean(hw && (!hw.ramConfigurable || hw.ramGb != null)),
     solveNone: solutions && !solutions.length ? solutions.reasonCode : null,
@@ -252,6 +256,17 @@ function mixProblemOf(mix, ready) {
     needTokens: profile ? (profile.promptTokens ?? 0) + profile.outputTokens : null,
     contextTokens: m?.contextTokens ?? null,
   };
+}
+
+/**
+ * The context lengths offered for a model: the catalog's, and the model's own maximum when it
+ * reads less than every one of them (Phi-4: 16K), so the step always has an answer.
+ */
+function contextsOf(model) {
+  const max = model?.contextMax;
+  if (!max || catalog.contexts.some((x) => x.tokens <= max)) return catalog.contexts;
+  const thousands = Math.round(max / 1024);
+  return [{ tokens: max, label: `${thousands}K (max)`, thousands }, ...catalog.contexts];
 }
 
 const FITS_IN_MEMORY = new Set(['gpu', 'unified']);
@@ -346,6 +361,7 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
       hwId: values.hw,
       ram: values.ram != null ? Number(values.ram) : null,
       count: Number(values.count ?? 1),
+      reserve: Boolean(values.reserve),
       deployments: ready.map((m) => ({
         modelId: m.model.id,
         recipe: m.chosen.key,
@@ -550,11 +566,13 @@ function planCandidate(p, market) {
       market,
       'plan',
     ),
-    // An annual-only plan is paid up front: cash due now is the year, not the monthly equivalent.
+    // An annual-only plan is paid up front: cash due now is the year for every billed seat (the
+    // same seats, people or minimum the monthly cost bills), not the monthly equivalent.
     upfront:
       price?.annualOnly && price.value != null && !market.unknown
         ? {
-            amount: price.period === 'year' ? price.value : price.value * 12,
+            amount:
+              (price.period === 'year' ? price.value : price.value * 12) * (p.billedUnits ?? 1),
             currency: price.currency,
             basis: null,
             basisCode: 'annual',
@@ -740,14 +758,25 @@ function onePerVendor(list) {
   return list.filter((x) => !seen.has(x.vendor) && seen.add(x.vendor));
 }
 
+/**
+ * Serverless endpoints for the chosen open model. The monthly quote splits input into uncached and
+ * cached tokens at the stated cached share (the endpoint's own cached-input rate; cache charges
+ * the records do not cover are named as unknowns). An endpoint whose published context limit is
+ * below one request, or whose provider trains on requests when the speaker ruled that out, is not
+ * offered; one whose no-training policy is not confirmed is 'not_confirmed'.
+ */
 function endpointCandidates(values, market) {
   if (!values.model) return [];
   const s = scenarioOf(values);
-  return cached(`endpoints:${values.model}:${market.id}:${JSON.stringify(s)}`, () =>
+  const boundary = values.dataBoundary ?? 'any';
+  const key = `endpoints:${values.model}:${market.id}:${boundary}:${JSON.stringify(s)}`;
+  return cached(key, () =>
     OFFERS.endpointsFor({ openModelId: values.model })
       .map((e) => {
         const inRate = valueOf(e.priceFacts?.in) ?? e.price?.in ?? null;
         const outRate = valueOf(e.priceFacts?.out) ?? e.price?.out ?? null;
+        const cachedRate = valueOf(e.priceFacts?.cachedIn) ?? e.price?.cachedIn ?? null;
+        const share = Math.min(1, Math.max(0, s.cachedShare ?? 0));
         const unknowns = [
           s.requestsPerDay == null && 'requestsPerDay',
           s.inputTokens == null && 'inputTokens',
@@ -755,15 +784,41 @@ function endpointCandidates(values, market) {
           inRate == null && 'inputRate',
           outRate == null && 'outputRate',
         ].filter(Boolean);
+        // Cached input: its own rate when published; write or storage charges are not recorded.
+        const cacheUnknowns =
+          share > 0
+            ? [cachedRate == null && 'cachedInputRate', 'cacheCharges'].filter(Boolean)
+            : [];
         const n = (s.requestsPerDay ?? 0) * 30;
+        const inputTokens = n * (s.inputTokens ?? 0);
         const amount = unknowns.length
           ? null
-          : Math.round(((n * s.inputTokens * inRate + n * s.outputTokens * outRate) / 1e6) * 100) /
-            100;
+          : Math.round(
+              ((inputTokens * (1 - share) * inRate +
+                (cachedRate != null ? inputTokens * share * cachedRate : 0) +
+                n * s.outputTokens * outRate) /
+                1e6) *
+                100,
+            ) / 100;
         const src = e.price?.source ?? null;
         const checked = e.price?.checked ?? null;
         const at = { source: src, checked };
         const retention = e.retention ?? null;
+        const limit = valueOf(e.contextLimit);
+        const overLimit =
+          typeof limit === 'number' &&
+          s.inputTokens != null &&
+          s.outputTokens != null &&
+          s.inputTokens + s.outputTokens > limit;
+        const noTraining = retention?.noTraining ?? null;
+        const eligibility =
+          overLimit ||
+          boundary === 'device_only' ||
+          (boundary === 'no_training' && noTraining === false)
+            ? 'excluded'
+            : boundary === 'no_training' && noTraining !== true
+              ? 'not_confirmed'
+              : 'eligible';
         return {
           key: `endpoint:${e.endpointId}`,
           route: 'hosted_weights',
@@ -781,6 +836,14 @@ function endpointCandidates(values, market) {
               unit: e.price?.unit ?? null,
               ...(e.priceFacts?.out ? {} : at),
             }),
+            ...(share > 0
+              ? [
+                  fact('cachedInputRate', 'cached input', e.priceFacts?.cachedIn ?? cachedRate, {
+                    unit: e.price?.unit ?? null,
+                    ...(e.priceFacts?.cachedIn ? {} : at),
+                  }),
+                ]
+              : []),
             fact('quantization', 'quantization', e.quantization ?? null, { row: 'capabilities' }),
             fact('context', 'context', e.contextLimit ?? null, { row: 'limits' }),
             ...(e.measured?.tps != null
@@ -800,8 +863,8 @@ function endpointCandidates(values, market) {
               amount,
               currency: amount == null ? null : 'USD',
               basis: null,
-              partial: false,
-              unknowns,
+              partial: amount != null && cacheUnknowns.length > 0,
+              unknowns: amount == null ? unknowns : cacheUnknowns,
               sources: src ? [{ label: 'rates', url: src, checked, status: 'sourced' }] : [],
             },
             market,
@@ -831,11 +894,12 @@ function endpointCandidates(values, market) {
           start: e.start ?? (src ? { url: src, kind: 'official' } : null),
           affiliate: null,
           have: false,
-          eligibility: 'eligible',
+          eligibility,
           reason: 'usage',
           action: `set:endpoint:${e.endpointId}`,
         };
       })
+      .filter((x) => x.eligibility !== 'excluded')
       .sort(byCost),
   );
 }
@@ -843,7 +907,8 @@ function endpointCandidates(values, market) {
 /**
  * Memory a rented GPU needs for the model: its 8-bit version (else the closest above it, else the
  * largest below), plus the cache at the default context for the sessions at the busiest moment,
- * plus the engine overhead (catalog assumptions). An estimate, shown as one.
+ * plus the engine overhead (catalog assumptions). An estimate, shown as one. Without the model's
+ * cache size it is a lower bound (`kvKnown` false): enough memory is then not confirmed.
  */
 function rentalNeedGb(model, sessions) {
   const pick =
@@ -851,9 +916,11 @@ function rentalNeedGb(model, sessions) {
       .filter((a) => a.bits >= 8)
       .sort((a, b) => a.bits - b.bits || a.gb - b.gb)[0] ??
     [...model.artifacts].sort((a, b) => b.bits - a.bits)[0];
+  const kv = kvCacheGb(model, A.defaultContextTokens);
   return {
-    gb: pick.gb + kvCacheGb(model, A.defaultContextTokens) * sessions + A.engineOverheadGb,
+    gb: pick.gb + (kv ?? 0) * sessions + A.engineOverheadGb,
     bits: pick.bits,
+    kvKnown: kv != null,
   };
 }
 
@@ -908,8 +975,8 @@ function rentalCandidates(values, market) {
               }),
               fact('need', 'memory needed', Math.round(need.gb * 10) / 10, {
                 unit: 'GB',
-                status: 'inferred',
-                note: `${need.bits}-bit version, ${sessions} at once`,
+                status: need.kvKnown ? 'inferred' : 'unknown',
+                note: `${need.bits}-bit version, ${sessions} at once${need.kvKnown ? '' : ', at least: cache size unknown'}`,
               }),
               fact('hours', 'hours a month', hours, {
                 unit: 'h',
@@ -944,7 +1011,8 @@ function rentalCandidates(values, market) {
             start: r.start ?? (src ? { url: src, kind: 'official' } : null),
             affiliate: null,
             have: false,
-            eligibility: 'eligible',
+            // Without the model's cache size, enough GPU memory is not confirmed.
+            eligibility: need.kvKnown ? 'eligible' : 'not_confirmed',
             reason: 'hours',
             action: `set:rental:${id}`,
           };
@@ -1098,13 +1166,16 @@ export const COLLECTIONS = {
   placements: (c) => {
     if (!c.model || !c.hw) return [];
     const tags = recipeTags(c.model, c.hw, c.opts, usable(c.hw));
+    const fastest = fastestPlacement(c.model, c.hw, c.opts, usable(c.hw))?.artifact ?? null;
     return placements(c.model, c.hw, c.opts).map((p) => ({
       ...placed(c.model, p, c.hw),
       tag: tags.get(p.artifact) ?? null,
+      // What the "fastest" preference picks: the quickest usable version, whatever tag it shows.
+      fastest: p.artifact === fastest,
     }));
   },
   contexts: (c) =>
-    catalog.contexts.map((x) => {
+    contextsOf(c.model).map((x) => {
       const tooLong = Boolean(c.model?.contextMax && x.tokens > c.model.contextMax);
       if (!c.chosen) return { ...x, tooLong };
       const artifact = c.model.artifacts.find((a) => artifactKey(c.model, a) === c.chosen.key);
@@ -1112,18 +1183,32 @@ export const COLLECTIONS = {
       return { ...placed(c.model, p, c.hw), ...x, tooLong };
     }),
   engines: (c) =>
-    ENGINES.map((e) => ({
-      ...e,
-      compatible: c.chosen
-        ? c.chosen.engines.includes(e.id)
-        : c.hw
-          ? runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(c.hw).includes(b)))
-          : true,
-    })),
+    ENGINES.map((e) => {
+      const format = c.chosen?.format ?? null;
+      const limit = format ? sessionLimit(e, format) : null;
+      return {
+        ...e,
+        compatible: c.chosen
+          ? c.chosen.engines.includes(e.id)
+          : c.hw
+            ? runtimesOf(e).some((r) => r.formats.some((f) => runs(e, f, c.hw)))
+            : true,
+        // It runs this version here, but serves fewer sessions at once than were asked for.
+        sessionLimit: Number.isFinite(limit) ? limit : null,
+        limited: Boolean(
+          c.chosen &&
+          runs(e, format, c.hw) &&
+          !(c.chosen.offloaded && e.offload === false) &&
+          c.opts.sessions > limit,
+        ),
+      };
+    }),
   bundles: (c) => bundles(c),
   solutions: (c) => {
     if (!c.model || c.concurrency == null || c.values.hw) return [];
-    return solutionsFor(c.model.id, c.opts.contextTokens, c.concurrency).map(solutionItem);
+    return solutionsFor(c.model.id, c.opts.contextTokens, c.concurrency, c.opts.reserve).map(
+      solutionItem,
+    );
   },
   // Routes: each with its best candidate for the stated situation (to compare routes).
   routes: (c) => ROUTES.map((id) => ({ id, top: c.routeTops?.[id] ?? null })),
@@ -1155,7 +1240,7 @@ function bundles(c) {
   let builds = models.flatMap((m) => {
     if (m.contextMax && c.opts.contextTokens > m.contextMax) return [];
     return placements(m, c.hw, c.opts)
-      .filter((p) => p.fit !== 'none' && usable(c.hw)(p))
+      .filter((p) => FITS.has(p.fit) && usable(c.hw)(p))
       .map((p) => ({ model: m, p: placed(m, p, c.hw) }));
   });
   const purpose = c.values.purpose;
@@ -1227,7 +1312,7 @@ function hardwareForModel(c) {
     });
     const opts = { ...c.opts, sessions: Math.ceil((c.concurrency ?? 1) / hw.machines) };
     const best = placements(c.model, hw, opts)
-      .filter((p) => p.fit !== 'none' && usable(hw)(p))
+      .filter((p) => FITS.has(p.fit) && usable(hw)(p))
       .reduce((a, p) => ((p.tps ?? 0) > (a?.tps ?? -1) ? p : a), null);
     return {
       ...row(base, hw),
@@ -1263,7 +1348,7 @@ export function coverage() {
               ? ENGINES.filter((e) => runs(e, formatOf(artifact), hw)).length
               : 1;
             builds += all;
-            if (p.fit !== 'none') {
+            if (FITS.has(p.fit)) {
               fitting += engines;
               fitsByHardware[base.id] = (fitsByHardware[base.id] ?? 0) + engines;
             }
