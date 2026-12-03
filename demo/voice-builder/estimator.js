@@ -1,13 +1,16 @@
-// Formula estimator ("pyai-formula", confidence: estimated). See DATA_SOURCES.md §5.
+// Formula estimator ("pyai-formula", confidence: estimated). See DATA_SOURCES.md §5 and
+// LOAD_MODEL.md §2 (placement formulas, from BUILD_MODEL.md §3–4 of the hardware research).
 // Memory = artifact file size + KV cache + engine overhead. A weights-only size can prove a miss,
-// never a fit, so every fit here is an estimate. Speed is an upper bound from memory bandwidth.
-// Parameters come from catalog.json "assumptions".
+// never a fit, so every fit here is an estimate. Speed comes from what each device reads per step
+// (GPU memory, system RAM) and what crosses between devices (PCIe, NVLink): an upper bound.
+// Parameters come from catalog.json "assumptions"; board, CPU and memory facts from "hosts".
 // fit: 'gpu' | 'unified' | 'offload' | 'none' | 'unknown' ('unknown': the model's cache size per
 // token is not in the catalog, so only a weights-only miss can be proven, never a fit).
 import catalog from './catalog.json' with { type: 'json' };
 import { engineRulesPass } from './canonical.js';
 
 const A = catalog.assumptions;
+const HOSTS = new Map((catalog.hosts ?? []).map((h) => [h.id, h]));
 const ENGINES = catalog.engines ?? [];
 const RANK = { gpu: 2, unified: 2, offload: 1, unknown: 0.5, none: 0 };
 /** Fits the estimator can state (as estimates); 'unknown' and 'none' are not fits. */
@@ -64,10 +67,11 @@ export function enginesFor(hw, artifact, p) {
 
 /**
  * How one engine spreads a model over several GPUs in one machine (catalog `multiGpu.split`):
- * 'tensor' splits every layer, so bandwidth and compute add up (times `multiGpuScaling`);
- * 'layer' runs the layers one GPU after another, so memory adds up but each step still runs at
- * one GPU's speed; null means the engine uses one GPU. Without an engine: the best split any
- * engine for this machine's backends offers (the readout is an upper bound until one is chosen).
+ * 'tensor' splits every layer, so each GPU reads its share of the weights but the GPUs exchange
+ * partial results twice per layer (decodeRate); 'layer' runs the layers one GPU after another, so
+ * memory adds up but each step still runs at one GPU's speed plus the hand-overs; null means the
+ * engine uses one GPU. Without an engine: the best split any engine for this machine's backends
+ * offers (the readout is an upper bound until one is chosen).
  */
 export function splitOf(base, engine) {
   if (engine) return engine.multiGpu?.split ?? null;
@@ -77,31 +81,124 @@ export function splitOf(base, engine) {
   return splits.includes('tensor') ? 'tensor' : splits.includes('layer') ? 'layer' : null;
 }
 
+const GT_PER_LANE = { 3: 8, 4: 16, 5: 32 };
+/** One-way PCIe payload rate (GB/s), Gen 3–5: lanes × GT/s × 128/130 ÷ 8 bits. */
+export const pcieGBs = (gen, lanes) =>
+  GT_PER_LANE[gen] && lanes > 0 ? (lanes * GT_PER_LANE[gen] * 128) / 130 / 8 : null;
+
+/** The host (board, CPU, memory) of a machine: an id in catalog `hosts`, or a host record. */
+export const hostOf = (base) =>
+  base.host && typeof base.host === 'object' ? base.host : (HOSTS.get(base.host) ?? null);
+
+/**
+ * System RAM of a machine with `ramGb` installed: the host's documented population for that size
+ * (DIMMs, populated channels, DIMMs per channel, MT/s from the CPU and board tables) and its peak
+ * bandwidth, populated channels × MT/s × 8 bytes. More DIMMs per channel lower the MT/s; more
+ * DIMMs never add channels. A machine without a host in the catalog gets the generic assumption
+ * (`assumed`). `gbs` null: the host is known but this size is not one of its populations.
+ */
+export function hostMemoryOf(base, ramGb) {
+  if (!(ramGb > 0)) return null;
+  const host = hostOf(base);
+  if (!host?.memory)
+    return { gbs: A.systemRamBandwidthGBs, assumed: true, hostId: null, note: null };
+  const facts = {
+    hostId: host.id,
+    label: host.label,
+    channelsWired: host.memory.channels,
+    note: host.memory.note,
+    source: host.memory.source,
+    assumed: false,
+  };
+  const row = host.memory.populations.find((r) => ramGb > r.fromGb && ramGb <= r.upToGb);
+  if (!row) return { ...facts, gbs: null };
+  return {
+    ...facts,
+    gbs: (row.channels * row.mts * 8) / 1000,
+    channels: row.channels,
+    dimms: row.dimms,
+    dimmsPerChannel: row.dimmsPerChannel,
+    mts: row.mts,
+  };
+}
+
+/**
+ * PCIe links of the first `gpus` GPUs: the host's slot configuration (`slots` names one, else the
+ * first with enough slots), each link at the lower generation and width of slot and card. Without
+ * slot facts every GPU runs at its card's own interface (`assumed`); null when neither is known.
+ */
+export function gpuLinksOf(base, gpus, slots = null) {
+  const card = base.gpuLink ?? null;
+  const config = hostOf(base)?.slots?.find((s) =>
+    slots ? s.id === slots : s.links.length >= gpus,
+  );
+  const wired = config && config.links.length >= gpus ? config.links.slice(0, gpus) : null;
+  const raw =
+    wired ??
+    (card ? Array.from({ length: gpus }, () => ({ gen: card.gen, lanes: card.lanes })) : null);
+  if (!raw) return null;
+  const links = raw.map((l) => {
+    const gen = Math.min(l.gen, card?.gen ?? l.gen);
+    const lanes = Math.min(l.lanes, card?.lanes ?? l.lanes);
+    return { gen, lanes, root: l.root ?? null, gbs: pcieGBs(gen, lanes) };
+  });
+  return { links, slots: wired ? config.id : null, assumed: !wired };
+}
+
+/**
+ * The path between GPUs for tensor-parallel exchanges and layer hand-overs: NVLink where the card
+ * has it (catalog `nvlink`), else PCIe at the slowest GPU's link. Peer-to-peer over PCIe is
+ * assumed where the host does not say (`p2pNote`); a host without it stages each copy through
+ * system memory, which crosses PCIe twice (half the rate, twice the fixed cost).
+ */
+function gpuPathOf(base, gpus, links) {
+  if (base.nvlink?.oneWayGBs && gpus <= (base.nvlink.maxGpus ?? 2))
+    return {
+      kind: 'nvlink',
+      gbs: base.nvlink.oneWayGBs,
+      latencyUs: A.nvlinkLatencyUs,
+      p2pKnown: true,
+    };
+  if (!links?.length || links.some((l) => !l.gbs)) return null;
+  const gbs = Math.min(...links.map((l) => l.gbs));
+  const p2p = hostOf(base)?.p2p ?? null;
+  return p2p === false
+    ? { kind: 'staged', gbs: gbs / 2, latencyUs: 2 * A.pcieLatencyUs, p2pKnown: true }
+    : { kind: 'pcie', gbs, latencyUs: A.pcieLatencyUs, p2pKnown: p2p === true };
+}
+
 /**
  * One machine as the estimator sees it. `count` is what the catalog's `scaleOut.unit` says:
  * GPUs inside this machine ('gpu': desktops, workstations) or identical machines ('machine':
  * Macs, mini PCs, servers), each holding its own copy of the model. Machines with a fixed GPU
- * count (`gpusPerMachine`, e.g. an 8-GPU server) always have that many. Memory, bandwidth and
- * compute here are per machine; `machines` says how many copies serve sessions side by side.
+ * count (`gpusPerMachine`, e.g. an 8-GPU server) always have that many. Memory is per machine;
+ * bandwidth and compute are per GPU (decodeRate combines them by placement); `machines` says how
+ * many copies serve sessions side by side. A dedicated-GPU machine also carries its host: system
+ * RAM bandwidth for the RAM size (`hostMemory`), each GPU's PCIe link (`links`; `slots` names one
+ * of the host's slot configurations) and the path between GPUs (`gpuPath`).
  */
-export function machineOf(base, { ram = null, count = 1, engine = null } = {}) {
+export function machineOf(base, { ram = null, count = 1, engine = null, slots = null } = {}) {
   const unit = base.scaleOut?.unit ?? 'machine';
   const n = Math.max(1, Math.floor(Number(count) || 1));
   const gpus = base.gpusPerMachine ?? (unit === 'gpu' ? n : 1);
   const split = gpus > 1 ? splitOf(base, engine) : null;
-  const speedup = split === 'tensor' ? gpus * A.multiGpuScaling : 1;
+  const ramGb = base.ramConfigurable && ram != null ? Number(ram) : null;
+  const dedicated = base.memory === 'dedicated';
+  const wiring = dedicated ? gpuLinksOf(base, gpus, slots) : null;
   return {
     ...base,
-    ramGb: base.ramConfigurable && ram != null ? Number(ram) : null,
+    ramGb,
     gpus,
     split,
     machines: unit === 'machine' ? n : 1,
     // The engine whose measured decode calibration applies (decodeRate); null = not chosen.
     engineId: engine?.id ?? null,
-    vramGb:
-      base.memory === 'dedicated' ? base.vramGb * (split || gpus === 1 ? gpus : 1) : base.vramGb,
-    gpuBandwidthGBs: base.gpuBandwidthGBs * speedup,
-    tflopsFp16: base.tflopsFp16 != null ? base.tflopsFp16 * speedup : null,
+    vramGb: dedicated ? base.vramGb * (split || gpus === 1 ? gpus : 1) : base.vramGb,
+    hostMemory: dedicated ? hostMemoryOf(base, ramGb) : null,
+    links: wiring?.links ?? null,
+    linksAssumed: wiring?.assumed ?? null,
+    slots: wiring?.slots ?? null,
+    gpuPath: dedicated && gpus > 1 ? gpuPathOf(base, gpus, wiring?.links) : null,
   };
 }
 
@@ -143,6 +240,22 @@ export function weightsReadGb(model, artifact, sessions = 1) {
   return (artifact.gb * (shared + touched * perExpert)) / total;
 }
 
+/**
+ * Bytes of an MoE artifact in shared weights (attention, embeddings, router, shared experts) and
+ * in routed experts, scaled from parameter counts: per expert (total − active) ÷ (E − k), shared =
+ * active − k × per expert. null when the expert counts are unknown.
+ */
+export function expertBytesOf(model, artifact) {
+  if (!model.experts?.total || !model.experts?.active || !model.activeParamsB) return null;
+  const { total: E, active: k } = model.experts;
+  const perExpert = (model.paramsB - model.activeParamsB) / (E - k);
+  const scale = artifact.gb / model.paramsB;
+  return {
+    sharedGb: (model.activeParamsB - k * perExpert) * scale,
+    expertGb: E * perExpert * scale,
+  };
+}
+
 const ENGINE_BY_ID = new Map(ENGINES.map((e) => [e.id, e]));
 
 /**
@@ -158,66 +271,257 @@ function calibrationOf(engine, model) {
   };
 }
 
+/** One copy of `bytes` over a link: its latency floor plus bytes at its one-way rate. */
+const transfer = (bytes, gbs, latencyUs) => latencyUs * 1e-6 + bytes / (gbs * 1e9);
+
 /**
- * Decode speed of a placement serving `p.sessions` sessions together (continuous batching): each
- * step reads the weights (above) plus every session's KV cache at the assumed average fill, from
- * GPU memory or, for the share of the model placed in system RAM, from RAM, at the engine's
- * measured share of peak bandwidth (`decodeEfficiency`). A step is also capped by compute:
- * 2 × active parameters FLOPs per token against the machine's dense FP16/BF16 tensor rate ×
- * `computeUtilisation` (only where the vendor states that rate). Mixture-of-experts models add
- * the engine's fixed cost per step (`moeStepMs`). The engine is the machine's (`hw.engineId`,
- * set by machineOf); without one, the engine that runs this file fastest here (the readout is an
- * upper bound until an engine is chosen). Returns steps per second as per-stream tokens/s,
- * per-stream × sessions as aggregate, which limit applied, the seconds one step takes on memory,
- * on compute and as fixed cost, and the calibration used; null when a needed input is unknown.
- * `kvReadGb` replaces the KV bytes read per step (the load model passes the tokens its sessions
- * actually hold).
+ * All-reduce of `bytes` across `k` GPUs on `path`: a latency floor per collective plus the ring's
+ * 2(k − 1)/k × bytes at the path's one-way rate (BUILD_MODEL §3; NCCL's bus-bandwidth factor).
+ * Small decode messages pay mostly the floor; prompt-sized messages pay mostly the link rate.
+ */
+export function allReduceSeconds(path, k, bytes) {
+  if (k <= 1) return 0;
+  return path.latencyUs * 1e-6 + ((2 * (k - 1)) / k) * (bytes / (path.gbs * 1e9));
+}
+
+/**
+ * The ways an engine can keep the system-RAM part of an offloaded placement (catalog
+ * `offloadModes`), the one keeping the least on the CPU first. 'experts' (llama.cpp --n-cpu-moe,
+ * LM Studio's all-experts switch): attention, shared weights, KV and overhead stay on the GPU and
+ * the routed experts of the first layers sit in RAM; possible when the GPU holds everything else.
+ * 'layers' (-ngl, every engine that offloads): whole layers, weights and their KV, in RAM.
+ * `share`: share of the expert bytes, or of the layer bytes, kept in system RAM.
+ */
+function offloadPlansOf(model, p, hw, engine) {
+  const plans = [];
+  const how = engine?.offloadModes?.experts ?? null;
+  const ex = how ? expertBytesOf(model, p.artifact) : null;
+  if (ex) {
+    const share = how === 'all' ? 1 : Math.min(1, p.ramGb / ex.expertGb);
+    const ramFree = (hw.ramGb ?? 0) - A.osRamGb;
+    if (p.totalGb - share * ex.expertGb <= p.poolGb + 1e-9 && share * ex.expertGb <= ramFree)
+      plans.push({ mode: 'experts', share, ex });
+  }
+  plans.push({ mode: 'layers', share: Math.min(1, p.ramGb / (p.totalGb - A.engineOverheadGb)) });
+  return plans;
+}
+
+/**
+ * One decode step of `sessions` streams with one engine, by placement (BUILD_MODEL §3). Each
+ * option gives seconds on GPU memory (bytes ÷ per-GPU bandwidth × the engine's efficiency), GPU
+ * compute, system RAM and links; the step is max(GPU memory, compute) + RAM + links + the
+ * engine's fixed MoE cost, because these stages run one after another for one token.
+ */
+function rateFor(model, p, hw, engine, sessions, kvGb) {
+  const c = calibrationOf(engine, model);
+  const N = hw.gpus ?? 1;
+  const split = N > 1 ? (engine ? (engine.multiGpu?.split ?? null) : hw.split) : null;
+  if (N > 1 && !split) return null;
+  // An engine that cannot keep part of a model in system RAM cannot run an offloaded placement.
+  if (p.ramGb > 0 && engine?.offload === false) return null;
+  const bw = hw.gpuBandwidthGBs;
+  const H = model.shape?.hidden ?? null;
+  const path = hw.gpuPath;
+  const keys = [];
+  const notes = [];
+  const computeOf = (b, ranks = 1) =>
+    hw.tflopsFp16
+      ? (2 * (model.activeParamsB ?? model.paramsB) * 1e9 * b) /
+        (ranks * hw.tflopsFp16 * 1e12 * A.computeUtilisation)
+      : null;
+  const option = (o) => ({
+    c,
+    ...o,
+    keys,
+    notes,
+    step:
+      Math.max(o.gpuSeconds, o.computeSeconds ?? 0) +
+      (o.hostSeconds ?? 0) +
+      (o.linkSeconds ?? 0) +
+      c.stepSeconds,
+  });
+  const pathKeys = () => {
+    keys.push(path.kind === 'nvlink' ? 'nvlinkLatencyUs' : 'pcieLatencyUs');
+    if (!path.p2pKnown) keys.push('p2pNote');
+    if (hw.linksAssumed) keys.push('gpuLinkNote');
+  };
+  // A layer split hands one hidden state per stream from each GPU to the next.
+  const handOver = () =>
+    N > 1 ? (N - 1) * transfer(sessions * H * A.activationBytes, path.gbs, path.latencyUs) : 0;
+
+  // Part of the model in system RAM: the CPU reads it from host DRAM, each layer the CPU runs
+  // costs a measured fixed time (`hostStageMs`: thread hand-over and synchronisation), and the
+  // hidden states cross PCIe at every GPU↔CPU boundary: twice per offloaded block of layers, or
+  // twice per layer whose MoE experts are offloaded. The engine uses whichever of its offload
+  // modes is faster. CPU compute is not sourced, so the RAM part is a bound.
+  if (p.ramGb > 0) {
+    const host = hw.hostMemory;
+    const link = hw.links?.[0];
+    if (!host?.gbs || !link?.gbs || H == null || (N > 1 && !path)) return null;
+    const W = weightsReadGb(model, p.artifact, sessions);
+    if (W == null) return null;
+    keys.push('hostDecodeEfficiency', 'hostStageMs', 'hostComputeNote', 'activationBytes');
+    keys.push('pcieLatencyUs');
+    if (host.assumed) keys.push('systemRamBandwidthGBs');
+    else if (host.note) notes.push(host.note);
+    if (hw.linksAssumed) keys.push('gpuLinkNote');
+    if (N > 1) {
+      keys.push('layerSplitNote');
+      pathKeys();
+    }
+    const compute = computeOf(sessions);
+    const hop = transfer(sessions * H * A.activationBytes, link.gbs, A.pcieLatencyUs);
+    return offloadPlansOf(model, p, hw, engine)
+      .map((off) => {
+        const experts = off.mode === 'experts';
+        const touched = experts ? Math.max(0, W - off.ex.sharedGb) : 0;
+        const gpuGb = experts
+          ? off.ex.sharedGb + kvGb + (1 - off.share) * touched
+          : (1 - off.share) * (W + kvGb);
+        const hostGb = experts ? off.share * touched : off.share * (W + kvGb);
+        const cpuLayers = Math.ceil(off.share * model.shape.blocks);
+        return option({
+          placement: off.mode,
+          plan: { tensorParallel: 1, replicas: 1, pipeline: N, ramShare: off.share },
+          peakSeconds: gpuGb / bw,
+          gpuSeconds: gpuGb / bw / c.efficiency,
+          computeSeconds: compute == null ? null : (compute * gpuGb) / (gpuGb + hostGb),
+          hostSeconds:
+            hostGb / (host.gbs * A.hostDecodeEfficiency) + (cpuLayers * A.hostStageMs) / 1000,
+          linkSeconds: 2 * (experts ? cpuLayers : 1) * hop + handOver(),
+          weightsGb: W,
+          kvGb,
+          hostGBs: host.gbs,
+          linkGBs: link.gbs,
+        });
+      })
+      .reduce((a, b) => (b.step < a.step ? b : a));
+  }
+
+  // All in GPU memory: one GPU, one unified pool, or a layer split (stages run in turn).
+  if (N === 1 || split === 'layer') {
+    if (N > 1 && (!path || H == null)) return null;
+    const W = weightsReadGb(model, p.artifact, sessions);
+    if (W == null) return null;
+    if (N > 1) {
+      keys.push('layerSplitNote', 'activationBytes');
+      pathKeys();
+    }
+    const peak = (W + kvGb) / bw;
+    return option({
+      placement: N > 1 ? 'pipeline' : p.fit === 'unified' ? 'unified' : 'gpu',
+      plan: { tensorParallel: 1, replicas: 1, pipeline: N },
+      peakSeconds: peak,
+      gpuSeconds: peak / c.efficiency,
+      computeSeconds: computeOf(sessions),
+      linkSeconds: handOver(),
+      weightsGb: W,
+      kvGb,
+      linkGBs: N > 1 ? path.gbs : null,
+    });
+  }
+
+  // Tensor parallel over k GPUs, r = N ÷ k copies serving the sessions side by side: each GPU
+  // reads 1/k of the weights and KV of its copy's streams, and every block ends in two
+  // all-reduces of one hidden state per stream. Copies (r > 1) must all fit in memory.
+  if (!path || H == null) return null;
+  let best = null;
+  let triedCopies = false;
+  for (let k = N; k >= 1; k--) {
+    if (N % k) continue;
+    const r = N / k;
+    if (r > 1) {
+      if (p.poolGb == null) continue;
+      if (r * (p.artifact.gb + A.engineOverheadGb) + (p.kvGb ?? 0) > p.poolGb) continue;
+      triedCopies = true;
+    }
+    const b = Math.ceil(sessions / r);
+    const W = weightsReadGb(model, p.artifact, b);
+    if (W == null) return null;
+    const kv = kvGb * (b / sessions);
+    const peak = (W + kv) / k / bw;
+    const o = option({
+      placement: k > 1 ? 'tensor' : 'gpu',
+      plan: { tensorParallel: k, replicas: r, pipeline: 1 },
+      peakSeconds: peak,
+      gpuSeconds: peak / c.efficiency,
+      computeSeconds: computeOf(b, k),
+      linkSeconds: 2 * model.shape.blocks * allReduceSeconds(path, k, b * H * A.tpActivationBytes),
+      weightsGb: W,
+      kvGb: kv,
+      linkGBs: path.gbs,
+    });
+    if (!best || o.step < best.step) best = o;
+  }
+  keys.push('tpActivationBytes');
+  pathKeys();
+  if (triedCopies) keys.push('replicasNote');
+  return best;
+}
+
+/**
+ * Decode speed of a placement serving `p.sessions` sessions together (continuous batching), by
+ * where its bytes live (rateFor): all in one GPU or one unified pool (weights + KV at the
+ * engine's measured share of peak bandwidth, `decodeEfficiency`); part in system RAM (layers or
+ * MoE experts read by the CPU from host DRAM, populated channels × MT/s × 8 bytes, plus PCIe
+ * hand-overs); a layer split over GPUs (stages in turn, no speed-up for one stream); or tensor
+ * parallel (bandwidth and compute divide by the GPUs, plus two all-reduces per block over PCIe or
+ * NVLink), with copies side by side where they fit. A step is also capped by compute: 2 × active
+ * parameters FLOPs per token against the dense FP16/BF16 tensor rate × `computeUtilisation`
+ * (only where the vendor states that rate). Mixture-of-experts models add the engine's fixed cost
+ * per step (`moeStepMs`). The engine is the machine's (`hw.engineId`, set by machineOf); without
+ * one, the engine that runs this file fastest here (an upper bound until an engine is chosen).
+ * Returns per-stream tokens/s (steps per second), aggregate (× sessions), the binding limit
+ * (`bound`: bandwidth, compute, host, link), the seconds per part, the placement and plan, and the
+ * assumption keys and host notes used; null when a needed input is unknown. `kvReadGb` replaces
+ * the KV bytes read per step (the load model passes the tokens its sessions actually hold).
  */
 export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
-  const total = model.paramsB;
-  const bandwidth = hw.gpuBandwidthGBs;
-  if (!FITS.has(p.fit) || !total || !bandwidth) return null;
+  if (!FITS.has(p.fit) || !model.paramsB || !hw.gpuBandwidthGBs) return null;
   const sessions = p.sessions ?? 1;
-  const weightsGb = weightsReadGb(model, p.artifact, sessions);
-  if (weightsGb == null) return null;
-  const ramShare = p.ramGb > 0 ? Math.min(1, p.ramGb / p.totalGb) : 0;
-  if (ramShare && !A.systemRamBandwidthGBs) return null;
   const kvGb = kvReadGb ?? (p.kvGb != null ? p.kvGb * A.kvAverageFill : null);
   if (kvGb == null) return null;
-  const peakSeconds =
-    (weightsGb * (1 - ramShare) + kvGb) / bandwidth +
-    (ramShare ? (weightsGb * ramShare) / A.systemRamBandwidthGBs : 0);
-  const flopsPerStep = 2 * (model.activeParamsB ?? total) * 1e9 * sessions;
-  const computeSeconds = hw.tflopsFp16
-    ? flopsPerStep / (hw.tflopsFp16 * 1e12 * A.computeUtilisation)
-    : null;
   const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
   const candidates = engine
     ? [engine]
     : p.artifact
       ? enginesFor(hw, p.artifact, p.ramGb > 0 ? p : null)
       : [];
-  const options = (candidates.length ? candidates : [null]).map((e) => {
-    const c = calibrationOf(e, model);
-    const memorySeconds = peakSeconds / c.efficiency;
-    const step = Math.max(memorySeconds, computeSeconds ?? 0) + c.stepSeconds;
-    return { c, memorySeconds, step };
-  });
+  const options = (candidates.length ? candidates : [null])
+    .map((e) => rateFor(model, p, hw, e, sessions, kvGb))
+    .filter(Boolean);
+  if (!options.length) return null;
   const best = options.reduce((a, b) => (b.step < a.step ? b : a));
   const perStream = 1 / best.step;
+  const parts = {
+    bandwidth: best.gpuSeconds,
+    compute: best.computeSeconds ?? 0,
+    host: best.hostSeconds ?? 0,
+    link: best.linkSeconds ?? 0,
+  };
+  const offloaded = best.placement === 'layers' || best.placement === 'experts';
   return {
     perStream,
     aggregate: perStream * sessions,
-    bound: computeSeconds != null && computeSeconds > best.memorySeconds ? 'compute' : 'bandwidth',
-    computeKnown: computeSeconds != null,
-    memorySeconds: best.memorySeconds,
-    computeSeconds,
+    bound: Object.entries(parts).reduce((a, b) => (b[1] > a[1] ? b : a))[0],
+    computeKnown: best.computeSeconds != null,
+    hostComputeKnown: offloaded ? false : null,
+    memorySeconds: best.gpuSeconds,
+    computeSeconds: best.computeSeconds,
+    hostSeconds: best.hostSeconds ?? 0,
+    linkSeconds: best.linkSeconds ?? 0,
     stepSeconds: best.c.stepSeconds,
-    peakSeconds,
+    peakSeconds: best.peakSeconds,
     efficiency: best.c.efficiency,
     calibratedBy: best.c.engineId,
-    weightsReadGb: weightsGb,
-    kvReadGb: kvGb,
+    placement: best.placement,
+    plan: best.plan,
+    hostBandwidthGBs: best.hostGBs ?? null,
+    linkGBs: best.linkGBs ?? null,
+    weightsReadGb: best.weightsGb,
+    kvReadGb: best.kvGb,
+    assumptions: [...new Set(best.keys)],
+    notes: [...new Set(best.notes)],
   };
 }
 
@@ -237,14 +541,13 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens, ses
   const kvGb = kvPer == null ? null : kvPer * sessions;
   const totalGb = artifact.gb + (kvGb ?? 0) + A.engineOverheadGb;
   const fitOr = (fit) => (fit === 'none' || kvGb != null ? fit : 'unknown');
+  const common = { artifact, sessions, kvGb, totalGb };
   let p;
   if (hw.memory === 'unified') {
+    // One physical pool shared by CPU and GPU: the GPU's share of it, never pool + RAM.
     const poolGb = hw.unifiedGb * gpuShare(hw) - reserveGb;
     p = {
-      artifact,
-      sessions,
-      kvGb,
-      totalGb,
+      ...common,
       poolGb,
       gpuGb: Math.min(totalGb, poolGb),
       ramGb: 0,
@@ -252,25 +555,12 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens, ses
     };
   } else {
     const poolGb = hw.vramGb - reserveGb;
-    if (totalGb <= poolGb)
-      p = {
-        artifact,
-        sessions,
-        kvGb,
-        totalGb,
-        poolGb,
-        gpuGb: totalGb,
-        ramGb: 0,
-        fit: fitOr('gpu'),
-      };
+    if (totalGb <= poolGb) p = { ...common, poolGb, gpuGb: totalGb, ramGb: 0, fit: fitOr('gpu') };
     else {
       const spillGb = totalGb - poolGb;
       const ramFreeGb = hw.ramGb ? hw.ramGb - A.osRamGb : 0;
       p = {
-        artifact,
-        sessions,
-        kvGb,
-        totalGb,
+        ...common,
         poolGb,
         gpuGb: poolGb,
         ramGb: spillGb,
@@ -279,6 +569,59 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens, ses
     }
   }
   return { ...p, tps: decodeTokensPerSecond(model, p, hw) };
+}
+
+/**
+ * Seconds to read a prompt of `promptTokens`, `cachedTokens` of them already in the prefix cache
+ * (BUILD_MODEL §4). Compute: 2 × active parameters per new token plus causal attention, 4 × query
+ * heads × head size × (cached × new + new(new + 1)/2) on the full-attention layers, against the
+ * dense FP16/BF16 tensor rate × `prefillUtilisation`. By placement: tensor parallel divides the
+ * compute by the GPUs and adds two all-reduces of the prompt's hidden states per block; a layer
+ * split adds one hand-over of them per GPU boundary; weights kept in system RAM cross PCIe once
+ * per micro-batch (`prefillChunkTokens`) to be multiplied on the GPU. null where the vendor states
+ * no tensor rate (Apple, AMD, DGX Spark) or a link is unknown.
+ */
+export function prefillSeconds(model, p, hw, { promptTokens, cachedTokens = 0 }) {
+  if (!FITS.has(p.fit) || !hw.tflopsFp16) return null;
+  const U = Math.max(0, promptTokens - cachedTokens);
+  const keys = ['prefillUtilisation'];
+  const linear = 2 * (model.activeParamsB ?? model.paramsB) * 1e9 * U;
+  const s = model.shape;
+  const attention =
+    s && model.kv
+      ? 4 * s.qHeads * s.headDim * (U * cachedTokens + (U * (U + 1)) / 2) * model.kv.layers
+      : 0;
+  if (attention) keys.push('attentionFlopsNote');
+  const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
+  const N = hw.gpus ?? 1;
+  const split = N > 1 ? (engine ? (engine.multiGpu?.split ?? null) : hw.split) : null;
+  const rate = hw.tflopsFp16 * 1e12 * A.prefillUtilisation;
+  let computeSeconds = (linear + attention) / rate;
+  let linkSeconds = 0;
+  const H = s?.hidden ?? null;
+  if (U > 0 && p.ramGb > 0) {
+    const gbs = hw.links?.[0]?.gbs;
+    if (!gbs) return null;
+    const off = offloadPlansOf(model, p, hw, engine)[0];
+    const ramWeightsGb =
+      off.mode === 'experts'
+        ? off.share * off.ex.expertGb
+        : off.share * (p.totalGb - A.engineOverheadGb - (p.kvGb ?? 0));
+    linkSeconds =
+      Math.ceil(U / A.prefillChunkTokens) * transfer(ramWeightsGb * 1e9, gbs, A.pcieLatencyUs);
+    keys.push('prefillOffloadNote', 'prefillChunkTokens');
+  } else if (U > 0 && N > 1 && split === 'tensor') {
+    if (!hw.gpuPath || H == null) return null;
+    computeSeconds /= N;
+    linkSeconds = 2 * s.blocks * allReduceSeconds(hw.gpuPath, N, U * H * A.tpActivationBytes);
+    keys.push('tpActivationBytes');
+  } else if (U > 0 && N > 1 && split === 'layer') {
+    if (!hw.gpuPath || H == null) return null;
+    linkSeconds =
+      (N - 1) * transfer(U * H * A.activationBytes, hw.gpuPath.gbs, hw.gpuPath.latencyUs);
+    keys.push('layerSplitNote', 'activationBytes');
+  }
+  return { seconds: computeSeconds + linkSeconds, computeSeconds, linkSeconds, assumptions: keys };
 }
 
 /** Placements of every artifact, largest file first. */

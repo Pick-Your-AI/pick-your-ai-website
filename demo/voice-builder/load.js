@@ -6,14 +6,23 @@
 // - Users → active streams: a user is busy with probability S ÷ (Z + S) (S service time, Z think
 //   time), so streams are binomial. S depends on speed and speed on streams: a fixed point.
 // - Decode: models take turns; a round lasts the sum of every active model's step time
-//   (estimator.js decodeRate: weights + KV read, compute cap), stretched by the share of time
-//   spent reading prompts; every stream the engine serves gains one token per round, and streams
-//   beyond its slots wait (a request's time stretches by active ÷ served streams).
+//   (estimator.js decodeRate: weights + KV read by placement, links, compute cap), stretched by
+//   the share of time spent reading prompts (estimator.js prefillSeconds); every stream the
+//   engine serves gains one token per round, and streams beyond its slots wait (a request's time
+//   stretches by active ÷ served streams).
 // - Memory: weights + overhead + KV as the engine allocates it (slots, reserved pool, dynamic);
 //   engines that swap models in on demand unload the ones that do not fit.
 import catalog from './catalog.json' with { type: 'json' };
 import { artifactKey, maxCountOf, powerOf } from './capacity.js';
-import { decodeRate, formatOf, gpuShare, kvCacheGb, machineOf, runs } from './estimator.js';
+import {
+  decodeRate,
+  formatOf,
+  gpuShare,
+  kvCacheGb,
+  machineOf,
+  prefillSeconds,
+  runs,
+} from './estimator.js';
 
 const A = catalog.assumptions;
 const MODELS = new Map(catalog.models.map((m) => [m.id, m]));
@@ -194,6 +203,7 @@ function resolve(base, ram, count, deployments) {
         kind: engine.memory?.kv ?? 'slots',
         batching: batches(engine, formatOf(artifact)),
         kvPerToken,
+        rateKeys: new Set(),
         weightsGb: artifact.gb + A.engineOverheadGb,
         groups: [],
       });
@@ -204,6 +214,11 @@ function resolve(base, ram, count, deployments) {
       1e9 *
       (profile.promptTokens ?? 0) *
       (1 - (profile.cachedShare ?? 0));
+    const promptTokens = profile.promptTokens ?? 0;
+    const prefill = prefillSeconds(model, { artifact, fit: 'gpu', ramGb: 0, sessions: 1 }, hw, {
+      promptTokens,
+      cachedTokens: promptTokens * (profile.cachedShare ?? 0),
+    });
     served.get(key).groups.push({
       index,
       deployment: d,
@@ -212,6 +227,8 @@ function resolve(base, ram, count, deployments) {
       Z: profile.thinkSeconds,
       O: profile.outputTokens,
       prefillFlops: flops,
+      prefillSeconds: prefill?.seconds ?? null,
+      prefillKeys: prefill?.assumptions ?? [],
       held: (profile.promptTokens ?? 0) + profile.outputTokens / 2,
       full: (profile.promptTokens ?? 0) + profile.outputTokens,
     });
@@ -229,6 +246,7 @@ function resolve(base, ram, count, deployments) {
       const p = { artifact: s.artifact, sessions: n, kvGb: 0, totalGb: 1, ramGb: 0, fit: 'gpu' };
       const kvReadGb = s.kvPerToken != null ? n * s.kvPerToken * held : null;
       const r = kvReadGb == null ? null : decodeRate(s.model, p, s.hw, { kvReadGb });
+      for (const k of r?.assumptions ?? []) s.rateKeys.add(k);
       const v = r
         ? {
             t: 1 / r.perStream,
@@ -249,7 +267,7 @@ function resolve(base, ram, count, deployments) {
 
 function evaluate(ctx, users, { bins = 1024 } = {}) {
   const { served, pool, q, floor, base, ram } = ctx;
-  const prefillKnown = served.every((s) => s.hw.tflopsFp16 > 0);
+  const prefillKnown = served.every((s) => s.groups.every((g) => g.prefillSeconds != null));
   const st = served.map((s) => {
     const groups = s.groups.map((g) => ({ g, N: users[g.index] }));
     const w = groups.map((x) => x.N * x.g.O);
@@ -258,10 +276,7 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
       wSum ? groups.reduce((a, x, k) => a + (w[k] / wSum) * f(x.g), 0) : f(groups[0].g);
     const held = avg((g) => g.held);
     const step = s.stepFor(held);
-    for (const x of groups)
-      x.prefill = prefillKnown
-        ? x.g.prefillFlops / (s.hw.tflopsFp16 * 1e12 * A.prefillUtilisation)
-        : 0;
+    for (const x of groups) x.prefill = prefillKnown ? x.g.prefillSeconds : 0;
     return { s, groups, step, full: avg((g) => g.full) };
   });
   const t1 = (m) => m.step(1).t ?? 1;
@@ -519,7 +534,6 @@ export function loadOf(input) {
     (reserve ? A.reserveGb : 0);
   if (base.memory === 'unified') keys.add('unifiedGpuShare');
   if (reserve) keys.add('reserveGb');
-  if (served.some((s) => s.hw.split === 'tensor')) keys.add('multiGpuScaling');
   const ctx = { served, pool, q: percentile, floor: minPerStreamTps, base, ram };
   // Users are whole people spread over identical machines: some hold one more than others (8 on
   // 3 machines: 3, 3, 2). The first machine holds every deployment's larger share; it sets fit,
@@ -586,7 +600,11 @@ export function loadOf(input) {
   }
   const overFleet = (f) => [...fleet.values()].reduce((a, { n, r: res }) => a + n * f(res), 0);
   const modelIn = (res, m) => res.st.find((o) => o.s === m.s);
-  if (r.prefillKnown) keys.add('prefillUtilisation').add('loadPrefillNote');
+  for (const s of served) for (const k of s.rateKeys) keys.add(k);
+  if (r.prefillKnown) {
+    keys.add('loadPrefillNote');
+    for (const s of served) for (const g of s.groups) for (const k of g.prefillKeys) keys.add(k);
+  }
   if (r.swapped.length) keys.add('modelLoadGBs');
   if (r.fit === 'unknown' && !served.some((s) => s.kvPerToken == null)) keys.add('loadOffloadNote');
 

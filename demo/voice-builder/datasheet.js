@@ -150,6 +150,36 @@ export function sheetData(c) {
       `${hw.bandwidth}${count > 1 && !/\bper\b/.test(hw.bandwidth) ? ` ${say('per_unit')}` : ''}`,
     'src',
   );
+  // Host facts the placement formulas use: system RAM bandwidth for this RAM size, GPU links.
+  const hm = cap?.host;
+  if (hm && (m?.offloadedGb ?? 0) > 0)
+    row(
+      'ram',
+      'host_ram',
+      hm.bandwidthGBs != null &&
+        [
+          `${num(hm.bandwidthGBs)} GB/s`,
+          hm.assumed
+            ? say('host_assumed')
+            : say('host_channels', { channels: hm.channels, wired: hm.channelsWired, mts: hm.mts }),
+          hm.dimmsPerChannel > 1 ? say('host_dpc', { dpc: hm.dimmsPerChannel }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      hm.assumed ? 'est' : 'src',
+    );
+  if ((cap?.links?.length ?? 0) > 1)
+    row(
+      'gpu',
+      'links',
+      [
+        cap.links.map((l) => `PCIe ${l.gen}.0 x${l.lanes}`).join(' + '),
+        hw?.linksAssumed ? say('links_assumed') : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      hw?.linksAssumed ? 'est' : 'src',
+    );
   const tflops = base?.tflopsFp16 ?? null;
   row(
     'cpu',
@@ -176,6 +206,12 @@ export function sheetData(c) {
   );
   row('gauge', 'per_stream', cap?.perStreamTps != null && `~${num(cap.perStreamTps)} tok/s`);
   row('gauge', 'aggregate', cap?.aggregateTps != null && `~${num(cap.aggregateTps)} tok/s`);
+  row(
+    'gauge',
+    'ttft',
+    cap?.ttftSeconds != null &&
+      say('ttft_value', { ms: num(cap.ttftSeconds * 1000), tokens: num(cap.promptTokens) }),
+  );
   row('bolt', 'power', cap?.powerW != null && `~${num(cap.powerW)} W`);
   row(
     'coin',
@@ -243,6 +279,9 @@ export function sheetData(c) {
     assumptions.unshift(`${say('row.price')}: ${cap.hardwareUsdNote}`);
   if (/^\[assumption\]/.test(base?.tflopsFp16Note ?? ''))
     assumptions.push(`${say('row.compute')}: ${clean(base.tflopsFp16Note)}`);
+  // Host population notes behind a RAM-offload speed (which DIMMs, channels and MT/s are assumed).
+  for (const note of cap?.hostNotes ?? [])
+    assumptions.push(`${say('row.host_ram')}: ${clean(note)}`);
   const checked = /checked (\d{4}-\d{2}-\d{2})/.exec(CATALOG.about ?? '')?.[1] ?? null;
   return {
     name: model

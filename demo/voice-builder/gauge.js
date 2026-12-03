@@ -116,6 +116,8 @@ export const BOUND_LABEL = {
   compute: 'compute',
   engine: 'engine limit',
   memory: 'memory',
+  host: 'system RAM bandwidth',
+  link: 'GPU links (PCIe or NVLink)',
 };
 
 // ---------- dial geometry ----------

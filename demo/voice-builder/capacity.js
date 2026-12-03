@@ -11,6 +11,7 @@ import {
   kvCacheGb,
   machineOf,
   placeArtifact,
+  prefillSeconds,
   runs,
 } from './estimator.js';
 
@@ -20,6 +21,8 @@ const HARDWARE = new Map(catalog.hardware.map((h) => [h.id, h]));
 const ENGINES = catalog.engines ?? [];
 const ENGINE = new Map(ENGINES.map((e) => [e.id, e]));
 const RAM_OPTIONS = catalog.ram.map((r) => r.gb).sort((a, b) => a - b);
+// Time to first token is reported for one prompt of the chat profile's length (Azure trace mean).
+const CHAT_PROMPT_TOKENS = catalog.usageProfiles.find((u) => u.id === 'chat').promptTokens;
 
 /** A stable key per artifact: its quantization name, made unique within the model by format. */
 export function artifactKey(model, artifact) {
@@ -95,6 +98,12 @@ function result(input, fields) {
     aggregateTps: null,
     bound: null,
     computeKnown: null,
+    placement: null,
+    plan: null,
+    host: null,
+    links: null,
+    ttftSeconds: null,
+    hostNotes: [],
     powerW: null,
     electricityUsdPerHour: null,
     usdPerMillionTokens: null,
@@ -149,6 +158,7 @@ export function capacityOf(input) {
     count = 1,
     engineId = null,
     contextTokens = A.defaultContextTokens,
+    promptTokens = CHAT_PROMPT_TOKENS,
     concurrency = 1,
     reserve = false,
     minPerStreamTps = A.minUsableTps,
@@ -192,10 +202,24 @@ export function capacityOf(input) {
   const hw = machineOf(base, { ram, count: n, engine });
   if (hw.gpus > 1 && !hw.split)
     return fail(inp, 'multi_gpu_unsupported', `${engine.name} uses one GPU per machine`);
-  if (hw.split === 'tensor') used.push('multiGpuScaling');
   if (hw.memory === 'unified') used.push('unifiedGpuShare');
   if (reserve) used.push('reserveGb');
   const opts = { reserve, contextTokens };
+  // Host facts the placement formulas use (system RAM bandwidth for this RAM size, GPU links).
+  const hostFacts = {
+    host: hw.hostMemory
+      ? {
+          bandwidthGBs: hw.hostMemory.gbs,
+          channels: hw.hostMemory.channels ?? null,
+          channelsWired: hw.hostMemory.channelsWired ?? null,
+          dimmsPerChannel: hw.hostMemory.dimmsPerChannel ?? null,
+          mts: hw.hostMemory.mts ?? null,
+          label: hw.hostMemory.label ?? null,
+          assumed: hw.hostMemory.assumed,
+        }
+      : null,
+    links: hw.links,
+  };
 
   // Version: the one asked for, else the largest that holds one session on this engine (one that
   // cannot spill to system RAM only takes versions that stay in GPU memory).
@@ -250,7 +274,7 @@ export function capacityOf(input) {
   const kvKnown = Boolean(model.kv);
   const kvPer = kvCacheGb(model, contextTokens);
   const one = placeArtifact(model, artifact, hw, { ...opts, sessions: 1 });
-  if (one.ramGb > 0) used.push('osRamGb', 'systemRamBandwidthGBs');
+  if (one.ramGb > 0) used.push('osRamGb');
   const memoryOf = (p) => ({
     capacityGb: capacityGb(hw),
     poolGb: p.poolGb,
@@ -296,6 +320,7 @@ export function capacityOf(input) {
   const sessions = Math.ceil(concurrency / hw.machines);
   const p = placeArtifact(model, artifact, hw, { ...opts, sessions });
   const rate = decodeRate(model, shared.batching ? p : one, hw);
+  const prefill = prefillSeconds(model, one, hw, { promptTokens });
   const perStreamTps = rate?.perStream ?? null;
   const aggregateTps =
     perStreamTps == null
@@ -307,6 +332,12 @@ export function capacityOf(input) {
     memory: memoryOf(p),
     maxConcurrency,
     usableConcurrency: usable,
+    ...hostFacts,
+    placement: rate?.placement ?? null,
+    plan: rate?.plan ?? null,
+    ttftSeconds: prefill?.seconds ?? null,
+    promptTokens,
+    hostNotes: rate?.notes ?? [],
     limitedBy,
     perStreamTps,
     aggregateTps,
@@ -316,7 +347,12 @@ export function capacityOf(input) {
       money.electricityUsdPerHour != null && aggregateTps
         ? money.electricityUsdPerHour / ((aggregateTps * 3600) / 1e6)
         : null,
-    assumptions: p.ramGb > 0 ? [...used, 'osRamGb', 'systemRamBandwidthGBs'] : used,
+    assumptions: [
+      ...used,
+      ...(rate?.assumptions ?? []),
+      ...(prefill?.assumptions ?? []),
+      ...(p.ramGb > 0 ? ['osRamGb'] : []),
+    ],
   };
   if (sessions > engineMax)
     return fail(

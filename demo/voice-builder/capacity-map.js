@@ -75,8 +75,7 @@ function tipHtml(r) {
     out += row('Per stream', `${fmtTps(r.perStreamTps)} tok/s · ${BAND_LABEL[band]}`);
     if (r.concurrency > 1) out += row('Total', `${fmtTps(r.aggregateTps)} tok/s`);
     const lim = r.bound ?? r.limitedBy;
-    if (lim)
-      out += row('Limited by', `${BOUND_LABEL[lim] ?? lim}${spills(r) ? ' (system RAM)' : ''}`);
+    if (lim) out += row('Limited by', BOUND_LABEL[lim] ?? lim);
   }
   const m = r.memory;
   if (m?.usedGb != null && m.capacityGb != null) {

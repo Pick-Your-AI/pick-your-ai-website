@@ -168,6 +168,14 @@
   "models": [
     {
       "id": "q24t",
+      "shape": {
+        "blocks": 92,
+        "hidden": 8192,
+        "qHeads": 64,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3.8-2.4T-A95B",
       "l1": "Qwen3.8",
@@ -248,6 +256,14 @@
     },
     {
       "id": "q35b",
+      "shape": {
+        "blocks": 40,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen-AgentWorld-35B-A3B",
       "l1": "Qwen-AgentWorld",
@@ -333,6 +349,14 @@
     },
     {
       "id": "qcoder",
+      "shape": {
+        "blocks": 48,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3-Coder-Next/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3-Coder-Next",
       "l1": "Qwen3-Coder",
@@ -425,6 +449,14 @@
     },
     {
       "id": "qnext",
+      "shape": {
+        "blocks": 48,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct",
       "l1": "Qwen3-Next",
@@ -517,6 +549,14 @@
     },
     {
       "id": "q27",
+      "shape": {
+        "blocks": 64,
+        "hidden": 5120,
+        "qHeads": 24,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3.8-27B",
       "l1": "Qwen3.8",
@@ -596,6 +636,14 @@
     },
     {
       "id": "qflash",
+      "shape": {
+        "blocks": 48,
+        "hidden": 2560,
+        "qHeads": 24,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3.8-Flash-Next",
       "l1": "Qwen3.8",
@@ -678,6 +726,14 @@
     },
     {
       "id": "q36",
+      "shape": {
+        "blocks": 40,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3.6-35B-A3B",
       "l1": "Qwen3.6",
@@ -758,6 +814,14 @@
     },
     {
       "id": "q9",
+      "shape": {
+        "blocks": 32,
+        "hidden": 4096,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3.5-9B",
       "l1": "Qwen3.5",
@@ -829,6 +893,14 @@
     },
     {
       "id": "q122",
+      "shape": {
+        "blocks": 48,
+        "hidden": 3072,
+        "qHeads": 32,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "qwen",
       "repo": "Qwen/Qwen3.5-122B-A10B",
       "l1": "Qwen3.5",
@@ -912,6 +984,14 @@
     },
     {
       "id": "gptoss20",
+      "shape": {
+        "blocks": 24,
+        "hidden": 2880,
+        "qHeads": 64,
+        "headDim": 64,
+        "source": "https://huggingface.co/openai/gpt-oss-20b/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "openai",
       "repo": "openai/gpt-oss-20b",
       "l1": "gpt-oss",
@@ -989,6 +1069,14 @@
     },
     {
       "id": "gptoss120",
+      "shape": {
+        "blocks": 36,
+        "hidden": 2880,
+        "qHeads": 64,
+        "headDim": 64,
+        "source": "https://huggingface.co/openai/gpt-oss-120b/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "openai",
       "repo": "openai/gpt-oss-120b",
       "l1": "gpt-oss",
@@ -1065,6 +1153,14 @@
     },
     {
       "id": "gemma31",
+      "shape": {
+        "blocks": 60,
+        "hidden": 5376,
+        "qHeads": 32,
+        "headDim": 256,
+        "source": "https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "gemma",
       "repo": "google/gemma-4-31B-it",
       "l1": "Gemma 4",
@@ -1144,6 +1240,14 @@
     },
     {
       "id": "gemma26",
+      "shape": {
+        "blocks": 30,
+        "hidden": 2816,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "gemma",
       "repo": "google/gemma-4-26B-A4B-it",
       "l1": "Gemma 4",
@@ -1224,6 +1328,14 @@
     },
     {
       "id": "gemmae4",
+      "shape": {
+        "blocks": 42,
+        "hidden": 2560,
+        "qHeads": 8,
+        "headDim": 256,
+        "source": "https://huggingface.co/google/gemma-4-E4B-it/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "gemma",
       "repo": "google/gemma-4-E4B-it",
       "l1": "Gemma 4",
@@ -1306,6 +1418,15 @@
     },
     {
       "id": "llama70",
+      "shape": {
+        "blocks": 80,
+        "hidden": 8192,
+        "qHeads": 64,
+        "headDim": 128,
+        "source": "https://huggingface.co/unsloth/Llama-3.3-70B-Instruct/blob/main/config.json",
+        "note": "ungated copy of meta-llama/Llama-3.3-70B-Instruct",
+        "checked": "2026-12-03"
+      },
       "family": "llama",
       "repo": "meta-llama/Llama-3.3-70B-Instruct",
       "l1": "Llama 3.3",
@@ -1385,6 +1506,15 @@
     },
     {
       "id": "scout",
+      "shape": {
+        "blocks": 48,
+        "hidden": 5120,
+        "qHeads": 40,
+        "headDim": 128,
+        "source": "https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct/blob/main/config.json",
+        "note": "ungated copy of meta-llama/Llama-4-Scout-17B-16E-Instruct",
+        "checked": "2026-12-03"
+      },
       "family": "llama",
       "repo": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
       "l1": "Llama 4 Scout",
@@ -1461,6 +1591,14 @@
     },
     {
       "id": "mistral24",
+      "shape": {
+        "blocks": 40,
+        "hidden": 5120,
+        "qHeads": 32,
+        "headDim": 128,
+        "source": "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "mistral",
       "repo": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
       "l1": "Mistral Small 3.2",
@@ -1536,6 +1674,14 @@
     },
     {
       "id": "mistral119",
+      "shape": {
+        "blocks": 36,
+        "hidden": 4096,
+        "qHeads": 32,
+        "headDim": 128,
+        "source": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "mistral",
       "repo": "mistralai/Mistral-Small-4-119B-2603",
       "l1": "Mistral Small 4",
@@ -1612,6 +1758,14 @@
     },
     {
       "id": "phi4",
+      "shape": {
+        "blocks": 40,
+        "hidden": 5120,
+        "qHeads": 40,
+        "headDim": 128,
+        "source": "https://huggingface.co/microsoft/phi-4/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "phi",
       "repo": "microsoft/phi-4",
       "l1": "Phi-4",
@@ -1683,6 +1837,14 @@
     },
     {
       "id": "dsflash",
+      "shape": {
+        "blocks": 40,
+        "hidden": 5120,
+        "qHeads": 64,
+        "headDim": 512,
+        "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "family": "deepseek",
       "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
       "l1": "DeepSeek-V4.1",
@@ -1790,6 +1952,14 @@
         "source": "https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics"
       },
       "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/",
+        "note": "spec table 'PCI Express Gen 5'; x16 is the card's edge connector [inferred]",
+        "checked": "2026-12-03"
+      },
       "checked": "2026-12-02"
     },
     {
@@ -1874,6 +2044,14 @@
         "source": "https://nvidianews.nvidia.com/news/nvidia-delivers-quantum-leap-in-performance-introduces-new-era-of-neural-rendering-with-geforce-rtx-40-series"
       },
       "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "gpuLink": {
+        "gen": 4,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4090/",
+        "note": "spec table 'PCI Express Gen 4'; x16 is the card's edge connector [inferred]",
+        "checked": "2026-12-03"
+      },
       "checked": "2026-12-02"
     },
     {
@@ -1919,6 +2097,14 @@
         "source": "https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-50-series-opens-new-world-of-ai-computer-graphics"
       },
       "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5080/",
+        "note": "spec table 'PCI Express Gen 5'; x16 is the card's edge connector [inferred]",
+        "checked": "2026-12-03"
+      },
       "checked": "2026-12-02"
     },
     {
@@ -1963,6 +2149,14 @@
         "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
       },
       "scaleOut": { "unit": "gpu", "max": "workstationMaxGpus" },
+      "host": "wrx90-9985wx",
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf",
+        "note": "p.3 'System Interface PCIe 5.0 x16'",
+        "checked": "2026-12-03"
+      },
       "checked": "2026-12-02"
     },
     {
@@ -2183,6 +2377,13 @@
         "source": "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
       },
       "scaleOut": { "unit": "machine" },
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000-family/",
+        "note": "series table 'Graphics Bus' PCIe 5.0 x16; the server's host board, CPUs, memory population and GPU switch topology are the vendor's choice and not in the catalog",
+        "checked": "2026-12-03"
+      },
       "checked": "2026-12-02"
     },
     {
@@ -2274,6 +2475,302 @@
       "checked": "2026-12-02"
     }
   ],
+  "hosts": [
+    {
+      "id": "am5-9950x",
+      "label": "AM5 desktop: AMD Ryzen 9 9950X on an ASUS X870E board, DDR5 UDIMM",
+      "builds": ["b01-am5-1x5090", "b02-am5-2x5090-x8x8", "b03-am5-2x3090-m2-shares-lanes"],
+      "memory": {
+        "channels": 2,
+        "module": "Kingston KVR56U46BD8-48 (48 GB DDR5-5600 UDIMM, 2R)",
+        "populations": [
+          {
+            "fromGb": 0,
+            "upToGb": 96,
+            "dimms": 2,
+            "channels": 2,
+            "dimmsPerChannel": 1,
+            "mts": 5600,
+            "build": "b01-am5-1x5090"
+          },
+          {
+            "fromGb": 96,
+            "upToGb": 192,
+            "dimms": 4,
+            "channels": 2,
+            "dimmsPerChannel": 2,
+            "mts": 3600,
+            "build": "b03-am5-2x3090-m2-shares-lanes"
+          }
+        ],
+        "source": "https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x.html",
+        "note": "AMD 'Connectivity': 2 channels; Max Memory Speed 2×1R/2×2R DDR5-5600, 4×1R/4×2R DDR5-3600. [assumption] up to 96 GB is two DIMMs (one per channel), more is four DIMMs (two per channel), as in the reference builds",
+        "checked": "2026-12-03"
+      },
+      "slots": [
+        {
+          "id": "x16",
+          "links": [{ "gen": 5, "lanes": 16, "root": "cpu" }],
+          "board": "ASUS ROG Crosshair X870E Hero, PCIEX16_1",
+          "build": "b01-am5-1x5090",
+          "source": "https://dlcdnets.asus.com/pub/ASUS/mb/SocketAM5/ROG_CROSSHAIR_X870E_HERO/E27104_ROG_CROSSHAIR_X870E_HERO_EM_V5_WEB.pdf",
+          "note": "manual p.8"
+        },
+        {
+          "id": "x8x8",
+          "links": [
+            { "gen": 5, "lanes": 8, "root": "cpu" },
+            { "gen": 5, "lanes": 8, "root": "cpu" }
+          ],
+          "board": "ASUS ProArt X870E-CREATOR WIFI, PCIEX16(G5)_1 and _2",
+          "build": "b02-am5-2x5090-x8x8",
+          "source": "https://dlcdnets.asus.com/pub/ASUS/mb/SocketAM5/ProArt_X870E-CREATOR_WIFI/E28680_ProArt_X870E-CREATOR_WIFI_EM_V2_WEB.pdf",
+          "note": "manual p.8: x8/x8 when both slots are used"
+        },
+        {
+          "id": "x8x4-m2",
+          "links": [
+            { "gen": 5, "lanes": 8, "root": "cpu" },
+            { "gen": 5, "lanes": 4, "root": "cpu" }
+          ],
+          "board": "ASUS ProArt X870E-CREATOR WIFI with M.2_2 populated",
+          "build": "b03-am5-2x3090-m2-shares-lanes",
+          "source": "https://dlcdnets.asus.com/pub/ASUS/mb/SocketAM5/ProArt_X870E-CREATOR_WIFI/E28680_ProArt_X870E-CREATOR_WIFI_EM_V2_WEB.pdf",
+          "note": "manual p.8: M.2_2 enabled drops PCIEX16(G5)_2 to x4"
+        },
+        {
+          "id": "x16-chipset-x4",
+          "links": [
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 4, "lanes": 4, "root": "chipset" }
+          ],
+          "board": "ASUS ProArt X870E-CREATOR WIFI, PCIEX16(G5)_1 and the chipset PCIEX16(G4)",
+          "build": "b02-am5-2x5090-x8x8 (fixture 2: second card moved to the chipset slot)",
+          "source": "https://dlcdnets.asus.com/pub/ASUS/mb/SocketAM5/ProArt_X870E-CREATOR_WIFI/E28680_ProArt_X870E-CREATOR_WIFI_EM_V2_WEB.pdf",
+          "note": "manual p.8: PCIEX16(G4) is chipset Gen4 x4 although x16 mechanically"
+        }
+      ],
+      "p2p": null
+    },
+    {
+      "id": "trx50-9970x",
+      "label": "TRX50 workstation: AMD Ryzen Threadripper 9970X on an ASUS Pro WS TRX50-SAGE WIFI A, DDR5 RDIMM",
+      "builds": ["b04-trx50-4x-pro6000-maxq"],
+      "memory": {
+        "channels": 4,
+        "module": "Kingston KSM64R52BD4-64MD (64 GB DDR5-6400 RDIMM, 2R)",
+        "populations": [
+          {
+            "fromGb": 0,
+            "upToGb": 64,
+            "dimms": 1,
+            "channels": 1,
+            "dimmsPerChannel": 1,
+            "mts": 6400
+          },
+          {
+            "fromGb": 64,
+            "upToGb": 128,
+            "dimms": 2,
+            "channels": 2,
+            "dimmsPerChannel": 1,
+            "mts": 6400
+          },
+          {
+            "fromGb": 128,
+            "upToGb": 256,
+            "dimms": 4,
+            "channels": 4,
+            "dimmsPerChannel": 1,
+            "mts": 6400,
+            "build": "b04-trx50-4x-pro6000-maxq"
+          }
+        ],
+        "source": "https://www.amd.com/en/products/processors/ryzen-threadripper/9000-series/amd-ryzen-threadripper-9970x.html",
+        "note": "AMD 'Connectivity': 4 channels, DDR5-6400; board population 1, 2 or 4 DIMMs (manual p.9). [assumption] the RAM is built from the reference build's 64 GB RDIMMs, one per channel",
+        "checked": "2026-12-03"
+      },
+      "slots": [
+        {
+          "id": "3xg5-1xg4",
+          "links": [
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 4, "lanes": 16, "root": "cpu" }
+          ],
+          "board": "PCIEX16(G5)_1–3 and PCIEX16(G4)_1",
+          "build": "b04-trx50-4x-pro6000-maxq",
+          "source": "https://dlcdnets.asus.com/pub/ASUS/mb/SocketsTR5/Pro_WS_TRX50-SAGE_WIFI_A/E26245_Pro_WS_TRX50-SAGE_WIFI_A_EM_WEB.pdf",
+          "note": "manual PDF p.67, block diagram"
+        }
+      ],
+      "p2p": null
+    },
+    {
+      "id": "wrx90-9985wx",
+      "label": "WRX90 workstation: AMD Ryzen Threadripper PRO 9985WX on an ASUS Pro WS WRX90E-SAGE SE, DDR5 RDIMM",
+      "builds": ["b05-wrx90-4x-pro6000-maxq"],
+      "memory": {
+        "channels": 8,
+        "module": "Kingston KSM64R52BD4-64MD (64 GB DDR5-6400 RDIMM, 2R)",
+        "populations": [
+          {
+            "fromGb": 0,
+            "upToGb": 64,
+            "dimms": 1,
+            "channels": 1,
+            "dimmsPerChannel": 1,
+            "mts": 6400
+          },
+          {
+            "fromGb": 64,
+            "upToGb": 128,
+            "dimms": 2,
+            "channels": 2,
+            "dimmsPerChannel": 1,
+            "mts": 6400
+          },
+          {
+            "fromGb": 128,
+            "upToGb": 256,
+            "dimms": 4,
+            "channels": 4,
+            "dimmsPerChannel": 1,
+            "mts": 6400
+          },
+          {
+            "fromGb": 256,
+            "upToGb": 384,
+            "dimms": 6,
+            "channels": 6,
+            "dimmsPerChannel": 1,
+            "mts": 6400
+          },
+          {
+            "fromGb": 384,
+            "upToGb": 512,
+            "dimms": 8,
+            "channels": 8,
+            "dimmsPerChannel": 1,
+            "mts": 6400,
+            "build": "b05-wrx90-4x-pro6000-maxq"
+          }
+        ],
+        "source": "https://www.amd.com/en/products/processors/workstations/ryzen-threadripper/9000-wx-series/amd-ryzen-threadripper-pro-9985wx.html",
+        "note": "AMD 'Connectivity': 8 channels, DDR5-6400; board population 1, 2, 4, 6 or 8 DIMMs (manual p.9). [assumption] the RAM is built from the reference build's 64 GB RDIMMs, one per channel, so 128 GB fills 2 of 8 channels; eight smaller DIMMs would fill all 8",
+        "checked": "2026-12-03"
+      },
+      "slots": [
+        {
+          "id": "4xg5",
+          "links": [
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 5, "lanes": 16, "root": "cpu" },
+            { "gen": 5, "lanes": 16, "root": "cpu" }
+          ],
+          "board": "PCIEX16(G5)_1, _3, _5 and _7",
+          "build": "b05-wrx90-4x-pro6000-maxq",
+          "source": "https://dlcdnets.asus.com/pub/ASUS/mb/SocketsTR5/Pro_WS_WRX90E-SAGE_SE/E27563_Pro_WS_WRX90E-SAGE_SE_EM_V4_WEB.pdf",
+          "note": "manual PDF p.69, block diagram"
+        }
+      ],
+      "p2p": null
+    },
+    {
+      "id": "epyc9555-12ch",
+      "label": "SP5 server: AMD EPYC 9555 on a Supermicro H14SSL-N, 12 channels wired",
+      "builds": ["b06-epyc-9555-12ch"],
+      "memory": {
+        "channels": 12,
+        "module": "Kingston KSM64R52BD4-64MD (64 GB DDR5-6400 RDIMM, 2R)",
+        "populations": [
+          {
+            "fromGb": 704,
+            "upToGb": 768,
+            "dimms": 12,
+            "channels": 12,
+            "dimmsPerChannel": 1,
+            "mts": 6400,
+            "build": "b06-epyc-9555-12ch"
+          }
+        ],
+        "source": "https://www.supermicro.com/en/products/motherboard/h14ssl-n",
+        "note": "12 DIMM slots, 1DPC DDR5-6400 (Supermicro); EPYC 9555: 12 channels (https://www.amd.com/en/products/processors/server/epyc/9005-series/amd-epyc-9555.html). Other RAM sizes are not in the reference builds",
+        "checked": "2026-12-03"
+      },
+      "slots": [],
+      "p2p": null
+    },
+    {
+      "id": "epyc9555-8ch",
+      "label": "SP5 server: AMD EPYC 9555 on an ASRock Rack TURIND8X-2T/500W, 8 of 12 channels wired",
+      "builds": ["b07-epyc-9555-8ch"],
+      "memory": {
+        "channels": 8,
+        "module": "Kingston KSM64R52BD4-64MD (64 GB DDR5-6400 RDIMM, 2R)",
+        "populations": [
+          {
+            "fromGb": 448,
+            "upToGb": 512,
+            "dimms": 8,
+            "channels": 8,
+            "dimmsPerChannel": 1,
+            "mts": 6400,
+            "build": "b07-epyc-9555-8ch"
+          }
+        ],
+        "source": "https://download.asrock.com/Manual/TURIND8X-2T500W.pdf",
+        "note": "manual p.9: 8 DIMM slots, 1DPC DDR5-6400; the CPU has 12 channels but the board wires 8. Other RAM sizes are not in the reference builds",
+        "checked": "2026-12-03"
+      },
+      "slots": [],
+      "p2p": null
+    },
+    {
+      "id": "epyc9555-mz33",
+      "label": "SP5 server: AMD EPYC 9555 on a Gigabyte MZ33-AR1, 12 channels, 2 DIMMs per channel possible",
+      "builds": ["b08-epyc-moe-offload-2dpc"],
+      "memory": {
+        "channels": 12,
+        "module": "Kingston KSM64R52BD4-64MD (64 GB DDR5-6400 RDIMM, 2R)",
+        "populations": [
+          {
+            "fromGb": 704,
+            "upToGb": 768,
+            "dimms": 12,
+            "channels": 12,
+            "dimmsPerChannel": 1,
+            "mts": 5200
+          },
+          {
+            "fromGb": 1472,
+            "upToGb": 1536,
+            "dimms": 24,
+            "channels": 12,
+            "dimmsPerChannel": 2,
+            "mts": 4000,
+            "build": "b08-epyc-moe-offload-2dpc"
+          }
+        ],
+        "source": "https://download.gigabyte.com/FileList/Manual/server_manual_mz33ar1_e_v3.0.pdf",
+        "note": "manual p.15, 1-4-4 memory population table: EPYC 9005 with 6400-grade 2R RDIMMs runs 5200 MT/s at 1DPC and 4000 MT/s at 2DPC. Other RAM sizes are not in the reference builds",
+        "checked": "2026-12-03"
+      },
+      "slots": [
+        {
+          "id": "slot4",
+          "links": [{ "gen": 5, "lanes": 16, "root": "cpu" }],
+          "board": "Slot_4",
+          "build": "b08-epyc-moe-offload-2dpc",
+          "source": "https://download.gigabyte.com/FileList/Manual/server_manual_mz33ar1_e_v3.0.pdf",
+          "note": "manual p.10"
+        }
+      ],
+      "p2p": null
+    }
+  ],
   "ram": [
     {
       "gb": 32
@@ -2320,6 +2817,13 @@
   "engines": [
     {
       "id": "llamacpp",
+      "offloadModes": {
+        "layers": true,
+        "experts": "per_layer",
+        "setting": "-ngl N keeps N layers on the GPU and the rest in system RAM; --n-cpu-moe N keeps the MoE expert weights of the first N layers in system RAM (-ot picks tensors by name); --op-offload (default on) runs prompt batches on the GPU",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/8c447d583f5705723106cd989ea4c2e1019214f4/tools/cli/README.md",
+        "checked": "2026-12-03"
+      },
       "name": "llama.cpp",
       "server": "llama-server",
       "spoken": "llama.cpp",
@@ -2381,6 +2885,13 @@
     },
     {
       "id": "ollama",
+      "offloadModes": {
+        "layers": true,
+        "experts": null,
+        "setting": "automatic: layers that do not fit the GPU stay in system RAM; no switch for MoE expert weights is documented",
+        "source": "https://docs.ollama.com/faq",
+        "checked": "2026-12-03"
+      },
       "name": "Ollama",
       "server": "ollama serve",
       "spoken": "Ollama",
@@ -2580,6 +3091,13 @@
     },
     {
       "id": "lmstudio",
+      "offloadModes": {
+        "layers": true,
+        "experts": "all",
+        "setting": "GPU offload (layers) in the load settings; 'Force Model Expert Weights onto CPU' moves every MoE expert weight to system RAM (llama.cpp engine, since 0.3.23)",
+        "source": "https://lmstudio.ai/changelog/lmstudio-v0.3.23",
+        "checked": "2026-12-03"
+      },
       "name": "LM Studio",
       "server": "lms server start",
       "spoken": "LM Studio",
@@ -2734,7 +3252,26 @@
     },
     "fullPrecisionBits": 16,
     "systemRamBandwidthGBs": 89.6,
-    "systemRamBandwidthNote": "DDR5-5600 dual channel: 5600 MT/s × 8 bytes × 2 channels (assumption for desktops)",
+    "systemRamBandwidthNote": "[assumption] DDR5-5600 dual channel: 5600 MT/s × 8 bytes × 2 channels; used for system RAM only where a machine's host board and memory population are not in the catalog (catalog `hosts` gives the rest)",
+    "hostDecodeEfficiency": 0.6,
+    "hostDecodeEfficiencyNote": "[assumption] share of the host's peak DRAM bandwidth (populated channels × MT/s × 8 bytes) reached while the CPU runs the layers or experts kept in system RAM; not calibrated: no permitted measurement records a host's memory population, and the measured offload runs are dominated by hostStageMs, not by DRAM reads",
+    "hostStageMs": 4.4,
+    "hostStageMsNote": "[assumption] fixed cost per decode step of each layer the CPU runs (whole offloaded layers, or layers whose MoE experts sit in system RAM): hand-over to the CPU threads, synchronisation and back. Median of five llama.cpp --n-cpu-moe runs (llm-speed, CC BY 4.0, v2026-11-06: Flint-40B-A2.5B on RTX 4090, RTX 3090 and RTX A4000 with EPYC 7452, 7763 and 7453 hosts), each against the same GPU without offload: 2.8–8.6 ms per offloaded layer, slower on hosts with more CPU threads. Used for every engine and CPU",
+    "hostComputeNote": "[assumption] no CPU in the catalog has a vendor-stated sustained matrix rate, so the system-RAM part of a step is its DRAM reads plus the measured fixed cost per CPU layer (hostStageMs), with no compute ceiling: speeds with RAM offload are upper bounds, more so with several sessions at once",
+    "activationBytes": 4,
+    "activationBytesNote": "[assumption] bytes per hidden-state value copied between GPU and CPU or between GPUs at a layer or expert boundary (llama.cpp keeps activations in FP32)",
+    "tpActivationBytes": 2,
+    "tpActivationBytesNote": "[assumption] bytes per value in a tensor-parallel all-reduce (FP16/BF16 activations)",
+    "pcieLatencyUs": 15,
+    "pcieLatencyUsNote": "[assumption] latency floor of one all-reduce, or one copy between devices, over PCIe (launch, synchronisation, small-message latency), in microseconds",
+    "nvlinkLatencyUs": 10,
+    "nvlinkLatencyUsNote": "[assumption] latency floor of one all-reduce, or one copy between GPUs, over NVLink, in microseconds; anchored to one measurement (Spheron GPU benchmarks, CC BY 4.0, catalog.csv row 199: DeepSeek-V4.1-Flash on 4 × B300 with NVLink, vLLM tensor parallel 4, one stream, 3.66 ms per token)",
+    "p2pNote": "[assumption] where the catalog does not say whether GPUs reach each other directly (peer-to-peer), they are assumed to, at the slower of their two links; copies staged through system memory cross PCIe twice and are charged twice. Multi-GPU speeds are upper bounds until that is known",
+    "gpuLinkNote": "[assumption] where the board's slot wiring for this many GPUs is not in the catalog, every GPU is assumed to run at its own interface (generation × lanes)",
+    "layerSplitNote": "[assumption] a layer split runs the GPUs one after another for each token (no micro-batch pipelining), so one stream gets one GPU's speed plus the hand-over between GPUs",
+    "replicasNote": "[assumption] with tensor parallelism the estimate also tries fewer GPUs per copy and more copies (data parallel) where the copies fit, and keeps the plan with the best per-stream speed",
+    "prefillOffloadNote": "[assumption] for prompts, llama.cpp copies the weights kept in system RAM to the GPU once per micro-batch (--op-offload default on, -ub 512 tokens), so prompt reading pays that copy over PCIe",
+    "attentionFlopsNote": "[assumption] prompt reading adds 4 × query heads × head size × (cached × new + new²/2) attention FLOPs on the full-attention layers; sliding-window and linear-attention layers count as linear work",
     "decodeEfficiency": 0.6,
     "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating, used only for an engine without its own measured decodeEfficiency (see each engine's calibration)",
     "minUsableTps": 10,
@@ -2745,8 +3282,8 @@
     "kvAverageFillNote": "[assumption] share of its context a session has filled, on average, while it generates; used for the KV-cache bytes read per step. Memory is still reserved for the full context",
     "computeUtilisation": 0.4,
     "computeUtilisationNote": "[assumption] share of the vendor's peak dense FP16/BF16 tensor rate reached by batched decoding; caps aggregate speed at 2 × active parameters FLOPs per token",
-    "multiGpuScaling": 0.85,
-    "multiGpuScalingNote": "[assumption] per-GPU efficiency when an engine splits every layer across GPUs (tensor parallel): bandwidth and compute of N GPUs count as N × 0.85",
+    "prefillChunkTokens": 512,
+    "prefillChunkTokensNote": "[assumption] prompt tokens per micro-batch when weights kept in system RAM are copied to the GPU for prompt reading (llama.cpp -ub default 512)",
     "desktopMaxGpus": 2,
     "desktopMaxGpusNote": "[assumption] graphics cards one consumer desktop takes (slots, power supply, cooling); more cards means a workstation or a server",
     "workstationMaxGpus": 4,
