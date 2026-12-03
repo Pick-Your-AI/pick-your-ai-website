@@ -28,10 +28,14 @@ const ENGINES = catalog.engines ?? [];
 
 const usable = (hw) => (p) => !ENGINES.length || enginesFor(hw, p.artifact, p).length > 0;
 
+const paceOf = (tps) =>
+  tps == null ? 'unknown' : tps >= A.fastTps ? 'fast' : tps >= A.minUsableTps ? 'steady' : 'slow';
+
 /** Placement enriched with what the view draws and the slots compare. */
 function placed(model, p, hw) {
   const cap = capacityGb(hw);
   const engines = enginesFor(hw, p.artifact, p);
+  const offloaded = p.ramGb > 0;
   return {
     key: artifactKey(model, p.artifact),
     q: p.artifact.q,
@@ -59,19 +63,14 @@ function placed(model, p, hw) {
     kvGb: p.kvGb,
     poolGb: p.poolGb,
     capacityGb: cap,
-    offloaded: p.ramGb > 0,
+    offloaded,
     memFrac: p.gpuGb / cap,
     poolFrac: p.poolGb / cap,
     ramFrac: hw.ramGb ? p.ramGb / hw.ramGb : 0,
     // How fast it answers, in words a newcomer can use: against the stated speed assumptions.
-    pace:
-      p.tps == null
-        ? 'unknown'
-        : p.tps >= A.fastTps
-          ? 'fast'
-          : p.tps >= A.minUsableTps
-            ? 'steady'
-            : 'slow',
+    // `paceKey` adds the RAM offload, so words about speed agree with "part of it is in RAM".
+    pace: paceOf(p.tps),
+    paceKey: `${paceOf(p.tps)}${offloaded ? '_offload' : ''}`,
   };
 }
 
@@ -253,6 +252,45 @@ function mixProblemOf(mix, ready) {
   };
 }
 
+const FITS_IN_MEMORY = new Set(['gpu', 'unified']);
+
+/**
+ * Why the load model cannot estimate a mix ('kv': a model's cache size per session is unknown;
+ * 'offload': part of a model would run from system RAM, which the mix model does not cover), and
+ * which changes would let it: a shorter context or a smaller version that keeps a model out of
+ * system RAM, or one user for a single model (then it is the single-model estimate).
+ */
+function mixUnknownOf(mix, ready, members, contexts) {
+  if (mix?.fit !== 'unknown') return { cause: null, help: [] };
+  if (ready.some((m) => !m.model.kv)) return { cause: 'kv', help: [] };
+  const help = new Set();
+  const shortest = Math.min(...catalog.contexts.map((x) => x.tokens));
+  for (const m of ready.filter((x) => x.chosen.offloaded)) {
+    const c = contexts.get(m.index);
+    const artifact = m.model.artifacts.find((a) => artifactKey(m.model, a) === m.chosen.key);
+    if (
+      c.opts.contextTokens > shortest &&
+      FITS_IN_MEMORY.has(
+        placeArtifact(m.model, artifact, c.hw, { ...c.opts, contextTokens: shortest }).fit,
+      )
+    )
+      help.add('shorter');
+    const smaller = (opts) =>
+      placements(m.model, c.hw, opts).some(
+        (p) => p.artifact !== artifact && FITS_IN_MEMORY.has(p.fit) && usable(c.hw)(p),
+      );
+    if (smaller(c.opts)) help.add('smaller');
+    else if (
+      !help.has('shorter') &&
+      c.opts.contextTokens > shortest &&
+      smaller({ ...c.opts, contextTokens: shortest })
+    )
+      help.add('smaller_shorter');
+  }
+  if (members.length === 1 && members[0].users > 1) help.add('one_user');
+  return { cause: 'offload', help: [...help] };
+}
+
 // The limit that matters most when several apply: a model that cannot stay loaded, then memory,
 // then the shared bandwidth, then compute.
 const BINDING_ORDER = ['swap', 'memory', 'bandwidth', 'compute'];
@@ -269,9 +307,11 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
   const own = deriveOne(project(values, view), detail);
   const defaults = GROUP?.defaults ?? {};
   const ks = [...new Set([...membersOf(values), focus])].sort((a, b) => a - b);
+  const contexts = new Map(); // member index → its own derived context
   const members = ks.map((k) => {
     const v = project(values, k);
     const c = k === view ? own : deriveOne(v, detail);
+    contexts.set(k, c);
     const profile = PROFILES.get(v.profile ?? defaults.profile) ?? null;
     return {
       key: memberKey(k),
@@ -294,7 +334,8 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
       status: 'pending',
     };
   });
-  const active = members.length > 1 || members.some((m) => m.usersStated);
+  // A mix: several models, or one model for more than one user (one user is the single estimate).
+  const active = members.length > 1 || members.some((m) => m.usersStated && m.users > 1);
   const ready = members.filter((m) => m.ready);
   let mix = null;
   if (active && own.hwReady && ready.length) {
@@ -320,6 +361,7 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
     });
   }
   const results = ready.map((m) => m.result).filter(Boolean);
+  const unknown = mixUnknownOf(mix, ready, members, contexts);
   // Memory of the whole machine, in three parts: weights (with each engine's own overhead), cache
   // reserved up front, and cache that grows with busy sessions (at the percentile). A model that
   // two deployments share is counted once.
@@ -353,6 +395,9 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
     // Why the load model could not take the mix: which model, and for a context too short for
     // its usage profile, how much it needs.
     mixProblem: mixProblemOf(mix, ready),
+    // Why a mix cannot be estimated, and what would make it estimable (mixUnknownOf).
+    mixUnknown: unknown.cause,
+    mixHelp: unknown.help,
     // The member in view has its model, version and engine, so the mix says how it does.
     mixReady: Boolean(mix && own.chosen && own.engine),
     mixMemory: memory,
@@ -465,6 +510,10 @@ function bundles(c) {
       model: pick.model.id,
       modelSpoken: pick.model.spoken,
       recipe: pick.p.key,
+      // The need's card tags this model has, as phrase keys (`<need>.<tag>`: "writing.multilingual").
+      traits: c.need
+        ? c.need.tags.filter((t) => pick.model.goodFor?.includes(t)).map((t) => `${c.need.id}.${t}`)
+        : [],
     });
   }
   return out;

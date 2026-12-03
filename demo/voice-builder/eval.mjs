@@ -20,12 +20,18 @@ try {
 const KEY = process.env.TYPESAFE_API_KEY;
 const MODEL = process.env.JEV_MODEL || 'jev-latest';
 const SESSIONS = join(here, 'sessions');
+// Labelled recordings can also live in a private folder (they hold real people's words, and this
+// repo is public): `--evals <dir>` or VOICE_EVALS_DIR, read from <dir>/sessions. A file there wins
+// over a local file with the same name.
 const dictionary = JSON.parse(await readFile(join(here, 'dictionary.json'), 'utf8'));
 
 const args = process.argv.slice(2);
 const sessionFilter = args.includes('--session') ? args[args.indexOf('--session') + 1] : null;
 const correctedOnly = args.includes('--corrected-only');
 const showReplies = args.includes('--replies');
+const evalsDir = args.includes('--evals')
+  ? args[args.indexOf('--evals') + 1]
+  : process.env.VOICE_EVALS_DIR || null;
 
 if (!KEY) {
   console.error('TYPESAFE_API_KEY is empty in .env');
@@ -33,15 +39,19 @@ if (!KEY) {
 }
 
 async function loadRecords() {
-  let files;
-  try {
-    files = (await readdir(SESSIONS)).filter((f) => f.endsWith('.jsonl'));
-  } catch {
-    files = [];
+  const byName = new Map();
+  for (const dir of [SESSIONS, evalsDir && join(evalsDir, 'sessions')].filter(Boolean)) {
+    let files;
+    try {
+      files = (await readdir(dir)).filter((f) => f.endsWith('.jsonl'));
+    } catch {
+      files = [];
+    }
+    for (const f of files) byName.set(f, join(dir, f));
   }
   const records = [];
-  for (const f of files) {
-    for (const line of (await readFile(join(SESSIONS, f), 'utf8')).split('\n')) {
+  for (const path of byName.values()) {
+    for (const line of (await readFile(path, 'utf8')).split('\n')) {
       if (line.trim()) records.push(JSON.parse(line));
     }
   }
@@ -151,8 +161,10 @@ function diff(got, expected, known) {
       out.push({ field: n, got: got[n] ?? null, expected: expected[n] ?? null });
   }
   if (expected.asks !== undefined) {
+    // One step, or a list of steps that would all move the conversation forward.
     const asks = viewModel(got).displayed[0] ?? null;
-    if (asks !== expected.asks) out.push({ field: 'asks', got: asks, expected: expected.asks });
+    if (![expected.asks].flat().includes(asks))
+      out.push({ field: 'asks', got: asks, expected: expected.asks });
   }
   return out;
 }
@@ -185,7 +197,11 @@ async function run(c) {
       outcome: 'ignored: not addressed',
       actions,
       tokens,
-      diffs: diff(state, c.expected),
+      // A label that expects an answer (`addressed: true`) fails when the turn is ignored.
+      diffs: [
+        ...diff(state, c.expected),
+        ...(c.expected.addressed ? [{ field: 'addressed', got: false, expected: true }] : []),
+      ],
     };
   const { state: next, events } = applyTurn(state, actions);
   const reply = narrate(state, next, events, { seed: c.id, glossary: dictionary.glossary ?? [] });

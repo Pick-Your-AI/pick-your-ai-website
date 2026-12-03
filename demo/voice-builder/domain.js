@@ -244,6 +244,9 @@ function buildSlot(spec) {
     ack: spec.ack !== false,
     // A yes on this slot asks for a suggestion on the step at hand ("I don't know which one").
     requestsSuggestion: Boolean(spec.requestsSuggestion),
+    // Choosing this step is evidence of the speaker's vocabulary (0 = everyday words … 4 = expert),
+    // smoothed into the literacy like Jev's score: an everyday tile picked by click counts too.
+    literacy: spec.literacy ?? null,
     jev: spec.jev,
     // A number step ({ min, max }): the listed options are what Jev chooses from; any whole number
     // in the range is a valid answer too (a stepper, or the exact number the speaker said).

@@ -63,6 +63,7 @@ const PROGRESS = new Set([
   'member',
   'dropMember',
   'social',
+  'goal',
 ]);
 
 export const initialState = () => ({
@@ -109,6 +110,7 @@ const talkOf = (state) => {
   return {
     literacy: state.literacy,
     newcomer: state.literacy < CONVERSATION.newcomer.literacyBelow,
+    expert: state.literacy >= CONVERSATION.newcomer.expertFrom,
     stalled,
     stuck: stalled >= CONVERSATION.stall.rephrase,
     restart: stalled >= CONVERSATION.stall.restart,
@@ -485,6 +487,11 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
     questions.compare_first = choice(`${P.compareFirst}${P.scope}`, criteria);
     questions.compare_last = choice(`${P.compareLast}${P.scope}`, criteria);
   }
+  if (CONVERSATION.goals?.length)
+    questions.intent_goal = choice(P.goal, {
+      ...Object.fromEntries(CONVERSATION.goals.map((g) => [g.id, g.describe])),
+      none: P.noneShort,
+    });
   questions.intent_social = choice(P.social, {
     ...Object.fromEntries(CONVERSATION.social.map((s) => [s.id, s.describe])),
     none: P.noneShort,
@@ -928,7 +935,13 @@ export function resolveAnswers(state, answers, request, partial) {
       (act === 'social' || (act === 'ask' && social)) &&
       actP >= CONVERSATION.confidentlyAddressed &&
       addressedP >= 0.5;
-    const chatty = addressedP >= CONVERSATION.confidentlyAddressed || aimedAtAssistant;
+    // A technical statement about the domain is talk to the assistant even when only probably
+    // addressed ("I'm looking to do some inference engine hill climbing" right after "Hey").
+    const onTopic =
+      addressedP >= 0.5 &&
+      (answers.literacy?.score ?? 0) >= CONVERSATION.onTopic.literacyFrom &&
+      (act === 'decide' || act === 'ask');
+    const chatty = addressedP >= CONVERSATION.confidentlyAddressed || aimedAtAssistant || onTopic;
     const explain = top('intent_explain');
     const building = actions.some((a) =>
       [
@@ -947,10 +960,22 @@ export function resolveAnswers(state, answers, request, partial) {
     );
     if (explain && !inspected && !compare && !fact)
       actions.push({ type: 'explain', term: explain.value });
-    else if (chatty && social && !building && (act === 'social' || act === 'ask'))
+    // Recognised small talk is answered whether the act reads as social, a question or "other"
+    // ("Can you help me with that?"); the off-topic reply is for remarks nothing recognises.
+    else if (chatty && social && !building && ['social', 'ask', 'other'].includes(act))
       actions.push({ type: 'social', kind: social.value });
+    // A goal the builder serves with several steps ("inference engine hill climbing") gets its own
+    // answer: what the tool offers for it, and where to start.
+    const goal = top('intent_goal');
+    if (goal && CONVERSATION.goals?.some((g) => g.id === goal.value))
+      actions.push({ type: 'goal', kind: goal.value });
     // 8. Something said about the situation that no step captures is kept as a note.
-    if (act === 'decide' && yes('intent_uncaptured') && !actions.some((a) => a.type === 'profile'))
+    if (
+      act === 'decide' &&
+      !goal &&
+      yes('intent_uncaptured') &&
+      !actions.some((a) => a.type === 'profile')
+    )
       actions.push({ type: 'noted', text: request.text });
     // 11. Confirmation of what the assistant just asked ("Did you mean a chat app?" "Yes.").
     if (
@@ -1226,11 +1251,14 @@ export function applyTurn(state, actions) {
         // Already set to this value in this turn (e.g. an alias resolving to the value just set).
         if (touched.has(a.slot) && String(next.values[a.slot]) === String(opt.value)) continue;
         if (!a.fromEffect) explicit.add(a.slot);
+        if (!a.fromEffect && slot.literacy != null)
+          next.literacy = 0.5 * next.literacy + 0.5 * slot.literacy;
         if (slot.kind === 'choice')
           queue.push(
             ...slot.effects(c, opt).map((x) => ({ ...x, fromEffect: true, cause: a.slot })),
           );
         if (opt.note) events.push({ type: 'note', text: opt.note });
+        if (opt.screenNote) events.push({ type: 'note', text: opt.screenNote, screen: true });
         if (!opt.transient) {
           next.values[a.slot] = opt.value;
           touched.add(a.slot);
@@ -1450,17 +1478,22 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   const covered = new Set(
     SLOTS.filter((s) => s.derive && setNow.has(s.id)).map((s) => s.derive.preference),
   );
-  // One acknowledgement per step: its final value this turn. A side effect of an answer that is
-  // itself acknowledged ("writing and emails" also sets what it is for) is not said again.
+  // One acknowledgement per step: its final value this turn. An answer's side effects are not
+  // acknowledged again: an acknowledged answer speaks for them ("writing and emails" also sets what
+  // it is for), and an answer that is not kept (a suggested build) is acknowledged by its first.
   const lastSet = new Map(events.filter((e) => e.type === 'set').map((e) => [e.slot, e]));
-  const sets = [...lastSet.values()].filter(
-    (e) =>
+  const spoke = new Set();
+  const sets = [...lastSet.values()].filter((e) => {
+    const keep =
       SLOT(e.slot).ack &&
       !(e.cause && SLOT(e.cause).ack && lastSet.has(e.cause)) &&
+      !(e.cause && spoke.has(e.cause)) &&
       String(c.values[e.slot]) === String(e.value) &&
       !covered.has(e.slot) &&
-      !(SLOT(e.slot).relevant(pc) && !SLOT(e.slot).relevant(c)),
-  );
+      !(SLOT(e.slot).relevant(pc) && !SLOT(e.slot).relevant(c));
+    if (keep && e.cause) spoke.add(e.cause);
+    return keep;
+  });
   if (sets.length)
     parts.push(
       say('reply.ack', {
@@ -1475,6 +1508,12 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (e.type === 'clear') parts.push(say('reply.clear', { label: SLOT(e.slot).label }));
     if (e.type === 'detail')
       parts.push(say(e.delta > 0 ? 'reply.detail.more' : 'reply.detail.less'));
+    if (e.type === 'goal')
+      parts.push(
+        phrases.render(CONVERSATION.goals.find((g) => g.id === e.kind).say, c, {
+          detail: c.detail,
+        }),
+      );
     if (e.type === 'social')
       parts.push(
         phrases.render(CONVERSATION.social.find((s) => s.id === e.kind).say, c, {
@@ -1518,7 +1557,8 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     ).map((s) => s.id),
   );
   parts.push(...consequences(c, changedSlots, changedAny));
-  parts.push(...new Set(events.filter((e) => e.type === 'note').map((e) => e.text)));
+  // Notes meant for the screen only (a caveat such as "you can change that later") are not said.
+  parts.push(...new Set(events.filter((e) => e.type === 'note' && !e.screen).map((e) => e.text)));
   say1('noted', () => parts.push(say('reply.noted')));
   say1('once', (e) => parts.push(onceSay(e.id, c)));
 
@@ -1577,7 +1617,11 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     const steps = open.filter((s) => s.summary);
     if (filled >= 2 && steps.length >= 2)
       parts.push(say('reply.still_open', { topics: steps.map((s) => s.topic) }));
-    if (question) parts.push(question);
+    // A goal's own answer ends with where to start ("Which model and machine are you tuning?").
+    const goalAsks = events.some(
+      (e) => e.type === 'goal' && CONVERSATION.goals.find((g) => g.id === e.kind)?.replacesQuestion,
+    );
+    if (question && !goalAsks) parts.push(question);
     // The finished build is summarised when it changed, not after every remark, and not for a
     // figure that only tunes the load (a number of users).
     else if (c.chosen && [...changedSlots].some((id) => SLOT(id)?.summarize !== false))
@@ -1619,7 +1663,9 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   if (suggestFor) {
     const suggested = optionsOf(suggestFor, c).find((o) => o.recommended && !o.disabled);
     const opened = !named && (frontier(pc)[0]?.id !== suggestFor.id || focus);
-    if (suggested && (opened || advised))
+    // A question that already names the suggestion ("For emails on your laptop, I'd pick …")
+    // is not followed by it again.
+    if (suggested && (opened || advised) && !question.includes(suggested.spoken))
       parts.push(say('reply.suggest', { spoken: suggested.spoken, because: suggested.because }));
     else if (advised) parts.push(suggestFor.noSuggestion(c));
   }

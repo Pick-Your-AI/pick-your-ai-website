@@ -13,6 +13,10 @@
   "word.memory_short.unified": "Memory",
   "word.memory_short.dedicated": "GPU",
 
+  "ask.family.again": [
+    "Let's try it another way: tap a model family, or name a model, like {options.0.item.example}.",
+    "Maybe name the model or the family you're after, like {options.0.item.example}, or tap one."
+  ],
   "ask.family": [
     {
       "text": "Which kind of AI would you like? Tap a family, or tell me what you want help with, like: help me write emails.",
@@ -104,9 +108,14 @@
   "heading.device": "What do you use?",
   "device.note.phone": "On a phone, a ready-made assistant app is the simplest way; I can't set one up there.",
   "device.note.unsure": "That's fine. Most people start with the laptop or computer they already have.",
-  "device.note.windows": "If yours has more memory or a graphics card, you can change that later.",
-  "device.note.mac": "If your Mac has more memory, you can change that later.",
-  "device.note.gaming": "I assumed an RTX 5080 card and 32 GB of RAM; you can change both later.",
+  "device.note.windows": "",
+  "device.note.mac": "",
+  "device.note.gaming": "",
+  "device.caveat.phone": "",
+  "device.caveat.unsure": "",
+  "device.caveat.windows": "If yours has more memory or a graphics card, you can change that later.",
+  "device.caveat.mac": "If your Mac has more memory, you can change that later.",
+  "device.caveat.gaming": "I assumed an RTX 5080 card and 32 GB of RAM; you can change both later.",
   "chip.laptop_windows": "I have a Windows laptop",
   "chip.laptop_mac": "I have a Mac",
   "chip.help_choose": "Not sure? Help me choose",
@@ -195,7 +204,7 @@
   "recipe.name_word.true": "full-precision",
   "recipe.name_word.false": "{item.bits}-bit",
   "recipe.spoken": [
-    { "text": "a download of about {item.gb|gb} GB", "maxDetail": 1 },
+    { "text": "the version of about {item.gb|gb} GB", "maxDetail": 1 },
     {
       "text": "the {item.full|phrase:recipe.name_word} {item.format|phrase:format.spoken} version",
       "minDetail": 2
@@ -241,7 +250,7 @@
     "Only {spoken} works here, so I picked it."
   ],
   "consequence.speed": [
-    { "text": "{chosen.pace|phrase:pace.spoken}", "maxDetail": 1 },
+    { "text": "{chosen.paceKey|phrase:pace.spoken}", "maxDetail": 1 },
     {
       "text": "It should generate up to about {chosen.tps|int} tokens per second, as an estimate.",
       "minDetail": 2
@@ -282,11 +291,26 @@
   "reply.voice.off": "Okay, I'll be quiet. Say \"go on\" when you want me to talk again.",
   "reply.voice.on": ["Okay, I'm back.", "Sure, talking again."],
   "ask.bundle": "Based on what you told me, here are three builds: {options|map:bundle.spoken_short|list}. Want one of these, or would you rather pick a model yourself?",
-  "ask.bundle.pick": "Here's my pick for your {hw.word}. Tap it to use it.",
+  "ask.bundle.pick": [
+    {
+      "text": "{values.needs|phrase:need.for} on your {hw.word}, I'd pick {suggested.spoken}: {suggested.because}. Tap it to use it.",
+      "maxDetail": 1
+    },
+    { "text": "Here's my pick for your {hw.word}. Tap it to use it.", "minDetail": 2 }
+  ],
+  "need.for.writing": "For emails",
+  "need.for.everyday": "For everyday questions",
+  "need.for.documents": "For documents and photos",
+  "need.for.learning": "For homework",
+  "need.for.coding": "For coding",
+  "need.for.private": "For private notes",
   "heading.bundle": "Three builds for your situation on your {hw.word}",
   "heading.bundle.pick": "My pick for your {hw.word}",
   "note.bundle": "Picked from what you said. Say \"the fastest one\", or pick a model yourself.",
-  "note.bundle_why": "Why: {suggested.because}. The + tile shows other choices.",
+  "note.bundle_why": [
+    { "text": "Why: {suggested.because}.", "maxDetail": 1 },
+    { "text": "Why: {suggested.because}. The + tile shows other choices.", "minDetail": 2 }
+  ],
   "bundle.tag.quality": "BEST QUALITY",
   "bundle.tag.speed": "FASTEST",
   "bundle.tag.headroom": "LIGHTEST",
@@ -298,7 +322,7 @@
   "bundle.goal.speed": "speed,",
   "bundle.goal.headroom": "the lightest load,",
   "bundle.spoken": [
-    { "text": "{item.modelSpoken}, {@recipe.spoken}", "maxDetail": 1 },
+    { "text": "{item.modelSpoken}", "maxDetail": 1 },
     {
       "text": "the {item.id|phrase:bundle.tag_spoken} build, {item.modelSpoken} {@recipe.spoken}",
       "minDetail": 2
@@ -470,7 +494,7 @@
   "why.hw_fastest": "of these machines it runs this model fastest, up to about {item.modelTps|int} tokens per second as an estimate",
   "why.bundle": [
     {
-      "text": "its makers describe it as: {item.card}; it should fit your {hw.word}, using about {item.totalGb|gb} GB of memory, as an estimate",
+      "text": "it {item.traits|map:trait.word|list}, and it {item.offloaded|phrase:why.fits}",
       "maxDetail": 1
     },
     {
@@ -478,14 +502,41 @@
       "minDetail": 2
     }
   ],
+  "why.bundle_any": [
+    { "text": "it's a good all-rounder that {item.offloaded|phrase:why.fits}", "maxDetail": 1 },
+    {
+      "text": "its model card says: {item.card}, and it fits your {hw.word} in about {item.totalGb|gb} GB (est.)",
+      "minDetail": 2
+    }
+  ],
+  "why.fits.false": "fits your {hw.word}'s memory (estimate)",
+  "why.fits.true": "fits on your {hw.word}, partly in slower system memory (estimate)",
+  "trait.word": "{item|phrase:trait}",
+  "trait.writing.chat": "writes well",
+  "trait.writing.multilingual": "handles many languages",
+  "trait.everyday.chat": "is made for everyday questions",
+  "trait.documents.documents": "handles long documents",
+  "trait.documents.vision": "can read photos",
+  "trait.learning.reasoning": "can explain things step by step",
+  "trait.learning.multilingual": "handles many languages",
+  "trait.coding.coding": "is good at code",
+  "trait.private.chat": "writes well",
   "pace.label.fast": "Answers quickly",
   "pace.label.steady": "Answers at a steady pace",
   "pace.label.slow": "Answers slowly",
   "pace.label.unknown": "Speed not known",
+  "pace.label.fast_offload": "Answers quickly, partly from system memory",
+  "pace.label.steady_offload": "Answers at a steady pace, partly from system memory",
+  "pace.label.slow_offload": "Answers slowly: partly from system memory",
+  "pace.label.unknown_offload": "Speed not known",
   "pace.spoken.fast": "It should answer quickly, as an estimate.",
   "pace.spoken.steady": "It should answer at a steady pace, as an estimate.",
   "pace.spoken.slow": "It may answer slowly, as an estimate.",
   "pace.spoken.unknown": "",
+  "pace.spoken.fast_offload": "Even so, it should still answer quickly, as an estimate.",
+  "pace.spoken.steady_offload": "Even so, it should answer at a steady pace, as an estimate.",
+  "pace.spoken.slow_offload": "So it may answer slowly, as an estimate.",
+  "pace.spoken.unknown_offload": "",
   "suggest_none.hw": "Tell me which model you'd like to run, and I'll suggest the machine that runs it fastest. It's fine if you don't have one yet.",
   "suggest_none.fits": "None of these machines can run this model; a smaller model would work on more of them.",
   "pill.reserve": "Keep {assumptions.reserveGb} GB free for me",
@@ -531,8 +582,11 @@
     "That fits in your {hw.word}'s memory."
   ],
   "consequence.fit.offload": [
-    { "text": "It fits, but it will be slower.", "maxDetail": 1 },
-    { "text": "It fits, but part of it spills into system RAM, which is slower.", "minDetail": 2 }
+    { "text": "It fits, with part of it in slower system memory.", "maxDetail": 1 },
+    {
+      "text": "It fits, but part of it spills into system RAM, which slows it down.",
+      "minDetail": 2
+    }
   ],
   "consequence.uses.true": [
     { "text": "It needs about {chosen.totalGb|gb} gigabytes of memory.", "maxDetail": 1 },
@@ -594,7 +648,9 @@
   "members.fit.swap": "⇄ Swaps models in and out · est.",
   "members.fit.no": "✗ Doesn't fit · est.",
   "members.fit.partial": "✓ Fits so far ({mixSize} of {memberCount} chosen) · est.",
-  "members.fit.unknown": "? Fit unknown",
+  "members.fit.unknown": "? Can't estimate yet: {mixUnknown|phrase:members.unknown}",
+  "members.unknown.offload": "part of a model would run from system RAM. {mixHelp|count|phrase:mix.help_n}",
+  "members.unknown.kv": "a model's cache size per session isn't known",
   "members.fit.invalid": "? Can't estimate: {mixProblem.kind|phrase:members.problem}",
   "members.problem.context": "{mixProblem.name} needs at least {mixProblem.needTokens|int} tokens of context for {mixProblem.profile|lower} use",
   "members.problem.other": "{mixProblem.name} can't run this way in a mix",
@@ -609,7 +665,33 @@
   "mix.line.yes": "{mixSize|phrase:mix.fits} {@mix.speeds} {mixBinding|phrase:mix.binding}",
   "mix.line.swap": "Not everything stays loaded: {mixSwapped|list} is swapped in when needed, which takes a while. {@mix.speeds}",
   "mix.line.no": "That doesn't fit: it needs about {mix.machine.memoryGb.pq|int} of {mix.machine.poolGb|int} gigabytes at busy times, as an estimate.",
-  "mix.line.unknown": "I can't tell yet whether that fits: part of it isn't modelled.",
+  "mix.line.unknown": "{mixUnknown|phrase:mix.unknown}",
+  "mix.unknown.offload": [
+    {
+      "text": "I can't estimate several users yet when part of the AI runs from system memory. {mixHelp|count|phrase:mix.help_n}",
+      "maxDetail": 1
+    },
+    {
+      "text": "I can't estimate that mix yet: part of it would run from system RAM, which the multi-user model doesn't cover. {mixHelp|count|phrase:mix.help_n}",
+      "minDetail": 2
+    }
+  ],
+  "mix.unknown.kv": "I can't estimate that mix yet: a model's cache size per session isn't known.",
+  "mix.help_n.0": "",
+  "mix.help_n.1": "Choosing {mixHelp|map:mix.help_item|list:or} would let me estimate it.",
+  "mix.help_n.2": "Choosing {mixHelp|map:mix.help_item|list:or} would let me estimate it.",
+  "mix.help_n.3": "Choosing {mixHelp|map:mix.help_item|list:or} would let me estimate it.",
+  "mix.help_item": "{item|phrase:mix.help_word}",
+  "mix.help_word.shorter": [
+    { "text": "shorter conversations", "maxDetail": 1 },
+    { "text": "a shorter context", "minDetail": 2 }
+  ],
+  "mix.help_word.smaller": "a smaller version",
+  "mix.help_word.smaller_shorter": [
+    { "text": "a smaller version with shorter conversations", "maxDetail": 1 },
+    { "text": "a smaller version with a shorter context", "minDetail": 2 }
+  ],
+  "mix.help_word.one_user": "1 user",
   "mix.line.invalid": "I can't estimate that mix yet: {mixProblem.kind|phrase:mix.problem}",
   "mix.problem.context": "for {mixProblem.profile|lower} use, {mixProblem.name} needs a context of at least {mixProblem.needTokens|int} tokens. Pick a longer context for it.",
   "mix.problem.other": "{mixProblem.name} can't run that way next to the others.",
@@ -705,5 +787,7 @@
   ],
   "social.identity": "I'm the Pick Your AI assistant. I turn what you say into a build you can check.",
   "social.praise": ["Thanks!", "Glad you like it."],
-  "social.frustration": "Sorry about that. Say \"that's wrong\" and show me what you meant, so it gets fixed."
+  "social.frustration": "Sorry about that. Say \"that's wrong\" and show me what you meant, so it gets fixed.",
+  "social.help": ["Sure, that's what I'm here for.", "Happy to help."],
+  "goal.tuning": "For tuning an inference engine, I can compare engines for one model on one machine, show which settings change the speed: the context length, sessions at once, the version and the engine, and map capacity across context and sessions. These are estimates, not benchmarks. Which model and machine are you tuning?"
 }

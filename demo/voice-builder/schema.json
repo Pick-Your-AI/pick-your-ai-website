@@ -43,12 +43,17 @@
     "maxNotes": 5,
     "newcomer": {
       "about": "Below this smoothed literacy score (0 = everyday words only … 4 = expert), the speaker is treated as new to AI: the needs-first questions open (what it is for, then which device). Wording at detail 1 (literacy below 0.5) avoids jargon.",
-      "literacyBelow": 0.75
+      "literacyBelow": 0.75,
+      "expertFrom": 1.5
     },
     "stall": {
       "about": "Loop breaker: turns in a row that changed nothing. From `rephrase` on, the question changes to the needs tiles with other words; from `restart` on, a Start over chip is offered.",
       "rephrase": 2,
       "restart": 4
+    },
+    "onTopic": {
+      "about": "A speaker this technical (Jev literacy score for the utterance, 0–4) is talking about the domain: a borderline \"talking to me?\" (0.5 or more) counts as addressed even with nothing to apply, so it gets an answer instead of silence.",
+      "literacyFrom": 2
     },
     "once": [
       {
@@ -110,9 +115,23 @@
         "say": "{@social.praise}"
       },
       {
+        "id": "help",
+        "describe": "Asking the assistant for help in general, without saying with what (\"can you help me?\", \"help me with that\")",
+        "say": "{@social.help}"
+      },
+      {
         "id": "frustration",
         "describe": "Expressing frustration or annoyance with the assistant",
         "say": "{@social.frustration}"
+      }
+    ],
+    "goals": [
+      {
+        "id": "tuning",
+        "about": "A goal the builder serves with more than one step: the reply says what the tool offers for it and asks where to start (it replaces the open question).",
+        "describe": "Tuning or benchmarking an inference engine or its settings for speed, throughput or latency (\"hill climbing\", optimising tokens per second, comparing engines)",
+        "say": "{@goal.tuning}",
+        "replacesQuestion": true
       }
     ]
   },
@@ -155,6 +174,7 @@
     "listSlot": "Which kind of options does the speaker want listed or read out, if they name one?",
     "suggestSlot": "Which kind of options does the speaker want a suggestion or recommendation for, if they name one?",
     "social": "Is the speaker chatting with the assistant itself? Which kind?",
+    "goal": "Which of these goals does the speaker describe for their own work, if any?",
     "explain": "Which term or concept does the speaker ask to have explained, if any?",
     "uncaptured": "Does the speaker state a requirement, preference, or fact about their situation that none of these topics covers: {topics}?",
     "fact": "Which single fact about the current build does the speaker ask about, if any?",
@@ -192,16 +212,37 @@
           "op": "any",
           "args": [
             { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
-            { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "advice" } } },
             {
-              "op": "eq",
-              "left": { "ref": { "scope": "context", "pointer": "/talk/newcomer" } },
-              "right": { "literal": true }
-            },
-            {
-              "op": "eq",
-              "left": { "ref": { "scope": "context", "pointer": "/talk/stuck" } },
-              "right": { "literal": true }
+              "op": "all",
+              "args": [
+                {
+                  "op": "not",
+                  "arg": {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "context", "pointer": "/talk/expert" } },
+                    "right": { "literal": true }
+                  }
+                },
+                {
+                  "op": "any",
+                  "args": [
+                    {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "answer", "slot": "advice" } }
+                    },
+                    {
+                      "op": "eq",
+                      "left": { "ref": { "scope": "context", "pointer": "/talk/newcomer" } },
+                      "right": { "literal": true }
+                    },
+                    {
+                      "op": "eq",
+                      "left": { "ref": { "scope": "context", "pointer": "/talk/stuck" } },
+                      "right": { "literal": true }
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -222,6 +263,7 @@
   "slots": [
     {
       "id": "needs",
+      "literacy": 0,
       "priority": 3,
       "label": "what you want help with",
       "topic": "what you want help with",
@@ -332,13 +374,14 @@
     },
     {
       "id": "device",
+      "literacy": 0,
       "priority": 2,
       "label": "your computer",
       "topic": "what computer you use",
       "plural": "Devices you might use",
       "icon": "laptop",
       "kind": "choice",
-      "ack": false,
+      "ack": true,
       "relevant": {
         "op": "any",
         "args": [
@@ -397,6 +440,7 @@
           "spoken": "{item.spoken}",
           "describe": "{item.describe}",
           "note": "{item.id|phrase:device.note}",
+          "screenNote": "{item.id|phrase:device.caveat}",
           "effect": [
             {
               "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/hw" } } },
@@ -478,7 +522,17 @@
         }
       },
       "required": true,
-      "question": "{@ask.family}",
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/talk/stuck" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.family.again}"
+        },
+        { "text": "{@ask.family}" }
+      ],
       "jev": "Which AI model family does the speaker want to run, if any?",
       "options": {
         "from": "families",
@@ -531,6 +585,18 @@
               "toggle": false,
               "action": "set:advice:true",
               "w": 200
+            },
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/talk/restart" } },
+                "right": { "literal": true }
+              },
+              "key": "restart",
+              "label": "{@chip.start_over}",
+              "action": "reset",
+              "solid": true,
+              "w": 150
             }
           ]
         }
@@ -638,7 +704,16 @@
             "left": { "ref": { "scope": "item", "pointer": "/goodFor" } },
             "right": { "ref": { "scope": "answer", "slot": "purpose" } }
           },
-          "because": "{@why.bundle}"
+          "because": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/traits/0" } }
+              },
+              "text": "{@why.bundle}"
+            },
+            { "text": "{@why.bundle_any}" }
+          ]
         },
         {
           "when": {
@@ -646,9 +721,30 @@
             "left": { "ref": { "scope": "item", "pointer": "/goodFor" } },
             "right": { "ref": { "scope": "context", "pointer": "/need/tags" } }
           },
-          "because": "{@why.bundle}"
+          "because": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/traits/0" } }
+              },
+              "text": "{@why.bundle}"
+            },
+            { "text": "{@why.bundle_any}" }
+          ]
         },
-        { "when": true, "because": "{@why.bundle}" }
+        {
+          "when": true,
+          "because": [
+            {
+              "when": {
+                "op": "exists",
+                "value": { "ref": { "scope": "item", "pointer": "/traits/0" } }
+              },
+              "text": "{@why.bundle}"
+            },
+            { "text": "{@why.bundle_any}" }
+          ]
+        }
       ],
       "question": [
         {
@@ -771,9 +867,8 @@
           "from": "options",
           "limit": 1,
           "item": {
-            "tag": "{option.recommended|phrase:tag.suggested}",
             "title": "{item.name}",
-            "sub": "{@recipe.name} · {item.id|phrase:bundle.tag_plain}",
+            "sub": "{item.id|phrase:bundle.tag_plain}",
             "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB · est.",
             "memFrac": "{item.memFrac}",
             "speed": [
@@ -782,7 +877,7 @@
                   "op": "exists",
                   "value": { "ref": { "scope": "item", "pointer": "/tps" } }
                 },
-                "text": "{item.pace|phrase:pace.label} · est."
+                "text": "{item.paceKey|phrase:pace.label} · est."
               },
               { "text": "{item.fit|phrase:speed} · est." }
             ],
