@@ -11,6 +11,20 @@ import { capacityOf } from './capacity.js';
 import { makeContext, phrases } from './domain.js';
 import { CATALOG } from './providers.js';
 import { staticSvg, HEIGHT as BENCH_H, WIDTH as BENCH_W } from './bench/build.js';
+import {
+  KIND_WORD,
+  allSources,
+  costText,
+  factSources,
+  factValue,
+  privacySources,
+  privacyLines,
+  labelOf,
+  privacyText,
+  subtitleOf,
+  statusWord,
+  upfrontText,
+} from './candidate-view.js';
 
 /** Sheet sizes in sheet units (the width is always 1000). */
 export const SIZES = {
@@ -641,19 +655,19 @@ function featureRow(d, x, y, w, h) {
     .join('');
 }
 
-function stamp(x, y) {
+function stamp(x, y, main = say('stamp'), sub = say('stamp_sub')) {
   return (
     `<g transform="rotate(-4 ${x + 90} ${y + 30})">` +
     `<rect x="${x}" y="${y}" width="180" height="58" rx="4" fill="none" stroke="${ACCENT}" stroke-width="2.2"/>` +
     `<rect x="${x + 4}" y="${y + 4}" width="172" height="50" rx="2" fill="none" stroke="${ACCENT}" stroke-width="0.7"/>` +
-    text(x + 90, y + 31, say('stamp'), {
+    text(x + 90, y + 31, main, {
       size: 22,
       weight: 800,
       fill: ACCENT,
       anchor: 'middle',
       spacing: 3,
     }) +
-    text(x + 90, y + 46, say('stamp_sub'), {
+    text(x + 90, y + 46, sub, {
       size: 7.5,
       fill: ACCENT,
       anchor: 'middle',
@@ -726,6 +740,18 @@ function footerLists(d, x, y, w, h, size) {
   return s;
 }
 
+/** White paper with a double rule and blueprint ticks along the top and bottom edges. */
+function frame(W, H) {
+  let s = `<rect width="${W}" height="${H}" fill="#fff"/>`;
+  s += `<rect x="22" y="22" width="${W - 44}" height="${H - 44}" fill="none" stroke="${INK}" stroke-width="1.6"/>`;
+  s += `<rect x="28" y="28" width="${W - 56}" height="${H - 56}" fill="none" stroke="${INK}" stroke-width="0.5"/>`;
+  for (let i = 1; i < 8; i++) {
+    const tx = 28 + ((W - 56) * i) / 8;
+    s += `<line x1="${tx}" x2="${tx}" y1="22" y2="28" stroke="${INK}" stroke-width="0.6"/><line x1="${tx}" x2="${tx}" y1="${H - 28}" y2="${H - 22}" stroke="${INK}" stroke-width="0.6"/>`;
+  }
+  return s;
+}
+
 // ---------- the sheet ----------
 
 /** One printable page as an SVG string. `benchCss` is bench/bench.css (exportDatasheet loads it). */
@@ -741,14 +767,7 @@ export function datasheetSvg(
   const inner = W - 2 * M;
   const square = size === 'square';
   let s = '';
-  // frame with blueprint corner ticks
-  s += `<rect width="${W}" height="${H}" fill="#fff"/>`;
-  s += `<rect x="22" y="22" width="${W - 44}" height="${H - 44}" fill="none" stroke="${INK}" stroke-width="1.6"/>`;
-  s += `<rect x="28" y="28" width="${W - 56}" height="${H - 56}" fill="none" stroke="${INK}" stroke-width="0.5"/>`;
-  for (let i = 1; i < 8; i++) {
-    const tx = 28 + ((W - 56) * i) / 8;
-    s += `<line x1="${tx}" x2="${tx}" y1="22" y2="28" stroke="${INK}" stroke-width="0.6"/><line x1="${tx}" x2="${tx}" y1="${H - 28}" y2="${H - 22}" stroke="${INK}" stroke-width="0.6"/>`;
-  }
+  s += frame(W, H);
 
   // header
   s += label(M, 58, say('brand'), 9);
@@ -908,7 +927,7 @@ const slug = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-const fileName = (d, size) => `pickyour-ai-${slug(d.name)}-${size}.svg`;
+const fileName = (name, size) => `pickyour-ai-${slug(name)}-${size}.svg`;
 
 function download(svg, name, doc = document) {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -919,14 +938,15 @@ function download(svg, name, doc = document) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-function printPage(win, c, make) {
-  const d = sheetData(c);
+/** The print window: `meta` { title, name } heads it and names the downloads. */
+function printPage(win, meta, make) {
+  const d = { name: meta.name };
   const doc = win.document;
   const ui = (k) => esc(say(`ui.${k}`));
   doc.open();
   doc.write(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
-      `<title>${esc(say('title', { name: d.name }))}</title><style id="page-size">@page { size: A4 portrait; margin: 0 }</style><style>` +
+      `<title>${esc(meta.title)}</title><style id="page-size">@page { size: A4 portrait; margin: 0 }</style><style>` +
       `html,body{margin:0;background:#e9ecef;color:${INK};font:14px/1.4 ${SANS}}` +
       `.bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid ${RULE}}` +
       `.bar button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid ${INK};background:#fff;color:${INK};cursor:pointer}` +
@@ -939,7 +959,7 @@ function printPage(win, c, make) {
       `<span role="group" aria-label="${ui('paper')}"><button type="button" data-size="a4" aria-pressed="true">${ui('a4')}</button> <button type="button" data-size="letter" aria-pressed="false">${ui('letter')}</button></span>` +
       `<button type="button" data-do="svg">${ui('svg')}</button><button type="button" data-do="square">${ui('square')}</button>` +
       `<span class="sep"></span><span class="hint">${ui('hint')}</span></div>` +
-      `<main class="page" aria-label="${esc(say('title', { name: d.name }))}"></main></body></html>`,
+      `<main class="page" aria-label="${esc(meta.title)}"></main></body></html>`,
   );
   doc.close();
   let size = 'a4';
@@ -958,8 +978,8 @@ function printPage(win, c, make) {
       size = b.dataset.size;
       show();
     } else if (b.dataset.do === 'print') win.print();
-    else if (b.dataset.do === 'svg') download(make(size), fileName(d, size), doc);
-    else if (b.dataset.do === 'square') download(make('square'), fileName(d, 'square'), doc);
+    else if (b.dataset.do === 'svg') download(make(size), fileName(d.name, size), doc);
+    else if (b.dataset.do === 'square') download(make('square'), fileName(d.name, 'square'), doc);
   });
   doc.querySelector('[data-do="print"]').focus();
 }
@@ -975,8 +995,9 @@ export async function exportDatasheet(c, { format = 'svg', size = 'a4' } = {}) {
   const win = format === 'print' ? window.open('', '_blank') : null;
   const css = await benchCss();
   const make = (s) => datasheetSvg(c, { size: s, benchCss: css });
-  if (win) printPage(win, c, make);
-  else download(make(size), fileName(sheetData(c), size));
+  const d = sheetData(c);
+  if (win) printPage(win, { title: say('title', { name: d.name }), name: d.name }, make);
+  else download(make(size), fileName(d.name, size));
 }
 
 /** The same from decided values ({ model, hw, ram, count, recipe, engine, ctx, concurrency, … }). */
@@ -985,4 +1006,258 @@ export function exportBuild(values, options) {
     Object.entries(values ?? {}).filter(([, v]) => v != null && v !== ''),
   );
   return exportDatasheet(makeContext(clean), options);
+}
+
+// ---------- one option of another route (an app plan, an API, an endpoint, a rental) ----------
+// The same paper, title block and footer as a build's sheet: the route's drawing, the cost at the
+// stated use, the privacy line and every fact with its numbered source, checked date and status.
+// Nothing is estimated here unless the option says so; unknown stays unknown.
+
+/** One printable page for a candidate (routes contract shape) as an SVG string. */
+export function candidateSheetSvg(
+  cand,
+  { size = 'a4', benchCss = '', routes = {}, date = new Date().toISOString().slice(0, 10) } = {},
+) {
+  const S = SIZES[size] ?? SIZES.a4;
+  const W = S.w;
+  const H = S.h;
+  const M = 40;
+  const inner = W - 2 * M;
+  const square = size === 'square';
+  const sources = allSources(cand);
+  const ref = (list) =>
+    list
+      .map((s) => sources.findIndex((o) => o.url === s.url) + 1)
+      .filter((n) => n > 0)
+      .map((n) => `[${n}]`)
+      .join('');
+  const kind = KIND_WORD[cand.kind] ?? cand.route ?? '';
+  let s = frame(W, H);
+
+  // header
+  s += label(M, 58, 'PickYour.AI · Option data sheet', 9);
+  s += text(M, square ? 92 : 98, cand.title, { size: square ? 26 : 30, weight: 800 });
+  s += text(M, square ? 114 : 124, [kind, subtitleOf(cand)].filter(Boolean).join(' · '), {
+    size: 12.5,
+    fill: MUTED,
+    font: MONO,
+  });
+  s += stamp(W - M - 190, 44, 'SNAPSHOT', 'Check the source before you pay');
+  let y = square ? 128 : 142;
+  s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${INK}" stroke-width="1.2"/>`;
+  y += 14;
+
+  // the route's drawing and the cost at this use, side by side
+  const viewH = square ? 250 : 272;
+  const isoW = inner * 0.58;
+  s += panel(M, y, isoW, viewH, 'Your setup');
+  const scene = {
+    ...makeContext(routes.device ? { device: routes.device } : {}),
+    route: cand.route,
+    shortlist: [cand],
+    candidate: cand,
+  };
+  const scale = Math.min((isoW - 16) / BENCH_W, (viewH - 32) / BENCH_H);
+  const bw = BENCH_W * scale;
+  const bh = BENCH_H * scale;
+  s += `<g class="iso">${staticSvg(scene, { label: `Drawing: ${cand.title}` }).replace(
+    '<svg class="iso-svg bench-svg"',
+    `<svg x="${(M + 8 + (isoW - 16 - bw) / 2).toFixed(1)}" y="${(y + 24 + (viewH - 32 - bh) / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" class="iso-svg bench-svg"`,
+  )}</g>`;
+  const px = M + isoW + 16;
+  const pw = inner - isoW - 16;
+  s += panel(px, y, pw, viewH, 'Cost at your use');
+  const cost = costText(cand.monthlyCost, routes.market);
+  let cy = y + 62;
+  s += text(px + 12, cy, `${cost.main}${cost.period ?? ''}`, {
+    size: 30,
+    weight: 800,
+    fill: cost.unknown ? MUTED : INK,
+  });
+  s += text(px + pw - 12, cy, ref(cand.monthlyCost?.sources ?? []), {
+    size: 10,
+    fill: MUTED,
+    anchor: 'end',
+    font: MONO,
+  });
+  cy += 22;
+  for (const line of [cost.basis !== cost.sub ? cost.basis : '', cost.sub].filter(Boolean))
+    for (const part of wrap(line, pw - 24, 10.5)) {
+      s += text(px + 12, cy, part, {
+        size: 10.5,
+        fill: cost.partial || cost.unknown ? ACCENT : MUTED,
+      });
+      cy += 14;
+    }
+  cy += 10;
+  const up = upfrontText(cand.upfront);
+  s += label(px + 12, cy, 'Upfront', 8);
+  cy += 18;
+  s += text(px + 12, cy, up.main, { size: 16, weight: 700 });
+  s += text(px + pw - 12, cy, ref(cand.upfront?.sources ?? []), {
+    size: 10,
+    fill: MUTED,
+    anchor: 'end',
+    font: MONO,
+  });
+  cy += 16;
+  for (const part of wrap(up.sub, pw - 24, 10)) {
+    s += text(px + 12, cy, part, { size: 10, fill: MUTED });
+    cy += 13;
+  }
+  const sc = routes.scenario;
+  if (sc) {
+    cy += 8;
+    s += label(px + 12, cy, 'The use it is priced at', 8);
+    cy += 16;
+    const words = [
+      sc.seats && `${sc.seats} seat${sc.seats === 1 ? '' : 's'}`,
+      sc.messagesPerDay && `${sc.messagesPerDay} messages a day`,
+      sc.requestsPerDay && `${sc.requestsPerDay} requests a day`,
+      sc.inputTokens && `${sc.inputTokens} input tokens each`,
+      sc.outputTokens && `${sc.outputTokens} output tokens each`,
+      sc.hoursPerMonth && `${sc.hoursPerMonth} h a month`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    for (const part of wrap(words || 'not stated', pw - 24, 10)) {
+      if (cy > y + viewH - 8) break;
+      s += text(px + 12, cy, part, { size: 10, fill: MUTED });
+      cy += 13;
+    }
+  }
+  y += viewH + 18;
+
+  // where your data goes
+  const p = cand.privacy;
+  s += label(M, y + 8, 'Where your data goes');
+  y += 18;
+  const privLines = [privacyText(p, cand), ...(p?.summary ? privacyLines(p) : [])];
+  const privRef = ref(privacySources(p));
+  for (const [i, line] of privLines.entries())
+    for (const part of wrap(`${line}${i === 0 && privRef ? `  ${privRef}` : ''}`, inner, 12)) {
+      s += text(M, y + 12, part, { size: 12, weight: i === 0 ? 600 : 400, fill: i ? MUTED : INK });
+      y += 17;
+    }
+  y += 14;
+
+  // facts: label, value, status, source reference and checked date
+  s += label(M, y + 8, 'Facts');
+  y += 18;
+  const facts = cand.facts ?? [];
+  const rowH = square ? 22 : 26;
+  const footTop = H - (square ? 250 : 300);
+  s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${RULE}" stroke-width="0.7"/>`;
+  for (const [i, f] of facts.entries()) {
+    if (y + rowH > footTop - 10) {
+      s += text(M, y + 16, `${facts.length - i} more facts on screen`, { size: 10, fill: MUTED });
+      y += rowH;
+      break;
+    }
+    const v = factValue(f);
+    const r = ref(factSources(f));
+    s += text(M + 4, y + rowH / 2 + 4, labelOf(f), { size: 10.5, weight: 600, fill: MUTED });
+    s += text(M + 170, y + rowH / 2 + 4, wrap(v ?? 'unknown', inner * 0.5, 11)[0], {
+      size: 11,
+      weight: v == null ? 400 : 600,
+      fill: v == null ? MUTED : INK,
+      font: MONO,
+    });
+    s += text(M + inner * 0.74, y + rowH / 2 + 4, statusWord(f.status).split(' (')[0], {
+      size: 9.5,
+      fill: f.status === 'inferred' ? ACCENT : MUTED,
+    });
+    s += text(W - M - 4, y + rowH / 2 + 4, r || 'no source', {
+      size: 9.5,
+      fill: MUTED,
+      anchor: 'end',
+      font: MONO,
+    });
+    y += rowH;
+    s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${FAINT}" stroke-width="0.7"/>`;
+  }
+
+  // footer: numbered sources with their dates and status, and the title block
+  // The footer follows the facts (a short list leaves no hole), never lower than its own room.
+  y = Math.min(footTop, y + 28);
+  s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${INK}" stroke-width="0.8"/>`;
+  const tbW = square ? 300 : 330;
+  const listW = inner - tbW - 20;
+  s += label(M, y + 17, say('sources'), 8);
+  let ly = y + 32;
+  const size8 = square ? 7.5 : 8;
+  for (const [i, src] of sources.entries()) {
+    const line = `[${i + 1}] ${src.url} · checked ${src.checked ?? 'unknown'} · ${statusWord(src.status).split(' (')[0].toLowerCase()}`;
+    for (const part of wrap(line, listW, size8, true)) {
+      if (ly > H - 46) break;
+      s += text(M, ly, part, { size: size8, fill: MUTED, font: MONO });
+      ly += size8 + 3;
+    }
+  }
+  if (!sources.length)
+    s += text(M, ly, 'No sources: every figure here is unknown.', { size: 9, fill: MUTED });
+  const checked = sources
+    .map((x) => x.checked)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const cells = [
+    ['Option', cand.title],
+    ['Kind', kind],
+    ['Operator', cand.vendor ?? subtitleOf(cand) ?? 'unknown'],
+    ['Links', cand.start?.url ? 'official site, no affiliate' : 'none'],
+    ['Date', date],
+    ['Sources checked', checked ?? 'unknown'],
+  ];
+  const tbH = Math.min(150, H - 46 - y - 10);
+  const rh = tbH / cells.length;
+  const tx = W - M - tbW;
+  const ty = y + 10;
+  s += `<rect x="${tx}" y="${ty}" width="${tbW}" height="${tbH}" fill="#fff" stroke="${INK}" stroke-width="1.2"/>`;
+  cells.forEach(([k, v], i) => {
+    const yy = ty + i * rh;
+    if (i)
+      s += `<line x1="${tx}" x2="${tx + tbW}" y1="${yy}" y2="${yy}" stroke="${RULE}" stroke-width="0.7"/>`;
+    s += text(tx + 8, yy + rh / 2 + 3, k.toUpperCase(), {
+      size: 7,
+      weight: 700,
+      fill: MUTED,
+      spacing: 0.8,
+    });
+    s += text(tx + 112, yy + rh / 2 + 3.5, wrap(v, tbW - 120, 10)[0], {
+      size: 10,
+      weight: i === 0 ? 700 : 400,
+      font: i === 0 ? SANS : MONO,
+    });
+  });
+  s += `<line x1="${tx + 104}" x2="${tx + 104}" y1="${ty}" y2="${ty + tbH}" stroke="${RULE}" stroke-width="0.7"/>`;
+
+  const title = `Data sheet: ${cand.title}`;
+  const desc = [
+    `${cand.title}. ${kind}.`,
+    `Cost at your use: ${cost.main}${cost.period ?? ''}${cost.sub ? `, ${cost.sub}` : ''}.`,
+    `Upfront: ${up.main}.`,
+    `Where your data goes: ${privacyText(p, cand)}.`,
+    ...facts.map((f) => `${labelOf(f)}: ${factValue(f) ?? 'unknown'} (${statusWord(f.status)}).`),
+  ].join(' ');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${S.width}" height="${S.height}" role="img" aria-labelledby="ds-title ds-desc" font-family="${esc(SANS)}">` +
+    `<title id="ds-title">${esc(title)}</title><desc id="ds-desc">${esc(desc)}</desc>` +
+    `<style>${benchCss}${BENCH_LIGHT}</style>` +
+    s +
+    `</svg>`
+  );
+}
+
+/**
+ * Export a candidate's data sheet: 'print' opens the print window (paper sizes, SVG download),
+ * 'svg' downloads it. `routes` carries { market, scenario, device } for the cost basis and drawing.
+ */
+export async function exportCandidate(cand, { format = 'svg', size = 'a4', routes = {} } = {}) {
+  const win = format === 'print' ? window.open('', '_blank') : null;
+  const css = await benchCss();
+  const make = (s) => candidateSheetSvg(cand, { size: s, benchCss: css, routes });
+  const meta = { title: `Data sheet: ${cand.title}`, name: cand.title };
+  if (win) printPage(win, meta, make);
+  else download(make(size), fileName(meta.name, size));
 }

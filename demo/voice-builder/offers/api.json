@@ -1,0 +1,4443 @@
+{
+  "snapshot": "2026-12-02",
+  "market": "US",
+  "currency": "USD",
+  "rights": "Facts copied from the providers’ own published pages or official price APIs, with attribution; list prices as of the checked date; no endorsement implied. Amazon Nova prices come from the AWS Price List API (bedrock.json), not the AWS website.",
+  "research": "api-prices.json",
+  "unit": "USD per 1M tokens",
+  "fieldsNote": "input = uncached input; cachedInput = cache read; output includes reasoning tokens where the provider says so; batch, off-peak and regional rates are informational and never applied by default",
+  "providers": [
+    {
+      "id": "openai",
+      "name": "OpenAI API",
+      "vendor": "OpenAI",
+      "pricingUrl": "https://developers.openai.com/api/docs/pricing",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "batch",
+          "value": "50% off Standard (Batch table)",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "flex",
+          "value": "~50% off, beta being wound down, only on listed models",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "fast",
+          "value": "2x Standard ('Priority processing renamed Fast mode on July 30, 2026')",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "ultrafast",
+          "value": "gpt-6.2-astra/sol: 3x Standard through 2027-02-28, 6x from 2027-03-01",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "background_windows",
+          "value": "30% off (2-hour window) / 40% off (8-hour window) for GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "data_residency",
+          "value": "+10% for models released on/after 2026-03-05; FedRAMP +10%",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "long_context",
+          "value": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "anthropic",
+      "name": "Claude API (first-party)",
+      "vendor": "Anthropic",
+      "pricingUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "batch",
+          "value": "50% off input and output",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "cache",
+          "value": "5-min write 1.25x, 1-hour write 2x base input; cache read 0.1x on most models, 0.05x on Opus 5.5/Sonnet 5.5, 0.025x on Fable/Mythos 5.1-5.2",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "fast_mode",
+          "value": "Fable 5.2/Mythos 5.2 $16/$80, Opus 5.5 $8/$40, Opus 5 $10/$50 (up to 2.5x output tok/s); not available with Batch",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "data_residency",
+          "value": "inference_geo 'us' = 1.1x on Claude 4.6+ models",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "long_context",
+          "value": "Claude 4.6+ (except Haiku 5.5): full 1M context at standard price; Haiku 5.5 prompts >100K tokens use higher rates",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "tokenizer",
+          "value": "Claude 4.7+ tokenizer produces ~30% more tokens for the same text (per pricing page)",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "cloud",
+          "value": "Bedrock and Vertex (Google-managed) set their own prices; regional/multi-region endpoints +10% over global",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "google",
+      "name": "Gemini Developer API (paid tier)",
+      "vendor": "Google",
+      "pricingUrl": "https://ai.google.dev/gemini-api/docs/pricing",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "batch",
+          "value": "50% off (Batch tab); Flex tab equals Batch on listed models",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "priority",
+          "value": "1.8x Standard (Priority tab, e.g. Carbon $7.20/$36)",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "free_tier",
+          "value": "Free tier exists for some models (Hydrogen, Flash, Flash-Lite); free-tier content IS used to improve Google products; paid tier content is not",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "grounding",
+          "value": "Search grounding: 5,000 free requests/month then $14 per 1,000",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "vertex",
+          "value": "Vertex AI / Gemini Enterprise Agent Platform (https://cloud.google.com/vertex-ai/generative-ai/pricing): global endpoint same as Gemini API for Gemini 4 (Carbon $4/$20 from 2026-12-01 after a 50%-credit promo ended 2026-11-30); non-global (regional) +10%; Vertex Priority 1.8x",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "xai",
+      "name": "xAI API",
+      "vendor": "xAI",
+      "pricingUrl": "https://docs.x.ai/docs/models",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "batch",
+          "value": "20% discount to standard rates (stated on https://docs.x.ai/developers/models/grok-4.7; 'not every model accepts Batch API requests')",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "long_context",
+          "value": "Prompts >=200K tokens billed at the higher row for all tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral API (La Plateforme / Studio)",
+      "vendor": "Mistral AI",
+      "pricingUrl": "https://mistral.ai/pricing",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "batch",
+          "value": "50% off (pricing FAQ)",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "cache",
+          "value": "cached input 'up to 90%' cheaper (pricing FAQ)",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "note",
+          "value": "Per-model prices are published on docs.mistral.ai model cards, not in the static pricing page. Pricing FAQ example 'Mistral Large costs $0.5/M in and $1.5/M out' matches Mistral Large 3 (2512) as listed on OpenRouter, not Large 4.",
+          "source": "https://mistral.ai/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek API",
+      "vendor": "DeepSeek",
+      "pricingUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "off_peak",
+          "value": "Off-peak = 50% of peak. Peak hours 01:00-04:00 and 06:00-10:00 UTC Mon-Fri (excl. Chinese public holidays); all other hours off-peak",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "batch",
+          "value": "not published",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "note",
+          "value": "Legacy names deepseek-v4-flash / deepseek-v4-flash-vision-exp are served by DeepSeek-V4.1-Flash-1017 at the Flash price",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "amazon-nova",
+      "name": "Amazon Nova on Amazon Bedrock",
+      "vendor": "Amazon",
+      "pricingUrl": "https://aws.amazon.com/bedrock/pricing/",
+      "machineReadable": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+      "region": "US East (N. Virginia) price list; Global CRIS vs Geo/in-region rows",
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "cache",
+          "value": "Cache read input tokens 75% less than on-demand input price",
+          "source": "https://aws.amazon.com/bedrock/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "tiers",
+          "value": "Priority ~1.75x Standard; Flex = Batch = 50% of Standard (Global CRIS rows)",
+          "source": "https://aws.amazon.com/bedrock/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "geo",
+          "value": "Geo cross-region / in-region ~10% above Global CRIS",
+          "source": "https://aws.amazon.com/bedrock/pricing/",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere API (production key)",
+      "vendor": "Cohere",
+      "pricingUrl": "https://cohere.com/pricing",
+      "machineReadable": null,
+      "region": null,
+      "checked": "2026-12-02",
+      "modifiers": [
+        {
+          "key": "trial",
+          "value": "Trial API keys are free but rate limited and not permitted for production/commercial use",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "key": "batch",
+          "value": "not published",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "id": "openai:gpt-6.2-astra",
+      "modelId": "gpt-6.2-astra",
+      "name": "GPT-6.2 Astra",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "flagship",
+      "tierNote": "flagship",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 8,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 40,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "30-minute cache write",
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "12-hour cache write",
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 272000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 16,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.8,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 60,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request"
+      },
+      "batch": {
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1050000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-6.2-sol",
+      "modelId": "gpt-6.2-sol",
+      "name": "GPT-6.2 Sol",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "mid",
+      "tierNote": "mid (OpenAI: 'go-to model for everyday work')",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "30-minute cache write",
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "12-hour cache write",
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 272000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 15,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request"
+      },
+      "batch": {
+        "input": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1050000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-6.1-terra",
+      "modelId": "gpt-6.1-terra",
+      "name": "GPT-6.1 Terra",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "small",
+      "tierNote": "small",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.05,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "30-minute cache write",
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "12-hour cache write",
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 272000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 7.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request"
+      },
+      "batch": {
+        "input": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1050000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-6-luna",
+      "modelId": "gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "small",
+      "tierNote": "cheapest current",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.01,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "30-minute cache write",
+          "value": 0.125,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "12-hour cache write",
+          "value": 0.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 272000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.02,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request"
+      },
+      "batch": {
+        "input": {
+          "value": 0.05,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1050000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-5.6-luna",
+      "modelId": "gpt-5.6-luna",
+      "name": "GPT-5.6 Luna",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "small",
+      "tierNote": "cheap (previous gen)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.02,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "30-minute cache write",
+          "value": 0.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "12-hour cache write",
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 272000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.04,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.8,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request"
+      },
+      "batch": {
+        "input": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.6,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1050000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-5.5",
+      "modelId": "gpt-5.5",
+      "name": "GPT-5.5",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-5.5",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "flagship",
+      "tierNote": "previous flagship",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 30,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 272000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 45,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Short context <=272K input tokens; long context >272K billed at long-context rates for the full request"
+      },
+      "batch": {
+        "input": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 15,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-5.4-mini",
+      "modelId": "gpt-5.4-mini",
+      "name": "GPT-5.4 mini",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "small",
+      "tierNote": "small (previous gen)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.075,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 4.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.375,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 400000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-5.4-nano",
+      "modelId": "gpt-5.4-nano",
+      "name": "GPT-5.4 nano",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-5.4-nano",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "small",
+      "tierNote": "tiny (previous gen)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.02,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.625,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 400000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-nano",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-nano",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "openai:gpt-5-nano",
+      "modelId": "gpt-5-nano",
+      "name": "GPT-5 nano",
+      "nameSource": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-5-nano",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "openai",
+      "vendor": "OpenAI",
+      "tier": "small",
+      "tierNote": "tiny (legacy)",
+      "status": "legacy",
+      "rates": {
+        "input": {
+          "value": 0.05,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.005,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.025,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://developers.openai.com/api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://developers.openai.com/api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "anthropic:claude-fable-5-2",
+      "modelId": "claude-fable-5-2",
+      "name": "Claude Fable 5.2",
+      "nameSource": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "anthropic",
+      "vendor": "Anthropic",
+      "tier": "flagship",
+      "tierNote": "flagship",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 8,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 40,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "5-minute cache write",
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "1-hour cache write",
+          "value": 16,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "anthropic:claude-mythos-5-2",
+      "modelId": "claude-mythos-5-2",
+      "name": "Claude Mythos 5.2",
+      "nameSource": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "anthropic",
+      "vendor": "Anthropic",
+      "tier": "flagship",
+      "tierNote": "flagship (limited availability, verification programs only)",
+      "status": "limited",
+      "rates": {
+        "input": {
+          "value": 8,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 40,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "5-minute cache write",
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "1-hour cache write",
+          "value": 16,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "anthropic:claude-opus-5-5",
+      "modelId": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "nameSource": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "anthropic",
+      "vendor": "Anthropic",
+      "tier": "mid",
+      "tierNote": "high",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "5-minute cache write",
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "1-hour cache write",
+          "value": 8,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "anthropic:claude-sonnet-5-5",
+      "modelId": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "nameSource": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "anthropic",
+      "vendor": "Anthropic",
+      "tier": "mid",
+      "tierNote": "mid",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "5-minute cache write",
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "1-hour cache write",
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "anthropic:claude-haiku-5-5",
+      "modelId": "claude-haiku-5-5",
+      "name": "Claude Haiku 5.5",
+      "nameSource": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "anthropic",
+      "vendor": "Anthropic",
+      "tier": "small",
+      "tierNote": "small",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.01,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "5-minute cache write",
+          "value": 0.125,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "1-hour cache write",
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 100000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.05,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "prompts over 100,000 tokens (incl. cache reads/writes) pay these rates for the whole request"
+      },
+      "batch": {
+        "input": {
+          "value": 0.05,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "anthropic:claude-haiku-4-5",
+      "modelId": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5",
+      "nameSource": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "anthropic",
+      "vendor": "Anthropic",
+      "tier": "small",
+      "tierNote": "small (legacy)",
+      "status": "legacy",
+      "rates": {
+        "input": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [
+        {
+          "label": "5-minute cache write",
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        {
+          "label": "1-hour cache write",
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      ],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-4-carbon",
+      "modelId": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "flagship",
+      "tierNote": "flagship (paid only)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": "64K (up to 1M long-decode per models page)",
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": ["Implicit caching only"],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-4-neon",
+      "modelId": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "mid",
+      "tierNote": "high (paid only)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 3,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 15,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 1.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 7.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/models",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-4-hydrogen",
+      "modelId": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "mid",
+      "tierNote": "mid (has free tier)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 1.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.075,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 7.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 3.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/models",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-4-argon",
+      "modelId": "gemini-4-argon",
+      "name": "Gemini 4 Argon",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "flagship",
+      "tierNote": "deprecated (migrate before 2026-12-15)",
+      "status": "deprecated",
+      "rates": {
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 20,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-3.8-flash",
+      "modelId": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "small",
+      "tierNote": "fast/cheap (intro price)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.075,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 3.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": {
+        "value": 0.5,
+        "unit": "USD per 1M tokens per hour",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.375,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.875,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": {
+        "effective": "2027-01-01",
+        "input": {
+          "value": 1.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 7.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-3.6-flash",
+      "modelId": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "small",
+      "tierNote": "fast/cheap (intro price)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.075,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 3.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": {
+        "value": 0.5,
+        "unit": "USD per 1M tokens per hour",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced",
+        "note": "$1.00 from 2027-01-01"
+      },
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.375,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.875,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": {
+        "effective": "2027-01-01",
+        "input": {
+          "value": 1.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 7.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-3.5-flash-lite",
+      "modelId": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash-Lite",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "small",
+      "tierNote": "cheapest current-gen",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.3,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.03,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": {
+        "value": 1,
+        "unit": "USD per 1M tokens per hour",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-3.1-flash-lite",
+      "modelId": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash-Lite",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "small",
+      "tierNote": "cheap (text/image/video; audio input $0.50)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.025,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.125,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-3.1-pro-preview",
+      "modelId": "gemini-3.1-pro-preview",
+      "name": "Gemini 3.1 Pro Preview",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "mid",
+      "tierNote": "previous pro (preview)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 12,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 200000,
+        "compare": "gt",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 18,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "batch": {
+        "input": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 6,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "google:gemini-2.5-flash-lite",
+      "modelId": "gemini-2.5-flash-lite",
+      "name": "Gemini 2.5 Flash-Lite",
+      "nameSource": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "google",
+      "vendor": "Google",
+      "tier": "small",
+      "tierNote": "cheapest (legacy; audio input $0.30)",
+      "status": "legacy",
+      "rates": {
+        "input": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.01,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.05,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://ai.google.dev/gemini-api/docs/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://ai.google.dev/gemini-api/docs/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "xai:grok-4.7",
+      "modelId": "grok-4.7",
+      "name": "Grok 4.7",
+      "nameSource": {
+        "url": "https://docs.x.ai/developers/models/grok-4.7",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "xai",
+      "vendor": "xAI",
+      "tier": "flagship",
+      "tierNote": "flagship",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 6,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 200000,
+        "compare": "gte",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 4,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 12,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Prompts >=200K tokens billed at the higher row for all tokens"
+      },
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 500000,
+        "unit": "tokens",
+        "source": "https://docs.x.ai/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.x.ai/docs/models",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://docs.x.ai/docs/models",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "xai:grok-4.3",
+      "modelId": "grok-4.3",
+      "name": "Grok 4.3",
+      "nameSource": {
+        "url": "https://docs.x.ai/developers/models/grok-4.3",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "xai",
+      "vendor": "xAI",
+      "tier": "small",
+      "tierNote": "cheapest listed text model",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 200000,
+        "compare": "gte",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Prompts >=200K tokens billed at the higher row for all tokens"
+      },
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://docs.x.ai/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.x.ai/docs/models",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://docs.x.ai/docs/models",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "xai:grok-4.20-0309-non-reasoning",
+      "modelId": "grok-4.20-0309-non-reasoning",
+      "name": "Grok 4.20 (Non-Reasoning)",
+      "nameSource": {
+        "url": "https://docs.x.ai/developers/models/grok-4.20-0309-non-reasoning",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "xai",
+      "vendor": "xAI",
+      "tier": "small",
+      "tierNote": "cheap non-reasoning",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": {
+        "thresholdInputTokens": 200000,
+        "compare": "gte",
+        "appliesTo": "whole request",
+        "input": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.4,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.x.ai/docs/models",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Prompts >=200K tokens billed at the higher row for all tokens"
+      },
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://docs.x.ai/docs/models",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.x.ai/docs/models",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://docs.x.ai/docs/models",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "mistral:mistral-large-4-0",
+      "modelId": "mistral-large-4-0",
+      "name": "Mistral Large 4",
+      "nameSource": {
+        "url": "https://docs.mistral.ai/models/mistral-large-4-0",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "v26.10",
+      "provider": "mistral",
+      "vendor": "Mistral AI",
+      "tier": "flagship",
+      "tierNote": "flagship (open weights)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.7,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.07,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://mistral.ai/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "mistral:mistral-small-4-0",
+      "modelId": "mistral-small-4-0",
+      "name": "Mistral Small 4",
+      "nameSource": {
+        "url": "https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "v26.03",
+      "provider": "mistral",
+      "vendor": "Mistral AI",
+      "tier": "small",
+      "tierNote": "small (Apache 2.0)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.6,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 256000,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/model-cards/mistral-small-4-0-26-03",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://mistral.ai/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "mistral:ministral-3-14b",
+      "modelId": "ministral-3-14b",
+      "name": "Ministral 3 (14B)",
+      "nameSource": {
+        "url": "https://docs.mistral.ai/models/ministral-3-14b-25-12",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "v25.12",
+      "provider": "mistral",
+      "vendor": "Mistral AI",
+      "tier": "small",
+      "tierNote": "tiny",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-14b-25-12",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-14b-25-12",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-14b-25-12",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 256000,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/ministral-3-14b-25-12",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/ministral-3-14b-25-12",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://mistral.ai/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "mistral:ministral-3-8b",
+      "modelId": "ministral-3-8b",
+      "name": "Ministral 3 (8B)",
+      "nameSource": {
+        "url": "https://docs.mistral.ai/models/ministral-3-8b-25-12",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "v25.12",
+      "provider": "mistral",
+      "vendor": "Mistral AI",
+      "tier": "small",
+      "tierNote": "tiny",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-8b-25-12",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-8b-25-12",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-8b-25-12",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 256000,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/ministral-3-8b-25-12",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/ministral-3-8b-25-12",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://mistral.ai/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "mistral:ministral-3-3b",
+      "modelId": "ministral-3-3b",
+      "name": "Ministral 3 (3B)",
+      "nameSource": {
+        "url": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "v25.12",
+      "provider": "mistral",
+      "vendor": "Mistral AI",
+      "tier": "small",
+      "tierNote": "tiny",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.1,
+          "unit": "USD per 1M tokens",
+          "source": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 256000,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://mistral.ai/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "deepseek:deepseek-flash",
+      "modelId": "deepseek-flash",
+      "name": "DeepSeek-V4.1-Flash-1017",
+      "nameSource": {
+        "url": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "DeepSeek-V4.1-Flash-1017",
+      "provider": "deepseek",
+      "vendor": "DeepSeek",
+      "tier": "small",
+      "tierNote": "cheap (open weights)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.3,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.006,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": {
+        "input": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.003,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 0.6,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Off-peak = 50% of peak. Peak hours 01:00-04:00 and 06:00-10:00 UTC Mon-Fri (excl. Chinese public holidays); all other hours off-peak"
+      },
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 384000,
+        "unit": "tokens",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": {
+        "value": 2500,
+        "unit": "requests",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "notes": [],
+      "start": {
+        "url": "https://api-docs.deepseek.com/quick_start/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "deepseek:deepseek-v4-pro",
+      "modelId": "deepseek-v4-pro",
+      "name": "DeepSeek-V4-Pro-0813",
+      "nameSource": {
+        "url": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "DeepSeek-V4-Pro-0813",
+      "provider": "deepseek",
+      "vendor": "DeepSeek",
+      "tier": "flagship",
+      "tierNote": "flagship (open weights)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 1.32,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.044,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 3.96,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": {
+        "input": {
+          "value": 0.66,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.022,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.98,
+          "unit": "USD per 1M tokens",
+          "source": "https://api-docs.deepseek.com/quick_start/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Off-peak = 50% of peak. Peak hours 01:00-04:00 and 06:00-10:00 UTC Mon-Fri (excl. Chinese public holidays); all other hours off-peak"
+      },
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 1000000,
+        "unit": "tokens",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 384000,
+        "unit": "tokens",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": {
+        "value": 500,
+        "unit": "requests",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "notes": [],
+      "start": {
+        "url": "https://api-docs.deepseek.com/quick_start/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "amazon-nova:amazon.nova-2-pro",
+      "modelId": "amazon.nova-2-pro",
+      "name": "Amazon Nova 2 Pro (Preview)",
+      "nameSource": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "Preview",
+      "provider": "amazon-nova",
+      "vendor": "Amazon",
+      "tier": "flagship",
+      "tierNote": "flagship (preview)",
+      "status": "preview",
+      "rates": {
+        "input": {
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.3125,
+          "unit": "USD per 1M tokens",
+          "source": "https://aws.amazon.com/bedrock/pricing/",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "derived: pricing page says cache reads cost 75% less than the on-demand input price"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.625,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 5,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": {
+        "input": {
+          "value": 1.375,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 11,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Geo cross-region / in-region rows; the main rates are Global cross-region inference"
+      },
+      "pricingScope": "Global cross-region inference",
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "amazon-nova:amazon.nova-premier",
+      "modelId": "amazon.nova-premier",
+      "name": "Amazon Nova Premier",
+      "nameSource": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "amazon-nova",
+      "vendor": "Amazon",
+      "tier": "flagship",
+      "tierNote": "flagship (Nova 1)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 12.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": "Geo CRIS / in-region",
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "amazon-nova:amazon.nova-2-lite",
+      "modelId": "amazon.nova-2-lite",
+      "name": "Amazon Nova 2 Lite",
+      "nameSource": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "amazon-nova",
+      "vendor": "Amazon",
+      "tier": "small",
+      "tierNote": "small",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.3,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": 0.075,
+          "unit": "USD per 1M tokens",
+          "source": "https://aws.amazon.com/bedrock/pricing/",
+          "checked": "2026-12-02",
+          "status": "inferred",
+          "note": "derived: pricing page says cache reads cost 75% less than the on-demand input price"
+        },
+        "output": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": {
+        "input": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 1.25,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": {
+        "input": {
+          "value": 0.33,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "output": {
+          "value": 2.75,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "note": "Geo cross-region / in-region rows; the main rates are Global cross-region inference"
+      },
+      "pricingScope": "Global cross-region inference",
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "amazon-nova:amazon.nova-pro",
+      "modelId": "amazon.nova-pro",
+      "name": "Amazon Nova Pro",
+      "nameSource": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "amazon-nova",
+      "vendor": "Amazon",
+      "tier": "mid",
+      "tierNote": "mid (Nova 1)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.8,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 3.2,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": "Geo CRIS / in-region",
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "amazon-nova:amazon.nova-lite",
+      "modelId": "amazon.nova-lite",
+      "name": "Amazon Nova Lite",
+      "nameSource": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "amazon-nova",
+      "vendor": "Amazon",
+      "tier": "small",
+      "tierNote": "cheap (Nova 1)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.06,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.24,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": "Geo CRIS / in-region",
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "amazon-nova:amazon.nova-micro",
+      "modelId": "amazon.nova-micro",
+      "name": "Amazon Nova Micro",
+      "nameSource": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "amazon-nova",
+      "vendor": "Amazon",
+      "tier": "small",
+      "tierNote": "cheapest text-only (Nova 1)",
+      "status": "previous",
+      "rates": {
+        "input": {
+          "value": 0.035,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.14,
+          "unit": "USD per 1M tokens",
+          "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": "Geo CRIS / in-region",
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/bedrock/USD/current/bedrock.json",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://aws.amazon.com/bedrock/pricing/",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "cohere:command-a-plus",
+      "modelId": "command-a-plus",
+      "name": "Command A+",
+      "nameSource": {
+        "url": "https://cohere.com/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "Command A+",
+      "provider": "cohere",
+      "vendor": "Cohere",
+      "tier": "flagship",
+      "tierNote": "flagship (open weights, Apache 2.0)",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "source conflict: Pricing page model tab shows 'Free' (API key $0 / model download $0) while the model card on the same page shows $2.50 input / $10.00 output per 1M; treat as unverified"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown",
+          "note": "source conflict: Pricing page model tab shows 'Free' (API key $0 / model download $0) while the model card on the same page shows $2.50 input / $10.00 output per 1M; treat as unverified"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 4000,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://cohere.com/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "cohere:command-r",
+      "modelId": "command-r",
+      "name": "Command R",
+      "nameSource": {
+        "url": "https://cohere.com/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "cohere",
+      "vendor": "Cohere",
+      "tier": "mid",
+      "tierNote": "mid",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.6,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 4000,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://cohere.com/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "cohere:command-r7b",
+      "modelId": "command-r7b",
+      "name": "Command R7B",
+      "nameSource": {
+        "url": "https://cohere.com/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "cohere",
+      "vendor": "Cohere",
+      "tier": "small",
+      "tierNote": "small",
+      "status": "current",
+      "rates": {
+        "input": {
+          "value": 0.0375,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 0.15,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": 128000,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "maxOutput": {
+        "value": 4000,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "sourced"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://cohere.com/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "cohere:command-r-plus-08-2024",
+      "modelId": "command-r-plus-08-2024",
+      "name": "Command R+ 08-2024",
+      "nameSource": {
+        "url": "https://cohere.com/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": null,
+      "provider": "cohere",
+      "vendor": "Cohere",
+      "tier": "mid",
+      "tierNote": "legacy (existing customers)",
+      "status": "legacy",
+      "rates": {
+        "input": {
+          "value": 2.5,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 10,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://cohere.com/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    },
+    {
+      "id": "cohere:command",
+      "modelId": "command",
+      "name": "Command",
+      "nameSource": {
+        "url": "https://cohere.com/pricing",
+        "checked": "2026-12-02"
+      },
+      "qualifier": "legacy",
+      "provider": "cohere",
+      "vendor": "Cohere",
+      "tier": "mid",
+      "tierNote": "legacy (existing customers)",
+      "status": "legacy",
+      "rates": {
+        "input": {
+          "value": 1,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        },
+        "cachedInput": {
+          "value": null,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "unknown"
+        },
+        "output": {
+          "value": 2,
+          "unit": "USD per 1M tokens",
+          "source": "https://cohere.com/pricing",
+          "checked": "2026-12-02",
+          "status": "sourced"
+        }
+      },
+      "cacheWrites": [],
+      "cacheStorage": null,
+      "longContext": null,
+      "batch": null,
+      "offPeak": null,
+      "priceChange": null,
+      "regionalRates": null,
+      "pricingScope": null,
+      "contextLimit": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "maxOutput": {
+        "value": null,
+        "unit": "tokens",
+        "source": "https://cohere.com/pricing",
+        "checked": "2026-12-02",
+        "status": "unknown"
+      },
+      "concurrencyLimit": null,
+      "notes": [],
+      "start": {
+        "url": "https://cohere.com/pricing",
+        "kind": "official"
+      },
+      "affiliate": null
+    }
+  ]
+}

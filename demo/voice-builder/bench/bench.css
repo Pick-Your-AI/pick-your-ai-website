@@ -443,6 +443,22 @@
 .bench-ghost .iso-shade {
   fill-opacity: 0.45;
 }
+/* Route scenes: the data-flow line between your device and the cloud runs (still under reduced
+   motion: dashed, not moving). */
+.bench-svg .bench-flow-line {
+  stroke-width: 1.4px;
+  stroke-dasharray: 3 2.4;
+  animation: bench-flow 1.6s linear infinite;
+}
+@keyframes bench-flow {
+  to {
+    stroke-dashoffset: -10.8;
+  }
+}
+.bench-svg[data-accent='route'] [data-accent-for~='route'] .iso-edge,
+.bench-svg[data-accent='device'] [data-accent-for~='device'] .iso-edge {
+  stroke: var(--anatomy-lit);
+}
 .bench-screen {
   fill: var(--anatomy-shade-0);
 }
@@ -579,5 +595,8 @@
   .bench-bay .bay-edge,
   .bench-bay .bay-mark {
     transition: none;
+  }
+  .bench-svg .bench-flow-line {
+    animation: none;
   }
 }

@@ -16,14 +16,39 @@
     "headroom",
     "256K",
     "32K",
-    "128K"
+    "128K",
+    "ChatGPT",
+    "Claude",
+    "Gemini",
+    "Copilot",
+    "API",
+    "GPU"
   ],
   "replacements": [
     { "heard": ["quen", "kwen", "coin", "queen", "quinn", "qwin", "quan"], "meant": "Qwen" },
     { "heard": ["recoder"], "meant": "Coder" },
-    { "heard": ["vlm", "v l l m", "v-l-l-m"], "meant": "vLLM" }
+    { "heard": ["vlm", "v l l m", "v-l-l-m"], "meant": "vLLM" },
+    { "heard": ["chat gpt", "chad gpt", "chat g p t"], "meant": "ChatGPT" }
   ],
   "glossary": [
+    {
+      "term": "api",
+      "describe": "What an API or a model API is, or how paying per token works",
+      "simple": "An API lets your own program send text to a company's AI and get the answer back. You pay for how much text goes in and out, not a monthly seat, and it is billed separately from the chat app.",
+      "technical": "A model API is a publisher-operated endpoint billed per million input and output tokens, with separate rates for cached input and limits on requests and tokens per minute; app subscriptions don't include it."
+    },
+    {
+      "term": "hosted_open_model",
+      "describe": "What an open model hosted by a provider or an inference provider is",
+      "simple": "An open model is one anyone may download. An inference provider runs it on its own servers for you, so you call it like an API without owning a GPU; its price and privacy terms are the provider's own.",
+      "technical": "An inference provider serves an open-weight model revision behind its own endpoint, sometimes at a different quantization; pricing, retention and training terms are the operator's, not the model publisher's."
+    },
+    {
+      "term": "seat",
+      "describe": "What a seat is, or seats versus people using it at the same time",
+      "simple": "A seat is one person's account on a paid plan. Five people need five seats, even if only two use it at the same moment.",
+      "technical": "Plans bill per named seat, often with a minimum; peak concurrency only matters for capacity you run yourself (a shared machine or a rented GPU)."
+    },
     {
       "term": "quantization",
       "describe": "Quantization, quantized versions, or what 4-bit / 8-bit means",

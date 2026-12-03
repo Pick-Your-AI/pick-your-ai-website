@@ -731,3 +731,53 @@ html.vb-cmp-moving .shell {
     transition: opacity 200ms ease;
   }
 }
+
+/* ---------- options of any route (candidate table) ---------- */
+.cmp-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 4px;
+}
+.cmp-fk {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cmp-fact b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.cmp-text {
+  color: var(--ink);
+}
+.cmp-na {
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.cmp-line .src-b {
+  align-self: center;
+}
+.cmp-out {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 17px;
+  color: var(--ink);
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cmp-out:hover {
+  background: rgb(var(--ink-rgb) / 0.08);
+}
+.cmp-out:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.cmp-add .cmp-add-h {
+  margin-top: 22px;
+}

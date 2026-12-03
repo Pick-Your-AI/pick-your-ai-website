@@ -41,7 +41,8 @@ Partial transcripts run steps 3–6 as a preview only: matching options are high
 | `hearing.js`                                     | Transcript clean-up, echo filter, dictionary replacements, recognizer keyterms                                                                                                                      |
 | `engine.js`                                      | Jev request building, answer resolution, `applyTurn`, `narrate`, `viewModel`                                                                                                                        |
 | `domain.js`, `expressions.js`, `template.js`     | Slots from `schema.json`; conditions in the contract's rule-expression format; templated wording                                                                                                    |
-| `providers.js`, `estimator.js`                   | Options from `catalog.json`; fit, memory placement and tokens-per-second estimates; suggested builds                                                                                                |
+| `providers.js`, `estimator.js`                   | Options from `catalog.json`; fit, memory placement and tokens-per-second estimates; suggested builds; route candidates (`c.shortlist`, `c.candidate`) from `offers.js`                              |
+| `offers.js`, `offers/*.json`                     | Dated shopping records for the non-local routes: US assistant-app plans, API price sheets, open-model endpoints, GPU rentals; each number with its source and check date                            |
 | `bench.js`, `bench/build.js`, `bench/iso-kit.js` | Isometric build figure: parts per decided step, clickable bays (`focus:<slot>`), parts fly in from the rail, hover captions with the memory split                                                   |
 | `rail.js`                                        | Option rail: the open question's options as drawn tiles, details on demand, Remove/Close for a revisited step                                                                                       |
 | `orb.js`                                         | Voice band: reply and live transcript over a rainbow glow that follows the mic (listening) and the reply audio (speaking)                                                                           |
@@ -56,6 +57,8 @@ Partial transcripts run steps 3–6 as a preview only: matching options are high
 The engine is generic: changing the domain means editing the JSON files, not the code.
 
 **Several models on one machine.** `group.js` makes a group of slots repeatable (`schema.json` `groups`): member 0 keeps the plain slot ids, member k stores `model@1`, `users@1`, …, and `state.dep` names the member the conversation is about. The engine works on that member's projection, so every rule is the same for one model or several; history frames, undo and recordings keep the whole map. `providers.js` derives `c.members` always and, once there is a mix (more than one model, or users stated), `c.deployments` (one entry per model: `key` `d0`…, `index`, `model`, `chosen`, `engine`, `contextTokens`, `users`, `profile`, `result`, `resident`) and `c.mix` (the `load.js` result, memoised per input). `engine.context()` is the member in view; `engine.buildContext()` is member 0 with every member listed, which the figure, overview and comparison read.
+
+**Routes.** `schema.json` `route` (app, model API, hosted open model, rented GPU, own computer) parks the local steps on the other routes (`routes` on a slot); `domain.js` derives nothing from parked answers and keeps them for a switch back. `providers.js` turns `offers.js` records into candidates (2–3 per route, brand-neutral order, cost at the stated scenario, sources per number, `affiliate: null`) and `domain.js` adds their words from the phrasebook (cost, where the words go, why). Views read `c.route`, `c.market`, `c.scenario`, `c.shortlist`, `c.candidate` and `c.routeTops`; no offer data leaves the browser, and no vendor is called at runtime.
 
 ## 4. Local server (`server.mjs`)
 
@@ -92,6 +95,7 @@ Tailnet access is optional: `tailscale serve --bg --https=5180 http://127.0.0.1:
 | ------------------------ | ------------------------------------------------ | ------ | ------------------------------------------------------------------ |
 | API keys                 | `.env` (repo root)                               | No     | `.env.example` lists the names with empty values                   |
 | Catalog, schema, wording | `catalog.json`, `schema.json`, `phrasebook.json` | Yes    | Imported by the browser as JSON modules                            |
+| Route offers             | `offers/*.json` (via `offers.js`)                | Yes    | Demo-only snapshots (US), field-level sources and check dates      |
 | Dictionary               | `dictionary.json`                                | Yes    | Grows when the user saves a "heard → meant" pair                   |
 | Session recordings       | `sessions/*.jsonl`                               | No     | Speech transcripts, Jev answers, before/after state per turn       |
 | Review labels            | `sessions/review-labels.jsonl`                   | No     | Expected outcomes for replay evaluation                            |

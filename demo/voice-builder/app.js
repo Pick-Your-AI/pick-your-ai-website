@@ -201,8 +201,9 @@ const compare = createCompare($('compare'), {
   aside: [$('rail'), document.querySelector('.stage .gauges'), $('notes-box')],
   dock: document.querySelector('.dock'),
 });
-// The view replaces the page: the capacity map and the overview close as it opens.
-function openCompare(actions) {
+// The view replaces the page: the capacity map and the overview close as it opens. `candidate`:
+// a shortlist option's key ("cmpc:<key>"); otherwise click actions that make a variant build.
+function openCompare(actions, candidate = null) {
   $('capmap').hidden = true;
   syncMapToggle();
   syncAvoid();
@@ -211,8 +212,25 @@ function openCompare(actions) {
     overviewOpen = false;
     bench.focusPart(null);
   }
-  compare.add(actions);
+  if (candidate) compare.addCandidate(candidate);
+  else compare.add(actions);
 }
+/**
+ * What the rail's shortlist cards need from the build: the candidates of the route (or a mixed
+ * list), the chosen one, the market and the stated use. null when there is no shortlist.
+ */
+const routeView = (c) =>
+  c.shortlist?.length
+    ? {
+        route: c.route ?? null,
+        market: c.market ?? null,
+        scenario: c.scenario ?? null,
+        shortlist: c.shortlist,
+        candidate: c.candidate ?? null,
+        device: c.values?.device ?? null,
+        info: c.shortlistInfo ?? null,
+      }
+    : null;
 function capacityBase(values) {
   if (!values.model || !values.hw) return null;
   return {
@@ -376,9 +394,10 @@ function syncMode() {
 
 function render() {
   vm = viewModel(state);
-  rail.update({ ...vm, note });
-  if (overviewOpen) rail.showOverview(partDescriptions(buildContext(state)));
-  bench.update(buildContext(state), arrivals ? { from: arrivals } : undefined);
+  const c = buildContext(state);
+  rail.update({ ...vm, note, routes: routeView(c) });
+  if (overviewOpen) rail.showOverview(partDescriptions(c));
+  bench.update(c, arrivals ? { from: arrivals } : undefined);
   arrivals = null;
   renderGauges();
   compare.update();
@@ -507,6 +526,8 @@ function onClick(action, fromRect) {
   const [verb, slot] = action.split(':');
   // "compare:hw:m5max": show that build beside yours; nothing is committed.
   if (verb === 'compare') return openCompare([`set:${action.slice(verb.length + 1)}`]);
+  // "cmpc:<key>": a shortlist option beside your build or your choice; nothing is committed.
+  if (verb === 'cmpc') return openCompare([], action.slice(verb.length + 1));
   if (verb === 'set' && fromRect) arrivals = { [slot]: fromRect };
   commit({ kind: 'click', action }, parseAction(state, action), null);
 }

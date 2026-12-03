@@ -23,6 +23,8 @@ import {
   VIEW_TURNS,
   frameRegion,
   projectionFor,
+  sceneOf,
+  sceneTag,
 } from './bench/build.js';
 import { SLOT } from './domain.js';
 import { frontier, optionsOf } from './engine.js';
@@ -46,7 +48,7 @@ function slotsOfPart(key) {
   const kind = key.split(':')[0];
   return (
     {
-      board: ['hw'],
+      board: ['hw', 'rental'],
       gpu: ['count', 'hw'],
       unit: ['count', 'hw'],
       switch: ['count', 'hw'],
@@ -63,6 +65,10 @@ function slotsOfPart(key) {
       out: ['usage'],
       ocable: ['usage'],
       purpose: ['purpose'],
+      // Route scenes: the cloud block stands for the chosen candidate, the device for the device.
+      cloud: ['hostedPlan', 'apiModel', 'endpoint'],
+      tag: ['hostedPlan', 'apiModel', 'endpoint', 'rental'],
+      device: ['device'],
     }[kind] ?? []
   );
 }
@@ -218,6 +224,37 @@ function detailsOf(slot, c, unit = null, dep = null) {
   );
   return `<strong>${esc(f.title)}</strong>${lines.join('')}${f.hint ? sub(f.hint) : ''}`;
 }
+
+/** A route scene's bay in words: the cloud block (or rented server) or your device. */
+function sceneFacts(which, c) {
+  const s = sceneOf(c);
+  if (!s) return { title: '', lines: [] };
+  if (which === 'device')
+    return {
+      title: cap(s.deviceWord),
+      lines: [
+        'Where you type and read the answers.',
+        `Where your data goes: ${s.privacy ?? 'unknown until a candidate is chosen'}.`,
+      ],
+      hint: 'Click to change your device.',
+    };
+  const [tag, sub2] = sceneTag(s);
+  const lines = [cap(tag), sub2];
+  if (s.rental?.hourly && s.rental.hourlySource)
+    lines.push(
+      `Rate source: ${s.rental.hourlySource}${s.rental.hourlyChecked ? `, checked ${s.rental.hourlyChecked}` : ''}`,
+    );
+  if (s.privacy) lines.push(`Your data: ${s.privacy}`);
+  return {
+    title: s.cand?.title ?? cap(s.routeWord),
+    lines,
+    hint: s.chosen ? 'Click to change it.' : 'Not chosen yet. Click to see the shortlist.',
+  };
+}
+const sceneCaption = (which, c) => {
+  const f = sceneFacts(which, c);
+  return `<strong>${esc(f.title)}</strong>${f.lines.map(sub).join('')}${f.hint ? sub(f.hint) : ''}`;
+};
 
 /**
  * One of several models on the machine, in words and numbers (estimates from the load model):
@@ -763,12 +800,14 @@ export function createBench(root, { onAction = () => {} } = {}) {
     const c = lastContext;
     if (!c || !g.dataset.slot) return;
     tipBay = g;
-    tip.innerHTML = detailsOf(
-      g.dataset.slot,
-      c,
-      g.dataset.unit != null ? Number(g.dataset.unit) : null,
-      g.dataset.dep ?? null,
-    );
+    tip.innerHTML = g.dataset.route
+      ? sceneCaption(g.dataset.route, c)
+      : detailsOf(
+          g.dataset.slot,
+          c,
+          g.dataset.unit != null ? Number(g.dataset.unit) : null,
+          g.dataset.dep ?? null,
+        );
     tip.hidden = false;
     // Hang the caption above the bay; without room there, beside it (clear of the rail), else below.
     const [x, y] = g.dataset.top.split(',').map(Number);
@@ -855,13 +894,17 @@ export function createBench(root, { onAction = () => {} } = {}) {
       if (bay.dep) g.dataset.dep = bay.dep;
       else delete g.dataset.dep;
       g.toggleAttribute('data-empty', !filled);
+      if (bay.route) g.dataset.route = bay.route;
+      else delete g.dataset.route;
       const which = bay.unit != null ? ` (${memoryOf(c)?.units?.[bay.unit]?.label ?? ''})` : '';
       const dep = bay.dep ? mixOf(c)?.find((d) => d.key === bay.dep) : null;
       g.setAttribute(
         'aria-label',
         dep
           ? `${deploymentName(dep)}${dep.resident === false ? ', swapped out' : ''}: change`
-          : (bay.label ??
+          : bay.route
+            ? `${sceneFacts(bay.route, c).title}: ${filled ? 'change' : 'choose'}`
+            : (bay.label ??
               (filled
                 ? `${label}: ${valueOf(c, slot)}, change${which}`
                 : `${label}: choose${which}`)),
@@ -1191,6 +1234,11 @@ export function createBench(root, { onAction = () => {} } = {}) {
     purpose: ['purpose'],
     // The context lives in the memory cells, on the cards or machines (their bays outline them).
     ctx: ['gpu', 'board', 'unit'],
+    device: ['device', 'flow', 'flowlabel'],
+    hostedPlan: ['cloud', 'tag', 'flowlabel'],
+    apiModel: ['cloud', 'tag', 'flowlabel'],
+    endpoint: ['cloud', 'tag', 'flowlabel'],
+    rental: ['board', 'tag'],
   };
   let cam = IDENTITY;
   let camFrame = 0;

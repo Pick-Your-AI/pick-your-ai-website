@@ -106,7 +106,7 @@
   "ask.device": "What do you use: a phone, a Windows laptop, a Mac, or a gaming PC?",
   "ask.device.other": "Do you also have a laptop or a computer? Tap it, and I'll pick an AI that fits.",
   "heading.device": "What do you use?",
-  "device.note.phone": "On a phone, a ready-made assistant app is the simplest way; I can't set one up there.",
+  "device.note.phone": "On a phone, I can't run an AI on the phone itself; it needs a computer.",
   "device.note.unsure": "That's fine. Most people start with the laptop or computer they already have.",
   "device.note.windows": "",
   "device.note.mac": "",
@@ -119,7 +119,256 @@
   "chip.laptop_windows": "I have a Windows laptop",
   "chip.laptop_mac": "I have a Mac",
   "chip.help_choose": "Not sure? Help me choose",
-  "scope.chat": "If you just want to chat, a ready-made assistant app is the simplest; I help you run AI on your own computer, which keeps it private.",
+  "scope.chat": "If you'd rather just use an app, say \"show me apps\", and I'll list a few to try, with what they cost.",
+  "device.note_app.phone": "On a phone, an assistant app is the simplest way to start.",
+  "device.note_app.unsure": "That's fine: an assistant app works on a phone or in any browser.",
+  "device.note_app.windows": "",
+  "device.note_app.mac": "",
+  "device.note_app.gaming": "",
+
+  "route.label.assistant_app": "Use an app",
+  "route.label.model_api": "A model API",
+  "route.label.hosted_weights": "Open model, hosted",
+  "route.label.rented_gpu": "Rent a GPU",
+  "route.label.own_device": "My own computer",
+  "route.spoken.assistant_app": "an app",
+  "route.spoken.model_api": "a model API",
+  "route.spoken.hosted_weights": "an open model hosted for you",
+  "route.spoken.rented_gpu": "a rented GPU",
+  "route.spoken.own_device": "your own computer",
+  "route.sub.assistant_app": "Chat in an app, free or paid",
+  "route.sub.model_api": "Call a company's model, pay per use",
+  "route.sub.hosted_weights": "An open model a provider runs",
+  "route.sub.rented_gpu": "Run a model on rented servers",
+  "route.sub.own_device": "Download and run it yourself",
+  "route.icon.assistant_app": "phone",
+  "route.icon.model_api": "code",
+  "route.icon.hosted_weights": "cloud",
+  "route.icon.rented_gpu": "rack",
+  "route.icon.own_device": "laptop",
+  "route.describe.assistant_app": "Chat in a ready-made assistant app or website (ChatGPT, Claude, Gemini, Copilot and the like), on a free or paid plan",
+  "route.describe.model_api": "Call a company's model API from their own code and pay per use (the OpenAI, Anthropic or Gemini API)",
+  "route.describe.hosted_weights": "Use an open-weight model (Llama, Qwen, DeepSeek, Mistral) that an inference provider runs, through its API",
+  "route.describe.rented_gpu": "Rent GPU servers by the hour and run the model themselves",
+  "route.describe.own_device": "Run it on their own computer, laptop or server: download it and run it locally",
+  "route.data.assistant_app": "the app company's servers",
+  "route.data.model_api": "the API company's servers",
+  "route.data.hosted_weights": "the provider that runs the model",
+  "route.data.rented_gpu": "a rented machine you set up",
+  "route.data.own_device": "nowhere; it stays on your computer",
+  "route.setup.assistant_app": "sign up and start chatting",
+  "route.setup.model_api": "get an API key and write code",
+  "route.setup.hosted_weights": "pick a provider and an open model, then call its API",
+  "route.setup.rented_gpu": "rent a server, install an engine, keep it running",
+  "route.setup.own_device": "download a model and an app that runs it",
+  "heading.route": "How do you want to use it?",
+  "ask.route": "How do you want to use it: in an app, from your code, or on your own computer?",
+  "ask.route.code": [
+    {
+      "text": "Do you need the model itself, or just answers from your code? You can call a company's API, use an open model a provider runs, rent a GPU, or run it on your own machine.",
+      "maxDetail": 2
+    },
+    {
+      "text": "Do you need control of the weights, or just responses from your code? Options: a model API (pay per token), an open-weight model on an inference provider, a rented GPU you operate, or your own machine.",
+      "minDetail": 3
+    }
+  ],
+
+  "heading.dataBoundary": "Where may your words go?",
+  "ask.dataBoundary": "Must it work without the internet, or is a service that doesn't train on your notes fine?",
+  "boundary.label.device_only": "Must stay on my device",
+  "boundary.label.device_preferred": "Rather on my device",
+  "boundary.label.no_training": "No training on my notes",
+  "boundary.label.any": "No limit",
+  "boundary.sub.device_only": "Works offline, nothing leaves",
+  "boundary.sub.device_preferred": "A preference, not a must",
+  "boundary.sub.no_training": "A service is fine if it doesn't train on them",
+  "boundary.sub.any": "It doesn't matter",
+  "boundary.spoken.device_only": "it must stay on your device",
+  "boundary.spoken.device_preferred": "you'd rather keep it on your device",
+  "boundary.spoken.no_training": "a service that doesn't train on your words is fine",
+  "boundary.spoken.any": "no limit on where it goes",
+  "consequence.offline": "Then the apps are off the list: they all send your words to a company's servers. On your own computer, they stay there. Say undo to go back.",
+  "consequence.seats": "Apps bill per person: {scenario.seats|int} seats.",
+
+  "spoken.fromCode": "from your own code",
+  "pill.fromCode": "From my code",
+  "pill.have": "You pay for: {option.label}",
+  "market.label.US": "United States",
+  "market.label.GB": "United Kingdom",
+  "market.label.EU": "European Union",
+  "market.label.CA": "Canada",
+  "market.label.AU": "Australia",
+  "market.label.IN": "India",
+  "market.label.other": "Another country",
+  "note.market_unknown": "The prices I have are US prices, so for you they show as unknown.",
+  "spend.label.free": "Free only",
+  "spend.label.paid_ok": "Paying is fine",
+  "spend.label.any": "No preference",
+  "spend.spoken.free": "free only",
+  "spend.spoken.paid_ok": "paying is fine",
+  "spend.spoken.any": "no spending preference",
+  "seats.label": "{item.n|int} people",
+  "seats.spoken": "{item.n|int} people with an account",
+  "peak.label": "{item.n|int} at once",
+  "peak.spoken": "{item.n|int} at the same moment",
+  "messages.label": "{item.n|int} messages a day",
+  "requests.label": "{item.n|int} requests a day",
+  "tokens.in_label": "{item.n|int} tokens in",
+  "tokens.out_label": "{item.n|int} tokens out",
+  "cached.label": "{item.share|pct} repeated",
+  "hours.label": "{item.n|int} hours a month",
+  "heading.peakConcurrency": "How many at the same moment?",
+  "heading.requestsPerDay": "Requests a day",
+  "heading.inputTokens": "Input per request",
+  "heading.outputTokens": "Reply per request",
+  "heading.hoursPerMonth": "Hours a month",
+  "ask.seats": "How many people need their own account?",
+  "ask.peakConcurrency": [
+    {
+      "text": "How many of the {scenario.seats|int} use it at the very same moment? It doesn't change what an app costs; it decides how big a shared computer would have to be.",
+      "maxDetail": 2
+    },
+    {
+      "text": "How many of the {scenario.seats|int} use it at the same moment, at the busiest time? Plans bill per seat; peak use only sizes self-run capacity.",
+      "minDetail": 3
+    }
+  ],
+  "ask.requestsPerDay": "About how many requests a day will your code send? A rough number is fine.",
+  "ask.inputTokens": "About how much text goes in per request? Tap a size; a page is about a thousand tokens.",
+  "ask.outputTokens": "And about how long is each reply?",
+  "ask.hoursPerMonth": "About how many hours a month would the GPU run? A batch might be a few hours; always on is 730.",
+
+  "heading.shortlist": "A shortlist to compare",
+  "shortlist.item": "{item.spoken}, {item.cost}",
+  "shortlist.for": "for {need.spoken}",
+  "shortlist.privacy.trains": "{titles|list} may use your chats to train models unless you turn that off.",
+  "shortlist.privacy.unconfirmed": "For {titles|list}, whether your chats train models isn't confirmed.",
+  "shortlist.privacy.none": "None of these uses your chats for training by default.",
+  "shortlist.privacy.local_offer": "If you'd rather nothing leaves your device, I can show running it on your own computer.",
+  "shortlist.market.us": "These are US prices, checked {checked|month}.",
+  "shortlist.market.unknown": "Prices for your country aren't in my data, so they show as unknown.",
+  "shortlist.have": "You already pay for {titles|list}: {total} a month together.",
+  "shortlist.have_unknown": "You already pay for {titles|list}; what that costs together isn't known here.",
+  "ask.hostedPlan.free": [
+    {
+      "text": "Here are apps you can try for free {shortlistInfo.forNeed}: {shortlistInfo.titles|list}. {shortlistInfo.privacyLine} Tap one to start, or ask me to compare them.",
+      "maxDetail": 1
+    },
+    {
+      "text": "A shortlist you can try for free {shortlistInfo.forNeed}: {shortlistInfo.titles|list}. Free plans have usage limits, and not all of them are published. {shortlistInfo.privacyLine} {shortlistInfo.marketLine} Tap one to start, ask me to compare them, or say if you'd rather run it on your own computer.",
+      "minDetail": 2
+    }
+  ],
+  "ask.hostedPlan": [
+    {
+      "text": "Here's a shortlist {shortlistInfo.forNeed}: {shortlist|map:shortlist.item|list}. {shortlistInfo.privacyLine} Tap one to start, or ask me to compare them.",
+      "maxDetail": 1
+    },
+    {
+      "text": "A shortlist {shortlistInfo.forNeed}: {shortlist|map:shortlist.item|list}. {shortlistInfo.privacyLine} {shortlistInfo.marketLine} Tap one to start, ask me to compare them, or say if you'd rather run it on your own computer.",
+      "minDetail": 2
+    }
+  ],
+  "ask.hostedPlan.have": [
+    {
+      "text": "{shortlistInfo.haveLine} Listed with them: {shortlist|map:shortlist.item|list}. Which task makes you open the second app?",
+      "maxDetail": 1
+    },
+    {
+      "text": "{shortlistInfo.haveLine} The shortlist, with what you have first: {shortlist|map:shortlist.item|list}. An app plan doesn't include its API, and an annual plan isn't refunded right away, so check renewal terms before cancelling. {shortlistInfo.marketLine} Which task or limit makes you open the second app?",
+      "minDetail": 2
+    }
+  ],
+  "ask.hostedPlan.none": "None of the app plans I have is confirmed for that. Want to see running it on your own computer instead?",
+  "ask.apiModel": [
+    {
+      "text": "At {scenario.requestsPerDay|int} requests a day, a shortlist: {shortlist|map:shortlist.item|list}. Tap one, or ask me to compare them.",
+      "maxDetail": 1
+    },
+    {
+      "text": "At {scenario.requestsPerDay|int} requests a day, {scenario.inputTokens|int} tokens in and {scenario.outputTokens|int} out, a shortlist: {shortlist|map:shortlist.item|list}. These are list prices; taxes, tools and retries aren't included. {shortlistInfo.marketLine} Want to compare with renting a GPU?",
+      "minDetail": 2
+    }
+  ],
+  "ask.apiModel.none": "None of the API price sheets I have covers that. Want to compare with running an open model yourself?",
+  "ask.endpoint": [
+    {
+      "text": "Providers that run {model.l1} {model.l2}: {shortlist|map:shortlist.item|list}. Tap one, or ask me to compare them.",
+      "maxDetail": 1
+    },
+    {
+      "text": "Providers that run {model.l1} {model.l2}: {shortlist|map:shortlist.item|list}. Each provider sets its own price and terms; the model's publisher doesn't. Want to compare with renting a GPU?",
+      "minDetail": 2
+    }
+  ],
+  "ask.endpoint.none": "No provider I have runs {model.l1} {model.l2}. Want to pick another open model, or rent a GPU for it?",
+  "ask.rental": [
+    {
+      "text": "To run {model.l1} {model.l2}, rentals: {shortlist|map:shortlist.item|list}. Tap one, or ask me to compare them.",
+      "maxDetail": 1
+    },
+    {
+      "text": "{model.l1} {model.l2} needs about {shortlistInfo.needGb} GB of GPU memory (estimate). At {shortlistInfo.hours|int} hours a month: {shortlist|map:shortlist.item|list}. Prices are as published, not reserved capacity. Want to compare with a model API?",
+      "minDetail": 2
+    }
+  ],
+  "ask.rental.none": "None of the rentals I have fits {model.l1} {model.l2} on up to 8 GPUs. Want to pick a smaller model?",
+  "chip.own_device": "Run it on my own computer",
+  "chip.rented_gpu": "Compare with renting a GPU",
+  "chip.apps": "Show apps instead",
+  "chip.apps_only": "Just use an app",
+  "chip.from_code": "Connect my app or code",
+  "chip.back_to_shortlist": "Back to the shortlist",
+
+  "cost.free": "free",
+  "cost.under_cent": "under 1 cent a month",
+  "cost.month": "{amount} a month",
+  "cost.seats": "{amount} a month for {seats|int} seats",
+  "cost.partial": "about {amount} a month, plus {unknowns|list} (not included)",
+  "cost.unknown": "cost unknown",
+  "cost.unknown_why": "cost unknown until I know {unknowns|list}",
+  "cost.unknown_market": "price for your market unknown",
+  "unknown.requestsPerDay": "how many requests a day",
+  "unknown.inputTokens": "the input size",
+  "unknown.outputTokens": "the reply size",
+  "unknown.inputRate": "the input rate",
+  "unknown.outputRate": "the output rate",
+  "unknown.market": "your market's price",
+  "unknown.electricity": "electricity",
+  "privacy.plan.on": "Chats may train models unless you turn that off",
+  "privacy.plan.off": "Not used for training by default",
+  "privacy.plan.user_choice": "You choose whether chats train models",
+  "privacy.plan.unknown": "Whether chats train models isn't confirmed",
+  "privacy.api.on": "Requests may train models",
+  "privacy.api.off": "Not used for training by default",
+  "privacy.api.user_choice": "You choose whether requests train models",
+  "privacy.api.unknown": "The API's data terms aren't checked here",
+  "privacy.endpoint.on": "The provider may train on requests",
+  "privacy.endpoint.off": "The provider says it doesn't train on requests",
+  "privacy.endpoint.user_choice": "You choose whether requests train models",
+  "privacy.endpoint.unknown": "The provider's data terms aren't confirmed",
+  "privacy.rental": "You run it; the provider hosts the machine",
+  "privacy.local": "Stays on your computer",
+  "privacy.unknown": "Where your words go isn't confirmed",
+  "why.route.have": "You already pay for this",
+  "why.route.free": "Free to start",
+  "why.route.paid": "Paid plan",
+  "why.route.usage": "Priced at your use",
+  "why.route.hours": "Priced for your hours",
+  "why.route.local": "Your own build",
+  "reply.route.complete": [
+    {
+      "text": "Good one to try: {item.title}, {item.cost}. The official link is on screen; nothing is bought here.",
+      "maxDetail": 1
+    },
+    {
+      "text": "Good one to try: {item.title}, {item.cost}. {item.privacyText}. The official link is on screen; nothing is bought here, and you can compare it with others any time.",
+      "minDetail": 2
+    }
+  ],
+  "summary.route.cost": "Cost: {item.cost}",
+  "summary.route.next": "Start from the official link; nothing is bought here.",
   "ask.purpose": "What will you mainly use it for?",
 
   "unsupported.family": "Only {optionsSpoken|list} are in this demo.",
@@ -761,7 +1010,7 @@
 
   "offtopic.1": [
     {
-      "text": "Happy to chat for a moment, though I'm here to help you find an AI for your computer.",
+      "text": "Happy to chat for a moment, though I'm here to help you find an AI that suits you.",
       "maxDetail": 1
     },
     { "text": "Happy to chat for a moment, though I'm really here for AI setups.", "minDetail": 2 },
@@ -777,11 +1026,11 @@
   "social.how_are_you": ["Doing well, thanks for asking.", "All good here, thanks."],
   "social.capabilities": [
     {
-      "text": "I help you find an AI that works on your own computer, so what you type stays private. Tap the tiles or just tell me what you need.",
+      "text": "I help you find an AI that suits you: an app to try, or one that runs on your own computer, so what you type stays private. Tap the tiles or just tell me what you need.",
       "maxDetail": 1
     },
     {
-      "text": "I help you pick a model, a version that fits your hardware, and how to run it. Talk to me or tap the cards, in any order.",
+      "text": "I help you pick how to use AI: an app plan, a model API, an open model hosted for you, a rented GPU, or a model, version and engine for your own hardware. Talk to me or tap the cards, in any order.",
       "minDetail": 2
     }
   ],

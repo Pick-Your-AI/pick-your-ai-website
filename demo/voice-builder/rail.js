@@ -5,6 +5,24 @@
 // removed ones leave fast.
 
 import { ICONS, iconSvg } from './icons.js';
+import {
+  KIND_WORD,
+  actionSlot,
+  costSources,
+  costText,
+  factSources,
+  factValue,
+  goodFor,
+  keyFacts,
+  plainValue,
+  privacyLines,
+  labelOf,
+  privacySources,
+  privacyText,
+  subtitleOf,
+  sourceButton,
+  sourcePop,
+} from './candidate-view.js';
 
 const WIDE = '(min-width: 1200px) and (orientation: landscape)';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -296,7 +314,10 @@ export function createRail(
     const s = sheets.get(key);
     if (!s) return;
     // Called straight from the click when the module is loaded, so the print window may open.
-    const run = (m) => m.exportBuild(s.build, { format: s.format });
+    const run = (m) =>
+      s.candidate
+        ? m.exportCandidate(s.candidate, { format: s.format, routes: s.routes })
+        : m.exportBuild(s.build, { format: s.format });
     const fail = (error) => console.error('Data sheet export failed', error);
     if (sheetModule) run(sheetModule).catch(fail);
     else loadSheet().then(run).catch(fail);
@@ -924,6 +945,9 @@ export function createRail(
       } else if (sec.items) s += tiles({ ...sec, key: k }, group);
     });
     if (!(focused && heading)) s += bar;
+    // The step that chooses among the shortlist: its cards under its question.
+    if (vm.routes?.shortlist?.length && slot === shortlistSlot(vm.routes))
+      s += shortlistList(vm.routes, vm.detail ?? 2);
     return `<section class="rg${focused ? ' is-focused' : ''}" data-key="g-${esc(key)}" data-slot="${esc(slot)}">${s}</section>`;
   }
 
@@ -958,8 +982,163 @@ export function createRail(
       : '';
     const first = open ? groups.findIndex((g) => g.sections.some((s) => s.type === 'heading')) : -1;
     const top = open && first < 0 ? `<div class="rail-top" data-key="ov-top">${open}</div>` : '';
-    return top + note + groups.map((g, i) => groupHtml(g, vm, i === first ? [open] : [])).join('');
+    // A shortlist whose step has no question on screen gets its own group, first.
+    const r = vm.routes;
+    const own =
+      r?.shortlist?.length && !groups.some((g) => g.slot === shortlistSlot(r))
+        ? shortlistGroup(r, vm.detail ?? 2)
+        : '';
+    return (
+      top + note + own + groups.map((g, i) => groupHtml(g, vm, i === first ? [open] : [])).join('')
+    );
   }
+
+  // ----- shortlist: 2–3 candidates of a route that is not your own machine -----
+  // Each card: title, cost at this use (or unknown with its reason), three key facts, the privacy
+  // line, "you have this", Choose, Compare, the official site (new tab) and its data sheet. Every
+  // number and policy line has a "Show source" button (URL, checked date, status).
+  /** Sources behind the "Show source" buttons, by key; rebuilt every update. */
+  let srcs = new Map();
+  const srcBtn = (key, title, value, sources) => {
+    srcs.set(key, { title, value, sources });
+    return sourceButton(key, title);
+  };
+  const shortlistSlot = (r) => actionSlot(r.shortlist.find((x) => x.route === r.route)?.action);
+  const idOf = (key) => `${uid}-sl-${String(key).replace(/[^A-Za-z0-9_-]/g, '_')}`;
+
+  /** Cards whose "More about this …" part is open, by candidate key. */
+  const openMore = new Set();
+
+  /**
+   * One shortlist card. At detail 1 (a newcomer): title, cost at your use, the "good for" line,
+   * where the data goes, Choose and the official site; the facts, Compare and the data sheet open
+   * behind "More about this plan". From detail 2 everything shows. Values are plain words; their
+   * notes, status, source and date are in the "Show source" popover.
+   */
+  function cardHtml(cand, r, mixed, detail) {
+    const k = `sl-${cand.key}`;
+    const tid = idOf(cand.key);
+    const chosen = r.candidate?.key === cand.key;
+    const simple = detail <= 1;
+    const open = !simple || openMore.has(cand.key);
+    const cost = costText(cand.monthlyCost, r.market);
+    const costLine =
+      `<div class="sl-cost${cost.unknown ? ' is-unknown' : ''}">` +
+      `<span class="sl-k">Cost at your use</span>` +
+      `<span class="sl-fig"><b>${esc(cost.main)}</b>${cost.period ? `<span class="sl-per">${esc(cost.period)}</span>` : ''}` +
+      srcBtn(
+        `${k}-cost`,
+        `${cand.title}: cost at your use`,
+        [`${cost.main}${cost.period ?? ''}`, cost.basis, cost.sub !== cost.basis ? cost.sub : '']
+          .filter(Boolean)
+          .join(' · '),
+        costSources(cand.monthlyCost),
+      ) +
+      `</span>` +
+      // A partial or unknown cost always says what is missing; the basis is a detail.
+      (!simple && cost.basis && cost.basis !== cost.sub
+        ? `<span class="sl-sub">${esc(cost.basis)}</span>`
+        : '') +
+      (cost.sub && (!simple || cost.unknown || cost.partial)
+        ? `<span class="sl-sub${cost.unknown || cost.partial ? ' is-warn' : ''}">${esc(cost.sub)}</span>`
+        : '') +
+      `</div>`;
+    const good = goodFor(cand, r.scenario?.needs, r.info?.forNeed);
+    const goodLine = good
+      ? `<p class="sl-good">${iconSvg('pick', 14)}<span>${esc(good.text)}</span>` +
+        srcBtn(
+          `${k}-good`,
+          `${cand.title}: ${labelOf(good.fact)}`,
+          factValue(good.fact) ?? 'unknown',
+          factSources(good.fact),
+        ) +
+        `</p>`
+      : cand.why
+        ? `<p class="sl-good">${iconSvg('pick', 14)}<span>${esc(cand.why)}</span></p>`
+        : '';
+    const facts = keyFacts(cand, simple ? Infinity : 3)
+      .map((f, i) => [f, i])
+      .filter(([f]) => f !== good?.fact)
+      .map(([f, i]) => {
+        const full = factValue(f);
+        const v = plainValue(full);
+        return (
+          `<li><span class="sl-k">${esc(labelOf(f))}</span>` +
+          `<span class="sl-v${v == null ? ' is-unknown' : ''}">${esc(v ?? 'Unknown')}</span>` +
+          srcBtn(
+            `${k}-f${i}`,
+            `${cand.title}: ${labelOf(f)}`,
+            [full ?? 'unknown', f.note].filter(Boolean).join(' · '),
+            factSources(f),
+          ) +
+          `</li>`
+        );
+      })
+      .join('');
+    const p = cand.privacy;
+    const privacy =
+      `<p class="sl-priv${p ? '' : ' is-unknown'}">${iconSvg('lock', 14)}` +
+      `<span>${esc(privacyText(p, cand))}</span>` +
+      srcBtn(
+        `${k}-priv`,
+        `${cand.title}: where your data goes`,
+        [privacyText(p, cand), ...privacyLines(p)].join(' · '),
+        privacySources(p),
+      ) +
+      `</p>`;
+    const marks =
+      (mixed ? `<span class="mk mk-tag">${esc(KIND_WORD[cand.kind] ?? cand.route)}</span>` : '') +
+      (cand.have ? `<span class="mk mk-have">${DOT}you have this</span>` : '') +
+      (chosen ? `<span class="mk mk-cur">${DOT}chosen</span>` : '');
+    const sheetKey = `${k}-sheet`;
+    sheets.set(sheetKey, { candidate: cand, routes: r, format: 'print' });
+    const name = `<span class="rail-sr"> ${esc(cand.title)}</span>`;
+    const choose = `<button type="button" class="ra is-solid" data-action="${esc(cand.action)}"${chosen ? ' aria-current="true"' : ''}>${iconSvg('pick', 16)}<span>${chosen ? 'Chosen' : 'Choose'}</span>${name}</button>`;
+    const site = cand.start?.url
+      ? `<a class="ra sl-link" href="${esc(cand.start.url)}" target="_blank" rel="noopener noreferrer"><span>Official site</span>${name}<span class="rail-sr"> (opens in a new tab)</span><span class="sl-ext" aria-hidden="true">↗</span></a>`
+      : '';
+    const tools =
+      `<div class="sl-acts">` +
+      `<button type="button" class="ra" data-cmp="${esc(cand.key)}">${iconSvg('swap', 16)}<span>Compare</span>${name}</button>` +
+      `<button type="button" class="ra ra-ic" data-export="${esc(sheetKey)}" aria-label="${esc(`Data sheet: ${cand.title}`)}" data-tip="Data sheet">${iconSvg('sheet', 16)}</button>` +
+      `</div>`;
+    const more =
+      (facts ? `<ul class="sl-facts" role="list">${facts}</ul>` : '') +
+      (good && cand.why ? `<p class="sl-why">${esc(cand.why)}</p>` : '') +
+      tools;
+    const what = cand.kind === 'plan' ? 'this plan' : 'this option';
+    return (
+      `<li class="sl${chosen ? ' is-chosen' : ''}${simple ? ' is-simple' : ''}" data-key="${esc(k)}">` +
+      `<article class="sl-card" aria-labelledby="${esc(tid)}">` +
+      `<div class="sl-head"><h3 class="sl-t" id="${esc(tid)}">${esc(cand.title)}</h3>` +
+      (subtitleOf(cand) ? `<p class="sl-s">${esc(subtitleOf(cand))}</p>` : '') +
+      (marks ? `<p class="sl-marks">${marks}</p>` : '') +
+      `</div>` +
+      costLine +
+      goodLine +
+      privacy +
+      `<div class="sl-acts">${choose}${site}</div>` +
+      (simple
+        ? `<button type="button" class="sl-more" data-slmore="${esc(cand.key)}" aria-controls="${esc(tid)}-more" aria-expanded="${open}">` +
+          `<span>More about ${what}</span><span class="sl-chev" aria-hidden="true">›</span></button>` +
+          `<div class="sl-extra" id="${esc(tid)}-more"${open ? '' : ' hidden'}>${more}</div>`
+        : more) +
+      `</article></li>`
+    );
+  }
+
+  function shortlistList(r, detail) {
+    const mixed = r.shortlist.some((x) => x.route !== r.shortlist[0].route);
+    return (
+      `<p class="rg-note" data-key="sl-note">A shortlist, sorted by cost at your use, then name. Not a ranking.</p>` +
+      `<ul class="sl-list" role="list" data-key="sl-list" aria-label="Shortlist">${r.shortlist.map((cand) => cardHtml(cand, r, mixed, detail)).join('')}</ul>`
+    );
+  }
+  const shortlistGroup = (r, detail) =>
+    `<section class="rg rg-sl" data-key="g-shortlist" data-slot="shortlist">` +
+    headHtml('sl', 'Your shortlist', []) +
+    shortlistList(r, detail) +
+    `</section>`;
 
   // ---------- keyed reconcile ----------
   const SKIP = new Set(['tabindex', 'aria-describedby', 'aria-expanded']);
@@ -1261,6 +1440,31 @@ export function createRail(
       setSelected(overview?.selected === part.dataset.part ? null : part.dataset.part);
       return;
     }
+    const src = e.target.closest('[data-src]');
+    if (src) {
+      e.preventDefault();
+      hide();
+      const entry = srcs.get(src.dataset.src);
+      if (entry) sourcePop().open(src, entry);
+      return;
+    }
+    const slMore = e.target.closest('[data-slmore]');
+    if (slMore) {
+      e.preventDefault();
+      hide();
+      const key = slMore.dataset.slmore;
+      if (openMore.has(key)) openMore.delete(key);
+      else openMore.add(key);
+      render();
+      return;
+    }
+    const cmp = e.target.closest('[data-cmp]');
+    if (cmp) {
+      e.preventDefault();
+      hide();
+      onAction(`cmpc:${cmp.dataset.cmp}`, cmp.getBoundingClientRect());
+      return;
+    }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     e.preventDefault();
@@ -1423,6 +1627,7 @@ export function createRail(
   /** Rebuild the rail from `build()`, which fills the details and data-sheet maps afresh. */
   function paint(build) {
     details = new Map();
+    srcs = new Map();
     sheets = new Map();
     tipCache.clear();
     entered = [];
@@ -1447,6 +1652,9 @@ export function createRail(
     if (sheets.size) loadSheet().catch(() => {});
     for (const t of body.querySelectorAll('.rt:not([aria-describedby])'))
       t.setAttribute('aria-describedby', keysHint.id);
+    // aria-expanded is runtime state the reconcile leaves alone: set the disclosures' own.
+    for (const b of body.querySelectorAll('[data-slmore]'))
+      b.setAttribute('aria-expanded', String(openMore.has(b.dataset.slmore)));
 
     if (entered.length && !reduceMotion.matches) {
       const d0 = leaving ? LEAVE_MS - 20 : 0;

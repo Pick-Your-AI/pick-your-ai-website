@@ -138,17 +138,24 @@ const NAV = ['focus', 'inspect', 'compare'];
 
 // A difference counts only for a step that applies in at least one of the two builds: a stored
 // answer to a step that is hidden in both (e.g. the model family once a model is chosen) changes
-// nothing the user sees. A label may also name the question that should be asked next (`asks`:
-// the first step on screen), for turns where what matters is where the conversation goes.
+// nothing the user sees. Answers parked by another route are not part of the build, and a step's
+// `unsetIs` value equals no answer (no route is the own-computer path). A label may also name the
+// question that should be asked next (`asks`: the first step on screen), for turns where what
+// matters is where the conversation goes.
 function diff(got, expected, known) {
   const out = [];
   const gc = makeContext(got.values);
   const ec = makeContext(expected.values);
+  const active = (c, values, s) => {
+    const slot = SLOT(s);
+    const v = slot && !slot.inRoute(c) ? undefined : values[s];
+    return String(v ?? slot?.unsetIs ?? null);
+  };
   const slots = new Set([...Object.keys(got.values), ...Object.keys(expected.values)]);
   for (const s of slots) {
     const slot = SLOT(s);
     if (slot && !slot.relevant(gc) && !slot.relevant(ec)) continue;
-    if (String(got.values[s]) !== String(expected.values[s]))
+    if (active(gc, got.values, s) !== active(ec, expected.values, s))
       out.push({
         field: s,
         got: got.values[s] ?? null,
@@ -165,6 +172,23 @@ function diff(got, expected, known) {
     const asks = viewModel(got).displayed[0] ?? null;
     if (![expected.asks].flat().includes(asks))
       out.push({ field: 'asks', got: asks, expected: expected.asks });
+  }
+  // Routes: `shortlist` ({ route, min, max }) is the candidate list the turn must end with (2–3
+  // by default, all of that route); `forbid` lists steps that must be neither asked nor answered
+  // (no hardware question on the app route).
+  if (expected.shortlist !== undefined) {
+    const want = expected.shortlist;
+    const list = gc.shortlist ?? [];
+    const ok =
+      list.length >= (want.min ?? 2) &&
+      list.length <= (want.max ?? 3) &&
+      (!want.route || (gc.route === want.route && list.every((x) => x.route === want.route)));
+    if (!ok) out.push({ field: 'shortlist', got: list.map((x) => x.key), expected: want });
+  }
+  for (const id of expected.forbid ?? []) {
+    const asked = viewModel(got).displayed.includes(id);
+    if (asked || gc.values[id] != null)
+      out.push({ field: `forbid:${id}`, got: asked ? 'asked' : gc.values[id], expected: null });
   }
   return out;
 }

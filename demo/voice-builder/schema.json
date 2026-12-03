@@ -11,7 +11,8 @@
     "keyterms": [
       { "slot": "model", "fields": ["item.l1", "item.l2"] },
       { "slot": "hw", "fields": ["item.short"] },
-      { "slot": "engine", "fields": ["item.name"] }
+      { "slot": "engine", "fields": ["item.name"] },
+      { "slot": "products", "fields": ["item.label"] }
     ]
   },
   "groups": [
@@ -77,10 +78,25 @@
                 },
                 { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
               ]
-            }
+            },
+            "@noRoute"
           ]
         },
         "say": "{@scope.chat}"
+      }
+    ],
+    "splits": [
+      {
+        "id": "people",
+        "about": "One number of people, two meanings: accounts to pay for (seats) or people using it at the very same moment. \"My team of 10\" is unclear: it counts as seats, and the moment question follows.",
+        "slots": ["seats", "peakConcurrency"],
+        "unclear": "seats",
+        "instructions": "If the speaker gives a number of people, which does the number count?",
+        "criteria": {
+          "seats": "People who each need their own account or seat (\"five seats\", \"accounts for 10 colleagues\")",
+          "peakConcurrency": "People or requests using it at the very same moment (\"two of us at once\", \"10 at the same time\")",
+          "unclear": "A team or group size without saying which (\"my team of 10\", \"we're five\")"
+        }
       }
     ],
     "social": [
@@ -188,6 +204,7 @@
     "memberNew": "The {ordinal|phrase:word.ordinal} model on the machine (not chosen yet)",
     "dropMember": "Does the speaker want to remove one of the models from the machine, without replacing it (for example \"drop the second model\", \"remove the coding model\")?",
     "route": "Does the speaker say anything about {label} ({examples})?",
+    "also": " If the speaker names more than one, answer with another one they also name (not the most prominent one); None if they name only one.",
     "literacy": {
       "instructions": "How much AI and hardware expertise do the words in speaker_said show?",
       "criteria": [
@@ -256,6 +273,98 @@
           "op": "gte",
           "left": { "ref": { "scope": "context", "pointer": "/detail" } },
           "right": { "literal": 2 }
+        }
+      ]
+    },
+    "noRoute": {
+      "op": "not",
+      "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "route" } } }
+    },
+    "hostedRoute": {
+      "op": "eq",
+      "left": { "ref": { "scope": "context", "pointer": "/hostedRoute" } },
+      "right": { "literal": true }
+    },
+    "fromCode": {
+      "op": "eq",
+      "left": { "ref": { "scope": "answer", "slot": "fromCode" } },
+      "right": { "literal": true }
+    },
+    "codeAsk": { "op": "all", "args": ["@fromCode", "@noRoute"] },
+    "tokenRoute": {
+      "op": "any",
+      "args": [
+        {
+          "op": "in",
+          "left": { "ref": { "scope": "answer", "slot": "route" } },
+          "right": { "literal": ["model_api", "hosted_weights"] }
+        },
+        "@codeAsk"
+      ]
+    },
+    "rentalRoute": {
+      "op": "any",
+      "args": [
+        {
+          "op": "eq",
+          "left": { "ref": { "scope": "answer", "slot": "route" } },
+          "right": { "literal": "rented_gpu" }
+        },
+        "@codeAsk"
+      ]
+    },
+    "codeRoutes": {
+      "op": "any",
+      "args": [
+        "@fromCode",
+        {
+          "op": "in",
+          "left": { "ref": { "scope": "answer", "slot": "route" } },
+          "right": { "literal": ["model_api", "hosted_weights", "rented_gpu"] }
+        }
+      ]
+    },
+    "appRoute": {
+      "op": "eq",
+      "left": { "ref": { "scope": "answer", "slot": "route" } },
+      "right": { "literal": "assistant_app" }
+    },
+    "codeChip": {
+      "about": "The click entry for developers is offered until a route or \"from my code\" is said.",
+      "op": "all",
+      "args": [
+        "@noRoute",
+        {
+          "op": "not",
+          "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "fromCode" } } }
+        }
+      ]
+    },
+    "toApp": {
+      "about": "An answer that settles on an app when nothing else was decided: no route, not from code, not a hard on-device limit.",
+      "op": "all",
+      "args": [
+        "@noRoute",
+        {
+          "op": "not",
+          "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "fromCode" } } }
+        },
+        {
+          "op": "any",
+          "args": [
+            {
+              "op": "not",
+              "arg": {
+                "op": "exists",
+                "value": { "ref": { "scope": "answer", "slot": "dataBoundary" } }
+              }
+            },
+            {
+              "op": "ne",
+              "left": { "ref": { "scope": "answer", "slot": "dataBoundary" } },
+              "right": { "literal": "device_only" }
+            }
+          ]
         }
       ]
     }
@@ -367,6 +476,21 @@
               "action": "reset",
               "solid": true,
               "w": 150
+            },
+            {
+              "about": "Click-only entries to the routes: the same answers a spoken \"just an app\" or \"from my code\" gives.",
+              "key": "apps",
+              "icon": "phone",
+              "label": "{@chip.apps_only}",
+              "action": "set:route:assistant_app",
+              "w": 200
+            },
+            {
+              "key": "code",
+              "icon": "code",
+              "label": "{@chip.from_code}",
+              "action": "set:fromCode:true",
+              "w": 240
             }
           ]
         }
@@ -419,7 +543,13 @@
         ]
       },
       "required": true,
-      "openUntil": { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/hw" } } },
+      "openUntil": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/hw" } } },
+          "@hostedRoute"
+        ]
+      },
       "question": [
         {
           "when": {
@@ -439,21 +569,62 @@
           "label": "{item.label}",
           "spoken": "{item.spoken}",
           "describe": "{item.describe}",
-          "note": "{item.id|phrase:device.note}",
+          "note": [
+            {
+              "when": {
+                "op": "all",
+                "args": [
+                  "@toApp",
+                  { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } }
+                ]
+              },
+              "text": "{item.id|phrase:device.note_app}"
+            },
+            { "text": "{item.id|phrase:device.note}" }
+          ],
           "screenNote": "{item.id|phrase:device.caveat}",
           "effect": [
             {
-              "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/hw" } } },
+              "about": "A device on an app route is where the app runs, not a machine to size.",
+              "when": {
+                "op": "all",
+                "args": [
+                  { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/hw" } } },
+                  { "op": "not", "arg": "@hostedRoute" }
+                ]
+              },
               "slot": "hw",
               "value": "{item.hw}"
             },
             {
               "when": {
-                "op": "exists",
-                "value": { "ref": { "scope": "item", "pointer": "/ram" } }
+                "op": "all",
+                "args": [
+                  { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/ram" } } },
+                  { "op": "not", "arg": "@hostedRoute" }
+                ]
               },
               "slot": "ram",
               "value": "{item.ram}"
+            },
+            {
+              "about": "No computer to run it on (a phone, or not sure): a stated need is answered with apps to try, not a dead end.",
+              "when": {
+                "op": "all",
+                "args": [
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "item", "pointer": "/hw" } }
+                    }
+                  },
+                  { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+                  "@toApp"
+                ]
+              },
+              "slot": "route",
+              "value": "assistant_app"
             }
           ]
         }
@@ -501,7 +672,951 @@
       ]
     },
     {
+      "id": "route",
+      "about": "How the person gets the AI (AUDIENCES.md §2): a UI slot, not a contract kind. Unset keeps the conversation as it was before routes (the local path). Steps of other routes are parked (`routes` on a slot).",
+      "unsetIs": "own_device",
+      "yieldsTo": ["usage"],
+      "literacy": 1,
+      "priority": 2,
+      "label": "how you'll use AI",
+      "topic": "how you'll use it",
+      "plural": "Ways to use AI (an app, a model API, an open model hosted for you, a rented GPU, your own computer)",
+      "icon": "server",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "route" } } },
+          "@fromCode"
+        ]
+      },
+      "required": true,
+      "question": [{ "when": "@codeAsk", "text": "{@ask.route.code}" }, { "text": "{@ask.route}" }],
+      "jev": "Which way of using AI does the speaker settle on: chatting in a ready-made app, calling a company's model API from code, an open-weight model served by an inference provider, renting GPUs to run a model themselves, or running it on their own computer?",
+      "stance": {
+        "instructions": "If the speaker talks about a way of using AI (an app, a model API, an open model hosted by a provider, renting a GPU, or their own computer), what do they do with it?",
+        "criteria": {
+          "chosen": "Choose it, or state it as how they will use AI",
+          "compared": "Ask to compare it with another way, or which way is better for them",
+          "mentioned": "Only mention it or ask about it, without choosing it"
+        }
+      },
+      "options": {
+        "from": "routes",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:route.label}",
+          "spoken": "{item.id|phrase:route.spoken}",
+          "describe": "{item.id|phrase:route.describe}",
+          "effect": [
+            {
+              "about": "Back to the own computer: the device said earlier becomes the machine again.",
+              "when": {
+                "op": "all",
+                "args": [
+                  {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "item", "pointer": "/id" } },
+                    "right": { "literal": "own_device" }
+                  },
+                  {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "context", "pointer": "/device/hw" } }
+                  },
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "answer", "slot": "hw" } }
+                    }
+                  }
+                ]
+              },
+              "slot": "hw",
+              "value": "{device.hw}"
+            },
+            {
+              "when": {
+                "op": "all",
+                "args": [
+                  {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "item", "pointer": "/id" } },
+                    "right": { "literal": "own_device" }
+                  },
+                  {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "context", "pointer": "/device/ram" } }
+                  },
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "answer", "slot": "hw" } }
+                    }
+                  }
+                ]
+              },
+              "slot": "ram",
+              "value": "{device.ram}"
+            }
+          ]
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "server" },
+      "facts": [
+        { "label": "Cost at your use", "value": "{item.top.cost}", "spoken": "{item.top.cost}" },
+        { "label": "For example", "value": "{item.top.title}", "spoken": "{item.top.spoken}" },
+        {
+          "label": "Where your words go",
+          "value": "{item.id|phrase:route.data}",
+          "spoken": "{item.id|phrase:route.data}"
+        },
+        {
+          "label": "What you do",
+          "value": "{item.id|phrase:route.setup}",
+          "spoken": "{item.id|phrase:route.setup}"
+        }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.route}" },
+        {
+          "type": "cards",
+          "w": 190,
+          "from": "options",
+          "item": {
+            "icon": "{item.id|phrase:route.icon}",
+            "l1": "{item.id|phrase:route.label}",
+            "l2": "{item.id|phrase:route.sub}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dataBoundary",
+      "literacy": 0,
+      "priority": 2.5,
+      "label": "where your words may go",
+      "topic": "where your words may go",
+      "plural": "Privacy limits",
+      "icon": "lock",
+      "kind": "choice",
+      "static": true,
+      "relevant": {
+        "op": "any",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "dataBoundary" } } },
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "answer", "slot": "needs" } },
+            "right": { "literal": "private" }
+          }
+        ]
+      },
+      "required": {
+        "op": "all",
+        "args": [
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "answer", "slot": "needs" } },
+            "right": { "literal": "private" }
+          },
+          {
+            "op": "any",
+            "args": [
+              "@noRoute",
+              {
+                "op": "ne",
+                "left": { "ref": { "scope": "answer", "slot": "route" } },
+                "right": { "literal": "own_device" }
+              }
+            ]
+          }
+        ]
+      },
+      "question": "{@ask.dataBoundary}",
+      "jev": "Where may the speaker's words and files go: must they stay on their own device (offline, nothing leaves the computer), would they rather keep them there, is a service that doesn't train on their data fine, or does it not matter to them?",
+      "strength": {
+        "instructions": "If the speaker says their words or files should stay on their own device or work offline, is that a must or a preference?",
+        "criteria": {
+          "must": "A must: required, can't leave, offline only, has to stay (\"offline only\", \"it can't leave my computer\")",
+          "prefer": "A preference: would rather, ideally, if possible, not a must"
+        },
+        "soften": { "device_only": "device_preferred" }
+      },
+      "options": {
+        "list": [
+          {
+            "id": "device_only",
+            "icon": "lock",
+            "describe": "Their words must stay on their own device: offline only, it can't leave their computer (a hard requirement)"
+          },
+          {
+            "id": "device_preferred",
+            "icon": "laptop",
+            "describe": "They would rather keep it on their own device, but it is not a must"
+          },
+          {
+            "id": "no_training",
+            "icon": "shield",
+            "describe": "A service is fine as long as it doesn't use their words or notes to train AI"
+          },
+          {
+            "id": "any",
+            "icon": "chat",
+            "describe": "It doesn't matter to them where their words go"
+          }
+        ],
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:boundary.label}",
+          "spoken": "{item.id|phrase:boundary.spoken}",
+          "describe": "{item.describe}",
+          "effect": [
+            {
+              "about": "Offline only retracts every hosted answer: the task stays, the route becomes the own computer (undo restores the shortlist).",
+              "when": {
+                "op": "all",
+                "args": [
+                  {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "item", "pointer": "/id" } },
+                    "right": { "literal": "device_only" }
+                  },
+                  "@hostedRoute"
+                ]
+              },
+              "slot": "route",
+              "value": "own_device"
+            }
+          ]
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "lock" },
+      "render": [
+        { "type": "heading", "text": "{@heading.dataBoundary}" },
+        {
+          "type": "cards",
+          "w": 190,
+          "from": "options",
+          "item": {
+            "icon": "{item.icon}",
+            "l1": "{item.id|phrase:boundary.label}",
+            "l2": "{item.id|phrase:boundary.sub}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fromCode",
+      "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "yieldsTo": ["usage"],
+      "label": "using AI from your own code",
+      "topic": "your code",
+      "icon": "code",
+      "kind": "boolean",
+      "static": true,
+      "ack": false,
+      "literacy": 2,
+      "relevant": true,
+      "required": false,
+      "jev": "Does the speaker want to use AI from their own code or software they build (an API, SDK, endpoint, script, batch job, or an app they are building), rather than chatting with an app themselves?",
+      "spoken": "{@spoken.fromCode}",
+      "pill": { "label": "{@pill.fromCode}", "icon": "code" },
+      "render": []
+    },
+    {
+      "id": "products",
+      "label": "apps you named",
+      "topic": "which apps",
+      "plural": "Assistant apps",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "multi": true,
+      "maxOptions": 12,
+      "mentionSelects": true,
+      "ack": false,
+      "routes": ["assistant_app"],
+      "relevant": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "products" } } },
+      "required": false,
+      "jev": "Which assistant app does the speaker name as one to use, try or compare (for example ChatGPT, Claude, Gemini, Copilot)? Count apps, not an API or a model run on their own computer.",
+      "options": {
+        "from": "products",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.label}",
+          "describe": "{item.label}, the assistant app by {item.vendor}",
+          "effect": [{ "when": "@toApp", "slot": "route", "value": "assistant_app" }]
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "render": []
+    },
+    {
+      "id": "have",
+      "label": "plans you already pay for",
+      "topic": "what you already pay for",
+      "plural": "Paid assistant plans",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "multi": true,
+      "maxOptions": 12,
+      "routes": ["assistant_app"],
+      "relevant": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "have" } } },
+      "required": false,
+      "jev": "Which paid assistant plan does the speaker say they ALREADY pay for or subscribe to (for example ChatGPT Plus, Claude Pro, Google AI Pro)? A plan they only consider, or an API they pay for, does not count.",
+      "options": {
+        "from": "paidPlans",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.title}",
+          "spoken": "{item.title}",
+          "describe": "{item.title} ({item.vendor})",
+          "effect": [{ "when": "@toApp", "slot": "route", "value": "assistant_app" }]
+        }
+      },
+      "pill": { "label": "{@pill.have}", "icon": "chat" },
+      "render": []
+    },
+    {
+      "id": "market",
+      "label": "where you pay",
+      "topic": "your country",
+      "plural": "Billing countries",
+      "icon": "help",
+      "kind": "choice",
+      "static": true,
+      "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "relevant": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "market" } } },
+      "required": false,
+      "jev": "Which country or billing region does the speaker say they live in or pay in, if they say one?",
+      "options": {
+        "list": [
+          { "id": "US", "describe": "The United States" },
+          { "id": "GB", "describe": "The United Kingdom" },
+          { "id": "EU", "describe": "A country in the European Union (Germany, France, Spain, …)" },
+          { "id": "CA", "describe": "Canada" },
+          { "id": "AU", "describe": "Australia" },
+          { "id": "IN", "describe": "India" },
+          { "id": "other", "describe": "Another country" }
+        ],
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:market.label}",
+          "spoken": "{item.id|phrase:market.label}",
+          "describe": "{item.describe}",
+          "note": [
+            {
+              "when": {
+                "op": "ne",
+                "left": { "ref": { "scope": "item", "pointer": "/id" } },
+                "right": { "literal": "US" }
+              },
+              "text": "{@note.market_unknown}"
+            }
+          ]
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "help" },
+      "render": []
+    },
+    {
+      "id": "spendPreference",
+      "label": "what you want to spend",
+      "topic": "what you want to spend",
+      "plural": "Spending choices (free only, paying is fine, no preference)",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "answer", "slot": "spendPreference" } }
+      },
+      "required": false,
+      "jev": "Does the speaker want to stay free and pay nothing, are they fine paying if it helps, or don't they mind?",
+      "options": {
+        "list": [
+          {
+            "id": "free",
+            "describe": "Wants to stay free, pay nothing, or asks whether they can stay free"
+          },
+          { "id": "paid_ok", "describe": "Is fine paying if it helps" },
+          { "id": "any", "describe": "Doesn't mind either way" }
+        ],
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.id|phrase:spend.label}",
+          "spoken": "{item.id|phrase:spend.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "render": []
+    },
+    {
+      "id": "seats",
+      "label": "number of people with an account",
+      "topic": "how many people need an account",
+      "plural": "Numbers of seats (people with their own account)",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "twin": "users",
+      "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "relevant": {
+        "op": "all",
+        "args": [
+          "@hostedRoute",
+          {
+            "op": "any",
+            "args": [
+              "@appRoute",
+              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "seats" } } }
+            ]
+          }
+        ]
+      },
+      "required": false,
+      "range": { "min": 1, "max": 10000 },
+      "question": "{@ask.seats}",
+      "jev": "How many people need their own account or seat (a team, colleagues, family members)? Count it only for a number of people or seats; how many use it at the same moment, requests, or a model size is not this.",
+      "options": {
+        "list": [
+          { "n": 1, "describe": "Just them, one person" },
+          { "n": 2, "describe": "Two people" },
+          { "n": 3, "describe": "Three people" },
+          { "n": 5, "describe": "About 5 people (4 to 7)" },
+          { "n": 10, "describe": "About 10 people (8 to 14)" },
+          { "n": 20, "describe": "About 20 people (15 to 34)" },
+          { "n": 50, "describe": "About 50 people (35 to 74)" },
+          { "n": 100, "describe": "About 100 people (75 to 299)" },
+          { "n": 500, "describe": "About 500 people (300 and up)" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@seats.label}",
+          "spoken": "{@seats.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "facts": [{ "label": "Seats", "value": "{item.n|int}" }],
+      "render": []
+    },
+    {
+      "id": "peakConcurrency",
+      "label": "people at the same moment",
+      "topic": "how many use it at once",
+      "plural": "Numbers of people using it at the same moment",
+      "icon": "chat",
+      "kind": "choice",
+      "static": true,
+      "twin": "concurrency",
+      "routes": ["assistant_app", "model_api", "hosted_weights", "rented_gpu"],
+      "relevant": {
+        "op": "all",
+        "args": [
+          "@hostedRoute",
+          {
+            "op": "any",
+            "args": [
+              {
+                "op": "exists",
+                "value": { "ref": { "scope": "answer", "slot": "peakConcurrency" } }
+              },
+              {
+                "op": "gt",
+                "left": { "ref": { "scope": "answer", "slot": "seats" } },
+                "right": { "literal": 1 }
+              }
+            ]
+          }
+        ]
+      },
+      "required": true,
+      "range": { "min": 1, "max": 10000 },
+      "question": "{@ask.peakConcurrency}",
+      "jev": "How many people or requests use it at the very same moment (at once, simultaneously, at the busiest time)? A team size or number of accounts is not this.",
+      "options": {
+        "list": [
+          { "n": 1, "describe": "One at a time" },
+          { "n": 2, "describe": "Two at once" },
+          { "n": 3, "describe": "Three at once" },
+          { "n": 5, "describe": "About 5 at once" },
+          { "n": 10, "describe": "About 10 at once" },
+          { "n": 20, "describe": "About 20 at once" },
+          { "n": 50, "describe": "About 50 at once" },
+          { "n": 100, "describe": "About 100 at once or more" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@peak.label}",
+          "spoken": "{@peak.spoken}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "facts": [{ "label": "At the same moment", "value": "{item.n|int}" }],
+      "render": [
+        { "type": "heading", "text": "{@heading.peakConcurrency}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "messagesPerDay",
+      "label": "messages a day",
+      "topic": "how much you'll use it",
+      "plural": "Messages a day",
+      "icon": "chat",
+      "kind": "choice",
+      "static": "@appRoute",
+      "routes": ["assistant_app"],
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "answer", "slot": "messagesPerDay" } }
+      },
+      "required": false,
+      "range": { "min": 1, "max": 10000 },
+      "jev": "About how many messages a day does the speaker say they send to an assistant app?",
+      "options": {
+        "list": [
+          { "n": 1, "describe": "A message now and then" },
+          { "n": 5, "describe": "A few messages a day" },
+          { "n": 20, "describe": "About 20 messages a day" },
+          { "n": 50, "describe": "About 50 messages a day" },
+          { "n": 200, "describe": "Hundreds of messages a day" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@messages.label}",
+          "spoken": "{@messages.label}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "render": []
+    },
+    {
+      "id": "requestsPerDay",
+      "priority": 1,
+      "label": "requests a day",
+      "topic": "how many requests a day",
+      "plural": "Requests a day",
+      "icon": "code",
+      "kind": "choice",
+      "static": "@codeRoutes",
+      "routes": ["model_api", "hosted_weights"],
+      "relevant": "@tokenRoute",
+      "required": "@tokenRoute",
+      "range": { "min": 1, "max": 100000000, "units": true, "tolerance": 3.2 },
+      "question": "{@ask.requestsPerDay}",
+      "jev": "About how many requests (API calls, prompts, documents processed) a day does the speaker's software send? A batch counts as its number of requests spread over the month.",
+      "options": {
+        "list": [
+          { "n": 10, "describe": "About 10 requests a day" },
+          { "n": 100, "describe": "About 100 requests a day" },
+          { "n": 1000, "describe": "About a thousand requests a day" },
+          { "n": 10000, "describe": "About ten thousand requests a day" },
+          { "n": 100000, "describe": "About a hundred thousand requests a day" },
+          { "n": 1000000, "describe": "About a million requests a day or more" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@requests.label}",
+          "spoken": "{@requests.label}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "code" },
+      "render": [
+        { "type": "heading", "text": "{@heading.requestsPerDay}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "inputTokens",
+      "priority": 1,
+      "label": "input per request",
+      "topic": "how much text goes in",
+      "plural": "Input sizes (tokens per request)",
+      "icon": "code",
+      "kind": "choice",
+      "static": "@codeRoutes",
+      "routes": ["model_api", "hosted_weights"],
+      "relevant": "@tokenRoute",
+      "required": "@tokenRoute",
+      "range": { "min": 1, "max": 2000000, "units": true, "tolerance": 3.2 },
+      "question": "{@ask.inputTokens}",
+      "jev": "About how many tokens does each request send in (the prompt, input or document size)? Not the reply size.",
+      "options": {
+        "list": [
+          { "n": 100, "describe": "About 100 tokens in (a sentence or two)" },
+          { "n": 500, "describe": "About 500 tokens in (a few paragraphs)" },
+          { "n": 1000, "describe": "About a thousand tokens in (a page)" },
+          { "n": 2000, "describe": "About two thousand tokens in" },
+          { "n": 5000, "describe": "About five thousand tokens in" },
+          { "n": 20000, "describe": "About twenty thousand tokens in (a long document)" },
+          { "n": 100000, "describe": "About a hundred thousand tokens in or more" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@tokens.in_label}",
+          "spoken": "{@tokens.in_label}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "code" },
+      "render": [
+        { "type": "heading", "text": "{@heading.inputTokens}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "outputTokens",
+      "priority": 1,
+      "label": "reply per request",
+      "topic": "how long the replies are",
+      "plural": "Reply sizes (tokens per request)",
+      "icon": "code",
+      "kind": "choice",
+      "static": "@codeRoutes",
+      "routes": ["model_api", "hosted_weights"],
+      "relevant": "@tokenRoute",
+      "required": "@tokenRoute",
+      "range": { "min": 1, "max": 200000, "units": true, "tolerance": 3.2 },
+      "question": "{@ask.outputTokens}",
+      "jev": "About how many tokens does each reply (the output) have? Not the input size.",
+      "options": {
+        "list": [
+          { "n": 50, "describe": "About 50 tokens out (a short label or answer)" },
+          { "n": 200, "describe": "About 200 tokens out (a paragraph)" },
+          { "n": 500, "describe": "About 500 tokens out" },
+          { "n": 1000, "describe": "About a thousand tokens out (a page)" },
+          { "n": 5000, "describe": "About five thousand tokens out or more" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@tokens.out_label}",
+          "spoken": "{@tokens.out_label}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "code" },
+      "render": [
+        { "type": "heading", "text": "{@heading.outputTokens}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "cachedShare",
+      "label": "repeated input",
+      "topic": "how much input repeats",
+      "plural": "Shares of input that repeats (cached)",
+      "icon": "code",
+      "kind": "choice",
+      "static": "@codeRoutes",
+      "routes": ["model_api", "hosted_weights"],
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "answer", "slot": "cachedShare" } }
+      },
+      "required": false,
+      "jev": "What share of each request's input repeats from earlier requests (a fixed system prompt or document that can be cached)?",
+      "options": {
+        "list": [
+          { "share": 0, "describe": "Nothing repeats, no caching" },
+          { "share": 0.25, "describe": "About a quarter of the input repeats" },
+          { "share": 0.5, "describe": "About half of the input repeats" },
+          { "share": 0.75, "describe": "About three quarters of the input repeats" },
+          { "share": 0.9, "describe": "Almost all of the input repeats" }
+        ],
+        "item": {
+          "value": "{item.share}",
+          "label": "{@cached.label}",
+          "spoken": "{@cached.label}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "code" },
+      "render": []
+    },
+    {
+      "id": "hoursPerMonth",
+      "priority": 1,
+      "label": "hours a month",
+      "topic": "how many hours a month it runs",
+      "plural": "Hours a month",
+      "icon": "gpu",
+      "kind": "choice",
+      "static": "@codeRoutes",
+      "routes": ["rented_gpu"],
+      "relevant": "@rentalRoute",
+      "required": {
+        "op": "eq",
+        "left": { "ref": { "scope": "answer", "slot": "route" } },
+        "right": { "literal": "rented_gpu" }
+      },
+      "range": { "min": 1, "max": 744, "tolerance": 3.2 },
+      "question": "{@ask.hoursPerMonth}",
+      "jev": "About how many hours a month would a rented GPU run (a batch of a few hours, office hours, or always on)?",
+      "options": {
+        "list": [
+          { "n": 10, "describe": "About 10 hours a month (a short batch)" },
+          { "n": 40, "describe": "About 40 hours a month (a nightly or weekly batch)" },
+          { "n": 100, "describe": "About 100 hours a month" },
+          { "n": 200, "describe": "About 200 hours a month (office hours)" },
+          { "n": 730, "describe": "Always on, all month" }
+        ],
+        "item": {
+          "value": "{item.n}",
+          "n": "{item.n}",
+          "label": "{@hours.label}",
+          "spoken": "{@hours.label}",
+          "describe": "{item.describe}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "gpu" },
+      "render": [
+        { "type": "heading", "text": "{@heading.hoursPerMonth}" },
+        { "type": "chips", "from": "options", "item": { "label": "{option.label}", "w": 150 } }
+      ]
+    },
+    {
+      "id": "hostedPlan",
+      "ack": false,
+      "label": "app plan",
+      "topic": "which app to try",
+      "plural": "Assistant app plans",
+      "icon": "chat",
+      "kind": "choice",
+      "routes": ["assistant_app"],
+      "relevant": "@appRoute",
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
+            "right": { "literal": 0 }
+          },
+          "text": "{@ask.hostedPlan.none}"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/anyHave" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.hostedPlan.have}"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/allFree" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.hostedPlan.free}"
+        },
+        { "text": "{@ask.hostedPlan}" }
+      ],
+      "jev": "Which assistant app plan does the speaker pick to try or use (for example ChatGPT Free, Claude Pro)?",
+      "options": {
+        "from": "plans",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.title}",
+          "spoken": "{item.title}",
+          "describe": "{item.title}, a plan of {item.product} by {item.vendor}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "chat" },
+      "facts": [
+        { "label": "Cost", "value": "{item.cost}" },
+        { "label": "Your words", "value": "{item.privacyText}" },
+        { "label": "Why", "value": "{item.why}" }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.shortlist}" },
+        {
+          "type": "chips",
+          "items": [
+            {
+              "key": "own",
+              "icon": "laptop",
+              "label": "{@chip.own_device}",
+              "action": "set:route:own_device",
+              "w": 240
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "apiModel",
+      "ack": false,
+      "label": "model API",
+      "topic": "which model API",
+      "plural": "Model APIs",
+      "icon": "code",
+      "kind": "choice",
+      "routes": ["model_api"],
+      "relevant": {
+        "op": "eq",
+        "left": { "ref": { "scope": "answer", "slot": "route" } },
+        "right": { "literal": "model_api" }
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
+            "right": { "literal": 0 }
+          },
+          "text": "{@ask.apiModel.none}"
+        },
+        { "text": "{@ask.apiModel}" }
+      ],
+      "jev": "Which model API does the speaker pick (a model by a company such as OpenAI, Anthropic or Google, called from code)?",
+      "options": {
+        "from": "apiModels",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.title}",
+          "spoken": "{item.title}",
+          "describe": "{item.title}, the API of {item.vendor}"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "code" },
+      "facts": [
+        { "label": "Cost at your use", "value": "{item.cost}" },
+        { "label": "Your data", "value": "{item.privacyText}" }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.shortlist}" },
+        {
+          "type": "chips",
+          "items": [
+            {
+              "key": "rent",
+              "icon": "gpu",
+              "label": "{@chip.rented_gpu}",
+              "action": "set:route:rented_gpu",
+              "w": 240
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "endpoint",
+      "ack": false,
+      "label": "hosting provider",
+      "topic": "which provider serves the model",
+      "plural": "Providers serving the open model",
+      "icon": "cloud",
+      "kind": "choice",
+      "routes": ["hosted_weights"],
+      "relevant": {
+        "op": "all",
+        "args": [
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "answer", "slot": "route" } },
+            "right": { "literal": "hosted_weights" }
+          },
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "model" } } }
+        ]
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
+            "right": { "literal": 0 }
+          },
+          "text": "{@ask.endpoint.none}"
+        },
+        { "text": "{@ask.endpoint}" }
+      ],
+      "jev": "Which inference provider does the speaker pick to serve the open model?",
+      "options": {
+        "from": "endpoints",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.title}",
+          "spoken": "{item.title}",
+          "describe": "{item.title}, an inference provider"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "cloud" },
+      "facts": [
+        { "label": "Cost at your use", "value": "{item.cost}" },
+        { "label": "Your data", "value": "{item.privacyText}" }
+      ],
+      "render": [{ "type": "heading", "text": "{@heading.shortlist}" }]
+    },
+    {
+      "id": "rental",
+      "ack": false,
+      "label": "GPU rental",
+      "topic": "which GPU rental",
+      "plural": "GPU rentals",
+      "icon": "gpu",
+      "kind": "choice",
+      "routes": ["rented_gpu"],
+      "relevant": {
+        "op": "all",
+        "args": [
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "answer", "slot": "route" } },
+            "right": { "literal": "rented_gpu" }
+          },
+          { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "model" } } }
+        ]
+      },
+      "required": true,
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/shortlistInfo/count" } },
+            "right": { "literal": 0 }
+          },
+          "text": "{@ask.rental.none}"
+        },
+        { "text": "{@ask.rental}" }
+      ],
+      "jev": "Which GPU rental provider does the speaker pick?",
+      "options": {
+        "from": "rentals",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.title}",
+          "spoken": "{item.title}",
+          "describe": "{item.title}, a GPU rental provider"
+        }
+      },
+      "pill": { "label": "{option.label}", "icon": "gpu" },
+      "facts": [{ "label": "Cost at your use", "value": "{item.cost}" }],
+      "render": [{ "type": "heading", "text": "{@heading.shortlist}" }]
+    },
+    {
       "id": "family",
+      "routes": ["own_device", "hosted_weights", "rented_gpu"],
       "label": "model family",
       "topic": "which model",
       "plural": "Model families",
@@ -587,6 +1702,22 @@
               "w": 200
             },
             {
+              "when": "@noRoute",
+              "key": "apps",
+              "icon": "phone",
+              "label": "{@chip.apps_only}",
+              "action": "set:route:assistant_app",
+              "w": 200
+            },
+            {
+              "when": "@codeChip",
+              "key": "code",
+              "icon": "code",
+              "label": "{@chip.from_code}",
+              "action": "set:fromCode:true",
+              "w": 240
+            },
+            {
               "when": {
                 "op": "eq",
                 "left": { "ref": { "scope": "context", "pointer": "/talk/restart" } },
@@ -604,6 +1735,7 @@
     },
     {
       "id": "hosting",
+      "routes": ["own_device"],
       "label": "hosting",
       "topic": "where to run it",
       "plural": "Places to run it",
@@ -667,6 +1799,7 @@
     },
     {
       "id": "bundle",
+      "routes": ["own_device"],
       "priority": 1,
       "label": "suggested build",
       "topic": "one of the suggested builds",
@@ -896,11 +2029,32 @@
           },
           "type": "text",
           "text": "{@note.bundle}"
+        },
+        {
+          "about": "Honest scope as a choice: someone who wants help with a task can compare ready-made apps instead of running a model.",
+          "when": {
+            "op": "all",
+            "args": [
+              { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+              "@noRoute"
+            ]
+          },
+          "type": "chips",
+          "items": [
+            {
+              "key": "apps",
+              "icon": "phone",
+              "label": "{@chip.apps}",
+              "action": "set:route:assistant_app",
+              "w": 240
+            }
+          ]
         }
       ]
     },
     {
       "id": "solutions",
+      "routes": ["own_device"],
       "priority": 1,
       "label": "setup that meets the requirement",
       "topic": "one of the setups that meet your requirement",
@@ -1150,6 +2304,7 @@
     },
     {
       "id": "model",
+      "routes": ["own_device", "hosted_weights", "rented_gpu"],
       "label": "model",
       "topic": "the model",
       "plural": "Models",
@@ -1447,6 +2602,7 @@
     },
     {
       "id": "hw",
+      "routes": ["own_device"],
       "label": "hardware",
       "topic": "your hardware",
       "plural": "Computers or hardware",
@@ -1631,6 +2787,7 @@
     },
     {
       "id": "ram",
+      "routes": ["own_device"],
       "label": "system RAM",
       "topic": "how much RAM you have",
       "plural": "RAM amounts",
@@ -1686,6 +2843,7 @@
     },
     {
       "id": "reserve",
+      "routes": ["own_device"],
       "label": "keep memory free for other apps",
       "topic": "keeping memory free",
       "icon": "shield",
@@ -1711,6 +2869,7 @@
     },
     {
       "id": "concurrency",
+      "routes": ["own_device"],
       "label": "number of sessions at the same time",
       "topic": "how many sessions at once",
       "plural": "Concurrent sessions (users or requests at the same time)",
@@ -1804,6 +2963,7 @@
     },
     {
       "id": "count",
+      "routes": ["own_device"],
       "label": "number of units",
       "topic": "how many units",
       "plural": "Unit counts (identical GPUs or machines)",
@@ -1965,6 +3125,7 @@
     },
     {
       "id": "wayOut",
+      "routes": ["own_device"],
       "label": "way out",
       "topic": "what to do instead",
       "plural": "Ways out (other models or bigger hardware)",
@@ -2151,6 +3312,7 @@
     },
     {
       "id": "precision",
+      "routes": ["own_device"],
       "label": "precision preference",
       "topic": "your precision preference",
       "plural": "Precision preferences",
@@ -2235,6 +3397,7 @@
     },
     {
       "id": "recipe",
+      "routes": ["own_device"],
       "label": "version (quantization)",
       "topic": "which version",
       "plural": "Model versions (quantizations such as 4-bit or 8-bit)",
@@ -2724,6 +3887,7 @@
     },
     {
       "id": "engine",
+      "routes": ["own_device"],
       "label": "inference engine",
       "topic": "which engine runs it",
       "plural": "Inference engines (software that runs the model)",
@@ -2911,6 +4075,7 @@
     },
     {
       "id": "ctx",
+      "routes": ["own_device"],
       "label": "context length",
       "topic": "the context length",
       "plural": "Context lengths (conversation memory sizes)",
@@ -3028,6 +4193,7 @@
     },
     {
       "id": "usage",
+      "routes": ["own_device"],
       "label": "how you will use it",
       "topic": "how you'll use it",
       "plural": "Ways to use it (chat app or API)",
@@ -3121,6 +4287,7 @@
     },
     {
       "id": "purpose",
+      "routes": ["own_device"],
       "label": "what it is for",
       "topic": "what it is for",
       "plural": "Purposes",
@@ -3183,6 +4350,7 @@
     },
     {
       "id": "users",
+      "routes": ["own_device"],
       "label": "number of users of this model",
       "topic": "how many users",
       "plural": "Numbers of users (people or agents using this model)",
@@ -3245,6 +4413,7 @@
     },
     {
       "id": "profile",
+      "routes": ["own_device"],
       "label": "how its users use it",
       "topic": "how they use it",
       "plural": "Usage profiles (chat, code completion, coding agents, documents, batch)",
@@ -3394,6 +4563,44 @@
         }
       ]
     },
+    "route": {
+      "about": "Right column when a route's candidate is chosen (an app plan, an API, a provider, a rental): what it is, cost at the stated use, where the words go, the official next step (drawn by the rail), and a way back.",
+      "when": {
+        "op": "exists",
+        "value": { "ref": { "scope": "context", "pointer": "/candidate" } }
+      },
+      "say": "{@reply.route.complete}",
+      "sections": [
+        {
+          "type": "summary",
+          "lines": [
+            { "cls": "t b", "size": 18, "text": "{item.title}" },
+            { "cls": "t", "size": 12, "text": "{@summary.route.cost}" },
+            { "cls": "t", "size": 12, "text": "{item.privacyText}" },
+            { "cls": "t", "size": 12, "text": "{@summary.route.next}" }
+          ]
+        },
+        {
+          "type": "chips",
+          "items": [
+            {
+              "key": "back",
+              "icon": "back",
+              "label": "{@chip.back_to_shortlist}",
+              "action": "clear:{chosenSlot}",
+              "w": 220
+            },
+            {
+              "key": "own",
+              "icon": "laptop",
+              "label": "{@chip.own_device}",
+              "action": "set:route:own_device",
+              "w": 240
+            }
+          ]
+        }
+      ]
+    },
     "complete": {
       "when": {
         "op": "exists",
@@ -3520,13 +4727,22 @@
     "members": {
       "about": "Models on this machine: one row per member (deployment) of the deployments group, the machine's verdict from the load model (load.js), and a way to add a model. Shown with the finished build, and whenever there is a mix.",
       "when": {
-        "op": "any",
+        "op": "all",
         "args": [
-          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/deployments" } } },
+          { "op": "not", "arg": "@hostedRoute" },
           {
-            "op": "eq",
-            "left": { "ref": { "scope": "context", "pointer": "/complete" } },
-            "right": { "literal": true }
+            "op": "any",
+            "args": [
+              {
+                "op": "exists",
+                "value": { "ref": { "scope": "context", "pointer": "/deployments" } }
+              },
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/complete" } },
+                "right": { "literal": true }
+              }
+            ]
           }
         ]
       },
@@ -3655,6 +4871,43 @@
     }
   },
   "consequences": [
+    {
+      "about": "Offline only, said on a hosted route: the hosted answers are retracted; the task stays.",
+      "when": {
+        "op": "all",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "route" } } },
+          { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "dataBoundary" } } },
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "answer", "slot": "dataBoundary" } },
+            "right": { "literal": "device_only" }
+          },
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "answer", "slot": "route" } },
+            "right": { "literal": "own_device" }
+          }
+        ]
+      },
+      "say": "{@consequence.offline}"
+    },
+    {
+      "about": "One number heard as a team: seats are what an app bills; how many at once only sizes a shared computer.",
+      "when": {
+        "op": "all",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "seats" } } },
+          "@appRoute",
+          {
+            "op": "gt",
+            "left": { "ref": { "scope": "answer", "slot": "seats" } },
+            "right": { "literal": 1 }
+          }
+        ]
+      },
+      "say": "{@consequence.seats}"
+    },
     {
       "when": {
         "op": "all",

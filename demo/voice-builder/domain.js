@@ -4,6 +4,7 @@
 import phrasebook from './phrasebook.json' with { type: 'json' };
 import rawSchema from './schema.json' with { type: 'json' };
 import { holds } from './expressions.js';
+import { splitKey } from './group.js';
 import { COLLECTIONS, deriveContext } from './providers.js';
 import { createPhrasebook, get } from './template.js';
 
@@ -29,9 +30,139 @@ export const BUDGET = schema.budget;
 /**
  * Context for the decided values (all members of the repeatable group, group.js): `focus` is the
  * member the conversation is about, `view` the member whose answers are the plain fields.
+ * Answers to steps of another route are parked: kept in the values (a switch back restores them),
+ * but nothing is derived from them while another route is active.
  */
 export const makeContext = (values, detail = 2, focus = 0, view = focus, talk = {}) =>
-  deriveContext(values, detail, focus, view, talk);
+  withWords(deriveContext(unparked(values), detail, focus, view, talk));
+
+// Steps that only apply on some routes (`routes` in schema.json); a route not chosen yet keeps
+// every step, so a conversation without a route behaves as before routes existed.
+const ROUTED = new Map(rawSchema.slots.filter((s) => s.routes).map((s) => [s.id, s.routes]));
+export const inRouteOf = (id, route) => !route || !ROUTED.has(id) || ROUTED.get(id).includes(route);
+
+function unparked(values) {
+  const route = values.route;
+  if (!route) return values;
+  const out = {};
+  for (const [key, v] of Object.entries(values))
+    if (inRouteOf(splitKey(key).id, route)) out[key] = v;
+  return out;
+}
+
+// ---------- words for route candidates (providers.js computes numbers, never words) ----------
+const TRAINING = (v) => {
+  const s = String(v ?? '').toLowerCase();
+  if (/^(off|no)\b/.test(s)) return 'off';
+  if (/^(on|yes)\b/.test(s)) return 'on';
+  if (/^user/.test(s)) return 'user_choice';
+  return 'unknown';
+};
+
+// Money as published: cents kept ($19.99 stays $19.99), whole dollars without them.
+const money = (v) =>
+  `$${Number.isInteger(v) ? v.toLocaleString('en') : v < 1 ? v.toFixed(2) : (Math.round(v * 100) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function costWords(cost, scope) {
+  const unknowns = (cost?.unknowns ?? []).map((u) =>
+    phrases.has(`unknown.${u}`) ? phrases.say(`unknown.${u}`, {}) : u,
+  );
+  if (cost?.amount == null) {
+    if ((cost?.unknowns ?? []).includes('market')) return phrases.say('cost.unknown_market', {});
+    return phrases.say(unknowns.length ? 'cost.unknown_why' : 'cost.unknown', { unknowns });
+  }
+  // A usage bill that rounds to zero cents is small, not free; only a plan fee of 0 is free.
+  if (cost.amount === 0)
+    return phrases.say(cost.basisCode === 'plan' ? 'cost.free' : 'cost.under_cent', {});
+  const key =
+    cost.partial || unknowns.length
+      ? 'cost.partial'
+      : scope.seats > 1
+        ? 'cost.seats'
+        : 'cost.month';
+  return phrases.say(key, { ...scope, amount: money(cost.amount), unknowns });
+}
+
+function privacyWords(x) {
+  if (x.kind === 'rental' || x.kind === 'local') return phrases.say(`privacy.${x.kind}`, {});
+  if (!x.privacy) return phrases.say('privacy.unknown', {});
+  return phrases.say(`privacy.${x.kind}.${TRAINING(x.privacy.trainingDefault)}`, {});
+}
+
+/** A candidate's words, rendered once (single-variant phrases, so no seeded choice is used up). */
+function worded(x, c) {
+  if (!x || x.cost !== undefined) return x;
+  x.cost = costWords(x.monthlyCost, { seats: x.perSeat ? c.scenario?.seats : null });
+  // A record's own policy summary (an endpoint's terms) is kept as written.
+  x.privacyText = x.privacy?.summary ?? privacyWords(x);
+  if (x.privacy && !x.privacy.summary) x.privacy.summary = x.privacyText;
+  x.subtitle = x.vendor && !x.title.startsWith(x.vendor) ? x.vendor : null;
+  x.why = x.reasonText ?? phrases.say(`why.route.${x.reason}`, {});
+  x.spoken = x.spokenTitle ?? x.title;
+  return x;
+}
+
+const say1 = (key, scope = {}) => phrases.say(key, scope);
+
+/** Sentences about the shortlist as a whole, for the questions and the screen (schema.json). */
+function withWords(c) {
+  for (const x of c.shortlist ?? []) worded(x, c);
+  for (const x of Object.values(c.routeTops ?? {})) worded(x, c);
+  for (const x of c.havePlans ?? []) worded(x, c);
+  worded(c.candidate, c);
+  const list = c.shortlist ?? [];
+  const have = c.havePlans ?? [];
+  const boundary = c.values?.dataBoundary;
+  // Where the words go matters when the speaker said so, or the task is private notes.
+  const privacyMatters =
+    ['no_training', 'device_preferred'].includes(boundary) || c.values?.needs === 'private';
+  const trains = list
+    .filter((x) => TRAINING(x.privacy?.trainingDefault) === 'on')
+    .map((x) => x.title);
+  const unconfirmed = list
+    .filter((x) => !['on', 'off'].includes(TRAINING(x.privacy?.trainingDefault)))
+    .map((x) => x.title);
+  const privacyLine =
+    privacyMatters && list.length && c.route === 'assistant_app'
+      ? [
+          trains.length ? say1('shortlist.privacy.trains', { titles: trains }) : '',
+          unconfirmed.length ? say1('shortlist.privacy.unconfirmed', { titles: unconfirmed }) : '',
+          !trains.length && !unconfirmed.length ? say1('shortlist.privacy.none') : '',
+          boundary === 'device_preferred' ? say1('shortlist.privacy.local_offer') : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '';
+  const checked = list.map((x) => x.monthlyCost?.sources?.[0]?.checked).find(Boolean) ?? null;
+  const haveTotal =
+    have.length && have.every((x) => x.monthlyCost?.amount != null)
+      ? have.reduce((a, x) => a + x.monthlyCost.amount, 0)
+      : null;
+  const need = list[0]?.facts?.find((f) => f.key === 'need');
+  c.shortlistInfo = {
+    count: list.length,
+    titles: list.map((x) => x.title),
+    allFree: list.length > 0 && list.every((x) => x.monthlyCost?.amount === 0),
+    anyHave: list.some((x) => x.have),
+    forNeed: c.need ? say1('shortlist.for', { need: c.need }) : '',
+    privacyLine,
+    marketLine: c.market?.unknown
+      ? say1('shortlist.market.unknown')
+      : checked
+        ? say1('shortlist.market.us', { checked })
+        : '',
+    haveLine: have.length
+      ? say1(haveTotal != null ? 'shortlist.have' : 'shortlist.have_unknown', {
+          titles: have.map((x) => x.title),
+          total: haveTotal != null ? money(haveTotal) : null,
+        })
+      : '',
+    needGb: need?.value ?? null,
+    hours: c.scenario?.hoursPerMonth ?? null,
+    checked,
+  };
+  return c;
+}
 
 const envOf = (c, scope = {}, changed, changedAny) => ({
   answers: c.values,
@@ -240,6 +371,24 @@ function buildSlot(spec) {
     icon: spec.icon,
     kind: spec.kind,
     static: Boolean(spec.static),
+    // Steps that apply only on some routes: `inRoute` is false while another route is chosen (its
+    // answers are parked); `isStatic` asks a static step ahead of time only on its routes, and a
+    // static condition ({ … }) narrows that further (the API usage numbers: only on code routes).
+    inRoute: (c) => inRouteOf(spec.id, c.route ?? c.values?.route),
+    isStatic: (c) =>
+      Boolean(spec.static) &&
+      inRouteOf(spec.id, c.route ?? c.values?.route) &&
+      (spec.static === true || holds(spec.static, envOf(c))),
+    // Several answers at once ("I pay for ChatGPT Plus and Claude Pro"), stored joined by commas.
+    multi: Boolean(spec.multi),
+    // Cap on options sent to Jev for this step (word overlap picks them, engine.js candidates).
+    maxOptions: spec.maxOptions ?? null,
+    // Typed questions about how the step was spoken of (schema `stance`: chosen / compared /
+    // mentioned; `strength`: a must or a preference, with the value a preference softens to).
+    stance: spec.stance ?? null,
+    strength: spec.strength ?? null,
+    // The same number heard by two steps: the step of the other route yields (seats vs users).
+    twin: spec.twin ?? null,
     mentionSelects: Boolean(spec.mentionSelects),
     ack: spec.ack !== false,
     // A yes on this slot asks for a suggestion on the step at hand ("I don't know which one").
@@ -254,6 +403,8 @@ function buildSlot(spec) {
     // Steps that win when both are answered in the same utterance ("50 users" is a number of users,
     // not also a number of sessions at once).
     yieldsTo: spec.yieldsTo ?? [],
+    // The value an unanswered step amounts to (no route = the own-computer path as before routes).
+    unsetIs: spec.unsetIs ?? null,
     // Changing this step re-reads the finished build's summary (false for figures that only tune
     // the load, such as a number of users).
     summarize: spec.summarize !== false,
@@ -280,7 +431,8 @@ function buildSlot(spec) {
         : []),
     ],
     derive: spec.derive ?? null,
-    relevant: (c) => holds(spec.relevant, envOf(c)),
+    relevant: (c) =>
+      inRouteOf(spec.id, c.route ?? c.values?.route) && holds(spec.relevant, envOf(c)),
     // Still asked while unanswered, or until `openUntil` holds: an answer that does not settle the
     // step ("I only have a phone") is kept, and the step stays open.
     open: (c) =>
@@ -329,11 +481,30 @@ function buildSlot(spec) {
         slot: e.slot,
         value: resolve(e.value, { ...c, item: option.item }, envOf(c)),
       }));
-  /** The option for a value: a listed one, or for a number step any whole number in its range. */
+  /**
+   * The option for a value: a listed one; for a number step any whole number in its range; for a
+   * step with several answers, the listed options joined ("chatgpt-plus,claude-pro").
+   */
   slot.option = (c, value) => {
     if (slot.kind !== 'choice') return undefined;
-    const listed = slot.options(c).find((o) => String(o.value) === String(value));
-    if (listed || !spec.range) return listed;
+    const options = slot.options(c);
+    const listed = options.find((o) => String(o.value) === String(value));
+    if (listed) return listed;
+    if (spec.multi && String(value).includes(',')) {
+      const parts = String(value)
+        .split(',')
+        .map((v) => options.find((o) => String(o.value) === v));
+      if (parts.some((p) => !p)) return undefined;
+      return {
+        value: String(value),
+        label: phrases.list(parts.map((p) => p.label)),
+        spoken: phrases.list(parts.map((p) => p.spoken)),
+        parts,
+        item: parts[0].item,
+        effect: parts[0].effect,
+      };
+    }
+    if (!spec.range) return undefined;
     const n = Number(value);
     if (!Number.isInteger(n) || n < spec.range.min || n > spec.range.max) return undefined;
     return buildOptions({ options: { ...spec.options, list: [{ n }] } }, c)[0];
@@ -361,11 +532,11 @@ export function machineView(c) {
 
 const COMPLETE = { id: 'complete' };
 
-/** Right column when every open question is answered. */
+/** Right column when every open question is answered: the local build, or a route's choice. */
 export function completeView(c) {
-  const spec = schema.views.complete;
+  const spec = c.candidate && schema.views.route ? schema.views.route : schema.views.complete;
   if (!holds(spec.when, envOf(c))) return [];
-  const scope = { ...c, item: c.chosen };
+  const scope = { ...c, item: c.candidate ?? c.chosen };
   return renderSections(COMPLETE, spec.sections, c, { hl: () => false, act: () => '' }, scope);
 }
 
@@ -384,8 +555,9 @@ export function membersView(c, complete) {
 }
 
 export function completeSay(c) {
-  const spec = schema.views.complete;
-  return holds(spec.when, envOf(c)) ? resolve(spec.say, { ...c, item: c.chosen }, envOf(c)) : '';
+  const spec = c.candidate && schema.views.route ? schema.views.route : schema.views.complete;
+  const scope = { ...c, item: c.candidate ?? c.chosen };
+  return holds(spec.when, envOf(c)) ? resolve(spec.say, scope, envOf(c)) : '';
 }
 
 /**

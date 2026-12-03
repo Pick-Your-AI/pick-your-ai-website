@@ -2,6 +2,7 @@
 // turns the derived context (`deriveContext(values)`) into keyed SVG parts, card text and the
 // shuttle's track, so Node can render any build offline and bench.js only animates.
 import * as k from './iso-kit.js';
+import { factValue, money, privacyText } from '../candidate-view.js';
 
 // The frame is WIDTH wide; its height comes from the layout (340 for the card, taller when the
 // figure fills the left of a wide screen). The bench is re-fitted to every frame.
@@ -1907,6 +1908,384 @@ function purposePlate(c, label) {
   return out.join('');
 }
 
+// ---------- routes that are not your own machine ----------
+// An app, an API or a provider's endpoint: your device on the right, a datacenter block on the
+// left, the data-flow line between them labelled with the privacy summary. A rented GPU: the GPU
+// server drawing in the datacenter's place, tagged with its provider, region and hourly rate.
+// Only words the candidate carries are written on the bench; anything it lacks says "unknown".
+const ROUTE_WORD = {
+  assistant_app: 'assistant app',
+  model_api: 'model API',
+  hosted_weights: 'provider endpoint',
+  rented_gpu: 'rented GPU',
+};
+/** The kind of thing the user holds, from the declared device (no device: a laptop, unnamed). */
+const DEVICE_FORM = { phone: 'phone', windows: 'laptop', mac: 'laptop', gaming: 'desktop' };
+const DEVICE_WORD = {
+  phone: 'your phone',
+  laptop: 'your laptop',
+  desktop: 'your computer',
+  unknown: 'your device',
+};
+const factOf = (cand, key) => cand?.facts?.find((f) => f.key === key) ?? null;
+const factText = (f) => factValue(f);
+
+/** The scene for a route other than the own device, or null (own device, or no route yet). */
+export function sceneOf(c) {
+  const route = c.route ?? null;
+  if (!route || route === 'own_device' || !ROUTE_WORD[route]) return null;
+  const list = c.shortlist ?? [];
+  const cand = c.candidate ?? list.find((x) => x.route === route) ?? null;
+  const device = c.values?.device ?? null;
+  const form = DEVICE_FORM[device] ?? 'laptop';
+  const deviceWord = DEVICE_WORD[DEVICE_FORM[device] ?? 'unknown'];
+  const privacy = cand ? privacyText(cand.privacy, cand) : null;
+  const scene = {
+    route,
+    routeWord: ROUTE_WORD[route],
+    form,
+    deviceWord,
+    cand,
+    chosen: Boolean(c.candidate),
+    operator: cand
+      ? (factText(factOf(cand, 'provider')) ?? cand.vendor ?? cand.subtitle ?? null)
+      : null,
+    deviceKnown: device != null,
+    privacy,
+    rental: null,
+  };
+  if (route === 'rented_gpu') {
+    const gpus = Number(factOf(cand, 'gpus')?.value) || 1;
+    const gpuName = factText(factOf(cand, 'gpu')) ?? cand?.title ?? '';
+    // GPU memory from the offer's fact (all GPUs together), else from the GPU's own name ("H100
+    // 80GB"); unknown draws unlabelled cells.
+    const total = Number(factOf(cand, 'vram')?.value);
+    const vram =
+      (total > 0 ? total / gpus : null) ||
+      Number(/(\d+)\s*GB/i.exec(`${gpuName} ${cand?.title ?? ''}`)?.[1]) ||
+      null;
+    const h = cand?.hourly;
+    scene.rental = {
+      gpus,
+      vram,
+      region: factText(factOf(cand, 'region')),
+      hourly: h?.amount != null ? `${money(h.amount, h.currency)}/h` : null,
+      hourlySource: h?.source ?? null,
+      hourlyChecked: h?.checked ?? null,
+    };
+  }
+  return scene;
+}
+
+/** The words of the tag in front of the cloud block or rented server (two lines). */
+export function sceneTag(s) {
+  if (s.rental) {
+    const r = s.rental;
+    return [
+      ['rented', s.operator ?? 'provider unknown', r.region ?? 'region unknown'].join(' · '),
+      r.hourly ? `${r.hourly}${r.gpus > 1 ? ` for ${r.gpus} GPUs` : ''}` : 'hourly rate unknown',
+    ];
+  }
+  return [
+    [s.operator ?? 'not chosen yet', s.routeWord].join(' · '),
+    s.cand ? s.cand.title : 'pick from the shortlist',
+  ];
+}
+
+/** Words wrapped to `per` characters, at most `max` lines (the last one cut with an ellipsis). */
+function wrapWords(text, per, max) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/)) {
+    if (line && `${line} ${word}`.length > per) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) lines.push(line);
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  kept[max - 1] = `${kept[max - 1].slice(0, per - 1)}…`;
+  return kept;
+}
+
+// Where the scene stands on the bench (world units).
+const DC = { x: -200, y: -88, w: 176, d: 128, r: 3 };
+const TAG = { x: -200, y: 47, w: 176, d: 20, r: 1.4 };
+const FLOW_Y = -14;
+const FLOW_LABEL = { x: -20, y: FLOW_Y + 7, w: 124, r: 1.4 };
+const DEVICE_AT = { phone: 140, laptop: 108, desktop: 112 };
+
+/** A datacenter block: three rack cabinets on a raised floor, the route's word on the middle one. */
+function datacenter(s) {
+  const out = [`<path class="iso-halo" d="${k.haloOf(DC, 0, 6, P)}"/>`];
+  out.push(S(slab(DC, 0, 3, 4, 0.5), { tone: 'mid' }));
+  const tiles = [];
+  for (let x = DC.x + 22; x < DC.x + DC.w; x += 22)
+    tiles.push(k.lineOnTop([x, DC.y + 72], [x, DC.y + DC.d - 2], 3, P));
+  for (let y = DC.y + 94; y < DC.y + DC.d; y += 22)
+    tiles.push(k.lineOnTop([DC.x + 2, y], [DC.x + DC.w - 2, y], 3, P));
+  out.push(L(tiles.join(''), { tone: 'faint' }));
+  for (let i = 0; i < 3; i++) {
+    const cab = { x: DC.x + 6 + i * 57, y: DC.y + 6, w: 50, d: 62, r: 1.2 };
+    const top = 3 + 36;
+    const face = cab.y + cab.d;
+    out.push(
+      `<g data-accent-for="route">${S(slab(cab, 3, 36, 3, 0.6), { tone: 'hi', crease: 'lo' })}</g>`,
+    );
+    const units = [];
+    const leds = [];
+    for (let j = 0; j < 7; j++) {
+      const z = 7 + j * 4.4;
+      units.push(`M${fx(cab.x + 4)} ${fx(-z)}h${fx(cab.w - 8)}`);
+      leds.push(at([cab.x + cab.w - 6, face, z + 2.2]));
+    }
+    out.push(`<g transform="${frontPlane(face)}">${L(units.join(''), { tone: 'lo' })}</g>`);
+    out.push(D(leds, { size: 0.55, tone: 'hi', pulse: true }));
+    out.push(L(k.planOutline(k.insetPlan(cab, 4), top, P, 2), { tone: 'faint' }));
+  }
+  const word = s.route === 'assistant_app' ? 'APP' : s.route === 'model_api' ? 'API' : 'MODEL';
+  out.push(
+    k.faceTextSvg(`${topPlane(39)} translate(${DC.x + 63 + 8} ${DC.y + 6 + 36})`, word, {
+      size: 9,
+      tone: 'hi',
+    }),
+  );
+  return out.join('');
+}
+
+/** A rented GPU server: the GPU server drawing with a synthetic machine of the offer's GPUs. */
+function rentedServer(c, s) {
+  const r = s.rental;
+  // Unknown VRAM: nominal cells, never labelled (the drawing writes no capacity on them).
+  const per = r.vram ?? 80;
+  const hw = {
+    id: `rent:${s.cand?.id ?? '-'}`,
+    memory: 'dedicated',
+    gpus: r.gpus,
+    split: true,
+    capacityGb: per * r.gpus,
+  };
+  return serverUnit({ ...c, hw, chosen: null, deployments: null }, { headers: false });
+}
+
+/** A slab-mounted tag in front of the cloud block or server: two lines of engraved words. */
+function tagPlate(lines) {
+  const out = [S(slab(TAG, 0, 0.9, 3, 0.3), { tone: 'lo', crease: 'none' })];
+  out.push(L(k.planOutline(k.insetPlan(TAG, 1.6), 0.9, P, 2), { tone: 'faint' }));
+  lines.forEach((t, i) =>
+    out.push(
+      k.faceTextSvg(
+        `${topPlane(0.9)} translate(${TAG.x + 5} ${TAG.y + 8 + i * 7.6})`,
+        wrapWords(String(t).toUpperCase(), 44, 1)[0],
+        { size: 5.6, tone: i === 0 ? 'hi' : 'mid' },
+      ),
+    ),
+  );
+  return out.join('');
+}
+
+/** A screen face in a vertical plane: a chat on it (bubbles of ruled lines). */
+function chatFace(face, x, w, z0, z1) {
+  const bubble = (bx, z, bw, lines) =>
+    `<path class="bench-screen-ink" d="${rectPath(bx, -(z + 3 + lines * 2.4), bw, 3 + lines * 2.4, 1.6)}"/>` +
+    L(
+      Array.from(
+        { length: lines },
+        (_, i) =>
+          `M${fx(bx + 2)} ${fx(-(z + 2 + lines * 2.4 - i * 2.4 - 0.6))}h${fx(bw - 4 - i * 3)}`,
+      ).join(''),
+      { tone: 'mid', free: true },
+    );
+  const h = z1 - z0;
+  return (
+    `<g transform="${frontPlane(face)}">` +
+    `<path class="bench-screen" d="${rectPath(x, -z1, w, h, 1.2)}"/>` +
+    bubble(x + 3, z1 - h * 0.36, w * 0.5, 2) +
+    bubble(x + w - 3 - w * 0.52, z1 - h * 0.62, w * 0.52, 1) +
+    (h > 30 ? bubble(x + 3, z1 - h * 0.92, w * 0.56, 2) : '') +
+    L(rectPath(x, -z1, w, h, 1.2), { tone: 'lo' }) +
+    `</g>`
+  );
+}
+
+/** The user's device: a phone lying flat, a laptop open, or a monitor and a tower. */
+function deviceSvg(form) {
+  const x0 = DEVICE_AT[form];
+  const out = [];
+  if (form === 'phone') {
+    const body = { x: x0, y: -44, w: 34, d: 64, r: 5 };
+    out.push(`<path class="iso-halo" d="${k.haloOf(body, 0, 3, P)}"/>`);
+    out.push(
+      `<g data-accent-for="device">${S(slab(body, 0, 3.2, 6, 0.6), { tone: 'hi', crease: 'lo' })}</g>`,
+    );
+    const scr = k.insetPlan(body, 2.4);
+    out.push(
+      `<path class="bench-screen" d="${k.planOutline({ ...scr, r: 3 }, 3.2, P, 4).replace(/Z?$/, 'Z')}"/>`,
+    );
+    out.push(L(k.planOutline({ ...scr, r: 3 }, 3.2, P, 4), { tone: 'lo' }));
+    // Chat bubbles on the screen, lying on its top face.
+    const bubbles = [
+      [scr.x + 3, scr.y + 8, 18, 7],
+      [scr.x + scr.w - 21, scr.y + 20, 18, 5],
+      [scr.x + 3, scr.y + 30, 22, 9],
+    ];
+    for (const [bx, by, bw, bd] of bubbles) {
+      const plan = { x: bx, y: by, w: bw, d: bd, r: 1.6 };
+      out.push(
+        `<path class="bench-screen-ink" d="${k.planOutline(plan, 3.25, P, 3).replace(/Z?$/, 'Z')}"/>`,
+      );
+    }
+    out.push(D([at([body.x + body.w / 2, body.y + body.d - 3.2, 3.3])], { size: 0.6, tone: 'hi' }));
+    return out.join('');
+  }
+  if (form === 'laptop') {
+    const base = { x: x0, y: -40, w: 88, d: 58, r: 3 };
+    out.push(`<path class="iso-halo" d="${k.haloOf(base, 0, 4, P)}"/>`);
+    out.push(
+      `<g data-accent-for="device">${S(slab(base, 0, 3.6, 4, 0.6), { tone: 'hi', crease: 'lo' })}</g>`,
+    );
+    const keys = [];
+    for (let j = 0; j < 4; j++)
+      keys.push(
+        k.lineOnTop(
+          [base.x + 8, base.y + 12 + j * 6],
+          [base.x + base.w - 8, base.y + 12 + j * 6],
+          3.6,
+          P,
+        ),
+      );
+    out.push(L(keys.join(''), { tone: 'faint' }));
+    out.push(
+      L(k.planOutline({ x: base.x + 30, y: base.y + 40, w: 28, d: 12, r: 1.5 }, 3.6, P, 2), {
+        tone: 'lo',
+      }),
+    );
+    const lid = { x: base.x, y: base.y - 4, w: base.w, d: 3, r: 1 };
+    out.push(S(slab(lid, 0.6, 50, 2, 0.4), { tone: 'mid' }));
+    out.push(chatFace(lid.y + lid.d, lid.x + 4, lid.w - 8, 6, 47));
+    return out.join('');
+  }
+  // desktop: a monitor on a stand and a tower beside it
+  const tower = { x: x0 + 62, y: -70, w: 24, d: 50, r: 1.5 };
+  out.push(`<path class="iso-halo" d="${k.haloOf(tower, 0, 40, P)}"/>`);
+  out.push(
+    `<g data-accent-for="device">${S(slab(tower, 0, 42, 3, 0.6), { tone: 'hi', crease: 'lo' })}</g>`,
+  );
+  const vents = [];
+  for (let z = 8; z < 38; z += 4) vents.push(`M${fx(tower.x + 4)} ${fx(-z)}h${fx(tower.w - 8)}`);
+  out.push(
+    `<g transform="${frontPlane(tower.y + tower.d)}">${L(vents.join(''), { tone: 'faint' })}</g>`,
+  );
+  out.push(D([at([tower.x + tower.w / 2, tower.y + tower.d, 38])], { size: 0.6, tone: 'hi' }));
+  const foot = { x: x0 + 14, y: -24, w: 30, d: 16, r: 4 };
+  out.push(S(slab(foot, 0, 2, 4, 0.6), { tone: 'mid' }));
+  out.push(S(slab({ x: x0 + 25, y: -22, w: 8, d: 5, r: 1 }, 2, 18, 2, 0.3), { tone: 'mid' }));
+  const scr = { x: x0 - 6, y: -18, w: 70, d: 5, r: 1.2 };
+  out.push(S(slab(scr, 14, 40, 3, 0.6), { tone: 'mid' }));
+  out.push(chatFace(scr.y + scr.d, scr.x + 3, scr.w - 6, 17, 51));
+  return out.join('');
+}
+
+/** The data-flow line between device and cloud, and its label plate (the privacy summary). */
+function flowLine(s) {
+  const from = [DEVICE_AT[s.form] - 4, FLOW_Y];
+  const to = [DC.x + DC.w + 2, FLOW_Y];
+  const d = k.lineOnTop(from, to, 0.4, P);
+  const ends = D([at([...from, 0.4]), at([...to, 0.4])], { size: 1.1, tone: 'hi' });
+  // Arrow heads both ways: requests go out, answers come back.
+  const head = (x, dir) =>
+    k.lineOnTop([x + 5 * dir, FLOW_Y - 3], [x, FLOW_Y], 0.4, P) +
+    k.lineOnTop([x, FLOW_Y], [x + 5 * dir, FLOW_Y + 3], 0.4, P);
+  return (
+    `<g class="bench-flow">${L(d, { tone: 'hi', className: 'bench-flow-line' })}</g>` +
+    L(head(to[0] + 2, 1) + head(from[0] - 2, -1), { tone: 'hi' }) +
+    ends
+  );
+}
+function flowLabel(s) {
+  const lines = wrapWords(s.privacy ?? '', 30, 3);
+  if (!lines.length) return '';
+  const plan = { ...FLOW_LABEL, d: 5 + lines.length * 7.8 };
+  const out = [S(slab(plan, 0, 0.9, 3, 0.3), { tone: 'lo', crease: 'none' })];
+  out.push(L(k.planOutline(k.insetPlan(plan, 1.4), 0.9, P, 2), { tone: 'faint' }));
+  lines.forEach((t, i) =>
+    out.push(
+      k.faceTextSvg(`${topPlane(0.9)} translate(${plan.x + 4} ${plan.y + 8.4 + i * 7.8})`, t, {
+        size: 6,
+        tone: 'hi',
+      }),
+    ),
+  );
+  return `<g data-accent-for="route">${out.join('')}</g>`;
+}
+
+function routeBench(c, s, frame) {
+  setDepth(0);
+  P = frame;
+  cellHulls = [];
+  stations = [];
+  KINDS = FILL_KINDS;
+  const parts = [];
+  const add = (key, order, svg) => parts.push({ key, order, svg });
+  add('bench', 0, bench(c, [true, Boolean(s.cand), c.values?.device != null]));
+  const id = s.cand?.key ?? '-';
+  if (s.rental) add(`board:rent:${id}`, 10, rentedServer(c, s));
+  else add(`cloud:${s.route}:${id}`, 10, datacenter(s));
+  add(`tag:${s.route}:${id}`, 11, tagPlate(sceneTag(s)));
+  add(`device:${s.form}`, 20, deviceSvg(s.form));
+  add(`flow:${s.form}`, 5, flowLine(s));
+  if (s.privacy) add(`flowlabel:${id}`, 6, flowLabel(s));
+  parts.sort((a, b) => a.order - b.order);
+  return { parts, shuttles: [], bays: routeBays(s), extra: 0 };
+}
+
+/** Hit regions of a route scene: the cloud block (its candidate step) and the device. */
+function routeBays(s) {
+  const slot = s.cand?.action ? /^set:([^:]+):/.exec(s.cand.action)?.[1] : null;
+  const bays = [];
+  const cloud = bayShape(DC, 0, s.rental ? 30 : 39);
+  bays.push({
+    id: 'cloud',
+    slots: slot ? [slot] : [],
+    d: cloud.d,
+    top: cloud.top,
+    unit: null,
+    dep: null,
+    always: Boolean(slot),
+    empty: !s.chosen,
+    route: 'cloud',
+  });
+  const x0 = DEVICE_AT[s.form];
+  const plan =
+    s.form === 'phone'
+      ? { x: x0, y: -44, w: 34, d: 64, r: 5 }
+      : s.form === 'laptop'
+        ? { x: x0, y: -44, w: 88, d: 62, r: 3 }
+        : { x: x0 - 6, y: -70, w: 92, d: 62, r: 3 };
+  const dev = bayShape(plan, 0, s.form === 'phone' ? 4 : 50);
+  bays.push({
+    id: 'device',
+    slots: ['device'],
+    d: dev.d,
+    top: dev.top,
+    unit: null,
+    dep: null,
+    always: true,
+    empty: !s.deviceKnown,
+    route: 'device',
+  });
+  return bays;
+}
+
+/** Text alternative for a route scene. */
+export function describeScene(s) {
+  const where = s.rental
+    ? `a rented GPU server (${sceneTag(s).join(', ')})`
+    : `${s.cand ? `${s.cand.title} from ${s.operator ?? 'an unknown operator'}` : `${/^[aeiou]/i.test(s.routeWord) ? 'an' : 'a'} ${s.routeWord} not chosen yet`} in a datacenter`;
+  return `Your setup: ${s.deviceWord} connected to ${where}. Where your data goes: ${s.privacy ?? 'unknown until a candidate is chosen'}.`;
+}
+
 // ---------- the figure ----------
 export const STEPS = ['family', 'model', 'hw', 'ram', 'recipe', 'engine', 'ctx', 'usage'];
 
@@ -1919,6 +2298,8 @@ export function buildBench(
   c,
   { purposeLabel = '', region = frameRegion(), azimuth = AZIMUTH } = {},
 ) {
+  const scene = sceneOf(c);
+  if (scene) return routeBench(c, scene, projectionFor(region, 0, azimuth));
   const lay = layoutOf(c);
   setDepth(lay.extra);
   const frame = projectionFor(region, lay.extra, azimuth);
@@ -2206,6 +2587,8 @@ export function readoutOf(c) {
 
 /** Text alternative for the whole figure. */
 export function describeBench(c, open) {
+  const scene = sceneOf(c);
+  if (scene) return describeScene(scene);
   const bits = [];
   const hw = c.hw;
   if (hw)

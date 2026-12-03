@@ -16,6 +16,24 @@ import { CATALOG } from './providers.js';
 import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
 import { CURRENCIES, formatMoney, formatRate, regionGroups, resolvePrice } from './electricity.js';
+import { makeContext } from './domain.js';
+import {
+  KIND_WORD,
+  costSources,
+  costText,
+  factSources,
+  factValue,
+  labelOf,
+  money,
+  plainValue,
+  privacySources,
+  privacyLines,
+  privacyText,
+  subtitleOf,
+  sourceButton,
+  sourcePop,
+  upfrontText,
+} from './candidate-view.js';
 
 const A = CATALOG.assumptions;
 const HARDWARE = CATALOG.hardware;
@@ -297,6 +315,186 @@ const SECTIONS = [
   },
 ];
 
+// ---------- candidates of any route ----------
+// Plans, API quotes, provider endpoints, rentals and local builds in one table: the common rows
+// first (cost at this use, upfront, privacy, speed, limits, setup, capabilities), then one section
+// per kind with that kind's own facts. A cell that cannot apply to a column stays empty with an
+// "n/a" reason; a difference is worded only between two complete, sourced figures in the same
+// currency (never against an estimate or a partial total).
+const COMMON_FACT_ROWS = [
+  ['speed', 'Speed'],
+  ['limits', 'Limits'],
+  ['setup', 'Setup'],
+  ['capabilities', 'Capabilities'],
+];
+const KIND_ORDER = ['plan', 'api', 'endpoint', 'rental', 'local'];
+const KIND_SECTION = {
+  plan: 'App plan',
+  api: 'Model API',
+  endpoint: 'Provider endpoint',
+  rental: 'Rented GPU',
+  local: 'Your own machine',
+};
+const NOT_KIND = {
+  plan: 'not an app plan',
+  api: 'not a model API',
+  endpoint: 'not a provider endpoint',
+  rental: 'not a rental',
+  local: 'not your own machine',
+};
+const ESTIMATE = 'Estimate from the catalog formulas (capacity.js), not a measurement.';
+
+/**
+ * A local build as a candidate (kind 'local'): cost at this use is its electricity (an estimate,
+ * at full power for the stated hours; unknown without them), upfront its list price if bought,
+ * speed and limits from capacity.js. `given` is the shortlist's own local item, whose cost,
+ * upfront, privacy and facts take precedence where it states them.
+ */
+export function localCandidate(c, m, price, scenario = null, given = null) {
+  const r = m.r;
+  const hwName = m.hw ? (m.count > 1 ? `${m.count} × ${m.hw.short}` : m.hw.label) : 'your machine';
+  const est = (key, label, value, unit, row) => ({
+    key,
+    label,
+    value,
+    unit,
+    row,
+    status: 'estimated',
+    derived: ESTIMATE,
+  });
+  const hour = r.powerW != null && price?.perKwh != null ? (r.powerW / 1000) * price.perKwh : null;
+  const hours = scenario?.hoursPerMonth ?? null;
+  const elecSource = price?.url
+    ? [
+        {
+          label: 'Electricity price',
+          url: price.url,
+          checked: null,
+          status: 'sourced',
+          note: `${price.sourceName ?? ''} ${price.periodShort ?? ''}`.trim(),
+        },
+      ]
+    : [];
+  const monthlyCost =
+    hour != null && hours != null
+      ? {
+          amount: hour * hours,
+          currency: price.currency,
+          basis: `electricity at full power: ${formatMoney(hour, price.currency)}/h × ${hours} h (est.)`,
+          partial: false,
+          estimate: true,
+          unknowns: [],
+          sources: elecSource,
+        }
+      : {
+          amount: null,
+          currency: price?.currency ?? null,
+          basis: 'electricity at your use',
+          partial: true,
+          unknowns: [
+            r.powerW == null
+              ? 'power draw'
+              : price?.perKwh == null
+                ? 'your electricity price'
+                : 'hours of use',
+          ],
+          sources: elecSource,
+        };
+  const upfront =
+    r.hardwareUsd != null
+      ? {
+          amount: r.hardwareUsd,
+          currency: 'USD',
+          basis: `list price if you buy it${m.hw?.price ? ` (${m.hw.price.basis}, ${m.hw.price.date})` : ''}`,
+          sources: r.hardwareUsdSource
+            ? [
+                {
+                  label: 'List price',
+                  url: r.hardwareUsdSource,
+                  checked: m.hw?.price?.date ?? null,
+                  status: 'sourced',
+                },
+              ]
+            : [],
+        }
+      : { amount: null, currency: 'USD', basis: 'price not public', sources: [] };
+  const facts = [
+    r.fits && r.perStreamTps != null
+      ? est('tps', 'Per session', tps(r.perStreamTps), 'tok/s', 'speed')
+      : est('tps', 'Per session', null, 'tok/s', 'speed'),
+    est(
+      'sessions',
+      'Sessions at once',
+      r.maxConcurrency != null ? num(r.maxConcurrency) : null,
+      '',
+      'limits',
+    ),
+    est('ctx', 'Largest context', m.largest ? ctxText(m.largest) : null, 'tokens', 'limits'),
+    {
+      key: 'setup',
+      label: 'Steps',
+      value: `Install ${c.engine?.name ?? 'an engine'}, download ${r.recipe ?? 'the model'}`,
+      row: 'setup',
+      status: 'derived',
+      derived: 'From the build: the engine and version it uses.',
+    },
+    est('power', 'Power draw', r.powerW != null ? `up to ${num(r.powerW)}` : null, 'W'),
+    est(
+      'memory',
+      'Memory used',
+      r.memory?.usedGb != null && r.memory?.capacityGb != null
+        ? `${gbText(r.memory.usedGb)} of ${gbText(r.memory.capacityGb)}`
+        : null,
+      'GB',
+    ),
+  ];
+  return {
+    key: given?.key ?? `local:${JSON.stringify(c.values)}`,
+    route: 'own_device',
+    kind: 'local',
+    id: given?.id ?? m.hw?.id ?? 'local',
+    title: given?.title ?? `${c.model?.name ?? 'Model'} on ${hwName}`,
+    subtitle:
+      given?.subtitle ??
+      `${r.recipe ?? 'version not chosen'} · ${c.engine?.name ?? 'engine not chosen'}`,
+    facts: [...(given?.facts ?? []).filter((f) => !facts.some((x) => x.key === f.key)), ...facts],
+    monthlyCost: given?.monthlyCost?.amount != null ? given.monthlyCost : monthlyCost,
+    upfront: given?.upfront ?? upfront,
+    privacy: given?.privacy?.summary
+      ? given.privacy
+      : {
+          summary: 'Inference runs on this machine',
+          trainingDefault: 'none',
+          retention: 'yours to keep or delete',
+          derived:
+            'From the build: the model runs on your own machine. Tools, plugins, updates and voice services can still send data elsewhere.',
+        },
+    start: given?.start ?? null,
+    affiliate: null,
+    have: given?.have ?? false,
+    why: given?.why ?? '',
+    action: given?.action ?? 'set:route:own_device',
+    fits: r.fits,
+  };
+}
+
+/** The scenario in words, for the view's subtitle (only what was stated). */
+function scenarioText(s, market) {
+  if (!s) return '';
+  const bits = [];
+  if (s.seats) bits.push(`${num(s.seats)} ${s.seats === 1 ? 'seat' : 'seats'}`);
+  if (s.messagesPerDay) bits.push(`${num(s.messagesPerDay)} messages a day`);
+  if (s.requestsPerDay)
+    bits.push(
+      `${num(s.requestsPerDay)} requests a day${s.inputTokens ? ` × ${num(s.inputTokens)} in` : ''}${s.outputTokens ? ` + ${num(s.outputTokens)} out tokens` : ''}`,
+    );
+  if (s.peakConcurrency) bits.push(`${num(s.peakConcurrency)} at once at peak`);
+  if (s.hoursPerMonth) bits.push(`${num(s.hoursPerMonth)} h a month`);
+  if (market?.id)
+    bits.push(market.unknown ? `${market.id}: prices unknown` : `${market.id}, ${market.currency}`);
+  return bits.join(' · ');
+}
+
 function title(c, m) {
   const hw = m.hw ? (m.count > 1 ? `${m.count} × ${m.hw.short}` : m.hw.label) : 'No machine';
   const version = c.values.recipe
@@ -340,7 +538,7 @@ function partsRect(root) {
  */
 export function createCompare(host, { current, build, onSwitch, figure, aside = [], dock }) {
   const uid = Math.random().toString(36).slice(2, 8);
-  let entries = []; // [{ key, actions }]
+  let entries = []; // [{ key, actions }] (a variant of your build) or [{ key, cand, snap }]
   let active = 0; // column with the roving tab stop
   let returnTo = null;
   let phase = 'closed'; // 'opening' | 'open' | 'closing' | 'closed'
@@ -558,8 +756,19 @@ export function createCompare(host, { current, build, onSwitch, figure, aside = 
     $('.cmp-sub').innerHTML = `${esc(you.model?.name ?? '')} · all at <b>${conditions}</b>`;
   }
 
-  function renderAdd(shownHw) {
+  /** Buttons that add other options (data-addc) to the comparison. */
+  const optionList = (list) =>
+    `<ul class="cmp-add-list">${list
+      .map(
+        (x) =>
+          `<li><button type="button" data-addc="${esc(x.key)}">${esc(x.title)}<small>${esc([KIND_WORD[x.kind], subtitleOf(x)].filter(Boolean).join(' · '))}</small></button></li>`,
+      )
+      .join('')}</ul>`;
+
+  function renderAdd(you, shownHw) {
     const free = HARDWARE.filter((h) => !shownHw.has(h.id));
+    // Not a machine at all: the best option of each other route, at the same task.
+    const ways = Object.values(you.routeTops ?? {}).filter((x) => x && x.kind !== 'local');
     addBox.innerHTML =
       `<span class="cmp-plus" aria-hidden="true">+</span>` +
       `<h3 id="cmp-add-${uid}">Add a machine</h3>` +
@@ -571,33 +780,348 @@ export function createCompare(host, { current, build, onSwitch, figure, aside = 
                 `<li><button type="button" data-add="set:hw:${esc(h.id)}">${esc(h.label)}<small>${esc(h.sub ?? '')}</small></button></li>`,
             )
             .join('')}</ul>`
-        : '<p class="cmp-spec">Every machine in the catalog is in the comparison.</p>');
+        : '<p class="cmp-spec">Every machine in the catalog is in the comparison.</p>') +
+      (ways.length
+        ? `<h3 class="cmp-add-h">Or not on your own machine</h3>` +
+          `<p class="cmp-spec">The first option of each other way, at your use.</p>` +
+          optionList(ways)
+        : '');
   }
 
   /** Column heads, then the add-a-machine column: the stops of sideways scrolling. */
   const columns = () => [...table.querySelectorAll('thead th.cmp-col'), addBox];
 
+  // ----- candidates: any route, one table -----
+  /** Sources behind the "Show source" buttons in the table, by key; rebuilt every render. */
+  let srcs = new Map();
+  const srcBtn = (key, title, value, sources, derived = null) => {
+    srcs.set(key, { title, value, sources, derived });
+    return sourceButton(key, title);
+  };
+  let sheetModule = null;
+  const loadSheet = () => import('./datasheet.js').then((m) => (sheetModule = m)).catch(() => null);
+  const candidateMode = () => entries.some((e) => e.cand);
+  /** Options that can be added: the shortlist, then the first option of every route. */
+  const offered = (you) => {
+    const out = [];
+    for (const x of [...(you.shortlist ?? []), ...Object.values(you.routeTops ?? {})])
+      if (x && !out.some((o) => o.key === x.key)) out.push(x);
+    return out;
+  };
+  /** An option by key, from your build now (it follows the scenario), else its last copy. */
+  function findCand(you, e) {
+    const now =
+      offered(you).find((x) => x.key === e.cand) ??
+      (you.candidate?.key === e.cand ? you.candidate : null);
+    if (now) e.snap = now;
+    return e.snap ?? null;
+  }
+  /** The columns of the candidate table, your own first (your build, else your chosen option). */
+  function candidateColumns(you, y) {
+    const scenario = you.scenario ?? null;
+    const cols = [];
+    if (y) cols.push({ cand: localCandidate(you, y, price, scenario), c: you, m: y, index: -1 });
+    else if (you.candidate && !entries.some((e) => e.cand === you.candidate.key))
+      cols.push({ cand: you.candidate, index: -1 });
+    entries.forEach((e, index) => {
+      if (e.actions) {
+        const c = build(e.actions);
+        const m = measure(c);
+        if (m) cols.push({ cand: localCandidate(c, m, price, scenario), c, m, index });
+        return;
+      }
+      const given = findCand(you, e);
+      if (!given) return;
+      if (given.kind === 'local' && given.values) {
+        const c = makeContext(given.values);
+        const m = measure(c);
+        if (m)
+          return cols.push({ cand: localCandidate(c, m, price, scenario, given), c, m, index });
+      }
+      cols.push({ cand: given, index });
+    });
+    return cols;
+  }
+
+  function candThumb(you, col) {
+    if (col.c && col.m) return thumb(col.c);
+    const cand = col.cand;
+    const key = `cand:${cand.key}:${you.values?.device ?? ''}`;
+    if (!thumbs.has(key)) {
+      let svg = staticSvg(
+        { ...you, route: cand.route, shortlist: [cand], candidate: cand },
+        { label: '' },
+      );
+      if (document.getElementById('bench-kv')) svg = svg.replace(DEFS, '');
+      thumbs.set(key, svg);
+    }
+    return `<div class="cmp-thumb iso" aria-hidden="true">${thumbs.get(key)}</div>`;
+  }
+
+  function candHead(you, col) {
+    const { cand, index } = col;
+    const yours = index < 0;
+    const kicker = [
+      yours ? (cand.kind === 'local' ? 'Your build' : 'Your choice') : KIND_WORD[cand.kind],
+      cand.have ? 'you have this' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      `<th scope="col" class="cmp-col${yours ? ' cmp-you' : ''}" data-card="${index}" tabindex="-1" ` +
+      `aria-label="${esc(`${kicker}: ${cand.title}${subtitleOf(cand) ? `, ${subtitleOf(cand)}` : ''}`)}">` +
+      `<div class="cmp-col-top"><div class="cmp-col-text">` +
+      `<p class="cmp-kicker">${esc(kicker)}</p>` +
+      `<h3 class="cmp-name">${esc(cand.title)}</h3>` +
+      (subtitleOf(cand) ? `<p class="cmp-spec">${esc(subtitleOf(cand))}</p>` : '') +
+      `</div>${candThumb(you, col)}</div>` +
+      `<div class="cmp-actions">` +
+      (yours
+        ? ''
+        : `<button type="button" class="cmp-switch" data-switch="${index}">${entries[index]?.actions ? 'Switch to this build' : 'Choose this'}<span class="sr-only"> ${esc(cand.title)}</span></button>`) +
+      (cand.start?.url
+        ? `<a class="cmp-out" href="${esc(cand.start.url)}" target="_blank" rel="noopener noreferrer">Official site<span class="sr-only"> of ${esc(cand.title)} (opens in a new tab)</span><span aria-hidden="true"> ↗</span></a>`
+        : '') +
+      (cand.kind !== 'local'
+        ? `<button type="button" class="ib" data-sheet="${index}" aria-label="${esc(`Data sheet: ${cand.title}`)}" data-tip="Data sheet">${iconSvg('sheet')}</button>`
+        : '') +
+      (yours
+        ? ''
+        : `<button type="button" class="ib" data-remove="${index}" aria-label="Remove ${esc(cand.title)} from the comparison" data-tip="Remove">${iconSvg('remove')}</button>`) +
+      `</div></th>`
+    );
+  }
+
+  /** A worded difference against the reference column: both complete, same currency, sourced. */
+  function moneyDelta(x, ref) {
+    if (!x || !ref || x === ref || !x.complete || !ref.complete || x.estimate || ref.estimate)
+      return '';
+    if (x.currency !== ref.currency) return '';
+    const d = x.amount - ref.amount;
+    if (Math.abs(d) < 0.005) return '<span class="cmp-d" data-tone="same">same</span>';
+    return `<span class="cmp-d" data-tone="${d < 0 ? 'good' : 'bad'}">${esc(money(Math.abs(d), x.currency))} ${d < 0 ? 'cheaper' : 'dearer'}</span>`;
+  }
+  const estTag = ' <abbr class="cmp-est" title="estimate">est.</abbr>';
+  const naCell = (kind) =>
+    `<span class="cmp-na">n/a</span><small>${esc(NOT_KIND[kind] ?? 'does not apply')}</small>`;
+
+  /** A fact in plain words; its notes, status, source and date are in its "Show source" popover. */
+  function factHtml(colKey, f, title, i) {
+    const v = factValue(f);
+    const est = f.status === 'estimated';
+    return (
+      `<span class="cmp-fact"><span class="cmp-fk">${esc(labelOf(f))}</span> ` +
+      (v == null ? unknown() : `<b>${esc(plainValue(v))}</b>`) +
+      (est ? estTag : '') +
+      srcBtn(
+        `${colKey}-f${i}-${f.key}`,
+        `${title}: ${labelOf(f)}`,
+        [v ?? 'unknown', f.note].filter(Boolean).join(' · '),
+        factSources(f),
+        f.derived ?? null,
+      ) +
+      `</span>`
+    );
+  }
+
+  function renderCandidates(you, cols) {
+    srcs = new Map();
+    const n = cols.length;
+    const keyOf = (col) => `c${col.index}`;
+    const costs = cols.map((col) => {
+      const t = costText(col.cand.monthlyCost, you.market);
+      return { ...t, estimate: Boolean(col.cand.monthlyCost?.estimate) };
+    });
+    const ups = cols.map((col) => {
+      const t = upfrontText(col.cand.upfront);
+      return t.none ? { ...t, amount: 0, currency: null, complete: true, any: true } : t;
+    });
+    const refCost = costs.find((t) => t.complete && !t.estimate) ?? null;
+    const refUp = ups.find((t) => t.complete) ?? null;
+    const upDelta = (t) => {
+      if (!refUp || t === refUp || !t.complete || (t.any && refUp.any)) return '';
+      // "Nothing to buy" compares with any currency; two prices need the same one.
+      if (!t.any && !refUp.any && t.currency !== refUp.currency) return '';
+      const cur = t.any ? refUp.currency : t.currency;
+      return moneyDelta(
+        { ...t, currency: cur, complete: true },
+        { ...refUp, currency: cur, complete: true },
+      );
+    };
+    const row = (key, label, unit, cells, first, secName) =>
+      `<tr data-row="${esc(key)}"${first ? ' class="cmp-first"' : ''}><th scope="row">` +
+      (first ? `<span class="cmp-sec-name">${esc(secName)}</span>` : '') +
+      `<span class="cmp-label">${esc(label)}</span>${unit ? `<small>${esc(unit)}</small>` : ''}</th>` +
+      cols
+        .map((col, i) => `<td class="${col.index < 0 ? 'cmp-you' : ''}">${cells(col, i)}</td>`)
+        .join('') +
+      `</tr>`;
+    const common = [
+      row(
+        'monthly',
+        'Cost at this use',
+        'a month',
+        (col, i) => {
+          const t = costs[i];
+          const mc = col.cand.monthlyCost;
+          return (
+            `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main), esc(t.period ?? ''))}${t.estimate ? estTag : ''}${moneyDelta(t, refCost)}` +
+            srcBtn(
+              `${keyOf(col)}-cost`,
+              `${col.cand.title}: cost at this use`,
+              [`${t.main}${t.period ?? ''}`, t.basis].filter(Boolean).join(' · '),
+              costSources(mc),
+              mc?.estimate ? ESTIMATE : null,
+            ) +
+            `</span>` +
+            small(esc([t.basis !== t.sub ? t.basis : '', t.sub].filter(Boolean).join(' · ')))
+          );
+        },
+        true,
+        'At your use',
+      ),
+      row('upfront', 'Upfront', 'to pay before you start', (col, i) => {
+        const t = ups[i];
+        return (
+          `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main))}${upDelta(t)}` +
+          (t.none
+            ? ''
+            : srcBtn(
+                `${keyOf(col)}-up`,
+                `${col.cand.title}: upfront`,
+                [t.main, t.sub].filter(Boolean).join(' · '),
+                costSources(col.cand.upfront),
+              )) +
+          `</span>` +
+          small(esc(t.sub))
+        );
+      }),
+      row('privacy', 'Where your data goes', '', (col) => {
+        const p = col.cand.privacy;
+        // The summary may already be made of these lines: then they are not repeated.
+        const more = p?.summary ? privacyLines(p).join(' · ') : '';
+        return (
+          `<span class="cmp-line"><span class="cmp-text${p ? '' : ' cmp-u'}">${esc(privacyText(p, col.cand))}</span>` +
+          srcBtn(
+            `${keyOf(col)}-priv`,
+            `${col.cand.title}: where your data goes`,
+            [privacyText(p, col.cand), more].filter(Boolean).join(' · '),
+            privacySources(p),
+            p?.derived ?? null,
+          ) +
+          `</span>` +
+          small(esc(more))
+        );
+      }),
+      ...COMMON_FACT_ROWS.map(([key, label]) =>
+        row(key, label, '', (col) => {
+          const facts = (col.cand.facts ?? []).map((f, i) => [f, i]).filter(([f]) => f.row === key);
+          return facts.length
+            ? facts.map(([f, i]) => factHtml(keyOf(col), f, col.cand.title, i)).join('')
+            : unknown('not stated') + small('No sourced figure for this option');
+        }),
+      ),
+    ];
+    // One section per kind present, with that kind's own facts; other columns: n/a.
+    const kinds = KIND_ORDER.filter((k) => cols.some((col) => col.cand.kind === k));
+    const sections = kinds
+      .map((kind) => {
+        const keys = [];
+        for (const col of cols)
+          if (col.cand.kind === kind)
+            for (const f of col.cand.facts ?? [])
+              if (!f.row && !keys.some((x) => x.key === f.key)) keys.push(f);
+        if (!keys.length) return '';
+        return (
+          `<tbody aria-label="${esc(KIND_SECTION[kind])}">` +
+          keys
+            .map((proto, r) =>
+              row(
+                proto.key,
+                labelOf(proto),
+                '',
+                (col) => {
+                  if (col.cand.kind !== kind) return naCell(kind);
+                  const i = (col.cand.facts ?? []).findIndex((f) => f.key === proto.key && !f.row);
+                  return i < 0
+                    ? unknown('not stated')
+                    : factHtml(keyOf(col), col.cand.facts[i], col.cand.title, i);
+                },
+                r === 0,
+                KIND_SECTION[kind],
+              ),
+            )
+            .join('') +
+          `</tbody>`
+        );
+      })
+      .join('');
+    table.style.setProperty('--cmp-n', String(n));
+    table.innerHTML =
+      `<caption class="sr-only">Options compared side by side at your use: ${esc(cols.map((c) => c.cand.title).join(', '))}. ` +
+      `Each column is an option, each row a figure; n/a marks a row that does not apply to that kind of option.</caption>` +
+      `<colgroup><col class="cmp-labels" />${'<col class="cmp-build" />'.repeat(n)}</colgroup>` +
+      `<thead><tr><td class="cmp-corner"></td>${cols.map((col) => candHead(you, col)).join('')}</tr></thead>` +
+      `<tbody aria-label="At your use">${common.join('')}</tbody>` +
+      sections +
+      `<tbody aria-hidden="true"><tr class="cmp-end"><td></td>${cols.map(({ index }) => `<td class="${index < 0 ? 'cmp-you' : ''}"></td>`).join('')}</tr></tbody>`;
+    $('.cmp-title').textContent = 'Compare options';
+    const words = scenarioText(you.scenario, you.market);
+    $('.cmp-sub').innerHTML = words ? `All at your use: <b>${esc(words)}</b>` : 'At your use';
+  }
+
+  function renderAddCandidates(you, cols, y) {
+    const shown = new Set(cols.map((col) => col.cand.key));
+    // Your own build is already your column: its route's option is not offered again.
+    const free = offered(you).filter((x) => !shown.has(x.key) && !(y && x.kind === 'local'));
+    addBox.innerHTML =
+      `<span class="cmp-plus" aria-hidden="true">+</span>` +
+      `<h3 id="cmp-add-${uid}">Add an option</h3>` +
+      `<p class="cmp-spec">From your shortlist and the other ways, at the same use.</p>` +
+      (free.length
+        ? optionList(free)
+        : '<p class="cmp-spec">Every option offered is in the comparison.</p>');
+  }
+
   function update() {
     if (phase === 'closed' || phase === 'closing') return;
     const you = current();
     const y = measure(you);
-    if (!y) return close();
-    const cols = [
-      { c: you, m: y, index: -1 },
-      ...entries
-        .map((e, index) => {
-          const c = build(e.actions);
-          return { c, m: measure(c), index };
-        })
-        .filter((col) => col.m),
-    ];
+    const cand = candidateMode();
+    let cols;
+    if (cand) {
+      cols = candidateColumns(you, y);
+      if (!cols.length) return close();
+      sheetModule ?? loadSheet();
+    } else {
+      if (!y) return close();
+      cols = [
+        { c: you, m: y, index: -1 },
+        ...entries
+          .map((e, index) => {
+            const c = build(e.actions);
+            return { c, m: measure(c), index };
+          })
+          .filter((col) => col.m),
+      ];
+    }
     const focused = document.activeElement;
     const keep = table.contains(focused)
       ? (focused.closest('[data-card]')?.dataset.card ?? null)
       : null;
     const left = scroller.scrollLeft;
-    renderTable(you, y, cols);
-    renderAdd(new Set(cols.map((col) => col.c.values.hw)));
+    if (cand) {
+      renderCandidates(you, cols);
+      renderAddCandidates(you, cols, y);
+    } else {
+      $('.cmp-title').textContent = 'Compare builds';
+      renderTable(you, y, cols);
+      renderAdd(you, new Set(cols.map((col) => col.c.values.hw)));
+    }
+    // Electricity matters only beside a machine; the bars' legend only to the builds table.
+    const local = cols.some((col) => col.m);
+    $('.cmp-elec').hidden = !local;
+    $('.cmp-legend').hidden = cand;
     $('.cmp-elec-text').innerHTML = electricityText();
     fit();
     scroller.scrollLeft = left;
@@ -750,7 +1274,30 @@ export function createCompare(host, { current, build, onSwitch, figure, aside = 
       return show(b.dataset.nav === '1' ? last + 1 : first - 1, { focus: false });
     }
     if (b.hasAttribute('data-close')) return close();
-    if (b.dataset.switch != null) return onSwitch(entries[Number(b.dataset.switch)].actions);
+    if (b.dataset.src) {
+      const entry = srcs.get(b.dataset.src);
+      if (entry) sourcePop().open(b, entry);
+      return;
+    }
+    if (b.dataset.switch != null) {
+      const e2 = entries[Number(b.dataset.switch)];
+      return onSwitch(e2.actions ?? [findCand(current(), e2)?.action].filter(Boolean));
+    }
+    if (b.dataset.sheet != null) {
+      const you = current();
+      const col = candidateColumns(you, measure(you)).find(
+        (x) => String(x.index) === b.dataset.sheet,
+      );
+      if (!col) return;
+      const run = (m) =>
+        m.exportCandidate(col.cand, {
+          format: 'print',
+          routes: { market: you.market, scenario: you.scenario },
+        });
+      if (sheetModule) return run(sheetModule);
+      return loadSheet().then((m) => m && run(m));
+    }
+    if (b.dataset.addc) return addCandidate(b.dataset.addc);
     if (b.dataset.remove != null) {
       entries.splice(Number(b.dataset.remove), 1);
       update();
@@ -848,7 +1395,9 @@ export function createCompare(host, { current, build, onSwitch, figure, aside = 
   }
 
   function open() {
-    if (!measure(current())) return; // nothing to compare yet
+    const you = current();
+    // Nothing to compare yet: no build of yours and no option added.
+    if (candidateMode() ? !candidateColumns(you, measure(you)).length : !measure(you)) return;
     clearTimeout(timer);
     if (phase === 'closed') returnTo = document.activeElement;
     phase = 'opening';
@@ -924,15 +1473,39 @@ export function createCompare(host, { current, build, onSwitch, figure, aside = 
       entries.push({ key, actions });
       index = entries.length - 1;
     }
+    showEntry(index);
+  }
+
+  /** Open the view with a shortlist option added (by its key), beside your build or choice. */
+  function addCandidate(key) {
+    const you = current();
+    // Nothing of yours to stand beside it (no build, no choice): the whole shortlist side by side.
+    const alone = !entries.some((e) => e.cand) && !you.candidate && !measure(you);
+    const keys = alone ? (you.shortlist ?? []).map((x) => x.key) : [];
+    for (const k of keys.includes(key) ? keys : [key])
+      if (!entries.some((e) => e.cand === k))
+        entries.push({ key: `cand:${k}`, cand: k, snap: null });
+    showEntry(entries.findIndex((e) => e.cand === key));
+  }
+
+  /** Open (or refresh) the view and bring entry `index`'s column into view. */
+  function showEntry(index) {
     const opening = phase === 'closed' || phase === 'closing';
     if (opening) open();
     else update();
     if (phase === 'closed' || phase === 'closing') return;
-    // Opening keeps your build in view (the figure is flying into it); later additions scroll to
+    // Opening keeps your column in view (the figure is flying into it); later additions scroll to
     // the new column once it exists.
-    if (opening) show(index + 1, { scroll: false });
-    else requestAnimationFrame(() => show(index + 1));
+    const at = () => columns().findIndex((el) => el.dataset.card === String(index));
+    if (opening) show(Math.max(0, at()), { scroll: false });
+    else requestAnimationFrame(() => show(Math.max(0, at())));
   }
 
-  return { add, close, update, isOpen: () => phase === 'opening' || phase === 'open' };
+  return {
+    add,
+    addCandidate,
+    close,
+    update,
+    isOpen: () => phase === 'opening' || phase === 'open',
+  };
 }

@@ -21,6 +21,7 @@ import {
   onceSay,
   phrases,
   prompt,
+  inRouteOf,
 } from './domain.js';
 import {
   MAX_MEMBERS,
@@ -314,7 +315,8 @@ export function visibleOptions(state, vm, text = '') {
   const said = new Set(wordsOf(text).filter((w) => w.length > 2 || /\d/.test(w)));
   if (said.size) {
     for (const slot of SLOTS) {
-      if (!slot.facts || slot.kind !== 'choice' || !(slot.relevant(c) || slot.static)) continue;
+      if (!slot.facts || slot.kind !== 'choice' || !(slot.relevant(c) || slot.isStatic(c)))
+        continue;
       for (const o of slot.options(c)) {
         if (wordsOf(`${o.label} ${o.spoken}`).some((w) => said.has(w))) add(slot, o);
       }
@@ -340,7 +342,8 @@ const wordsOf = (s) =>
  * decided value and current highlight, which are always kept.
  */
 function candidates(slot, options, text, state) {
-  if (options.length <= BUDGET.maxOptionsPerQuestion) return options;
+  const max = Math.min(slot.maxOptions ?? Infinity, BUDGET.maxOptionsPerQuestion);
+  if (options.length <= max) return options;
   const said = new Set(wordsOf(text));
   const keep = new Set(
     [state.values[slot.id], state.hints[slot.id]].filter((v) => v != null).map(String),
@@ -351,7 +354,7 @@ function candidates(slot, options, text, state) {
   return options
     .map((o, i) => ({ o, i, s: score(o) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
-    .slice(0, BUDGET.maxOptionsPerQuestion)
+    .slice(0, max)
     .sort((a, b) => a.i - b.i)
     .map((x) => x.o);
 }
@@ -370,7 +373,7 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
     if (only && !only.has(slot.id)) continue;
     // Static slots (options independent of other answers) are asked every turn, so the speaker can
     // answer them in any order; the value waits until the slot becomes relevant.
-    if (!slot.relevant(c) && !slot.static) continue;
+    if (!slot.relevant(c) && !slot.isStatic(c)) continue;
     if (slot.kind === 'boolean') {
       questions[name] = noul(`${slot.jev}${P.scope}`);
       continue;
@@ -403,6 +406,32 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
       `${slot.jev}${slot.mentionSelects ? '' : P.decides}${P.scope}`,
       criteria,
     );
+    // Typed follow-ups: a second answer for a step that takes several ("I pay for two"), how the
+    // step was spoken of (chosen, compared or only mentioned), and a must versus a preference.
+    if (slot.multi) {
+      questions[`${name}_also`] = choice(`${slot.jev}${P.also}${P.scope}`, criteria);
+      keys[`${name}_also`] = keys[name];
+    }
+    if (slot.stance)
+      questions[`stance_${slot.id}`] = choice(`${slot.stance.instructions}${P.scope}`, {
+        ...slot.stance.criteria,
+        none: P.noneShort,
+      });
+    if (slot.strength)
+      questions[`strength_${slot.id}`] = choice(`${slot.strength.instructions}${P.scope}`, {
+        ...slot.strength.criteria,
+        none: P.noneShort,
+      });
+  }
+  // One number, two possible meanings ("my team of 10": people with an account, or people at the
+  // same moment?): a typed question decides which step it answers.
+  for (const split of CONVERSATION.splits ?? []) {
+    const steps = split.slots.map(SLOT).filter((s) => s.relevant(c) || s.isStatic(c));
+    if (steps.length < 2) continue;
+    questions[`split_${split.id}`] = choice(`${split.instructions}${P.scope}`, {
+      ...split.criteria,
+      none: P.noneShort,
+    });
   }
 
   const decided = SLOTS.filter(
@@ -467,7 +496,7 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
     });
   }
   // "What hardware can I pick from?": which step's options to read out.
-  const listable = SLOTS.filter((s) => s.kind === 'choice' && (s.relevant(c) || s.static));
+  const listable = SLOTS.filter((s) => s.kind === 'choice' && (s.relevant(c) || s.isStatic(c)));
   questions.list_slot = choice(P.listSlot, {
     ...Object.fromEntries(listable.map((s) => [s.id, s.plural])),
     none: P.noneShort,
@@ -582,7 +611,7 @@ export function routeRequest(state, text) {
   const c = context(state);
   const questions = {};
   for (const slot of SLOTS) {
-    if (!slot.relevant(c) && !slot.static) continue;
+    if (!slot.relevant(c) && !slot.isStatic(c)) continue;
     const examples = optionsOf(slot, c)
       .slice(0, 3)
       .map((o) => o.label)
@@ -615,14 +644,26 @@ function sectionLabels(sec) {
 // ---------- answers → actions ----------
 /**
  * The number the speaker said for a number step: Jev picks the nearest listed option ("about 50"),
- * and a number in the words within a factor of 1.75 of it, in range, is taken as said ("for 37
- * users"). Numbers glued to letters ("27B", "128K") are sizes, not counts.
+ * and a number in the words within a factor of 1.75 of it (or the range's own `tolerance`, for
+ * steps whose listed options are far apart), in range, is taken as said ("for 37 users"). Numbers
+ * glued to letters ("27B", "128K") are sizes, not counts, except for a step whose range says it
+ * takes units (`units`: "20k requests", "1.5 thousand tokens").
  */
+const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6 };
 function statedNumber(range, picked, text) {
-  const near = (String(text).match(/(?<![\w.])\d[\d,]*(?!\w|\.\d)/g) ?? [])
-    .map((s) => Number(s.replace(/,/g, '')))
+  const said = range.units
+    ? [
+        ...String(text).matchAll(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(k|m|thousand|million)?\b/gi),
+      ].map(([, n, unit]) =>
+        Math.round(Number(n.replace(/,/g, '')) * (SCALE[unit?.toLowerCase()] ?? 1)),
+      )
+    : (String(text).match(/(?<![\w.])\d[\d,]*(?!\w|\.\d)/g) ?? []).map((s) =>
+        Number(s.replace(/,/g, '')),
+      );
+  const factor = range.tolerance ?? 1.75;
+  const near = said
     .filter((n) => Number.isInteger(n) && n >= range.min && n <= range.max)
-    .filter((n) => n / picked <= 1.75 && picked / n <= 1.75)
+    .filter((n) => n / picked <= factor && picked / n <= factor)
     .sort((a, b) => Math.abs(Math.log(a / picked)) - Math.abs(Math.log(b / picked)));
   return near[0] ?? picked;
 }
@@ -752,10 +793,18 @@ export function resolveAnswers(state, answers, request, partial) {
       hints[slot.id] = mapped.value;
     }
   }
-  // A step yields to another answered in the same utterance ("50 users" is not also 50 sessions).
+  // A step yields to another answered in the same utterance ("50 users" is not also 50 sessions),
+  // and to the step on screen whenever that step was answered, even with an option it cannot take
+  // ("Chat app." on the usage step is how to reach the local engine, not the app route).
+  const answeredOnScreen = (id) =>
+    id === asked &&
+    (p(answers[`slot_${id}`]) >= T.asked || (answers[`slot_${id}`]?.noul ?? 0) >= T.asked);
   const yielded = new Set();
   for (const slot of SLOTS)
-    if (setSlots.has(slot.id) && slot.yieldsTo.some((id) => setSlots.has(id))) {
+    if (
+      setSlots.has(slot.id) &&
+      slot.yieldsTo.some((id) => setSlots.has(id) || answeredOnScreen(id))
+    ) {
       setSlots.delete(slot.id);
       yielded.add(slot.id);
       actions.splice(
@@ -763,6 +812,70 @@ export function resolveAnswers(state, answers, request, partial) {
         1,
       );
     }
+  // Typed answers about how a step was spoken of (schema.json): a second answer for a step that
+  // takes several, a preference rather than a must, a route compared or only mentioned rather than
+  // chosen, one number heard by two steps (a split, or twin steps of different routes).
+  const setOf = (id) =>
+    actions.find((x) => x.type === 'set' && x.slot === id && x.value !== undefined);
+  const unset = (id) => {
+    const i = actions.findIndex((x) => x.type === 'set' && x.slot === id);
+    if (i >= 0) actions.splice(i, 1);
+    setSlots.delete(id);
+  };
+  const typed = (name) => (p(answers[name]) >= T.take ? answers[name].choice : null);
+  let typedCompare = null;
+  for (const slot of SLOTS) {
+    const name = `slot_${slot.id}`;
+    if (slot.multi) {
+      const also = answers[`${name}_also`];
+      const mapped =
+        also?.type === 'choice' && p(also) >= T.take ? request.keys[name]?.[also.choice] : null;
+      const first = setOf(slot.id);
+      if (mapped?.value !== undefined) {
+        if (first && !String(first.value).split(',').includes(String(mapped.value)))
+          first.value = `${first.value},${mapped.value}`;
+        else if (!first && String(mapped.value) !== String(view.values[slot.id])) {
+          actions.push({ type: 'set', slot: slot.id, value: mapped.value });
+          setSlots.add(slot.id);
+        }
+      }
+    }
+    if (slot.strength) {
+      const a = setOf(slot.id);
+      const soft = a && slot.strength.soften?.[a.value];
+      if (soft && typed(`strength_${slot.id}`) === 'prefer') a.value = soft;
+    }
+    const stance = slot.stance && !partial ? typed(`stance_${slot.id}`) : null;
+    if (stance === 'compared' || stance === 'mentioned') {
+      const said = Object.entries(answers[name]?.probabilities ?? {})
+        .map(([k, prob]) => ({ prob, mapped: request.keys[name]?.[k] }))
+        .filter((x) => x.mapped?.value !== undefined && x.prob >= T.hint)
+        .sort((x, y) => y.prob - x.prob)
+        .map((x) => String(x.mapped.value));
+      unset(slot.id);
+      const current = view.values[slot.id];
+      const values = [...new Set([...said, ...(current != null ? [String(current)] : [])])];
+      if (stance === 'compared' && values.length >= 2)
+        typedCompare = { slot: slot.id, values: values.slice(0, BUDGET.maxCompared) };
+    }
+  }
+  for (const split of CONVERSATION.splits ?? []) {
+    const named = typed(`split_${split.id}`);
+    const winner = split.slots.includes(named) ? named : named === 'unclear' ? split.unclear : null;
+    const sets = split.slots.map(setOf).filter(Boolean);
+    if (!winner || !sets.length) continue;
+    const n = (sets.find((a) => a.slot === winner) ?? sets[0]).value;
+    for (const a of sets) if (a.slot !== winner && Number(a.value) === Number(n)) unset(a.slot);
+    if (!setOf(winner) && SLOT(winner).option(context(view), n)) {
+      actions.push({ type: 'set', slot: winner, value: n });
+      setSlots.add(winner);
+    }
+  }
+  const routeNow = setOf('route')?.value ?? view.values.route;
+  if (routeNow)
+    for (const slot of SLOTS)
+      if (slot.twin && setSlots.has(slot.id) && setSlots.has(slot.twin))
+        for (const id of [slot.id, slot.twin]) if (!inRouteOf(id, routeNow)) unset(id);
   // Below-threshold readings per slot, best first: evidence for rules 4c and 11 below.
   const unsure = (slot) => {
     const a = answers[`slot_${slot.id}`];
@@ -837,6 +950,9 @@ export function resolveAnswers(state, answers, request, partial) {
         if (values.length >= 2) compare = { slot: meant.value, values };
       }
     }
+    // A route (or other step with a stance) said to be compared, without naming two options in a
+    // way the generic compare questions caught ("an app or my own computer?").
+    if (!compare && typedCompare) compare = typedCompare;
     // 0. Navigation only counts when the speech act is navigation (see intent_act above).
     // 1. Comparing names two or more options, so it outranks inspecting one or revisiting a step.
     if (compare) inspected = focus = null;
@@ -1072,7 +1188,9 @@ export async function interpret(state, text, vm, ask, { partial = false, glossar
  * removes one.
  */
 export function parseAction(state, action) {
-  const [verb, target, raw] = action.split(':');
+  // A value may itself hold colons (an offer id such as "runpod:h100-80gb:…").
+  const [verb, target, ...rest] = action.split(':');
+  const raw = rest.join(':');
   const [slotId, memberName] = String(target ?? '').split('@');
   const member = memberName != null ? memberIndex(memberName) : null;
   const into = member != null && member !== memberOf(state) ? [{ type: 'member', member }] : [];
@@ -1097,7 +1215,8 @@ function invalidate(next, events) {
     let dropped = false;
     for (const slot of SLOTS) {
       const v = next.values[slot.id];
-      if (v == null) continue;
+      // Answers to steps of another route are parked, not dropped: switching back restores them.
+      if (v == null || !slot.inRoute(c)) continue;
       const opt = slot.kind === 'boolean' ? null : findOption(slot, c, v);
       const valid =
         (slot.relevant(c) || slot.static) && (slot.kind === 'boolean' || (opt && !opt.disabled));
@@ -1624,7 +1743,10 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (question && !goalAsks) parts.push(question);
     // The finished build is summarised when it changed, not after every remark, and not for a
     // figure that only tunes the load (a number of users).
-    else if (c.chosen && [...changedSlots].some((id) => SLOT(id)?.summarize !== false))
+    else if (
+      (c.chosen || c.candidate) &&
+      [...changedSlots].some((id) => SLOT(id)?.summarize !== false)
+    )
       parts.push(completeSay(c));
   }
   // A suggestion when a step opens, and the options read aloud only when asked for or for someone
