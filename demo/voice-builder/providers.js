@@ -21,6 +21,7 @@ import {
   runtimesOf,
   totalMemoryGb,
   kvCacheGb,
+  kvOptionOf,
   waysOut,
 } from './estimator.js';
 
@@ -63,6 +64,9 @@ function placed(model, p, hw) {
     engineNames: engines.map((e) => e.name),
     usable: FITS.has(p.fit) && (!ENGINES.length || engines.length > 0),
     tps: p.tps,
+    // Speed when every conversation fills the context window (the headline is its start).
+    tpsFull: p.tpsFull ?? null,
+    ctxK: p.contextTokens != null ? Math.round(p.contextTokens / 1024) : null,
     totalGb: p.totalGb,
     gpuGb: p.gpuGb,
     ramGb: p.ramGb,
@@ -180,17 +184,58 @@ function solutionsFor(modelId, contextTokens, concurrency, reserve) {
   return solved.get(key);
 }
 
+/**
+ * The 8-bit KV cache worth suggesting for a chosen build on its engine's default cache
+ * (capacity.js kvSuggestion), with the figures its words use; memoised per build input, since the
+ * context is derived many times per turn. null when the engine documents no KV-cache options or
+ * nothing changes materially.
+ */
+const tips = new Map();
+function kvTipOf(model, values, opts, chosen, engine, concurrency) {
+  if (!engine?.kvCache || !chosen) return null;
+  const input = {
+    modelId: model.id,
+    recipe: chosen.key,
+    hwId: values.hw,
+    ram: values.ram != null ? Number(values.ram) : null,
+    count: Number(values.count ?? 1),
+    engineId: engine.id,
+    contextTokens: opts.contextTokens,
+    concurrency: concurrency ?? 1,
+    reserve: opts.reserve,
+  };
+  const key = JSON.stringify(input);
+  if (!tips.has(key)) {
+    const s = capacityOf(input).kvSuggestion;
+    tips.set(
+      key,
+      s && {
+        ...s,
+        engineName: engine.name,
+        ctxK: Math.round(opts.contextTokens / 1024),
+        was: s.fullTps[0],
+        full: s.fullTps[1],
+        hasQuality: Boolean(s.quality),
+      },
+    );
+  }
+  return tips.get(key);
+}
+
 /** One member's context (one model on the machine), from its projected values. */
 function deriveOne(values, detail) {
   const hw = hardwareFor(values);
   const entry = catalog.models.find((m) => m.id === values.model);
   const model = entry ? withNames(entry) : null;
   const concurrency = values.concurrency != null ? Number(values.concurrency) : null;
+  const engine = ENGINES.find((e) => e.id === values.engine) ?? null;
   const opts = {
     reserve: Boolean(values.reserve),
     contextTokens: values.ctx != null ? Number(values.ctx) : A.defaultContextTokens,
     // Sessions each machine holds: the stated concurrency spread over identical machines.
     sessions: Math.ceil((concurrency ?? 1) / (hw?.machines ?? 1)),
+    // KV-cache precision: the engine's option the speaker chose, else its 16-bit default.
+    kv: engine ? kvOptionOf(engine, values.kv ?? null) : null,
   };
   const ready = Boolean(model && hw && (!hw.ramConfigurable || hw.ramGb != null));
   const fit = ready ? modelFit(model, hw, opts, usable(hw)) : null;
@@ -215,7 +260,8 @@ function deriveOne(values, detail) {
     ready,
     fit,
     chosen,
-    engine: ENGINES.find((e) => e.id === values.engine) ?? null,
+    engine,
+    kvTip: ready && model ? kvTipOf(model, values, opts, chosen, engine, concurrency) : null,
     waysOut:
       ready && fit === 'none'
         ? waysOut(model, hw, opts, catalog.models, (m, p) => usable(hw)(p))
@@ -1512,6 +1558,7 @@ function serverCandidate(values, own, market) {
       ram: values.ram != null ? Number(values.ram) : null,
       engineId: values.engine ?? null,
       contextTokens: own.opts.contextTokens,
+      kvCache: values.kv ?? null,
     },
   };
   const nodes = hw.countUnit === 'gpu' ? 1 : Number(values.count ?? 1);
@@ -1990,9 +2037,23 @@ export const COLLECTIONS = {
     if (!c.model || !c.hw) return [];
     const tags = recipeTags(c.model, c.hw, c.opts, usable(c.hw));
     const fastest = fastestPlacement(c.model, c.hw, c.opts, usable(c.hw))?.artifact ?? null;
-    return placements(c.model, c.hw, c.opts).map((p) => ({
+    const all = placements(c.model, c.hw, c.opts);
+    // The explicit preferences: "best quality" is the largest version that fits (16-bit too, as
+    // asked) and that the chosen engine runs, "most headroom" the smallest; the unasked
+    // suggestion is bestOf (tag `suggested`, or `best` when it is the largest).
+    const fits = all.filter(
+      (p) =>
+        FITS.has(p.fit) &&
+        usable(c.hw)(p) &&
+        (!c.engine || enginesFor(c.hw, p.artifact, p).some((e) => e.id === c.engine.id)),
+    );
+    return all.map((p) => ({
       ...placed(c.model, p, c.hw),
       tag: tags.get(p.artifact) ?? null,
+      // Why the suggested version (estimator bestOf) is the pick: what it trades.
+      bestWhy: p.artifact === tags.pick ? tags.because : null,
+      top: p === fits[0],
+      smallest: p === fits.at(-1),
       // What the "fastest" preference picks: the quickest usable version, whatever tag it shows.
       fastest: p.artifact === fastest,
     }));
@@ -2005,6 +2066,14 @@ export const COLLECTIONS = {
       const p = placeArtifact(c.model, artifact, c.hw, { ...c.opts, contextTokens: x.tokens });
       return { ...placed(c.model, p, c.hw), ...x, tooLong };
     }),
+  // KV-cache precisions the chosen engine documents (catalog `kvCache`), the 8-bit one marked
+  // when it changes fit or speed materially for this build.
+  kvCaches: (c) =>
+    (c.engine?.kvCache?.options ?? []).map((o) => ({
+      ...o,
+      engineName: c.engine.name,
+      suggested: c.kvTip?.id === o.id,
+    })),
   engines: (c) =>
     ENGINES.map((e) => {
       const format = c.chosen?.format ?? null;

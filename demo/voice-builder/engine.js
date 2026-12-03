@@ -1567,10 +1567,17 @@ export function applyTurn(state, actions) {
   };
   drain();
   for (const a of deferredAliases) {
-    const value = SLOT(a.slot)
+    const alias = SLOT(a.slot)
       .aliases(context(next))
-      .find((x) => x.value === a.alias)?.resolve;
-    if (value != null) queue.push({ type: 'set', slot: a.slot, value });
+      .find((x) => x.value === a.alias);
+    if (alias?.resolve == null) continue;
+    queue.push({ type: 'set', slot: a.slot, value: alias.resolve });
+    // An alias that corrects the speaker (a MacBook Pro "with an Ultra chip") says so once.
+    const once = `alias:${a.slot}:${a.alias}`;
+    if (alias.say && !(next.told ?? []).includes(once)) {
+      events.push({ type: 'note', text: alias.say });
+      next.told = [...(next.told ?? []), once];
+    }
   }
   drain();
   // Prefer the non-destructive reading: never remove a step that this same turn set.

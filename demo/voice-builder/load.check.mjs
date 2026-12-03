@@ -7,7 +7,8 @@ const checks = [];
 const check = (name, fn) => checks.push([name, fn]);
 const close = (a, b, rel = 1e-9) => Math.abs(a - b) <= rel * Math.max(1, Math.abs(a), Math.abs(b));
 // Always-busy users with no prompt and a context of 2 × (prompt + reply / 2): the load model's
-// round is then exactly the estimator's decode step at that many sessions.
+// round is then exactly the estimator's decode step at that many sessions, each holding half
+// the context (capacityOf's `speed.half`).
 const batch = { id: 'batch', promptTokens: 0, outputTokens: 500, thinkSeconds: 0 };
 
 check('binomial: mean, spread and quantiles', () => {
@@ -45,8 +46,11 @@ check('one model equals the single-model estimate (dense and MoE)', () => {
       });
       const d = load.deployments[0];
       assert.equal(d.streams.p50, users);
-      assert.ok(close(d.perStreamTps.p50, cap.perStreamTps), `${modelId} × ${users}`);
-      assert.ok(close(d.aggregateTps, cap.aggregateTps, 1e-6), `${modelId} × ${users} aggregate`);
+      assert.ok(close(d.perStreamTps.p50, cap.speed.half), `${modelId} × ${users}`);
+      assert.ok(
+        close(d.aggregateTps, cap.speed.half * users, 1e-6),
+        `${modelId} × ${users} aggregate`,
+      );
     }
 });
 

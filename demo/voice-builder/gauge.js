@@ -266,6 +266,7 @@ export function createSpeedometer(host) {
   root.innerHTML =
     `<div class="spd-head"><span class="spd-label"></span><span class="spd-est" aria-hidden="true">est.</span></div>` +
     `<div class="spd-dial"></div>` +
+    `<div class="spd-depth" aria-hidden="true"></div>` +
     `<div class="spd-agg" aria-hidden="true"></div>` +
     `<div class="spd-mem" aria-hidden="true"><div class="spd-mem-bar"><i class="spd-mem-w"></i><i class="spd-mem-kv"></i></div>` +
     `<span class="spd-mem-text"></span></div>` +
@@ -298,6 +299,7 @@ export function createSpeedometer(host) {
   const glowUrl = `url(#${glow.id})`;
 
   drawFace(svg);
+  const range = el('path', { class: 'spd-range' }, svg);
   const ring = el('path', { class: 'spd-ring', filter: glowUrl }, svg);
   const value = el('path', { class: 'spd-value', filter: glowUrl }, svg);
   const needle = el('g', { class: 'spd-needle-g', filter: glowUrl }, svg);
@@ -313,6 +315,7 @@ export function createSpeedometer(host) {
   const memText = root.querySelector('.spd-mem-text');
   const foot = root.querySelector('.spd-foot');
   const ringText = root.querySelector('.spd-agg');
+  const depthText = root.querySelector('.spd-depth');
 
   let shownTps = null;
   const spring = springs((s) => {
@@ -348,6 +351,17 @@ export function createSpeedometer(host) {
       agg != null && many ? `Σ ${fmtTps(agg)} tok/s · ${concurrency} sessions` : '';
     spring.set('needle', per != null ? fracOf(per, DECADES) : 0);
     spring.set('ring', agg != null && many ? fracOf(agg, RING_DECADES) : 0);
+    // The headline is a conversation's start; the low end is the window filled (a dim arc from
+    // there up to the needle, and one line under the dial).
+    const full = per != null ? (r.speed?.full ?? null) : null;
+    const filled = r?.speed ? fmtTokens(r.speed.fullTokens) : '';
+    const drops = full != null && full < per * 0.99;
+    range.setAttribute('d', drops ? arc(fracOf(full, DECADES), fracOf(per, DECADES), R + 4) : '');
+    depthText.textContent = drops
+      ? `at the start · ↓ ${fmtTps(full)} when a ${filled} conversation is full`
+      : per != null && r.speed
+        ? 'at the start of a conversation'
+        : '';
 
     // Memory bar: weights, then KV cache + engine overhead, against the machine's memory.
     const m = r?.memory;
@@ -380,6 +394,9 @@ export function createSpeedometer(host) {
 
     const bits = [];
     if (state === 'ok' && r.bound) bits.push(`${r.bound}-bound`);
+    const kvTip = r?.kvSuggestion;
+    if (kvTip?.fullTps?.[1] != null)
+      bits.push(`${kvTip.bits}-bit KV cache: ${fmtTps(kvTip.fullTps[1])} when full`);
     if (state !== 'ok' && r?.reason) bits.push(r.reason);
     if (r?.powerW != null) bits.push(`${Math.round(r.powerW)} W`);
     const usd = fmtUsd(r?.electricityUsdPerHour);
@@ -390,7 +407,11 @@ export function createSpeedometer(host) {
     // Text alternative: one sentence with everything the dial shows.
     const say = [];
     if (state === 'ok') {
-      say.push(`Estimated ${fmtTps(per)} tokens per second per stream (${BAND_LABEL[band]})`);
+      say.push(
+        `Estimated ${fmtTps(per)} tokens per second per stream at the start of a conversation (${BAND_LABEL[band]})`,
+      );
+      if (drops)
+        say.push(`dropping to about ${fmtTps(full)} when a ${filled} conversation is full`);
       if (agg != null && many)
         say.push(`${fmtTps(agg)} tokens per second in total for ${concurrency} sessions`);
       if (r.bound) say.push(`limited by ${BOUND_LABEL[r.bound] ?? r.bound}`);

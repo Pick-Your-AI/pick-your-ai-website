@@ -571,7 +571,8 @@ function buildSlot(spec) {
           a.resolve.first !== undefined
             ? options.find((o) => !o.disabled && holds(a.resolve.first, envOf(c, { item: o.item })))
             : options[a.resolve.index];
-        return { value: a.value, describe: a.describe, resolve: hit?.value };
+        const say = a.say ? resolve(a.say, c, envOf(c)) : null;
+        return { value: a.value, describe: a.describe, resolve: hit?.value, say };
       }),
       // "Use the suggested one": every step with suggestions understands it.
       ...(spec.recommend

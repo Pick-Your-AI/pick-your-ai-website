@@ -3100,6 +3100,20 @@
         },
         { "text": "{@suggest_none.hw}" }
       ],
+      "aliases": [
+        {
+          "value": "macbook_pro_ultra",
+          "describe": "A MacBook Pro said to have an Ultra chip (\"MacBook Pro Ultra\", \"M5 Ultra MacBook Pro\"): no such laptop exists",
+          "resolve": {
+            "first": {
+              "op": "eq",
+              "left": { "ref": { "scope": "item", "pointer": "/id" } },
+              "right": { "literal": "m5max" }
+            }
+          },
+          "say": "{@hw.no_ultra_laptop}"
+        }
+      ],
       "options": {
         "from": "hardware",
         "item": {
@@ -3814,7 +3828,7 @@
               "spoken": "the best quality that fits",
               "describe": "The best quality or highest precision that fits",
               "match": {
-                "tag": "best"
+                "top": true
               }
             },
             {
@@ -3832,7 +3846,7 @@
               "spoken": "the most headroom",
               "describe": "The most headroom: the smallest version that fits, leaving the most memory free",
               "match": {
-                "tag": "headroom"
+                "smallest": true
               }
             }
           ]
@@ -3917,9 +3931,23 @@
           "when": {
             "op": "eq",
             "left": { "ref": { "scope": "item", "pointer": "/tag" } },
-            "right": { "literal": "best" }
+            "right": { "literal": "suggested" }
           },
-          "because": "{@why.recipe_best}"
+          "because": "{item.bestWhy|phrase:why.recipe_best}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/tag" } },
+                "right": { "literal": "best" }
+              },
+              { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/bestWhy" } } }
+            ]
+          },
+          "because": "{item.bestWhy|phrase:why.recipe_best}"
         }
       ],
       "options": {
@@ -4677,6 +4705,87 @@
               ]
             }
           }
+        }
+      ]
+    },
+    {
+      "id": "kv",
+      "routes": ["own_device", "own_server"],
+      "label": "KV-cache precision",
+      "topic": "the KV-cache precision",
+      "plural": "KV-cache precisions (how the conversation memory is stored)",
+      "icon": "ctx",
+      "kind": "choice",
+      "relevant": {
+        "op": "all",
+        "args": [
+          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/chosen" } } },
+          {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/engine/kvCache" } }
+          }
+        ]
+      },
+      "required": false,
+      "jev": "Does the speaker ask for a quantized (8-bit or 4-bit) KV cache or context cache, or for the default 16-bit one?",
+      "recommend": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/suggested" } },
+            "right": { "literal": true }
+          },
+          "because": "{kvTip.because|phrase:why.kv}"
+        }
+      ],
+      "options": {
+        "from": "kvCaches",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.bits|phrase:kv.label}",
+          "spoken": "{item.bits|phrase:kv.spoken}",
+          "describe": "{item.bits|phrase:kv.describe}"
+        }
+      },
+      "pill": { "label": "KV cache: {option.label}", "icon": "ctx" },
+      "facts": [
+        { "label": "Setting", "value": "{item.setting}" },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/quality" } }
+          },
+          "label": "Quality (engine docs)",
+          "value": "{item.quality}"
+        }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.kv}" },
+        {
+          "type": "chips",
+          "from": "options",
+          "item": {
+            "label": [
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/suggested" } },
+                  "right": { "literal": true }
+                },
+                "text": "{option.label} · {@tag.suggested_kv}"
+              },
+              { "text": "{option.label}" }
+            ],
+            "w": 220
+          }
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/kvTip" } }
+          },
+          "type": "text",
+          "text": "{@kv.tip}"
         }
       ]
     },
@@ -5606,6 +5715,29 @@
         { "when": "@serverRoute", "type": "embed", "slot": "state" },
         { "when": "@serverRoute", "type": "embed", "slot": "pue" },
         {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "exists",
+                "value": { "ref": { "scope": "context", "pointer": "/engine/kvCache" } }
+              },
+              {
+                "op": "any",
+                "args": [
+                  {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "context", "pointer": "/kvTip" } }
+                  },
+                  { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "kv" } } }
+                ]
+              }
+            ]
+          },
+          "type": "embed",
+          "slot": "kv"
+        },
+        {
           "type": "datasheet",
           "items": [
             { "key": "sheet", "label": "{@sheet.open}", "format": "print", "build": "{values}" }
@@ -5960,6 +6092,37 @@
         ]
       },
       "say": "{@consequence.speed}"
+    },
+    {
+      "about": "A quantized KV cache that changes fit or speed materially for this build (capacity.js kvSuggestion): said when the machine, version, engine, context or sessions change and no KV cache was picked.",
+      "when": {
+        "op": "all",
+        "args": [
+          {
+            "op": "not",
+            "arg": {
+              "op": "exists",
+              "value": { "ref": { "scope": "context", "pointer": "/mixReady" } }
+            }
+          },
+          { "op": "exists", "value": { "ref": { "scope": "context", "pointer": "/kvTip" } } },
+          {
+            "op": "not",
+            "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "kv" } } }
+          },
+          {
+            "op": "any",
+            "args": [
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "ctx" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "engine" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "recipe" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "hw" } } },
+              { "op": "exists", "value": { "ref": { "scope": "changed", "slot": "concurrency" } } }
+            ]
+          }
+        ]
+      },
+      "say": "{@consequence.kv}"
     },
     {
       "about": "Several models on one machine (or users stated for one): whether the mix fits, each model's speed per user at busy times, and what limits it, all estimates from load.js.",

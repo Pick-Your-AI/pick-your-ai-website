@@ -203,20 +203,41 @@ export function machineOf(base, { ram = null, count = 1, engine = null, slots = 
 }
 
 /**
- * KV cache of one session (GB); null when the model's cache shape is not in the catalog.
- * Standard attention keeps a key and a value per KV head: 2 × layers × kvHeads × headDim elements
- * per token. Multi-head latent attention (catalog `kv.mla`, from config.json kv_lora_rank and
- * qk_rope_head_dim) keeps one compressed latent plus the decoupled RoPE key instead:
- * (kvLoraRank + ropeHeadDim) × layers elements per token (DeepSeek-V2, arXiv:2405.04434, §2.1
- * and Table 1). Elements are `kvBytesPerElement` bytes each.
+ * KV-cache options of an engine (catalog `kvCache.options`: llama.cpp -ctk/-ctv, Ollama
+ * OLLAMA_KV_CACHE_TYPE, mlx-lm --kv-bits, vLLM --kv-cache-dtype); [] where its docs give none.
  */
-export function kvCacheGb(model, contextTokens) {
+export const kvOptionsOf = (engine) => engine?.kvCache?.options ?? [];
+
+/**
+ * One KV-cache option of an engine as the formulas use it: its bytes per element and, for a
+ * quantized cache, the tokens kept at 16 bits first (`startTokens`, mlx-lm --quantized-kv-start).
+ * `id` null: the engine's default. null when the engine does not offer that option.
+ */
+export function kvOptionOf(engine, id = null) {
+  const opts = kvOptionsOf(engine);
+  const o = id == null ? opts.find((x) => x.default) : opts.find((x) => x.id === String(id));
+  if (!o) return null;
+  return { ...o, startTokens: o.bits < 16 ? (engine.kvCache.startTokens ?? 0) : 0 };
+}
+
+/**
+ * KV cache of one session holding `tokens` (GB); null when the model's cache shape is not in the
+ * catalog. Standard attention keeps a key and a value per KV head: 2 × layers × kvHeads × headDim
+ * elements per token. Multi-head latent attention (catalog `kv.mla`, from config.json
+ * kv_lora_rank and qk_rope_head_dim) keeps one compressed latent plus the decoupled RoPE key
+ * instead: (kvLoraRank + ropeHeadDim) × layers elements per token (DeepSeek-V2, arXiv:2405.04434,
+ * §2.1 and Table 1). Elements are `kvBytesPerElement` bytes each (16-bit), or the bytes of a
+ * quantized option `kv` (kvOptionOf) past its first `startTokens` tokens.
+ */
+export function kvCacheGb(model, tokens, kv = null) {
   if (!model.kv) return null;
   const { layers, kvHeads, headDim, mla } = model.kv;
   const perToken = mla
     ? layers * (mla.kvLoraRank + mla.ropeHeadDim)
     : 2 * layers * kvHeads * headDim;
-  return (perToken * A.kvBytesPerElement * contextTokens) / 1e9;
+  const wide = Math.min(tokens, kv?.startTokens ?? 0);
+  const bytes = kv?.bytesPerElement ?? A.kvBytesPerElement;
+  return (perToken * (wide * A.kvBytesPerElement + (tokens - wide) * bytes)) / 1e9;
 }
 
 /**
@@ -471,15 +492,20 @@ function rateFor(model, p, hw, engine, sessions, kvGb) {
  * (only where the vendor states that rate). Mixture-of-experts models add the engine's fixed cost
  * per step (`moeStepMs`). The engine is the machine's (`hw.engineId`, set by machineOf); without
  * one, the engine that runs this file fastest here (an upper bound until an engine is chosen).
- * Returns per-stream tokens/s (steps per second), aggregate (× sessions), the binding limit
- * (`bound`: bandwidth, compute, host, link), the seconds per part, the placement and plan, and the
- * assumption keys and host notes used; null when a needed input is unknown. `kvReadGb` replaces
- * the KV bytes read per step (the load model passes the tokens its sessions actually hold).
+ * Each step reads the KV cache every session holds: `kvTokens` per session (default: a
+ * conversation's start, `shortContextTokens`, at most half the placement's context), at the
+ * placement's KV precision (`p.kv`). Returns per-stream tokens/s (steps per second), aggregate
+ * (× sessions), the binding limit (`bound`: bandwidth, compute, host, link), the seconds per
+ * part, the placement and plan, and the assumption keys and host notes used; null when a needed
+ * input is unknown. `kvReadGb` replaces the KV bytes read per step (the load model passes the
+ * tokens its sessions actually hold).
  */
-export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
+export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = {}) {
   if (!FITS.has(p.fit) || !model.paramsB || !hw.gpuBandwidthGBs) return null;
   const sessions = p.sessions ?? 1;
-  const kvGb = kvReadGb ?? (p.kvGb != null ? p.kvGb * A.kvAverageFill : null);
+  const ctx = p.contextTokens ?? Infinity;
+  const held = Math.min(kvTokens ?? Math.min(A.shortContextTokens, ctx / 2), ctx);
+  const kvGb = kvReadGb ?? (model.kv ? kvCacheGb(model, held, p.kv) * sessions : null);
   if (kvGb == null) return null;
   const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
   const candidates = engine
@@ -520,28 +546,52 @@ export function decodeRate(model, p, hw, { kvReadGb = null } = {}) {
     linkGBs: best.linkGBs ?? null,
     weightsReadGb: best.weightsGb,
     kvReadGb: best.kvGb,
+    kvTokens: kvReadGb == null ? held : null,
     assumptions: [...new Set(best.keys)],
     notes: [...new Set(best.notes)],
   };
 }
 
-/** Per-session generation speed (tokens per second) of a placement; see decodeRate. */
-export function decodeTokensPerSecond(model, p, hw) {
-  return decodeRate(model, p, hw)?.perStream ?? null;
+/**
+ * Decode speed by how full the conversations are: at their start (`shortContextTokens` of
+ * cache), at half and at all of the placement's context window. Per-stream speed only falls as
+ * the cache grows; the full window is the slowest point of a conversation that fills it.
+ */
+export function depthRates(model, p, hw) {
+  const fullTokens = p.contextTokens;
+  const at = (t) => decodeRate(model, p, hw, { kvTokens: t });
+  // A window shorter than twice the start's cache starts at half of it.
+  const halfTokens = fullTokens / 2;
+  const shortTokens = Math.min(A.shortContextTokens, halfTokens);
+  return {
+    shortTokens,
+    halfTokens,
+    fullTokens,
+    short: at(shortTokens),
+    half: at(halfTokens),
+    full: at(fullTokens),
+  };
 }
 
 /**
- * Where one artifact would live on a machine, with `sessions` sessions of `contextTokens` each.
- * Without the model's cache size (kvGb null) the weights alone can only prove a miss: such a
- * placement is 'none' when even the weights do not fit, else 'unknown' (never a fit).
+ * Where one artifact would live on a machine, with `sessions` sessions of `contextTokens` each,
+ * the KV cache at precision `kv` (kvOptionOf; null: 16-bit). Without the model's cache size
+ * (kvGb null) the weights alone can only prove a miss: such a placement is 'none' when even the
+ * weights do not fit, else 'unknown' (never a fit). `tps` is the speed at a conversation's start
+ * and `tpsFull` when every conversation fills the window (decodeRate); `speed: false` skips them.
  */
-export function placeArtifact(model, artifact, hw, { reserve, contextTokens, sessions = 1 }) {
+export function placeArtifact(
+  model,
+  artifact,
+  hw,
+  { reserve, contextTokens, sessions = 1, kv = null, speed = true },
+) {
   const reserveGb = reserve ? A.reserveGb : 0;
-  const kvPer = kvCacheGb(model, contextTokens);
+  const kvPer = kvCacheGb(model, contextTokens, kv);
   const kvGb = kvPer == null ? null : kvPer * sessions;
   const totalGb = artifact.gb + (kvGb ?? 0) + A.engineOverheadGb;
   const fitOr = (fit) => (fit === 'none' || kvGb != null ? fit : 'unknown');
-  const common = { artifact, sessions, kvGb, totalGb };
+  const common = { artifact, sessions, kvGb, totalGb, contextTokens, kv };
   let p;
   if (hw.memory === 'unified') {
     // One physical pool shared by CPU and GPU: the GPU's share of it, never pool + RAM.
@@ -568,7 +618,13 @@ export function placeArtifact(model, artifact, hw, { reserve, contextTokens, ses
       };
     }
   }
-  return { ...p, tps: decodeTokensPerSecond(model, p, hw) };
+  if (!speed) return p;
+  const at = (t) => decodeRate(model, p, hw, { kvTokens: t })?.perStream ?? null;
+  return {
+    ...p,
+    tps: at(Math.min(A.shortContextTokens, contextTokens / 2)),
+    tpsFull: at(contextTokens),
+  };
 }
 
 /**
@@ -650,22 +706,59 @@ export function fastestPlacement(model, hw, opts, usable = () => true) {
 }
 
 /**
- * Tags for up to three distinct recommendations among usable placements (largest first).
- * best: largest that fits. headroom: smallest that fits. fastest: fastestPlacement() when it is
- * neither of those (a placement shows one tag; the preference itself reads fastestPlacement).
+ * The version "best quality" suggests among placements that fit (largest first), and why: the
+ * largest of `defaultMaxBits` or fewer that stays in GPU or unified memory; when every one of
+ * those keeps part of the model in system RAM, the smallest of them (the least in slow RAM);
+ * without such versions, the same rule over all. `because`: 'top' (it is the largest that fits),
+ * 'full' (a 16-bit version fits too, but reads twice the bytes per token for little quality),
+ * 'offload' (a larger version would keep more of the model in slower system RAM).
+ */
+export function bestOf(fits) {
+  if (!fits.length) return null;
+  const capped = fits.filter((p) => p.artifact.bits <= A.defaultMaxBits);
+  const pool = capped.length ? capped : fits;
+  const pick = pool.find((p) => p.fit !== 'offload') ?? pool.at(-1);
+  const skipped = fits.slice(0, fits.indexOf(pick));
+  const because = !skipped.length
+    ? 'top'
+    : skipped.every((p) => p.artifact.bits > A.defaultMaxBits) &&
+        skipped.some((p) => p.fit !== 'offload')
+      ? 'full'
+      : 'offload';
+  return { placement: pick, because };
+}
+
+/**
+ * The version a build gets when none is chosen, among those `ok` accepts: the largest of
+ * `defaultMaxBits` or fewer, else the largest.
+ */
+export function defaultArtifact(model, ok = () => true) {
+  const sorted = [...model.artifacts].sort((a, b) => b.gb - a.gb).filter(ok);
+  return sorted.find((a) => a.bits <= A.defaultMaxBits) ?? sorted[0] ?? null;
+}
+
+/**
+ * Tags for up to four distinct recommendations among usable placements (largest first).
+ * best: the largest that fits (the highest quality). suggested: bestOf() when it is not that one
+ * (at most `defaultMaxBits`, out of system RAM; why in `because`). headroom: smallest that fits.
+ * fastest: fastestPlacement() when it is none of those (a placement shows one tag; the preference
+ * itself reads fastestPlacement). Returns the tags by artifact, the suggested artifact (`pick`:
+ * the best one when bestOf picks it) and its reason.
  */
 export function recipeTags(model, hw, opts, usable = () => true) {
   const fits = placements(model, hw, opts).filter((p) => fitsKnown(p) && usable(p));
   const tags = new Map();
-  if (!fits.length) return tags;
-  const best = fits[0];
+  if (!fits.length) return Object.assign(tags, { pick: null, because: null });
+  const top = fits[0];
+  const { placement: pick, because } = bestOf(fits);
   const headroom = fits[fits.length - 1];
   const fastest = fastestPlacement(model, hw, opts, usable)?.artifact;
-  tags.set(best.artifact, 'best');
-  if (fastest && fastest !== best.artifact && fastest !== headroom.artifact)
-    tags.set(fastest, 'fastest');
-  if (headroom !== best) tags.set(headroom.artifact, 'headroom');
-  return tags;
+  const taken = new Set([top.artifact, pick.artifact]);
+  tags.set(top.artifact, 'best');
+  if (pick !== top) tags.set(pick.artifact, 'suggested');
+  if (fastest && !taken.has(fastest) && fastest !== headroom.artifact) tags.set(fastest, 'fastest');
+  if (!taken.has(headroom.artifact)) tags.set(headroom.artifact, 'headroom');
+  return Object.assign(tags, { pick: pick.artifact, because });
 }
 
 /** Lower bounds for running a model that does not fit (weights only). */

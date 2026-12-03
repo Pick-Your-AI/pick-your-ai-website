@@ -1,8 +1,10 @@
 // Capacity map: what one build (model + version + machine + engine) can be expected to do across
 // context length (x, log) and concurrent sessions (y, log). Each cell is one capacityGrid()
 // estimate, banded by per-stream speed (fast / usable / slow / doesn't fit) with colour, a
-// pattern and the number itself. The memory frontier and the minimum-usable-speed line are
-// drawn over the cells; the current point is marked. Keyboard: arrows move, Enter picks.
+// pattern and the number itself. Each column is its context window filled: the speed when every
+// session's conversation is full, its slowest point (the speed at a conversation's start is in
+// the tooltip and table). The memory frontier and the minimum-usable-speed line are drawn over
+// the cells; the current point is marked. Keyboard: arrows move, Enter picks.
 // A table view carries the same numbers for screen readers and for anyone who prefers it.
 import catalog from './catalog.json' with { type: 'json' };
 import { artifactKey, capacityOf, capacityGrid } from './capacity.js';
@@ -54,6 +56,21 @@ const sessions = (n) => `${n} session${n === 1 ? '' : 's'}`;
 /** Fits, but part of the cache spills to system RAM: speed falls off a cliff there. */
 const spills = (r) => r.fits && r.memory?.offloadedGb > 0;
 
+/**
+ * A capacityOf() result as the map shows it: speeds when every conversation fills its window
+ * (the column's context), with the speed at a conversation's start kept as `startTps`.
+ */
+const atFull = (r) =>
+  r.speed?.full != null
+    ? {
+        ...r,
+        startTps: r.perStreamTps,
+        perStreamTps: r.speed.full,
+        aggregateTps: r.aggregateTpsFull,
+        bound: r.speed.boundFull ?? r.bound,
+      }
+    : r;
+
 /** One sentence per cell, shared by the grid's labels, the tooltip and the table. */
 function describe(r) {
   const head = `${fmtTokens(r.contextTokens)} context × ${sessions(r.concurrency)}`;
@@ -62,7 +79,7 @@ function describe(r) {
   if (band === 'unknown') return `${head}: unknown${r.reason ? ` (${r.reason})` : ''}`;
   const total = r.concurrency > 1 ? `, ${fmtTps(r.aggregateTps)} total` : '';
   const spill = spills(r) ? `, spills ${fmtGb(r.memory.offloadedGb)} GB to system RAM` : '';
-  return `${head}: ${fmtTps(r.perStreamTps)} tok/s per stream${total}, ${BAND_LABEL[band]}${spill} (est.)`;
+  return `${head}: ${fmtTps(r.perStreamTps)} tok/s per stream when every conversation is full${total}, ${BAND_LABEL[band]}${spill} (est.)`;
 }
 
 function tipHtml(r) {
@@ -72,8 +89,9 @@ function tipHtml(r) {
   if (band === 'none') out += row('Fit', `doesn't fit${r.reason ? ` · ${esc(r.reason)}` : ''}`);
   else if (band === 'unknown') out += row('Estimate', esc(r.reason ?? 'unknown'));
   else {
-    out += row('Per stream', `${fmtTps(r.perStreamTps)} tok/s · ${BAND_LABEL[band]}`);
-    if (r.concurrency > 1) out += row('Total', `${fmtTps(r.aggregateTps)} tok/s`);
+    out += row('Per stream, full', `${fmtTps(r.perStreamTps)} tok/s · ${BAND_LABEL[band]}`);
+    if (r.startTps != null) out += row('At the start', `${fmtTps(r.startTps)} tok/s`);
+    if (r.concurrency > 1) out += row('Total, full', `${fmtTps(r.aggregateTps)} tok/s`);
     const lim = r.bound ?? r.limitedBy;
     if (lim) out += row('Limited by', BOUND_LABEL[lim] ?? lim);
   }
@@ -141,7 +159,8 @@ export function createCapacityMap(host, { onPick } = {}) {
     `<li><i class="cmap-ln is-fit"></i>memory limit</li>` +
     `<li><i class="cmap-sw cmap-spill-sw"></i>spills to RAM</li>` +
     `<li><i class="cmap-ln is-use"></i>${A.minUsableTps} tok/s line</li>` +
-    `<li><i class="cmap-dot"></i>your build</li></ul>`;
+    `<li><i class="cmap-dot"></i>your build</li>` +
+    `<li>tok/s when every conversation fills its context</li></ul>`;
   host.append(root);
 
   const $ = (s) => root.querySelector(s);
@@ -385,7 +404,7 @@ export function createCapacityMap(host, { onPick } = {}) {
       );
       concs = concurrenciesFor(top);
     }
-    const grid = capacityGrid(b, { contexts, concurrencies: concs });
+    const grid = capacityGrid(b, { contexts, concurrencies: concs }).map(atFull);
     const at = new Map(grid.map((r) => [`${r.contextTokens}|${r.concurrency}`, r]));
     rows = concs.map((n) => contexts.map((t) => at.get(`${t}|${n}`)));
     legend.querySelector('.cmap-spill-sw').parentElement.hidden = !rows.flat().some(spills);
@@ -467,15 +486,17 @@ export function createCapacityMap(host, { onPick } = {}) {
             if (band === 'none') return `<td>doesn't fit</td>`;
             if (band === 'unknown') return `<td>unknown</td>`;
             const total = n > 1 ? ` (${fmtTps(r.aggregateTps)} total)` : '';
-            return `<td>${fmtTps(r.perStreamTps)}${total} · ${BAND_LABEL[band]}</td>`;
+            const start = r.startTps != null ? `; ${fmtTps(r.startTps)} at the start` : '';
+            return `<td>${fmtTps(r.perStreamTps)}${total} · ${BAND_LABEL[band]}${start}</td>`;
           })
           .join('');
         return `<tr><th scope="row">${sessions(n)}</th>${tds}</tr>`;
       })
       .join('');
     tableWrap.innerHTML =
-      `<table class="cmap-table"><caption>Estimated tok/s per stream (total) by context and ` +
-      `concurrent sessions. ${esc(sub.textContent)}</caption>` +
+      `<table class="cmap-table"><caption>Estimated tok/s per stream (total) when every ` +
+      `conversation fills its context, by context and concurrent sessions. ` +
+      `${esc(sub.textContent)}</caption>` +
       `<thead><tr><th scope="col">Sessions \\ context</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
     tableWrap.setAttribute('tabindex', '0');
     tableWrap.setAttribute('aria-label', 'Capacity table');
@@ -526,7 +547,7 @@ export function createCapacityMap(host, { onPick } = {}) {
       return;
     }
     const point = { contextTokens: current.contextTokens, concurrency: current.concurrency ?? 1 };
-    const r = { ...capacityOf({ ...shown, ...point }), ...point };
+    const r = { ...atFull(capacityOf({ ...shown, ...point })), ...point };
     now.textContent = `Your build: ${describe(r)}${
       r.maxConcurrency != null ? ` · up to ${sessions(r.maxConcurrency)} at this context` : ''
     }`;

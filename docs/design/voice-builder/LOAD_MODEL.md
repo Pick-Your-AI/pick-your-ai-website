@@ -141,6 +141,8 @@ Measured anchors (CC BY 4.0, credit shown). Spheron: "Data from Spheron GPU benc
 
   The offload rows show that a CPU layer costs far more than its DRAM reads: Flint's offloaded experts are 0.07 GB per token, under 1 ms at DRAM speed, yet each offloaded layer adds 2.8–8.6 ms. So the number of layers the CPU runs dominates RAM-offload speeds. Expert offload still beats whole-layer offload for the same spill (it reads only the routed experts and keeps attention on the GPU), but moving every expert to RAM (LM Studio's switch) can lose to whole layers.
 
+- **Depth and KV precision** (`depth.check.mjs`). Each stream reads the cache it holds (prompt + half the reply here; `capacity.js` reports the start, half and full window). Against llm-speed (CC BY 4.0): RTX 4090, llama.cpp, Qwen3.8-27B Q4_K_M, 43.1 tokens/s at the start (run r_do9h933nvme) and 39.0 with 33,133 tokens filled (r_x0ugw32ix4y): measured ratio 0.905, estimated within 5 %. M3 Ultra (819 GB/s), mlx-lm 0.31.3, Qwen3-32B 4-bit (18.43 GB), chat-short: measured 34.4 tokens/s (r_anmmc80-aoq, community row), estimated within 20 % (about 31). A quantized cache (engine `kvCache` option) shrinks the KV bytes in memory and per step by its bytes per element (GGML q8_0 34/64 of 16-bit, FP8 1/2, MLX 8-bit 68/128 after its first 5,000 tokens); its effect on speed is not measured in a permitted source, so it stays a bandwidth estimate. Deployments take `kvCache` too; mlx-lm turns batching off with it.
+
 ## 8. Limits
 
 Not modelled:

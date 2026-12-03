@@ -274,6 +274,7 @@ function capacityBase(values) {
     count: values.count != null ? Number(values.count) : 1,
     engineId: values.engine ?? null,
     reserve: Boolean(values.reserve),
+    kvCache: values.kv ?? null,
   };
 }
 function renderGauges() {

@@ -16,9 +16,11 @@ import catalog from './catalog.json' with { type: 'json' };
 import { artifactKey, maxCountOf, powerOf } from './capacity.js';
 import {
   decodeRate,
+  defaultArtifact,
   formatOf,
   gpuShare,
   kvCacheGb,
+  kvOptionOf,
   machineOf,
   prefillSeconds,
   runs,
@@ -161,12 +163,12 @@ function resolve(base, ram, count, deployments) {
     const engine = ENGINE.get(d.engineId);
     if (!engine) return bad('unknown_engine', `No engine "${d.engineId}"`);
     const hw = machineOf(base, { ram, count, engine });
+    // No version chosen: the largest of `defaultMaxBits` or fewer this engine runs (capacityOf's
+    // rule without the fit, which the mix decides).
     const artifact =
       d.recipe != null
         ? model.artifacts.find((a) => artifactKey(model, a) === String(d.recipe))
-        : [...model.artifacts]
-            .sort((a, b) => b.gb - a.gb)
-            .find((a) => runs(engine, formatOf(a), hw));
+        : defaultArtifact(model, (a) => runs(engine, formatOf(a), hw));
     if (!artifact)
       return bad('unknown_recipe', `${model.l1} ${model.l2} has no version "${d.recipe}"`);
     if (!runs(engine, formatOf(artifact), hw))
@@ -191,9 +193,14 @@ function resolve(base, ram, count, deployments) {
         'context_too_small',
         `${profile.label ?? profile.id} requests hold about ${need} tokens, more than the ${contextTokens}-token context`,
       );
+    // KV-cache precision: one of the engine's options (catalog `kvCache`), else its default.
+    const kv = kvOptionOf(engine, d.kvCache ?? null);
+    if (d.kvCache != null && !kv)
+      return bad('kv_unsupported', `${engine.name} has no "${d.kvCache}" KV-cache setting`);
     const key = `${model.id}|${artifactKey(model, artifact)}|${engine.id}`;
     if (!served.has(key)) {
-      const kvPerToken = model.kv ? kvCacheGb(model, 1) : null;
+      // KV cache (GB) of one session holding `t` tokens; null when the model's shape is unknown.
+      const kvOf = model.kv ? (t) => kvCacheGb(model, t, kv) : null;
       served.set(key, {
         model,
         artifact,
@@ -201,8 +208,8 @@ function resolve(base, ram, count, deployments) {
         hw,
         recipe: artifactKey(model, artifact),
         kind: engine.memory?.kv ?? 'slots',
-        batching: batches(engine, formatOf(artifact)),
-        kvPerToken,
+        batching: batches(engine, formatOf(artifact)) && kv?.batching !== false,
+        kvOf,
         rateKeys: new Set(),
         weightsGb: artifact.gb + A.engineOverheadGb,
         groups: [],
@@ -244,7 +251,7 @@ function resolve(base, ram, count, deployments) {
       const key = `${n}|${held}`;
       if (memo.has(key)) return memo.get(key);
       const p = { artifact: s.artifact, sessions: n, kvGb: 0, totalGb: 1, ramGb: 0, fit: 'gpu' };
-      const kvReadGb = s.kvPerToken != null ? n * s.kvPerToken * held : null;
+      const kvReadGb = s.kvOf ? n * s.kvOf(held) : null;
       const r = kvReadGb == null ? null : decodeRate(s.model, p, s.hw, { kvReadGb });
       for (const k of r?.assumptions ?? []) s.rateKeys.add(k);
       const v = r
@@ -333,23 +340,23 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
 
   // Memory: weights + overhead + KV as the engine allocates it.
   for (const m of st) {
-    const kv = m.s.kvPerToken;
+    const kv = m.s.kvOf;
     m.kvReservedGb =
       kv == null
         ? null
         : m.s.kind === 'slots'
-          ? m.cap * kv * m.s.slotTokens
+          ? m.cap * kv(m.s.slotTokens)
           : m.s.kind === 'reserved'
-            ? m.cap * kv * m.full
+            ? m.cap * kv(m.full)
             : 0;
     m.fixedGb = m.s.weightsGb + (m.kvReservedGb ?? 0);
   }
-  const kvUnknown = st.some((m) => m.s.kvPerToken == null && quantileOf(m.dist, 0.9999) > 0);
+  const kvUnknown = st.some((m) => m.s.kvOf == null && quantileOf(m.dist, 0.9999) > 0);
   const dynamicPart = (set) =>
     sumOf(
       set
-        .filter((m) => m.s.kind === 'dynamic' && m.s.kvPerToken != null)
-        .map((m) => valuesOf(m.dist, (n) => n * m.s.kvPerToken * m.full)),
+        .filter((m) => m.s.kind === 'dynamic' && m.s.kvOf != null)
+        .map((m) => valuesOf(m.dist, (n) => n * m.s.kvOf(m.full))),
       bins,
     );
   const needGb = (set) =>
@@ -606,7 +613,7 @@ export function loadOf(input) {
     for (const s of served) for (const g of s.groups) for (const k of g.prefillKeys) keys.add(k);
   }
   if (r.swapped.length) keys.add('modelLoadGBs');
-  if (r.fit === 'unknown' && !served.some((s) => s.kvPerToken == null)) keys.add('loadOffloadNote');
+  if (r.fit === 'unknown' && !served.some((s) => s.kvOf == null)) keys.add('loadOffloadNote');
 
   // Power: rated maximum while any stream is active, stated idle power otherwise.
   const ratedW = powerOf(view);
@@ -689,7 +696,7 @@ export function loadOf(input) {
           allocation: m.s.kind,
           weightsGb: m.s.weightsGb,
           kvReservedGb: m.kvReservedGb,
-          kvPerSessionGb: m.s.kvPerToken != null ? m.s.kvPerToken * m.full : null,
+          kvPerSessionGb: m.s.kvOf ? m.s.kvOf(m.full) : null,
         },
         maxUsers: max?.users ?? null,
         maxUsersLimitedBy: max?.limitedBy ?? null,
@@ -706,7 +713,7 @@ export function loadOf(input) {
       : r.fit === 'swap'
         ? `${swappedNames} cannot stay loaded next to the others and is swapped in on demand`
         : r.fit === 'unknown'
-          ? served.some((s) => s.kvPerToken == null)
+          ? served.some((s) => s.kvOf == null)
             ? 'Cache size per session unknown for a model in the mix'
             : 'Needs RAM offload, which is not modelled for a mix'
           : null;

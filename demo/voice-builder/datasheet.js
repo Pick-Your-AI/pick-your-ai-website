@@ -99,6 +99,7 @@ export function sheetData(c) {
           contextTokens,
           concurrency,
           reserve: Boolean(v.reserve),
+          kvCache: v.kv ?? null,
         })
       : null;
   const memWord = hw?.memory === 'unified' ? say('unified') : say('vram');
@@ -204,8 +205,61 @@ export function sheetData(c) {
     `${concurrency.toLocaleString('en')} ${say('requested')}${cap?.maxConcurrency != null ? ` · ${say('fit_up_to')} ${cap.maxConcurrency.toLocaleString('en')}` : ''}`,
     cap?.maxConcurrency != null ? 'est' : '',
   );
-  row('gauge', 'per_stream', cap?.perStreamTps != null && `~${num(cap.perStreamTps)} tok/s`);
+  const full = cap?.speed?.full;
+  row(
+    'gauge',
+    'per_stream',
+    cap?.perStreamTps != null &&
+      (full != null && full < cap.perStreamTps * 0.99
+        ? say('per_stream_value', {
+            start: num(cap.perStreamTps),
+            full: num(full),
+            ctx: `${num(contextTokens / 1024)}K`,
+          })
+        : `~${num(cap.perStreamTps)} tok/s`),
+  );
   row('gauge', 'aggregate', cap?.aggregateTps != null && `~${num(cap.aggregateTps)} tok/s`);
+  if (engine) row('engine', 'kv_cache', cap?.kvSetting ?? say('kv_default'), 'src');
+  const kvTip = cap?.kvSuggestion;
+  if (kvTip)
+    row(
+      'engine',
+      'kv_suggest',
+      say(`kv_suggest.${kvTip.because}`, {
+        setting: kvTip.setting,
+        full: num(kvTip.fullTps[1]),
+        was: num(kvTip.fullTps[0]),
+        quality: kvTip.quality ? say('kv_quality', { q: kvTip.quality }) : '',
+      }),
+    );
+  const spec = cap?.speculative;
+  if (spec) {
+    const what = spec.mtpLayers
+      ? say('spec.mtp')
+      : say('spec.draft', { repo: spec.drafts.join(', ') });
+    const m = spec.measured;
+    row(
+      'gauge',
+      'speculative',
+      m
+        ? say('spec.measured', {
+            what,
+            setting: spec.engineSetting,
+            lo: m.speedup[0].toFixed(1),
+            hi: m.speedup[1].toFixed(1),
+            engine: engine.name,
+            hw: m.hardware,
+            date: m.date,
+            credit: m.credit,
+          })
+        : spec.engineSupports
+          ? say('spec.supported', { what, setting: spec.engineSetting })
+          : engine
+            ? say('spec.unsupported', { what, engine: engine.name })
+            : what,
+      m ? 'src' : '',
+    );
+  }
   row(
     'gauge',
     'ttft',
@@ -260,6 +314,10 @@ export function sheetData(c) {
     ...(engine?.sources ?? []).slice(0, 2),
     engine?.concurrency?.source,
     engine?.multiGpu?.source,
+    cap?.kvSetting || cap?.kvSuggestion ? engine?.kvCache?.source : null,
+    cap?.kvSuggestion?.source,
+    cap?.speculative?.measured?.runs?.[0],
+    cap?.speculative?.measured ? 'https://llm-speed.com/data' : null,
   ].filter((s, i, all) => s && all.indexOf(s) === i);
   const A = CATALOG.assumptions;
   const assumptions = [

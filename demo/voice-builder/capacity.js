@@ -5,10 +5,14 @@
 // null, never a guess, and never a fit. See PICKER_ARCHITECTURE.md "Capacity model".
 import catalog from './catalog.json' with { type: 'json' };
 import {
+  bestOf,
   capacityGb,
   decodeRate,
+  depthRates,
   formatOf,
   kvCacheGb,
+  kvOptionOf,
+  kvOptionsOf,
   machineOf,
   placeArtifact,
   prefillSeconds,
@@ -112,6 +116,13 @@ function result(input, fields) {
     hardwareUsdNote: null,
     engineDefaultParallel: null,
     engineSetting: null,
+    kvCache: input.kvCache ?? null,
+    kvSetting: null,
+    kvSuggestion: null,
+    speed: null,
+    aggregateTpsFull: null,
+    recipeBecause: null,
+    speculative: null,
     ...fields,
     estimate: true,
     assumptions: [...new Set(fields.assumptions ?? [])],
@@ -128,9 +139,14 @@ const gb = (x) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
  * `minTps`; per-stream speed only falls as sessions are added. 0 when even one is too slow.
  */
 function usablePerMachine(model, artifact, hw, opts, max, minTps) {
+  // Speed when every session's conversation fills the window: the slowest point of each.
   const speed = (s) =>
-    decodeRate(model, placeArtifact(model, artifact, hw, { ...opts, sessions: s }), hw)
-      ?.perStream ?? 0;
+    decodeRate(
+      model,
+      placeArtifact(model, artifact, hw, { ...opts, sessions: s, speed: false }),
+      hw,
+      { kvTokens: opts.contextTokens },
+    )?.perStream ?? 0;
   if (!(max >= 1) || speed(1) < minTps) return 0;
   let lo = 1;
   let hi = max;
@@ -146,10 +162,26 @@ function usablePerMachine(model, artifact, hw, opts, max, minTps) {
  * Capacity of one build. `count`: GPUs in the machine for hardware whose catalog `scaleOut.unit`
  * is 'gpu' (desktops, workstations; the engine splits the model across them), else identical
  * machines, each with its own copy of the model, sessions spread evenly ('machine': Macs, mini
- * PCs, servers). `recipe` null picks the largest version that fits one session; `engineId` null
- * gives an engine-agnostic estimate (batching, the best multi-GPU split for the backend).
+ * PCs, servers). `recipe` null picks the version "best quality" suggests (estimator bestOf; why
+ * in `recipeBecause`); `engineId` null gives an engine-agnostic estimate (batching, the best
+ * multi-GPU split for the backend). `kvCache`: one of the engine's KV-cache options (catalog
+ * `kvCache`), null for its 16-bit default. Speeds: `perStreamTps` at a conversation's start,
+ * `speed` at its start, half and full window; usable sessions count the full window.
+ * `kvSuggestion`: a quantized cache that changes fit or speed materially (kvSuggestionOf);
+ * `suggest: false` skips it.
  */
 export function capacityOf(input) {
+  const r = capacityCore(input);
+  const engine = input.engineId ? ENGINE.get(input.engineId) : null;
+  if (input.suggest === false || !engine || !MODELS.get(input.modelId)?.kv) return r;
+  if (!r.fits && !['too_big', 'no_offload', 'concurrency'].includes(r.reasonCode)) return r;
+  const kvSuggestion = kvSuggestionOf(input, r, engine);
+  return kvSuggestion
+    ? { ...r, kvSuggestion, assumptions: [...new Set([...r.assumptions, 'kvSuggestGain'])] }
+    : r;
+}
+
+function capacityCore(input) {
   const {
     modelId,
     recipe = null,
@@ -162,12 +194,13 @@ export function capacityOf(input) {
     concurrency = 1,
     reserve = false,
     minPerStreamTps = A.minUsableTps,
+    kvCache = null,
   } = input;
   const inp = { ...input, contextTokens, concurrency, count };
   const used = [
     'engineOverheadGb',
     'kvBytesPerElement',
-    'kvAverageFill',
+    'shortContextTokens',
     'decodeEfficiency',
     'computeUtilisation',
     'minUsableTps',
@@ -178,6 +211,16 @@ export function capacityOf(input) {
   if (!base) return fail(inp, 'unknown_hardware', `No machine "${hwId}" in the catalog`);
   const engine = engineId ? ENGINE.get(engineId) : null;
   if (engineId && !engine) return fail(inp, 'unknown_engine', `No engine "${engineId}"`);
+  // KV-cache precision: one of the engine's documented options; unanswered = its 16-bit default.
+  const kv = engine ? kvOptionOf(engine, kvCache) : null;
+  if (kvCache != null && !kv)
+    return fail(
+      inp,
+      'kv_unsupported',
+      engine
+        ? `${engine.name} has no "${kvCache}" KV-cache setting in its docs`
+        : 'A KV-cache setting needs an engine',
+    );
   if (base.ramConfigurable && ram == null)
     return fail(inp, 'ram_unknown', 'System RAM not stated; needed for this machine');
   const n = Math.floor(Number(count) || 0);
@@ -204,7 +247,7 @@ export function capacityOf(input) {
     return fail(inp, 'multi_gpu_unsupported', `${engine.name} uses one GPU per machine`);
   if (hw.memory === 'unified') used.push('unifiedGpuShare');
   if (reserve) used.push('reserveGb');
-  const opts = { reserve, contextTokens };
+  const opts = { reserve, contextTokens, kv };
   // Host facts the placement formulas use (system RAM bandwidth for this RAM size, GPU links).
   const hostFacts = {
     host: hw.hostMemory
@@ -221,32 +264,40 @@ export function capacityOf(input) {
     links: hw.links,
   };
 
-  // Version: the one asked for, else the largest that holds one session on this engine (one that
-  // cannot spill to system RAM only takes versions that stay in GPU memory).
+  // Version: the one asked for, else the one "best quality" suggests among those that hold one
+  // session on this engine (estimator bestOf: at most `defaultMaxBits`, kept out of system RAM
+  // when one can be; an engine that cannot spill to system RAM only takes versions that stay in
+  // GPU memory).
   const offloadAllowed = hw.memory === 'dedicated' && engine?.offload !== false;
   let artifact =
     recipe != null ? model.artifacts.find((a) => artifactKey(model, a) === String(recipe)) : null;
   if (recipe != null && !artifact)
     return fail(inp, 'unknown_recipe', `${model.l1} ${model.l2} has no version "${recipe}"`);
+  let recipeBecause = null;
   if (!artifact) {
     const fitting = [...model.artifacts]
       .sort((a, b) => b.gb - a.gb)
-      .filter((a) => {
-        if (engine && !runs(engine, formatOf(a), hw)) return false;
-        const p = placeArtifact(model, a, hw, { ...opts, sessions: 1 });
-        return p.fit !== 'none' && !(p.ramGb > 0 && !offloadAllowed);
-      });
-    artifact = fitting[0] ?? [...model.artifacts].sort((a, b) => a.gb - b.gb)[0];
+      .filter((a) => !engine || runs(engine, formatOf(a), hw))
+      .map((a) => placeArtifact(model, a, hw, { ...opts, sessions: 1, speed: false }))
+      .filter((p) => p.fit !== 'none' && !(p.ramGb > 0 && !offloadAllowed));
+    const best = bestOf(fitting);
+    artifact = best?.placement.artifact ?? [...model.artifacts].sort((a, b) => a.gb - b.gb)[0];
+    recipeBecause = best?.because ?? null;
+    if (best) used.push('defaultMaxBits');
   }
   const format = formatOf(artifact);
   const shared = {
     recipe: artifactKey(model, artifact),
+    recipeBecause,
     gpus: hw.gpus,
     machines: hw.machines,
     split: hw.split,
-    batching: batches(engine, format),
+    // mlx-lm serves one request at a time with a quantized KV cache.
+    batching: batches(engine, format) && kv?.batching !== false,
     engineDefaultParallel: engine?.concurrency?.default ?? null,
     engineSetting: engine?.concurrency?.setting ?? null,
+    kvSetting: kv?.setting ?? null,
+    speculative: speculativeOf(model, engine),
   };
   if (engine && !runs(engine, format, hw))
     return fail(
@@ -272,8 +323,8 @@ export function capacityOf(input) {
 
   // Memory: one machine holds the weights, overhead and the cache of its share of the sessions.
   const kvKnown = Boolean(model.kv);
-  const kvPer = kvCacheGb(model, contextTokens);
-  const one = placeArtifact(model, artifact, hw, { ...opts, sessions: 1 });
+  const kvPer = kvCacheGb(model, contextTokens, kv);
+  const one = placeArtifact(model, artifact, hw, { ...opts, sessions: 1, speed: false });
   if (one.ramGb > 0) used.push('osRamGb');
   const memoryOf = (p) => ({
     capacityGb: capacityGb(hw),
@@ -317,15 +368,27 @@ export function capacityOf(input) {
 
   // Speed at the requested load: sessions spread evenly over the machines. An engine that does
   // not batch serves one session at a time, so all sessions together get one session's speed.
+  // The headline is the speed at a conversation's start; `speed` adds half and full windows.
   const sessions = Math.ceil(concurrency / hw.machines);
-  const p = placeArtifact(model, artifact, hw, { ...opts, sessions });
-  const rate = decodeRate(model, shared.batching ? p : one, hw);
+  const p = placeArtifact(model, artifact, hw, { ...opts, sessions, speed: false });
+  const depth = depthRates(model, shared.batching ? p : one, hw);
+  const rate = depth.short;
   const prefill = prefillSeconds(model, one, hw, { promptTokens });
   const perStreamTps = rate?.perStream ?? null;
-  const aggregateTps =
-    perStreamTps == null
+  const streams = shared.batching ? concurrency : Math.min(concurrency, hw.machines);
+  const aggregateTps = perStreamTps == null ? null : perStreamTps * streams;
+  const speed =
+    rate == null
       ? null
-      : perStreamTps * (shared.batching ? concurrency : Math.min(concurrency, hw.machines));
+      : {
+          shortTokens: depth.shortTokens,
+          halfTokens: depth.halfTokens,
+          fullTokens: depth.fullTokens,
+          short: perStreamTps,
+          half: depth.half?.perStream ?? null,
+          full: depth.full?.perStream ?? null,
+          boundFull: depth.full?.bound ?? null,
+        };
   const fields = {
     ...shared,
     ...money,
@@ -342,6 +405,8 @@ export function capacityOf(input) {
     perStreamTps,
     aggregateTps,
     bound: rate?.bound ?? null,
+    speed,
+    aggregateTpsFull: speed?.full != null ? speed.full * streams : null,
     computeKnown: rate?.computeKnown ?? null,
     usdPerMillionTokens:
       money.electricityUsdPerHour != null && aggregateTps
@@ -379,6 +444,82 @@ export function capacityOf(input) {
     );
   if (rate == null) return fail(inp, 'speed_unknown', 'Speed unknown for this build', fields);
   return result(inp, { ...fields, fits: true });
+}
+
+/**
+ * A quantized KV cache worth suggesting for a build on its engine's default cache: the engine's
+ * 8-bit option when it lets the build fit (in memory at all, without system RAM, or with the
+ * asked sessions) or makes the full-window speed at least `kvSuggestGain` faster. Carries what
+ * changes and the engine docs' quality words; null when nothing changes materially.
+ */
+function kvSuggestionOf(input, r, engine) {
+  const eight = kvOptionsOf(engine).find((o) => o.bits === 8);
+  if (!eight || (r.kvCache != null && !kvOptionOf(engine, r.kvCache)?.default)) return null;
+  // The same version with the 8-bit cache: the suggestion changes the cache, nothing else.
+  const alt = capacityOf({ ...input, recipe: r.recipe, kvCache: eight.id, suggest: false });
+  const memoryMiss = new Set(['too_big', 'no_offload', 'concurrency']);
+  const because =
+    !r.fits && memoryMiss.has(r.reasonCode) && alt.fits
+      ? 'fit'
+      : r.fits && alt.fits && r.memory.offloadedGb > 0 && !(alt.memory.offloadedGb > 0)
+        ? 'memory'
+        : r.fits &&
+            alt.fits &&
+            r.speed?.full &&
+            alt.speed?.full >= r.speed.full * (1 + A.kvSuggestGain)
+          ? 'speed'
+          : null;
+  if (!because) return null;
+  return {
+    id: eight.id,
+    bits: eight.bits,
+    setting: eight.setting,
+    because,
+    kvPerSessionGb: [r.memory.kvPerSessionGb, alt.memory.kvPerSessionGb],
+    fullTps: [r.speed?.full ?? null, alt.speed?.full ?? null],
+    perStreamTps: [r.perStreamTps, alt.perStreamTps],
+    quality: eight.quality ?? null,
+    note: engine.kvCache.note ?? engine.kvCache.qualityNote ?? null,
+    source: engine.kvCache.qualitySource ?? engine.kvCache.source,
+    batching: eight.batching !== false,
+  };
+}
+
+/**
+ * Speculative decoding for a model on an engine: the model's own MTP layers or published draft
+ * models (catalog models[].speculative, from config.json and the vendors' model cards), whether
+ * the engine documents a matching method, and a measured speed-up only where a permitted source
+ * measured this model on this engine (else null: mentioned without a number).
+ */
+export function speculativeOf(model, engine) {
+  const s = model.speculative;
+  if (!s) return null;
+  const methods = engine?.speculative?.methods ?? [];
+  const drafts = s.drafts ?? [];
+  const usable = engine
+    ? (s.mtpLayers > 0 && methods.includes('mtp')) ||
+      drafts.some((d) => methods.includes(d.method) || methods.includes('draft'))
+    : null;
+  const m = (s.measured ?? []).find((x) => engine && x.engine === engine.id) ?? null;
+  return {
+    mtpLayers: s.mtpLayers ?? 0,
+    drafts: drafts.map((d) => d.repo),
+    source: s.source,
+    engineSupports: usable,
+    engineSetting: usable ? (engine.speculative.setting ?? null) : null,
+    engineSource: usable ? (engine.speculative.source ?? null) : null,
+    measured: m
+      ? {
+          speedup: m.speedup,
+          hardware: m.hardware,
+          quant: m.quant,
+          date: m.date,
+          runs: m.runs,
+          credit: m.credit,
+          detail: m.detail,
+        }
+      : null,
+  };
 }
 
 /** capacityOf over a context × concurrency grid, row by row. */
@@ -466,6 +607,7 @@ export function solve({
           contextTokens,
           minPerStreamTps,
           reserve,
+          suggest: false,
         };
         if (base.scaleOut?.unit === 'gpu') {
           const top = Math.min(maxCount, maxCountOf(base));

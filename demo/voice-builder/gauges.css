@@ -139,6 +139,27 @@
   stroke-width: 2.6;
   stroke-linecap: round;
 }
+/* From the speed when the context window is full up to the headline (a conversation's start). */
+.spd-range {
+  fill: none;
+  stroke: var(--g-lit);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.spd[data-state='unknown'] .spd-range,
+.spd[data-state='none'] .spd-range {
+  display: none;
+}
+.spd-depth {
+  min-height: 14px;
+  color: var(--g-muted);
+  font: 10px var(--g-mono);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .spd-needle {
   fill: var(--g-lit);
 }

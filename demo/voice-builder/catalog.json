@@ -168,6 +168,11 @@
   "models": [
     {
       "id": "q24t",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 92,
         "hidden": 8192,
@@ -256,6 +261,11 @@
     },
     {
       "id": "q35b",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 40,
         "hidden": 2048,
@@ -549,6 +559,29 @@
     },
     {
       "id": "q27",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json",
+        "checked": "2026-12-03",
+        "measured": [
+          {
+            "engine": "llamacpp",
+            "method": "mtp",
+            "hardware": "RTX 4090 (24GB)",
+            "quant": "Q4_K_M",
+            "speedup": [1.58, 2.33],
+            "detail": "batch 1, MTP on vs off, same build: chat-short 43.1 → 75.3, chat-long 42.5 → 99.1, agent-trace 42.5 → 66.9, concurrent-decode 43.5 → 81.2 tokens/s",
+            "engineVersion": "llama.cpp 0.8.0-dev (build 12017, commit 5047748f1)",
+            "date": "2026-10-31",
+            "runs": [
+              "https://llm-speed.com/r/r_9yhg3wvngab",
+              "https://llm-speed.com/r/r_do9h933nvme"
+            ],
+            "source": "https://llm-speed.com/data",
+            "credit": "Data from llm-speed (https://llm-speed.com/data), CC BY 4.0, v2026-11-06"
+          }
+        ]
+      },
       "shape": {
         "blocks": 64,
         "hidden": 5120,
@@ -636,6 +669,11 @@
     },
     {
       "id": "qflash",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 48,
         "hidden": 2560,
@@ -726,6 +764,11 @@
     },
     {
       "id": "q36",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 40,
         "hidden": 2048,
@@ -814,6 +857,11 @@
     },
     {
       "id": "q9",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 32,
         "hidden": 4096,
@@ -893,6 +941,11 @@
     },
     {
       "id": "q122",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 48,
         "hidden": 3072,
@@ -1153,6 +1206,11 @@
     },
     {
       "id": "gemma31",
+      "speculative": {
+        "drafts": [{ "repo": "google/gemma-4-31B-it-assistant", "method": "mtp" }],
+        "source": "https://huggingface.co/google/gemma-4-31B-it-assistant",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 60,
         "hidden": 5376,
@@ -1240,6 +1298,11 @@
     },
     {
       "id": "gemma26",
+      "speculative": {
+        "drafts": [{ "repo": "google/gemma-4-26B-A4B-it-assistant", "method": "mtp" }],
+        "source": "https://huggingface.co/google/gemma-4-26B-A4B-it-assistant",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 30,
         "hidden": 2816,
@@ -1328,6 +1391,11 @@
     },
     {
       "id": "gemmae4",
+      "speculative": {
+        "drafts": [{ "repo": "google/gemma-4-E4B-it-assistant", "method": "mtp" }],
+        "source": "https://huggingface.co/google/gemma-4-E4B-it-assistant",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 42,
         "hidden": 2560,
@@ -1674,6 +1742,11 @@
     },
     {
       "id": "mistral119",
+      "speculative": {
+        "drafts": [{ "repo": "mistralai/Mistral-Small-4-119B-2603-eagle", "method": "eagle" }],
+        "source": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603-eagle",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 36,
         "hidden": 4096,
@@ -1837,6 +1910,11 @@
     },
     {
       "id": "dsflash",
+      "speculative": {
+        "mtpLayers": 3,
+        "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
       "shape": {
         "blocks": 40,
         "hidden": 5120,
@@ -1968,7 +2046,7 @@
       "short": "M5 Max",
       "spoken": "a MacBook Pro with the M5 Max",
       "word": "Mac",
-      "describe": "A MacBook Pro with an Apple M5 Max chip (40-core GPU, 128 GB unified memory), or a Mac or MacBook",
+      "describe": "A MacBook Pro with an Apple M5 Max chip (40-core GPU, 128 GB unified memory), or any MacBook Pro, Mac or MacBook not said to have an Ultra chip",
       "sub": "128 GB unified memory",
       "icon": "cpu",
       "drawing": "laptop",
@@ -2165,7 +2243,7 @@
       "short": "M5 Ultra",
       "spoken": "a Mac Studio with the M5 Ultra",
       "word": "Mac",
-      "describe": "A Mac Studio with an Apple M5 Ultra chip (80-core GPU, 512 GB unified memory), or \"a Mac Studio\" or \"an Ultra\"",
+      "describe": "A Mac Studio with an Apple M5 Ultra chip (80-core GPU, 512 GB unified memory), or \"a Mac Studio\", \"an Ultra\" or \"an M5 Ultra\" (the Ultra chip comes only in the Mac Studio; a MacBook Pro said to have one is not this)",
       "sub": "512 GB unified memory",
       "icon": "cpu",
       "drawing": "box",
@@ -2817,6 +2895,43 @@
   "engines": [
     {
       "id": "llamacpp",
+      "kvCache": {
+        "options": [
+          {
+            "id": "f16",
+            "bits": 16,
+            "bytesPerElement": 2,
+            "default": true,
+            "setting": "-ctk f16 -ctv f16 (the default)"
+          },
+          {
+            "id": "q8_0",
+            "bits": 8,
+            "bytesPerElement": 1.0625,
+            "setting": "-ctk q8_0 -ctv q8_0",
+            "quality": "a very small loss in precision, this usually has no noticeable impact on the model's quality"
+          },
+          {
+            "id": "q4_0",
+            "bits": 4,
+            "bytesPerElement": 0.5625,
+            "setting": "-ctk q4_0 -ctv q4_0",
+            "quality": "a small-medium loss in precision that may be more noticeable at higher context sizes"
+          }
+        ],
+        "bytesNote": "GGML blocks of 32 values: q8_0 keeps 32 one-byte values and one 16-bit scale (34 bytes), q4_0 32 half-byte values and one scale (18 bytes)",
+        "bytesSource": "https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h",
+        "qualityNote": "Quality words are Ollama's, for the same GGML cache types; llama.cpp's own docs list the types without a quality note",
+        "qualitySource": "https://docs.ollama.com/faq",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "checked": "2026-12-03"
+      },
+      "speculative": {
+        "methods": ["mtp", "draft", "eagle3"],
+        "setting": "--spec-type draft-mtp (a model's own MTP layers), or -md <draft.gguf> with --spec-type draft-simple; draft-eagle3 for EAGLE-3 heads",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "checked": "2026-12-03"
+      },
       "offloadModes": {
         "layers": true,
         "experts": "per_layer",
@@ -2885,6 +3000,37 @@
     },
     {
       "id": "ollama",
+      "kvCache": {
+        "options": [
+          {
+            "id": "f16",
+            "bits": 16,
+            "bytesPerElement": 2,
+            "default": true,
+            "setting": "OLLAMA_KV_CACHE_TYPE=f16 (the default)"
+          },
+          {
+            "id": "q8_0",
+            "bits": 8,
+            "bytesPerElement": 1.0625,
+            "setting": "OLLAMA_KV_CACHE_TYPE=q8_0",
+            "quality": "a very small loss in precision, this usually has no noticeable impact on the model's quality"
+          },
+          {
+            "id": "q4_0",
+            "bits": 4,
+            "bytesPerElement": 0.5625,
+            "setting": "OLLAMA_KV_CACHE_TYPE=q4_0",
+            "quality": "a small-medium loss in precision that may be more noticeable at higher context sizes"
+          }
+        ],
+        "note": "A server-wide setting: every model Ollama runs uses it. Quantized only when Flash Attention is on (Ollama turns it on where the backend supports it)",
+        "bytesNote": "GGML q8_0 and q4_0 blocks (34 and 18 bytes per 32 values)",
+        "bytesSource": "https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h",
+        "qualitySource": "https://docs.ollama.com/faq",
+        "source": "https://docs.ollama.com/faq",
+        "checked": "2026-12-03"
+      },
       "offloadModes": {
         "layers": true,
         "experts": null,
@@ -2960,6 +3106,43 @@
     },
     {
       "id": "mlx",
+      "kvCache": {
+        "options": [
+          {
+            "id": "f16",
+            "bits": 16,
+            "bytesPerElement": 2,
+            "default": true,
+            "setting": "no --kv-bits (the default: the model's 16-bit type)"
+          },
+          {
+            "id": "kv8",
+            "bits": 8,
+            "bytesPerElement": 1.0625,
+            "setting": "mlx_lm.server --kv-bits 8",
+            "batching": false
+          },
+          {
+            "id": "kv4",
+            "bits": 4,
+            "bytesPerElement": 0.5625,
+            "setting": "mlx_lm.server --kv-bits 4",
+            "batching": false
+          }
+        ],
+        "startTokens": 5000,
+        "note": "The first 5,000 tokens of a conversation stay 16-bit (--quantized-kv-start). A quantized cache turns batching off: the server answers one request at a time. Attention over a quantized cache is not fused, so prompt reading keeps a prefill-step × context score matrix (lower --prefill-step-size if memory is tight). mlx-lm's docs give no quality note",
+        "bytesNote": "Groups of 64 values (--kv-group-size default) with a 16-bit scale and bias each: 68 bytes per 64 values at 8 bits, 36 at 4 bits",
+        "bytesSource": "https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html",
+        "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+        "checked": "2026-12-03"
+      },
+      "speculative": {
+        "methods": ["draft"],
+        "setting": "mlx_lm.server --draft-model <repo> (or the draft_model request field), 3 draft tokens by default",
+        "source": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+        "checked": "2026-12-03"
+      },
       "name": "MLX (mlx-lm)",
       "server": "mlx_lm.server",
       "spoken": "MLX",
@@ -3024,6 +3207,35 @@
     },
     {
       "id": "vllm",
+      "kvCache": {
+        "options": [
+          {
+            "id": "auto",
+            "bits": 16,
+            "bytesPerElement": 2,
+            "default": true,
+            "setting": "--kv-cache-dtype auto (the default: the model's type)"
+          },
+          {
+            "id": "fp8",
+            "bits": 8,
+            "bytesPerElement": 1,
+            "setting": "--kv-cache-dtype fp8",
+            "quality": "vLLM recommends calibrating the scales with llm-compressor for maximum accuracy; without calibration every scale is 1.0"
+          }
+        ],
+        "note": "fp8_e4m3 runs on CUDA 11.8+ and ROCm, fp8_e5m2 on CUDA 11.8+",
+        "bytesNote": "One byte per value (FP8), with per-tensor or per-head scales",
+        "bytesSource": "https://github.com/vllm-project/vllm/blob/main/docs/features/quantization/quantized_kvcache.md",
+        "source": "https://github.com/vllm-project/vllm/blob/main/docs/features/quantization/quantized_kvcache.md",
+        "checked": "2026-12-03"
+      },
+      "speculative": {
+        "methods": ["mtp", "eagle", "draft"],
+        "setting": "--speculative-config '{\"method\": \"mtp\", \"num_speculative_tokens\": 1}' (or eagle, or a draft model)",
+        "source": "https://github.com/vllm-project/vllm/blob/main/docs/features/speculative_decoding/mtp.md",
+        "checked": "2026-12-03"
+      },
       "offload": false,
       "offloadNote": "Runs the model in GPU memory; this demo does not model vLLM's CPU offload option",
       "name": "vLLM",
@@ -3091,6 +3303,12 @@
     },
     {
       "id": "lmstudio",
+      "speculative": {
+        "methods": ["draft"],
+        "setting": "Speculative Decoding: pick a draft model in the model's settings",
+        "source": "https://lmstudio.ai/docs/app/advanced/speculative-decoding",
+        "checked": "2026-12-03"
+      },
       "offloadModes": {
         "layers": true,
         "experts": "all",
@@ -3251,6 +3469,8 @@
       "gb": 96
     },
     "fullPrecisionBits": 16,
+    "defaultMaxBits": 8,
+    "defaultMaxBitsNote": "[assumption] the suggested best-quality version is the largest one of 8 bits or fewer that fits; full precision only when asked for. A 16-bit version reads twice the bytes per generated token of an 8-bit one, so it generates about half as fast, for little quality: Qwen reports its FP8 Qwen3.8-27B 'nearly identical' to the original (https://huggingface.co/Qwen/Qwen3.8-27B-FP8, checked 2026-12-03)",
     "systemRamBandwidthGBs": 89.6,
     "systemRamBandwidthNote": "[assumption] DDR5-5600 dual channel: 5600 MT/s × 8 bytes × 2 channels; used for system RAM only where a machine's host board and memory population are not in the catalog (catalog `hosts` gives the rest)",
     "hostDecodeEfficiency": 0.6,
@@ -3278,8 +3498,10 @@
     "minUsableTpsNote": "[assumption] slowest estimated speed a suggested best-quality or lightest build may have",
     "fastTps": 30,
     "fastTpsNote": "[assumption] per-stream speed shown as 'fast' in the capacity map and speedometer",
-    "kvAverageFill": 0.5,
-    "kvAverageFillNote": "[assumption] share of its context a session has filled, on average, while it generates; used for the KV-cache bytes read per step. Memory is still reserved for the full context",
+    "shortContextTokens": 1024,
+    "shortContextTokensNote": "[assumption] KV-cache tokens a conversation holds when it starts (a system prompt and the first exchange): the headline speed reads this much cache per step. Speeds are also given at half and at all of the context window, the slowest point of a conversation that fills it",
+    "kvSuggestGain": 0.15,
+    "kvSuggestGainNote": "[assumption] an 8-bit KV cache is suggested when it lets the build hold the conversation in memory (at all, without system RAM, or with the asked number of sessions) or makes the full-window speed at least this share faster",
     "computeUtilisation": 0.4,
     "computeUtilisationNote": "[assumption] share of the vendor's peak dense FP16/BF16 tensor rate reached by batched decoding; caps aggregate speed at 2 × active parameters FLOPs per token",
     "prefillChunkTokens": 512,
