@@ -31,9 +31,19 @@ AutoSSL renews through `/.well-known/` in the docroot. The `.htaccess` never rew
 |---|---|---|
 | `http://…` | Cloudflare "Always Use HTTPS" (on) | 301 → `https://…` |
 | `https://www.pickyour.ai/…` | origin `.htaccess` | 301 → `https://pickyour.ai/…` (path and query kept) |
-| direct-to-origin plain HTTP | origin `.htaccess` (guarded by `X-Forwarded-Proto`) | 301 → https |
+| anything that reaches the origin without Cloudflare | origin `.htaccess` origin lock | 403 (`/.well-known/` and `/cgi-bin/` exempt) |
 
 Cloudflare has no Redirect Rules or Page Rules for this zone.
+
+## Origin lock (Cloudflare only)
+
+Changed 2026-12-04.
+
+- **Before:** the origin served the site to any client. A `curl --resolve` request straight to the origin IP was answered by the origin itself, so anyone who knew the IP could skip Cloudflare's WAF, rate limiting and caching.
+- **After:** `public/.htaccess` returns 403 unless the TCP peer (`CONN_REMOTE_ADDR`) is inside one of Cloudflare's published ranges. Matching on the peer rather than `REMOTE_ADDR` keeps it working if the host ever restores visitor IPs from `CF-Connecting-IP`, and means a forged header cannot pass. `/.well-known/` and `/cgi-bin/` are exempt, so AutoSSL renewal is unchanged.
+- **Why not a firewall:** Web Hosting Ultimate is shared hosting. There is no root, iptables or CSF access, and cPanel's IP Blocker can only deny addresses, not allow a list.
+- **Limits:** the origin still accepts the connection and completes TLS before refusing, so this does not absorb a volumetric attack on the IP. The list must follow https://www.cloudflare.com/ips/; the comment above the rules records the API etag it was taken from. If Cloudflare adds a range and the list lags, visitors served through that range get 403.
+- **Debugging the origin:** direct requests are refused by design. Go through Cloudflare with a cache-busting query string, or use SSH.
 
 ## Caching
 

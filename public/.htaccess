@@ -15,6 +15,39 @@ AddType image/svg+xml .svg
   # cPanel/AutoSSL domain validation and cgi-bin are never redirected or rewritten.
   RewriteRule ^(\.well-known|cgi-bin)(/|$) - [L]
 
+  # Origin lock: only Cloudflare's edge may fetch the site. A request that reaches this folder any
+  # other way (the origin IP with a pickyour.ai Host header, curl --resolve, or another hostname
+  # mapped to this folder) gets 403. Shared hosting has no firewall, so this is the closest
+  # equivalent. CONN_REMOTE_ADDR is the TCP peer: the check holds whether or not Apache restores the
+  # visitor IP from CF-Connecting-IP, and a forged header cannot pass it. .well-known and cgi-bin
+  # (rule above) stay reachable so AutoSSL keeps renewing. See docs/operations/dns-and-ssl.md.
+  # Ranges: https://www.cloudflare.com/ips/ (api.cloudflare.com/client/v4/ips etag
+  # 38f79d050aa027e3be3865e495dcc9bc, 2026-12-04). If Cloudflare adds a range, add it here too,
+  # or visitors routed through it get 403.
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '173.245.48.0/20')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '103.21.244.0/22')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '103.22.200.0/22')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '103.31.4.0/22')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '141.101.64.0/18')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '108.162.192.0/18')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '190.93.240.0/20')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '188.114.96.0/20')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '197.234.240.0/22')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '198.41.128.0/17')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '162.158.0.0/15')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '104.16.0.0/13')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '104.24.0.0/14')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '172.64.0.0/13')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '131.0.72.0/22')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2400:cb00::/32')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2606:4700::/32')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2803:f800::/32')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2405:b500::/32')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2405:8100::/32')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2a06:98c0::/29')"
+  RewriteCond expr "!(%{CONN_REMOTE_ADDR} -ipmatch '2c0f:f248::/32')"
+  RewriteRule ^ - [F]
+
   # Block other dotfiles (e.g. .htaccess, .git) outright.
   RewriteRule (^|/)\. - [F,L]
 
@@ -22,8 +55,9 @@ AddType image/svg+xml .svg
   RewriteCond %{HTTP_HOST} ^www\.pickyour\.ai$ [NC]
   RewriteRule ^ https://pickyour.ai%{REQUEST_URI} [R=301,L,NE]
 
-  # HTTPS only. Cloudflare already redirects at the edge and connects to the origin over TLS;
-  # this covers direct-to-origin plain HTTP. X-Forwarded-Proto guards against a redirect loop.
+  # HTTPS only. Cloudflare already redirects at the edge and connects to the origin over TLS, and
+  # the origin lock above refuses direct requests, so this is a fallback in case Cloudflare ever
+  # fetches over plain HTTP. X-Forwarded-Proto guards against a redirect loop.
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
