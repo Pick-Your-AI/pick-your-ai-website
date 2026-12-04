@@ -59,8 +59,8 @@ html[data-story] .site-header .nav-link {
 }
 /* Once the story moves, bright stone and points can pass behind the nav: the veil turns solid. */
 html[data-story='moving'] .site-header {
-  background-color: rgb(10 11 13 / 0.78);
-  backdrop-filter: blur(16px);
+  /* Near-opaque, not a backdrop blur: switching a blur on at the first scroll stalled the GPU. */
+  background-color: rgb(10 11 13 / 0.9);
 }
 html[data-story] .site-header .nav-link:hover,
 html[data-story] .site-header .nav-link.active {
@@ -69,8 +69,7 @@ html[data-story] .site-header .nav-link.active {
 html[data-story] .site-header .icon-button,
 html[data-story] .site-header .header-build {
   color: var(--text);
-  background: rgb(10 11 13 / 0.35);
-  backdrop-filter: blur(10px);
+  background: rgb(10 11 13 / 0.6);
 }
 .site-header,
 .demo-banner {
@@ -191,12 +190,13 @@ html[data-story] .site-header .header-build {
 }
 .story-ghost {
   color: var(--story-ivory);
-  background: rgb(244 241 234 / 0.06);
+  /* Fills, no backdrop blurs anywhere on the stage: compiling one at the first scroll stalled the
+     GPU for ~200 ms in a cold browser. */
+  background: rgb(10 11 13 / 0.55);
   border-color: rgb(244 241 234 / 0.4);
-  backdrop-filter: blur(10px);
 }
 .story-ghost:hover {
-  background: rgb(244 241 234 / 0.14);
+  background: rgb(30 32 36 / 0.75);
   border-color: rgb(244 241 234 / 0.7);
 }
 .story-stage :focus-visible {
@@ -241,7 +241,6 @@ html[data-story] .site-header .header-build {
   border-radius: 999px;
   background: rgb(10 11 13 / 0.88);
   color: #e6e1d7;
-  backdrop-filter: blur(8px);
 }
 .story-strike,
 .story-pause {
@@ -254,12 +253,20 @@ html[data-story] .site-header .header-build {
   color: var(--story-ivory);
   font: inherit;
   cursor: pointer;
-  backdrop-filter: blur(8px);
 }
 .story-strike:hover,
 .story-pause:hover {
   border-color: rgb(244 241 234 / 0.75);
   background: rgb(30 32 36 / 0.9);
+}
+
+/* Copy blurring in or out (see setStyle in LandingStory): each glyph drawn as its own blurred
+   shadow, in its own colour, instead of a CSS filter, which would make a new GPU layer at the
+   first scroll (that stalled phones). */
+.story-soft,
+.story-soft * {
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 var(--story-blur) currentColor;
 }
 
 /* Scroll cue */

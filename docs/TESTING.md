@@ -39,7 +39,9 @@ SHA. Fresh browser contexts keep saved drafts out of the baselines.
 The screenshot environment uses the lockfile-pinned Playwright Chromium and
 DejaVu Sans / DejaVu Sans Mono through the application's font variables. CI runs
 on `ubuntu-24.04` and explicitly installs `fonts-dejavu-core`. This normalizes
-system font selection without changing production CSS. Chromium LCD text rendering
+system font selection without changing production CSS. The demo banner's line box
+is pinned to a whole 18 px in the test (it is 17.6 px), because its fractional height
+rounded differently between runs and shifted the whole header by 1 px. Chromium LCD text rendering
 is disabled to avoid host-specific colored subpixel fringes. Other operating systems,
 font versions, and browser versions can still render differently. Review any
 runner-specific differences; do not raise tolerances to hide them. Pixel diffs

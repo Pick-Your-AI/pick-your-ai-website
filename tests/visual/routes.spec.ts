@@ -44,9 +44,12 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('.catalog-metric strong').first()).not.toHaveText('0 items');
       }
       await page.waitForLoadState('networkidle');
-      // Standardize the system-font aliases across Linux runners; keep mono text mono.
+      // Standardize the system-font aliases across Linux runners; keep mono text mono. The demo
+      // banner's line box is pinned to whole pixels: at 1.6 x 11 px it is 17.6 px tall, and the
+      // rounding of everything below it flipped between runs (a 1 px shift of the whole header).
       await page.addStyleTag({
-        content: ':root { --font-sans: "DejaVu Sans"; --font-mono: "DejaVu Sans Mono"; }',
+        content:
+          ':root { --font-sans: "DejaVu Sans"; --font-mono: "DejaVu Sans Mono"; } .demo-banner { line-height: 18px !important; }',
       });
       await page.evaluate(() => document.fonts.ready);
       const options = {

@@ -9,7 +9,7 @@
  *   the marble textures and reflect a studio of softboxes; cut and broken faces are matte.
  * - The floor is dark and glossy: it reflects the block, the points and the chips, darkens under
  *   the block, and catches the cloud's light.
- * - Inside, the stone is light: breaking faces glow, the cloud burns gold and rose, and re-formed
+ * - Inside, the stone is light: breaking faces glow, the cloud glows mint and aqua, and re-formed
  *   stone cools from glowing veins to white (GLSL_LIGHT).
  * - The splats (splat-gen.ts) are drawn as Gaussian point sprites. Each one works out in the
  *   vertex shader when it breaks away, where the flock takes it, and when it returns.
@@ -39,14 +39,14 @@ const RES = [
 ] as const;
 const FIELD_RANGE = 0.3; // the field stores distances from -FIELD_RANGE to +FIELD_RANGE m
 const MAX_CHIPS = 6000;
-// The chunk's light, in display colours: the cloud's dusk-to-sunrise ramp, and white-hot.
-const CHIP_HOT: Vec3 = [1.0, 0.93, 0.78];
-const CHIP_GOLD: Vec3 = [1.0, 0.74, 0.32];
+// The chunk's light, in display colours: the cloud's ramp (deep teal to pale aqua), and white.
+const CHIP_HOT: Vec3 = [0.94, 1.0, 0.98];
+const CHIP_GOLD: Vec3 = [0.75, 1.0, 0.9]; // the sparks
 const CHIP_RAMP: Vec3[] = [
-  [0.55, 0.08, 0.24],
-  [0.93, 0.3, 0.48],
-  [0.98, 0.45, 0.2],
-  [1.0, 0.7, 0.28],
+  [0.05, 0.29, 0.27],
+  [0.18, 0.72, 0.6],
+  [0.41, 0.9, 0.74],
+  [0.78, 0.98, 0.91],
 ];
 function chipColour(g: number): Vec3 {
   const x = g * (CHIP_RAMP.length - 1);
@@ -164,15 +164,16 @@ vec3 stone(vec3 p, vec3 n, bool inside) {
 }
 `;
 
-// The light inside the stone, shared by the solid and the splats: a sunrise palette (linear RGB)
+// The light inside the stone, shared by the solid and the splats: the brand's mint, from deep teal
+// to cool white (linear RGB)
 // and the flock's clock and heart (flockCentre in TypeScript mirrors flockCentre here).
 const GLSL_LIGHT = `
-const vec3 HOT = vec3(1.0, 0.84, 0.6);
-const vec3 FIRE = vec3(1.0, 0.44, 0.08);
-const vec3 EMBER = vec3(0.95, 0.3, 0.08);
-const vec3 ROSE = vec3(0.85, 0.18, 0.3);
-const vec3 MINT = vec3(0.14, 0.78, 0.52);
-const vec3 DUSK = vec3(0.5, 0.05, 0.2);
+const vec3 WHITE = vec3(0.82, 1.0, 0.94);
+const vec3 AQUA = vec3(0.4, 1.0, 0.78);
+const vec3 MINT = vec3(0.14, 0.78, 0.51);
+const vec3 TEAL = vec3(0.05, 0.62, 0.45);
+const vec3 SPARK = vec3(0.7, 1.0, 0.92);
+const vec3 DEEP = vec3(0.02, 0.32, 0.27);
 // The flock's phase: scroll is its clock (so a scroll position always shows the same cloud at
 // rest), plus a live swing that only exists while someone is scrolling or reaching in.
 float flockTime(float orbit, float live, float e) { return orbit * 2.4 + e * 0.6 + live; }
@@ -182,7 +183,7 @@ vec3 flockCentre(float T, float e) {
 `;
 
 const VERT = `#version 300 es
-in vec2 aPos;
+layout(location = 0) in vec2 aPos;
 out vec2 vNdc;
 void main() { vNdc = aPos; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
@@ -193,6 +194,7 @@ in vec2 vNdc;
 out vec4 outColor;
 uniform vec3 uEye, uRight, uUp, uFwd;
 uniform vec2 uTan, uShift;
+uniform float uPixAng; // a pixel's angular size: to turn a ray's near miss into pixels
 uniform mat4 uViewProj;
 uniform sampler3D uCarve;
 uniform float uDissolve, uReform, uErode, uSolid;
@@ -216,7 +218,7 @@ float carveField(vec3 p) {
 }
 // x: distance; y: 0 polished face, 1 broken or cut stone
 vec2 map(vec3 p) {
-  float box = sdBox(p - vec3(0.0, B.y, 0.0), B - 0.012) - 0.012;
+  float box = sdBox(p - vec3(0.0, B.y, 0.0), B - 0.004) - 0.004;
   float c = carveField(p);
   // Near a cut, chisel scallops: ridged noise, sharp-edged hollows like conchoidal fracture.
   // Faded in, not switched on at a threshold: a hard switch left a contour ring on cut surfaces.
@@ -283,7 +285,7 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
     // out along fissures.
     float inside = clamp(-sdBox(p - vec3(0.0, B.y, 0.0), B) / 0.55, 0.0, 1.0);
     float fissure = pow(1.0 - abs(noise(p * 7.0) * 2.0 - 1.0), 6.0);
-    vec3 glowIn = mix(EMBER * 0.35, FIRE * 0.9, inside) + HOT * fissure * (0.8 + 1.2 * inside);
+    vec3 glowIn = mix(MINT * 0.35, AQUA * 0.9, inside) + WHITE * fissure * (0.8 + 1.2 * inside);
     emit += edge * glowIn * 1.5;
     alb *= 1.0 - 0.8 * edge; // the light, not the stone's white, is what a fresh break shows
   }
@@ -293,7 +295,7 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
   float warm = uWarm * exp(-landed * 2.5);
   if (broken < 0.5 && warm > 0.002) {
     float vein = pow(1.0 - clamp(dot(alb, vec3(0.3333)) * 1.6, 0.0, 1.0), 1.5);
-    emit += warm * vein * mix(FIRE, HOT, 0.35) * 1.5;
+    emit += warm * vein * mix(AQUA, WHITE, 0.35) * 1.5;
   }
   // A strike sends light through the stone: a glow at the blow and two soft rings spreading from
   // it, strongest where the marble is white (thin, translucent), fading as they go.
@@ -309,11 +311,11 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
     float fade = (1.0 - smoothstep(0.5, ${PULSE_LIFE.toFixed(1)}, a)) * smoothstep(0.0, 0.04, a);
     // Only the white stone (thin, translucent) lets it through; the black veins keep their colour.
     float through = broken > 0.5 ? 1.0 : smoothstep(0.35, 0.75, dot(alb, vec3(0.3333)));
-    emit += mix(FIRE, HOT, 0.3) * through * (rings * 0.7 + core * 1.4) * fade;
+    emit += mix(AQUA, WHITE, 0.3) * through * (rings * 0.7 + core * 1.4) * fade;
   }
   vec3 toGlow = uGlowPos - p;
   float gl2 = dot(toGlow, toGlow);
-  vec3 glowLight = FIRE * uGlow * 2.2 * max(dot(n, toGlow * inversesqrt(gl2 + 1e-4)), 0.0) / (1.0 + gl2 * 0.35);
+  vec3 glowLight = AQUA * uGlow * 2.2 * max(dot(n, toGlow * inversesqrt(gl2 + 1e-4)), 0.0) / (1.0 + gl2 * 0.35);
   vec3 L = normalize(KEY);
   float diff = max(dot(n, L), 0.0);
   float wrap = max(dot(n, L) * 0.5 + 0.5, 0.0);
@@ -331,7 +333,9 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
 }
 
 bool hitBox(vec3 ro, vec3 rd, out float tn, out float tf) {
-  vec3 lo = vec3(-B.x, 0.0, -B.z) - 0.02, hi = vec3(B.x, 2.0 * B.y, B.z) + 0.02;
+  // 15 cm of margin: a ray that only grazes the block is sampled long enough on its way past to
+  // measure how near it came (edge coverage).
+  vec3 lo = vec3(-B.x, 0.0, -B.z) - 0.15, hi = vec3(B.x, 2.0 * B.y, B.z) + 0.15;
   vec3 inv = 1.0 / rd;
   vec3 t0 = (lo - ro) * inv, t1 = (hi - ro) * inv;
   vec3 a = min(t0, t1), b = max(t0, t1);
@@ -339,12 +343,20 @@ bool hitBox(vec3 ro, vec3 rd, out float tn, out float tf) {
   tf = min(min(b.x, b.y), b.z);
   return tf > max(tn, 0.0);
 }
-bool march(vec3 ro, vec3 rd, out vec3 p, out float kind) {
+// near: the smallest angle (distance over range) by which the ray passes the stone; for edges.
+bool march(vec3 ro, vec3 rd, out vec3 p, out float kind, inout float near) {
   float tn, tf;
   if (uSolid < 0.5 || !hitBox(ro, rd, tn, tf)) return false;
   float t = max(tn, 0.0);
+  float ph = 1e10;
   for (int i = 0; i < 110; i++) {
     vec2 h = map(ro + rd * t);
+    // The closest approach between this sample and the last (Quilez's improved soft-shadow
+    // estimate): the samples alone overstate a near miss by up to ~40%.
+    float y = h.x * h.x / (2.0 * ph);
+    // Measured to where a ray counts as a hit (the march's tolerance below), not to the stone.
+    near = min(near, (sqrt(max(h.x * h.x - y * y, 0.0)) - 0.0008 * (t + 1.0)) / max(t - y, 0.1));
+    ph = h.x;
     if (h.x < 0.0008 * (t + 1.0)) { p = ro + rd * t; kind = h.y; return true; }
     t += h.x * 0.85;
     if (t > tf) break;
@@ -367,11 +379,15 @@ void main() {
   float weight = 1.0; // what the next hit contributes: 1 for the eye ray, less for the floor's mirror
   vec3 floorCol = vec3(0.0);
   float far = 1.0;
+  float nearPx = 9.0; // how far (px) the eye ray passed the stone, if it missed
   // Two rays at most, through one march and one shade (each call site is inlined, so keep them
   // single): the eye ray, and, if it meets the floor, the floor's reflection.
   for (int bounce = 0; bounce < uBounces; bounce++) {
     vec3 p; float kind;
-    if (march(ro, rd, p, kind)) {
+    float near = 1e9;
+    bool hit = march(ro, rd, p, kind, near);
+    if (bounce == 0) nearPx = near / uPixAng;
+    if (hit) {
       vec3 n = normalAt(p, kind);
       vec3 c = shade(p, n, rd, kind);
       if (bounce == 0) {
@@ -391,7 +407,7 @@ void main() {
     floorCol = vec3(0.016, 0.017, 0.019) * occ;
     // The cloud's light pools on the floor beneath it.
     vec2 g = fp.xz - uGlowPos.xz;
-    floorCol += FIRE * uGlow * 0.16 * exp(-dot(g, g) * 0.22) / (1.0 + uGlowPos.y * 0.25);
+    floorCol += AQUA * uGlow * 0.16 * exp(-dot(g, g) * 0.22) / (1.0 + uGlowPos.y * 0.25);
     float F = 0.04 + 0.96 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0);
     weight = 0.1 + 0.5 * F;
     far = smoothstep(9.0, 26.0, tf);
@@ -404,10 +420,73 @@ void main() {
   vec3 toG = uGlowPos - uEye;
   float along = max(dot(toG, rd0), 0.0);
   vec3 miss = toG - rd0 * along;
-  col += mix(ROSE, FIRE, 0.6) * uGlow * (depth < 1.0 ? 0.02 : 0.05) * exp(-dot(miss, miss) * 0.45);
+  col += mix(TEAL, AQUA, 0.6) * uGlow * (depth < 1.0 ? 0.02 : 0.05) * exp(-dot(miss, miss) * 0.45);
   col = aces(col * 1.05);
-  outColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+  // Alpha: 1 on the block; off it, how near the eye ray passed the stone (0.5 touching, falling to
+  // 0 two pixels out), so the edge pass knows each edge pixel's true coverage.
+  float a = depth < 1.0 ? 1.0 : 0.5 * (1.0 - clamp(nearPx * 0.5, 0.0, 1.0));
+  outColor = vec4(pow(col, vec3(1.0 / 2.2)), a);
   gl_FragDepth = depth;
+}`;
+
+// Edges: the ray-marched block is drawn to a texture and anti-aliased on its way to the screen;
+// its depth goes along, so the points (drawn after, sharp) still hide behind the stone. Coverage
+// is analytic: a pixel just off the block knows how near its ray passed the stone (alpha), so it
+// takes that much of the stone beside it; a pixel on the block gives up as much to the studio as
+// its neighbours' distances leave it, across the edge's normal. Only the silhouette changes; the
+// veins are never blurred.
+const AAFRAG = `#version 300 es
+precision highp float;
+in vec2 vNdc;
+uniform sampler2D uColor;
+uniform highp sampler2D uDepth;
+uniform vec2 uTexel;
+uniform float uSuper; // 1: the block was drawn at 2x; average each 2x2
+out vec4 outColor;
+// Off-block pixels: distance (px) from the pixel's centre to the stone's edge.
+float gap(float a) { return a <= 0.0 ? 9.0 : (1.0 - a * 2.0) * 2.0; }
+void main() {
+  vec2 uv = vNdc * 0.5 + 0.5;
+  if (uSuper > 0.5) {
+    // This pixel's centre is the shared corner of its four samples: one linear fetch averages
+    // them. Depth: the nearest of the four, so points behind any of the stone stay hidden.
+    outColor = vec4(textureLod(uColor, uv, 0.0).rgb, 1.0);
+    vec2 h = uTexel * 0.5;
+    gl_FragDepth = min(
+      min(textureLod(uDepth, uv + vec2(-h.x, -h.y), 0.0).r, textureLod(uDepth, uv + vec2(h.x, -h.y), 0.0).r),
+      min(textureLod(uDepth, uv + vec2(-h.x, h.y), 0.0).r, textureLod(uDepth, uv + vec2(h.x, h.y), 0.0).r)
+    );
+    return;
+  }
+  gl_FragDepth = textureLod(uDepth, uv, 0.0).r;
+  vec4 c = textureLod(uColor, uv, 0.0);
+  vec2 off[4] = vec2[4](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
+  vec4 nb[4];
+  for (int i = 0; i < 4; i++) nb[i] = textureLod(uColor, uv + off[i] * uTexel, 0.0);
+  if (c.a > 0.99) {
+    // On the block: the edge's normal from which neighbours are off it.
+    vec2 g = vec2(0.0);
+    for (int i = 0; i < 4; i++) if (nb[i].a <= 0.99) g -= off[i];
+    if (dot(g, g) < 0.5) { outColor = vec4(c.rgb, 1.0); return; }
+    vec2 n = normalize(g); // pointing into the block
+    float inside = 9.0;
+    vec3 studio = vec3(0.0);
+    float k = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (nb[i].a > 0.99) continue;
+      inside = min(inside, abs(dot(n, off[i])) - gap(nb[i].a));
+      studio += nb[i].rgb;
+      k += 1.0;
+    }
+    float cover = clamp(0.5 + inside, 0.5, 1.0);
+    outColor = vec4(mix(studio / k, c.rgb, cover), 1.0);
+  } else {
+    float cover = clamp(0.5 - gap(c.a), 0.0, 0.5);
+    vec3 stone = vec3(0.0);
+    float k = 0.0;
+    for (int i = 0; i < 4; i++) if (nb[i].a > 0.99) { stone += nb[i].rgb; k += 1.0; }
+    outColor = vec4(k > 0.0 && cover > 0.0 ? mix(c.rgb, stone / k, cover) : c.rgb, 1.0);
+  }
 }`;
 
 // Splats: every one knows its rest position; the story decides where it is now. One program draws
@@ -469,6 +548,8 @@ void main() {
   // The skirt's edge frays, and nothing sinks through the floor.
   cloud.xz += (vec2(noise(aRest * 5.0 + 11.0), noise(aRest * 5.0 + 23.0)) - 0.5) * 0.3 * e * (1.0 - base);
   cloud.y = max(cloud.y, 0.015 + 0.03 * fract(aSeed * 3.7));
+  // The same fBm that moves the veins carries the cloud: a slow drift, also while nothing else moves.
+  cloud += flowWarp(cloud * 0.6 + vec3(0.0, uFlow * 3.0, 0.0)) * 0.36 * e0 * (1.0 - back);
   // A hand in the flock: along the pointer's line of sight the points part round it and curl
   // past it (measured across the view, so the near and far sides of the cloud both open), and
   // brighten.
@@ -484,28 +565,26 @@ void main() {
   vec3 n = length(aNormal) > 0.5 ? aNormal : normalize(local / B);
   vec3 alb = pow(stone(aRest, n, false), vec3(3.0)) * 1.25; // more contrast: the bands must read
   float lum = clamp(dot(alb, vec3(0.3333)), 0.0, 1.0);
-  // Colour: the stone's own pattern, lit from inside. White stone burns gold, the veins glow ember
-  // and rose; a point is white-hot as it breaks free and as light ripples through the flock.
+  // Colour: the stone's own pattern, lit from inside. White stone glows pale aqua, the veins mint
+  // and deep teal; a point is white as it breaks free and as light ripples through the flock.
   float open = e0 * (1.0 - back);
   float kindled = smoothstep(0.0, 0.12, age) * (1.0 - back); // colour catches fast; shape takes longer
-  // Dusk to sunrise: the flock's troughs and the stone's veins deep crimson and rose, its crests
-  // and the white stone amber turning white-gold, so light ripples through it with the waves.
+  // Deep teal to cool white: the flock's troughs and the stone's veins deep teal, its crests and the
+  // white stone mint turning aqua, so light ripples through it with the waves.
   float shimmer = 0.5 + 0.5 * cos(ph);
   float g = clamp(0.5 * smoothstep(0.05, 0.6, lum) + 0.7 * shimmer * e0 - 0.1, 0.0, 1.0);
-  vec3 lit = mix(DUSK, ROSE, smoothstep(0.0, 0.4, g));
-  lit = mix(lit, EMBER, smoothstep(0.35, 0.7, g));
-  // Gold varies a little from point to point, amber to honey, like light through glass.
-  lit = mix(lit, FIRE * vec3(1.0, 0.82 + 0.3 * fract(aSeed * 5.1), 1.0), smoothstep(0.65, 1.0, g));
-  // Kept below the tone curve's shoulder: pushed harder, orange clips towards yellow and, thinly
-  // spread over the dark, reads as olive.
+  vec3 lit = mix(DEEP, TEAL, smoothstep(0.0, 0.4, g));
+  lit = mix(lit, MINT, smoothstep(0.35, 0.7, g));
+  // The crests vary a little from point to point, mint to aqua, like light through glass.
+  lit = mix(lit, AQUA * vec3(1.0, 1.0, 0.85 + 0.3 * fract(aSeed * 5.1)), smoothstep(0.65, 1.0, g));
+  // Kept below the tone curve's shoulder, where the hue holds.
   lit *= 0.6 + 0.35 * g;
   float heat = exp(-age * 6.0) * (1.0 - back) + touch * 0.5;
-  vec3 col = mix(alb * 1.15, lit, kindled) + mix(FIRE, HOT, 0.5) * heat * 1.6;
-  // A few points are sparks: gold, and some of our mint, each twinkling at its own pace.
+  vec3 col = mix(alb * 1.15, lit, kindled) + mix(AQUA, WHITE, 0.5) * heat * 1.6;
+  // A few points are sparks, pale aqua and white, each twinkling at its own pace.
   float tw = 0.8 + 0.2 * uLife * sin(uPhase * (2.0 + 3.0 * fract(aSeed * 31.0)) + aSeed * 40.0);
-  if (aSeed > 0.94) col = (fract(aSeed * 57.0) < 0.35 ? MINT * 2.4 : HOT * 3.0) * tw * (0.4 + 0.6 * open);
-  // Bright points are opaque specks of gold; the dim ones thin veils of crimson (gold thinly spread
-  // over the dark would read as olive).
+  if (aSeed > 0.97) col = (fract(aSeed * 57.0) < 0.35 ? SPARK * 2.4 : WHITE * 3.0) * tw * (0.4 + 0.6 * open);
+  // Bright points are opaque specks of aqua; the dim ones thin veils of teal.
   float alpha = mix(0.95, mix(0.3, 0.95, g), e0 * kindled) * (0.35 + 0.65 * smoothstep(0.0, 0.06, age));
   float cover = mix(1.0, 0.75, open); // mostly over, a little added: dense parts stay saturated // glowing points add light more than they hide what is behind
 
@@ -644,6 +723,16 @@ export class MarbleScene {
   private u: Record<string, WebGLUniformLocation | null>;
   private su: Record<string, WebGLUniformLocation | null>;
   private cu: Record<string, WebGLUniformLocation | null>;
+  private aprog: WebGLProgram;
+  private au: Record<string, WebGLUniformLocation | null>;
+  private fbo: WebGLFramebuffer;
+  private colorTex: WebGLTexture;
+  private depthTex: WebGLTexture;
+  private ssaa = false;
+  private stateDirty = false;
+  private ssaaAllowed = true;
+  private fboW = 1;
+  private fboH = 1;
   private quad: WebGLVertexArrayObject;
   private svao: WebGLVertexArrayObject;
   private cvao: WebGLVertexArrayObject;
@@ -710,44 +799,58 @@ export class MarbleScene {
       alpha: false,
     });
     if (!gl) throw new Error('WebGL2 unavailable');
-    const progs = [compile(gl, VERT, FRAG), compile(gl, SVERT, SFRAG), compile(gl, CVERT, CFRAG)];
+    const progs = [
+      compile(gl, VERT, FRAG),
+      compile(gl, SVERT, SFRAG),
+      compile(gl, CVERT, CFRAG),
+      compile(gl, VERT, AAFRAG),
+    ];
     // The CPU work overlaps the driver's compile and the textures' download.
     const baked = { splats: generateSplats(), erosion: bakeErosion() };
     const [faces] = await Promise.all([textures, compiled(gl, progs)]);
-    const [prog, sprog, cprog] = progs.map((p) => linked(gl, p)) as [
+    const [prog, sprog, cprog, aprog] = progs.map((p) => linked(gl, p)) as [
+      WebGLProgram,
       WebGLProgram,
       WebGLProgram,
       WebGLProgram,
     ];
-    return new MarbleScene(gl, canvas, prog, sprog, cprog, faces, baked, reduced);
+    return new MarbleScene(gl, canvas, [prog, sprog, cprog, aprog], faces, baked, reduced);
   }
 
   private constructor(
     gl: WebGL2RenderingContext,
     private canvas: HTMLCanvasElement | OffscreenCanvas,
-    prog: WebGLProgram,
-    sprog: WebGLProgram,
-    cprog: WebGLProgram,
+    [prog, sprog, cprog, aprog]: [WebGLProgram, WebGLProgram, WebGLProgram, WebGLProgram],
     textures: MarbleTextures,
     baked: { splats: Float32Array; erosion: ReturnType<typeof bakeErosion> },
     private reduced: boolean,
   ) {
     this.gl = gl;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    this.software = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+    // Supersampling quadruples the ray-march: not where the "GPU" is the CPU.
+    this.ssaaAllowed = !this.software;
     this.prog = prog;
     this.sprog = sprog;
     this.cprog = cprog;
     this.u = uniforms(gl, this.prog);
     this.su = uniforms(gl, this.sprog);
     this.cu = uniforms(gl, this.cprog);
+    this.aprog = aprog;
+    this.au = uniforms(gl, aprog);
+    // The block's offscreen target (sized in resize): colour for FXAA, depth for the points.
+    this.fbo = gl.createFramebuffer()!;
+    this.colorTex = gl.createTexture()!;
+    this.depthTex = gl.createTexture()!;
 
     // Full-screen triangle.
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const ap = gl.getAttribLocation(this.prog, 'aPos');
-    gl.enableVertexAttribArray(ap);
-    gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0); // aPos, at location 0 in both full-screen programs
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
     // Splats.
     const data = baked.splats;
@@ -886,6 +989,7 @@ export class MarbleScene {
       if (moved > 1e-3 && this.cloudOut(next) > 0) this.drive = 1;
     }
     if (changed) {
+      this.stateDirty = true;
       this.state = { ...next };
       this.updateCamera();
     }
@@ -901,6 +1005,48 @@ export class MarbleScene {
     this.height = Math.max(1, Math.round(cssH * dpr));
     this.canvas.width = this.width;
     this.canvas.height = this.height;
+    // On screens of about one device pixel per CSS pixel the block is drawn at twice the size and
+    // scaled down: four samples a pixel, so every edge (outline, bevel, cut rims) is smooth. Denser
+    // screens are sharp enough as they are. Costs what a 2x screen does; dropped first if slow.
+    this.ssaa = this.ssaaAllowed && dpr < 1.25;
+    const k = this.ssaa ? 2 : 1;
+    this.fboW = this.width * k;
+    this.fboH = this.height * k;
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.colorTex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      this.fboW,
+      this.fboH,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      null,
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, this.depthTex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.DEPTH_COMPONENT24,
+      this.fboW,
+      this.fboH,
+      0,
+      gl.DEPTH_COMPONENT,
+      gl.UNSIGNED_INT,
+      null,
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.colorTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depthTex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.aspect = cssW / Math.max(1, cssH);
     const portrait = this.aspect < 0.8;
     const halfY = portrait
@@ -965,6 +1111,14 @@ export class MarbleScene {
   get flowing(): boolean {
     return this.flowOn;
   }
+  /**
+   * Milliseconds between frames while only the veins flow: 30 a second on a GPU; 8 a second where
+   * WebGL is emulated on the CPU (SwiftShader, llvmpipe), so the flow does not starve the page.
+   */
+  get flowInterval(): number {
+    return this.software ? 125 : 31;
+  }
+  private software = false;
 
   /** Reduced motion switched on or off mid-visit: on, everything alive stops at once. */
   setReduced(reduced: boolean) {
@@ -993,6 +1147,21 @@ export class MarbleScene {
     this.pointerTarget = add(this.eye, rd, t);
     if (this.pointerAmount < 0.01) this.pointerAt = this.pointerTarget;
     if (this.cloudOut() > 0) this.drive = 1;
+  }
+
+  /** Has the story changed the scene since the last frame (scroll: draw it now, not capped)? */
+  takeDirty(): boolean {
+    const d = this.stateDirty;
+    this.stateDirty = false;
+    return d;
+  }
+
+  /** For a device that cannot keep up: stop supersampling (true if it was on). */
+  dropSupersampling(cssW: number, cssH: number, dpr: number): boolean {
+    if (!this.ssaa) return false;
+    this.ssaaAllowed = false;
+    this.resize(cssW, cssH, dpr);
+    return true;
   }
 
   /** CSS px position of a world point. */
@@ -1115,7 +1284,7 @@ export class MarbleScene {
   /**
    * The chunk a strike takes out comes away as the same living light as the cloud: points from the
    * struck volume, white-hot at first and settling into the cloud's colours, drifting out on a slow
-   * swirl and rising a little as they fade; a few gold sparks fall.
+   * swirl and rising a little as they fade; a few bright sparks fall.
    */
   private spray(p: Vec3, radius: number) {
     const out = norm(add(norm(sub(p, CENTER)), norm(sub(this.eye, p)), 0.8));
@@ -1290,12 +1459,15 @@ export class MarbleScene {
     gl.depthFunc(gl.ALWAYS);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.viewport(0, 0, this.fboW, this.fboH);
     gl.useProgram(this.prog);
     gl.uniform3fv(this.u.uEye!, this.eye);
     gl.uniform3fv(this.u.uRight!, this.right);
     gl.uniform3fv(this.u.uUp!, this.up);
     gl.uniform3fv(this.u.uFwd!, this.fwd);
     gl.uniform2f(this.u.uTan!, this.tanY * this.aspect, this.tanY);
+    gl.uniform1f(this.u.uPixAng!, (2 * this.tanY) / this.fboH);
     gl.uniform2f(this.u.uShift!, this.shift[0], this.shift[1]);
     gl.uniformMatrix4fv(this.u.uViewProj!, false, this.vp);
     gl.uniform1f(this.u.uDissolve!, s.dissolve);
@@ -1315,6 +1487,19 @@ export class MarbleScene {
     gl.uniform1i(this.u.uCarve!, 0);
     bindFaces(this.u);
     gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // To the screen through FXAA, depth and all.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.useProgram(this.aprog);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, this.colorTex);
+    gl.uniform1i(this.au.uColor!, 6);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, this.depthTex);
+    gl.uniform1i(this.au.uDepth!, 7);
+    gl.uniform2f(this.au.uTexel!, 1 / this.fboW, 1 / this.fboH);
+    gl.uniform1f(this.au.uSuper!, this.ssaa ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.depthFunc(gl.LESS);
@@ -1367,7 +1552,9 @@ export class MarbleScene {
 
   dispose() {
     const gl = this.gl;
-    for (const p of [this.prog, this.sprog, this.cprog]) gl.deleteProgram(p);
+    for (const p of [this.prog, this.sprog, this.cprog, this.aprog]) gl.deleteProgram(p);
+    gl.deleteFramebuffer(this.fbo);
+    for (const t of [this.colorTex, this.depthTex]) gl.deleteTexture(t);
     for (const t of [this.carveTex, this.erosionTex, this.flowTex, ...this.faces])
       gl.deleteTexture(t);
     gl.deleteBuffer(this.cbuf);

@@ -164,7 +164,12 @@ export default function LandingStory() {
     const setStyle = (el: HTMLElement, opacity: number, blur: number, y: number) => {
       el.style.opacity = opacity.toFixed(3);
       el.style.transform = y ? `translate3d(0, ${px(y)}, 0)` : '';
-      el.style.filter = blur > 0.05 ? `blur(${px(blur)})` : '';
+      // A text-shadow blur, not a CSS filter: a filter turns the copy into its own GPU layer, and
+      // creating that at the first scroll stalled phones for ~140 ms, twice.
+      const soft = blur > 0.05;
+      el.classList.toggle('story-soft', soft);
+      if (soft) el.style.setProperty('--story-blur', px(blur * 1.4));
+      else el.style.removeProperty('--story-blur');
     };
 
     let frame: StoryFrame = storyFrame(scrollU(), reduced);

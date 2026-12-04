@@ -31,7 +31,7 @@ Code lives in `src/features/landing/`:
 | ------------------ | ----------------------------------------------------------------------------- | ----------------------------------- |
 | 0 – 0.9            | The polished block, three-quarter view, reflected in the floor                | Hero: _Find AI that fits you._      |
 | 0.9 – 2.3          | The block breaks open from the top: light from inside, its skin lifting off   | 1 _There's a lot of AI._            |
-| 2.0 – 3.5          | The points, lit gold and rose, move like a murmuration round the block's axis | 2 _We take it apart._               |
+| 2.0 – 3.5          | The points, lit mint and aqua, move like a murmuration round the block's axis | 2 _We take it apart._               |
 | 3.35 – 4.7         | The points fly home, the block re-forms from the bottom up, its veins cooling | 3 _You put it back together._       |
 | 4.7 – 6            | The whole block again, from its next corner (the camera walks a quarter turn) | 4 _Start with what you need._ CTAs. |
 
@@ -52,17 +52,17 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
   with cellular chisel scallops and ambient occlusion.
 - **The floor** is dark and polished: it mirrors the block, the points and the chips, fading with
   height, darkens under the block, and catches the cloud's light in a warm pool.
-- **Light from within.** The stone is white outside and alive inside, in a dusk-to-sunrise
-  palette (crimson, rose, ember, amber gold, white-hot, and a few sparks of the brand mint). Faces the story is breaking
+- **Light from within.** The stone is white outside and alive inside, in the brand's mint,
+  from deep teal through mint (#69e5bd) and aqua to cool white. Faces the story is breaking
   open glow, brighter deeper into the block and along fissures; the cloud lights what is left of
   the stone from above and hazes the air round its heart; stone that has just come back keeps an
-  amber glow in its veins while the block is closing, and cools to white 1.6 s after it stops.
+  mint glow in its veins while the block is closing, and cools to white 1.6 s after it stops.
 - **The splats** (91,322, sampled on the block's faces every 2.4 cm) are drawn as Gaussian point sprites.
   Each works out in the vertex shader when it breaks away and when it returns, from the same fields
   that erode and rebuild the solid (`breakTime`, `returnTime`, baked at start-up into a small 3D texture both read), so stone and points always agree. A
-  point leaves white-hot and takes the colour of the light inside, keyed to the marble at its rest
-  position and to the flock's waves: crests and white stone are opaque specks of amber gold,
-  troughs and veins thin veils of rose and crimson, so the cloud keeps the stone's bands. Motion is
+  point leaves white and takes the colour of the light inside, keyed to the marble at its rest
+  position and to the flock's waves: crests and white stone are opaque specks of aqua,
+  troughs and veins thin veils of deep teal, so the cloud keeps the stone's bands. Motion is
   a murmuration, computed per point with no simulation state: the cloud is one body that rounds
   off, stretches along a turning axis, folds, and carries travelling waves of density (which also
   ripple its brightness), each point wandering a little on its own. Its phase is keyed to scroll,
@@ -75,8 +75,18 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
 - **The chisel.** A strike sends light through the stone: a glow at the blow and two soft rings
   spreading from it over 1.6 s, strongest where the marble is white. The chunk it takes out comes
   away as living light like the cloud: about 340 points from the struck volume (a small CPU particle
-  system), white-hot at first, then crimson, rose, ember and gold, drifting out on a slow swirl and
-  rising a little as they fade, with a few gold sparks that fall. Both are reflected in the floor.
+  system), white at first, then deep teal, mint and aqua, drifting out on a slow swirl and
+  rising a little as they fade, with a few bright sparks that fall. Both are reflected in the floor.
+- **Edges.** The block is drawn to an offscreen target and then to the screen, its depth carried
+  along so the points (drawn after, sharp) still hide behind it. On screens of about one device
+  pixel per CSS pixel it is drawn at twice the size and averaged down (four samples a pixel), so
+  the outline, the bevel and cut rims are smooth; on denser screens each edge pixel is blended by
+  how near its ray passed the stone. A device that cannot keep up drops the supersampling first,
+  then resolution. Where WebGL is emulated on the CPU (SwiftShader, llvmpipe) there is no
+  supersampling, and the flow draws 8 frames a second instead of 30.
+- **The cloud flows too.** Out of the block, the points are carried by the same fBm field as the
+  veins (sampled faster, about 15 cm of drift), so the cloud keeps drifting while nothing else
+  moves; Pause stops it with the veins.
 - **Flowing veins.** The marble's pattern drifts slowly, as if the stone were still settling: the
   texture lookup is warped by a 3D fractal Brownian motion field (four octaves) that drifts about
   4 cm a second, the same field for every face, the inside and the points, so the veins stay
@@ -97,6 +107,10 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
 - **Pause (2.2.2).** The veins flow until paused: a Pause button in the hint row (labelled "Pause
   the marble's motion" / "Play the marble's motion", reachable from anywhere in the story)
   stops and restarts them. Under reduced motion they do not flow and the button is not shown.
+- **Blur without a filter.** Copy blurs in and out as each glyph's own blurred shadow (transparent
+  fill, `text-shadow` in its colour), not a CSS `filter`: a filter made a new GPU layer at the
+  first scroll, which stalled phones for ~140 ms twice. No `backdrop-filter` either, for the same
+  reason.
 - **Nothing else moves on its own for long.** The scene moves with scroll, strikes and the pointer;
   after each, the flock coasts to rest and the stone cools in under four seconds (measured
   1.7 – 2.6 s). The block's assembly on arrival (1.6 s, then 1.6 s of cooling) and the two-pass

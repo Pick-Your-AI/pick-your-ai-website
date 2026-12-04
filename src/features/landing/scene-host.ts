@@ -94,9 +94,11 @@ export class SceneLoop {
     const dt = this.last ? Math.min(1, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
     const moving = this.scene.step(dt);
+    const changed = this.scene.takeDirty();
     const flowing = this.scene.flowing;
-    // Flow alone is slow: 30 frames a second are plenty and spare the battery.
-    if (!moving && flowing && now - this.drawn < 31) {
+    // Flow alone is slow: 30 frames a second are plenty and spare the battery. Anything else
+    // (scroll, strikes, the cloud's motion) draws every frame.
+    if (!moving && !changed && flowing && now - this.drawn < this.scene.flowInterval) {
       this.raf = this.schedule(this.frame);
       return;
     }
@@ -106,10 +108,13 @@ export class SceneLoop {
     // Back off resolution on a device that cannot keep up; never below 1.
     if (performance.now() - t0 > 24) this.slow++;
     else this.slow = Math.max(0, this.slow - 1);
-    if (this.slow > 8 && this.dpr > 1) {
+    if (this.slow > 8) {
       this.slow = 0;
-      this.dpr = Math.max(1, this.dpr - 0.25);
-      this.scene.resize(this.w, this.h, this.dpr);
+      // First give up supersampling, then resolution (never below 1).
+      if (!this.scene.dropSupersampling(this.w, this.h, this.dpr) && this.dpr > 1) {
+        this.dpr = Math.max(1, this.dpr - 0.25);
+        this.scene.resize(this.w, this.h, this.dpr);
+      }
     }
     if (moving || flowing) this.raf = this.schedule(this.frame);
   };
