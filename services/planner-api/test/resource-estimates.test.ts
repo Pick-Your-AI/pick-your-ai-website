@@ -118,6 +118,7 @@ test('pagination is revision-scoped and stable while new evidence is appended', 
 
   for (const bad of [
     'garbage',
+    Buffer.from('null').toString('base64url'),
     encodeCursor('build.fixture.1', 1, 99),
     encodeCursor('build.fixture.1', 1, 0),
   ]) {

@@ -98,6 +98,8 @@ test('activation is compare-and-swap; rollback appends history', async () => {
   assert.equal(ingest.status, 201);
   const receipt = ingest.json as { sha256: string; activated: boolean };
   assert.equal(receipt.activated, false);
+  const staged = await pilot.call('GET', '/v1/catalog/snapshots/catalog.fixture.2');
+  assert.equal(staged.status, 404);
   // Ingestion alone does not move the pointer.
   const still = (await pilot.call('GET', '/proposed/catalog/activation')).json as {
     activation_id: string;
@@ -169,6 +171,9 @@ test('activation is compare-and-swap; rollback appends history', async () => {
   const third = rollback.json as { activation_id: string; snapshot_id: string };
   assert.equal(third.snapshot_id, 'catalog.fixture.1');
   assert.notEqual(third.activation_id, seedPointer.activation_id);
+  const retained = await pilot.call('GET', '/v1/catalog/snapshots/catalog.fixture.2');
+  assert.equal(retained.status, 200);
+  assert.equal(retained.text, JSON.stringify(candidate));
   assert.deepEqual(
     pilot.store.activationHistory().map((a) => a.snapshot_id),
     ['catalog.fixture.1', 'catalog.fixture.2', 'catalog.fixture.1'],

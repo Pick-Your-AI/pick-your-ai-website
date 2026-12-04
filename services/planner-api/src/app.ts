@@ -152,15 +152,17 @@ export function encodeCursor(buildId: string, revision: number, offset: number):
 }
 
 function decodeCursor(cursor: string, buildId: string, revision: number, total: number): number {
-  let state: Partial<CursorState>;
+  let state: Partial<CursorState> | null;
   try {
-    state = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Partial<CursorState>;
+    state = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8'),
+    ) as Partial<CursorState> | null;
   } catch {
     throw new HttpError(400, 'invalid_cursor', 'The cursor is not valid.', {
       field_path: 'cursor',
     });
   }
-  if (state.v !== 1 || typeof state.o !== 'number' || !Number.isInteger(state.o)) {
+  if (!state || state.v !== 1 || typeof state.o !== 'number' || !Number.isInteger(state.o)) {
     throw new HttpError(400, 'invalid_cursor', 'The cursor is not valid.', {
       field_path: 'cursor',
     });
@@ -376,7 +378,7 @@ export function createHandler(store: PilotStore, config: PilotConfig) {
       const snapshotMatch = /^\/v1\/catalog\/snapshots\/([^/]+)$/.exec(path);
       if (snapshotMatch?.[1]) {
         if (method !== 'GET') methodNotAllowed('GET');
-        const stored = store.getSnapshot(decodeURIComponent(snapshotMatch[1]));
+        const stored = store.getPublishedSnapshot(decodeURIComponent(snapshotMatch[1]));
         if (!stored)
           throw new HttpError(404, 'not_found', 'Requested immutable resource not found.');
         send(res, 200, stored.bytes, {

@@ -81,6 +81,11 @@ export class PilotStore {
     return this.snapshots.get(snapshotId);
   }
 
+  getPublishedSnapshot(snapshotId: string): StoredSnapshot | undefined {
+    if (!this.activations.some((item) => item.snapshot_id === snapshotId)) return undefined;
+    return this.snapshots.get(snapshotId);
+  }
+
   currentActivation(): Activation | null {
     return this.activations.at(-1) ?? null;
   }

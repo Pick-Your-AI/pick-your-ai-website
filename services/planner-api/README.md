@@ -56,7 +56,7 @@ review has to consider.
 | Route                                          | Spec             | Purpose                                                                                                                                          |
 | ---------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /healthz`                                 | pilot only       | Local liveness. The real health path is an output of the later qualified lane.                                                                   |
-| `GET /v1/catalog/snapshots/{id}`               | frozen v1        | Serves the exact stored bytes, with `ETag: "sha256:…"`.                                                                                          |
+| `GET /v1/catalog/snapshots/{id}`               | frozen v1        | Serves the exact stored bytes of previously activated snapshots, with `ETag: "sha256:…"`.                                                        |
 | `GET /proposed/catalog/activation`             | proposal         | A **pointer** to the activated immutable snapshot (id, revision, SHA-256, history link). Never serves snapshot content under a "current" alias.  |
 | `POST /proposed/catalog/activation`            | proposal (gated) | Compare-and-swap promotion of an already-ingested snapshot. Rollback = activate a retained earlier snapshot; history is appended.                |
 | `GET /proposed/builds/{id}/resource-estimates` | proposal (SO-1)  | Revision-scoped evidence read: `build_revision` required, unchanged v1 records, opaque scope-bound cursor, empty list when there is no evidence. |

@@ -30,7 +30,7 @@ security:
 paths:
   /catalog/activation:
     get:
-      operationId: readCurrentCatalogActivation
+      operationId: getCurrentCatalogActivation
       summary: Discover which immutable catalog snapshot is currently activated
       description: |
         Returns a pointer, not snapshot content. Clients fetch the snapshot with v1
@@ -84,7 +84,7 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
   /builds/{build_id}/resource-estimates:
     get:
-      operationId: listResourceEstimatesForRevision
+      operationId: listBuildResourceEstimates
       summary: Read ResourceEstimate evidence for one exact build revision
       description: |
         Research SO-1 candidate. No implicit head revision. Items are unchanged v1

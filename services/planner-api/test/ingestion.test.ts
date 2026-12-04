@@ -136,8 +136,7 @@ test('snapshot ids are immutable; identical bytes replay', async () => {
   assert.equal(conflict.status, 409);
   assert.equal(code(conflict.json), 'immutable_conflict');
 
-  const served = await pilot.call('GET', '/v1/catalog/snapshots/catalog.immutable.1');
-  assert.equal(served.text, raw);
+  assert.equal(pilot.store.getSnapshot('catalog.immutable.1')?.bytes.toString('utf8'), raw);
 });
 
 test('seeded upstream example is the conflict reference for its own id', async () => {
