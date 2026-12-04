@@ -2,10 +2,34 @@
   "about": "Every decision of the local-hardware scenario as data. Conditions use the research contract rule-expression format (see expressions.js); text fields are phrase templates (see template.js, phrasebook.json). The engine (engine.js) and runtime (domain.js) are generic.",
   "budget": {
     "maxOptionsPerQuestion": 40,
+    "maxVisibleOptions": 24,
     "maxCompared": 3,
     "requestTokens": 48000,
     "routeThreshold": 0.3,
-    "soundsLikeMaxWords": 5
+    "soundsLikeMaxWords": 5,
+    "listWords": ["and", "or", "plus", "also", "both", "too", "two", "three", "four", "several"],
+    "compareWords": [
+      "compare",
+      "compared",
+      "comparing",
+      "comparison",
+      "versus",
+      "vs",
+      "or",
+      "difference",
+      "differ",
+      "better",
+      "worse",
+      "faster",
+      "slower",
+      "cheaper",
+      "between",
+      "against",
+      "than",
+      "side",
+      "instead",
+      "rather"
+    ]
   },
   "hearing": {
     "keyterms": [
@@ -203,8 +227,7 @@
     "compareFirst": "If the speaker wants to compare options, which option do they name first?",
     "compareLast": "If the speaker wants to compare options, which option do they name last?",
     "compareSlot": "Which kind of options does the speaker want to compare?",
-    "listSlot": "Which kind of options does the speaker want listed or read out, if they name one?",
-    "suggestSlot": "Which kind of options does the speaker want a suggestion or recommendation for, if they name one?",
+    "namedSlot": "Which kind of options does the speaker want listed, read out, suggested or recommended, if they name one?",
     "social": "Is the speaker chatting with the assistant itself? Which kind?",
     "goal": "Which of these goals does the speaker describe for their own work, if any?",
     "explain": "Which term or concept does the speaker ask about: what it is or means, why it is used or suggested, how it compares, or what would change it (\"what's a KV cache?\", \"why llama.cpp?\", \"why is this slower at 256K?\", \"what would make it faster?\")? Only a question about the concept itself, not a choice.",

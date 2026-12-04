@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { learnCorrection, mergeDictionaries } from './hearing.js';
 import { TTS_MAX_CHARS } from './tts.js';
 
@@ -106,11 +107,17 @@ async function decide(req, res) {
   if (state === undefined || !questions || typeof questions !== 'object') {
     throw httpError(400, 'Expected { state, questions }');
   }
+  // Jev accepts a gzip body: about a sixth of the bytes on the way up.
+  const payload = gzipSync(JSON.stringify({ model: JEV_MODEL, state, questions }));
   const started = performance.now();
   const upstream = await fetch('https://api.typesafe.ai/v1/systemone', {
     method: 'POST',
-    headers: { authorization: `Bearer ${TYPESAFE_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: JEV_MODEL, state, questions }),
+    headers: {
+      authorization: `Bearer ${TYPESAFE_API_KEY}`,
+      'content-type': 'application/json',
+      'content-encoding': 'gzip',
+    },
+    body: payload,
   });
   const body = await upstream.json().catch(() => ({}));
   const ms = Math.round(performance.now() - started);

@@ -7,6 +7,7 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { SLOT, makeContext } from './domain.js';
 import { applyTurn, initialState, interpret, narrate, viewModel } from './engine.js';
 import { clean, mergeDictionaries } from './hearing.js';
@@ -139,12 +140,30 @@ function buildCases(records) {
 async function ask(body) {
   const res = await fetch('https://api.typesafe.ai/v1/systemone', {
     method: 'POST',
-    headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, ...body }),
+    headers: {
+      authorization: `Bearer ${KEY}`,
+      'content-type': 'application/json',
+      'content-encoding': 'gzip',
+    },
+    body: gzipSync(JSON.stringify({ model: MODEL, ...body })),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(`Jev ${res.status}: ${JSON.stringify(data).slice(0, 300)}`);
   return data;
+}
+
+/** `ask` for one turn, adding up the round-trip time and billable input tokens of its calls. */
+function timedAsk() {
+  const jev = { ms: 0, inputTokens: 0, calls: 0 };
+  const call = async (body) => {
+    const started = performance.now();
+    const data = await ask(body);
+    jev.ms += performance.now() - started;
+    jev.inputTokens += data.usage?.input_tokens ?? 0;
+    jev.calls += 1;
+    return data;
+  };
+  return { jev, call };
 }
 
 // Navigation and the person's settings ("quiet please", "read the options aloud") are scored too.
@@ -232,7 +251,13 @@ async function run(c) {
       actions: [],
       diffs: diff(state, c.expected),
     };
-  const { actions, addressed, request } = await interpret(state, heard.text, viewModel(state), ask);
+  const { jev, call } = timedAsk();
+  const { actions, addressed, request } = await interpret(
+    state,
+    heard.text,
+    viewModel(state),
+    call,
+  );
   const tokens = request.tokens;
   if (!addressed)
     return {
@@ -241,6 +266,7 @@ async function run(c) {
       outcome: 'ignored: not addressed',
       actions,
       tokens,
+      jev,
       // A label that expects an answer (`addressed: true`) fails when the turn is ignored.
       diffs: [
         ...diff(state, c.expected),
@@ -255,6 +281,7 @@ async function run(c) {
     outcome: 'applied',
     actions,
     tokens,
+    jev,
     reply,
     diffs: diff(next, c.expected, c.known),
   };
@@ -313,8 +340,28 @@ for (const source of [...new Set(results.map((r) => r.source))]) {
       `  ${source}: ${group.filter((r) => !r.error && !failing(r).length).length}/${group.length}`,
     );
 }
-const tokens = results.map((r) => r.tokens).filter(Boolean);
-if (tokens.length) console.log(`  Jev request size: up to ~${Math.max(...tokens)} tokens`);
+// Per Jev turn (a routed turn adds both calls): the request size as estimated by the engine and
+// as billed by Jev, and the round-trip time (4 turns run at once, as above).
+const percentile = (xs, q) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(s.length * q))];
+};
+const spread = (label, xs, unit) =>
+  xs.length &&
+  console.log(
+    `  ${label}: p50 ${Math.round(percentile(xs, 0.5))}${unit}, p95 ${Math.round(percentile(xs, 0.95))}${unit}, max ${Math.round(Math.max(...xs))}${unit}`,
+  );
+const asked = results.filter((r) => r.jev?.calls);
+spread(
+  'Jev request size (estimate)',
+  asked.map((r) => r.tokens),
+  ' tokens',
+);
+spread(
+  'Jev round trip',
+  asked.map((r) => r.jev.ms),
+  ' ms',
+);
 if (byField.size)
   console.log(`  mismatches by field: ${[...byField].map(([f, n]) => `${f} ${n}`).join(', ')}`);
 if (flaggedWithoutCorrection)

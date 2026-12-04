@@ -196,11 +196,12 @@ Design: [AUDIENCES.md](AUDIENCES.md) §2–§5; shared contract: shopping record
 
 ## 5. Scale: many options, bounded requests
 
-Jev limits: 64k tokens per request, 32k per question, 255 options per choice. The current schema produces about 9–11k tokens per request (9.2k at the start, 10.7k on the app route, measured by `routes.check.mjs`).
+Jev limits: 64k tokens per request, 32k per question, 255 options per choice. The current schema produces about 11–16k tokens per request (median about 13.7k over the recorded turns; 12.8k at the start, 12.7k on the app route, measured by `routes.check.mjs`). Questions are scored independently against the same state, so a rule stays in each question it governs: a rule placed once in the state would apply to every question.
 
 - **Candidates**: a slot with more options than `budget.maxOptionsPerQuestion` sends only the options whose label or description shares words with the utterance, plus its current value and highlight.
 - **Routing**: when a request would exceed `budget.requestTokens`, a first pass asks one yes/no per slot ("does the speaker say anything about the hardware?"); the second pass asks only those slots plus the one on screen. The app shows the request size and routed slots per turn.
-- **Lean questions**: only static or relevant slots are asked; navigation questions only list what is on screen or decided.
+- **Lean questions**: only static or relevant slots are asked; navigation questions only list what is on screen or decided. Before a route is chosen, static steps of routes the answers already rule out (a computer and a model leave the own computer or server) are not asked ahead of time. The options one can ask about or compare are capped at `budget.maxVisibleOptions`: named options first, then the chosen ones. A step's second answer (`_also`) is asked only when the utterance has a joining word (`budget.listWords`, or a comma), and the last-named option of a comparison and the step compared only with a comparing word (`budget.compareWords`). Listing and suggesting share one question for the step named (`named_slot`).
+- **Transport**: the request body is gzip-compressed (`Content-Encoding: gzip`, supported by Jev). Jev has no prompt cache to reuse static parts. The eval prints the estimated and billed request size and the Jev round trip (p50, p95, max).
 
 ## 6. Recording, correcting, replaying
 

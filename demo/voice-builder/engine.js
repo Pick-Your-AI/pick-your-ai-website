@@ -341,12 +341,16 @@ export function visibleOptions(state, vm, text = '') {
     }
   }
   // When the list is cut, the options the utterance names go first ("compare llama.cpp with
-  // vLLM" after a finished build keeps both engines); the rest keep their order.
-  const max = BUDGET.maxOptionsPerQuestion;
+  // vLLM" after a finished build keeps both engines), then the chosen ones ("compare with a
+  // MacBook" compares against the computer chosen); the rest keep their order.
+  const max = BUDGET.maxVisibleOptions;
   if (out.length <= max) return out;
-  const kept = new Set(
-    [...out.filter((o) => named.has(o.key)), ...out.filter((o) => !named.has(o.key))].slice(0, max),
-  );
+  const chosen = (o) =>
+    String(c.values[o.slot]) === String(o.value) ||
+    (state.inspect?.slot === o.slot && String(state.inspect.value) === String(o.value)) ||
+    (state.compare?.slot === o.slot && state.compare.values.map(String).includes(String(o.value)));
+  const rank = (o) => (named.has(o.key) ? 0 : chosen(o) ? 1 : 2);
+  const kept = new Set([...out].sort((a, b) => rank(a) - rank(b)).slice(0, max));
   return out.filter((o) => kept.has(o));
 }
 
@@ -392,13 +396,32 @@ export function jevRequest(state, text, vm, { only = null } = {}) {
   const questions = {};
   const keys = {}; // question → { criterion key → value }
   const P = PROMPTS;
+  // Static slots (options independent of other answers) are asked every turn, so the speaker can
+  // answer them in any order; the value waits until the slot becomes relevant. Before a route is
+  // chosen, the steps answered so far may already rule routes out (a computer and a model leave
+  // the own computer or server): steps of those routes are not asked ahead of time.
+  const answered = (s) => c.values[s.id] != null && c.values[s.id] !== false;
+  const open = c.routes.length
+    ? []
+    : SLOT('route')
+        .options(c)
+        .map((o) => o.value)
+        .filter((r) => SLOTS.every((s) => !answered(s) || inRouteOf(s.id, [r])));
+  const asked = (slot) =>
+    slot.relevant(c) ||
+    (slot.isStatic(c) && (!open.length || open.some((r) => inRouteOf(slot.id, [r]))));
+  // Questions only a list or a comparison can answer are asked only when the utterance has a word
+  // that joins or weighs several things ("and", "or", "compare", "better"): "I pay for ChatGPT and
+  // Claude", "compare with a MacBook". Most turns name one thing and skip them.
+  const said = new Set(wordsOf(text));
+  const cued = (list) => list.some((w) => said.has(w));
+  const listing = /[,&]/.test(text) || cued(BUDGET.listWords);
+  const comparing = cued(BUDGET.compareWords);
 
   for (const slot of SLOTS) {
     const name = `slot_${slot.id}`;
     if (only && !only.has(slot.id)) continue;
-    // Static slots (options independent of other answers) are asked every turn, so the speaker can
-    // answer them in any order; the value waits until the slot becomes relevant.
-    if (!slot.relevant(c) && !slot.isStatic(c)) continue;
+    if (!asked(slot)) continue;
     if (slot.kind === 'boolean') {
       questions[name] = noul(`${slot.jev}${P.scope}`);
       continue;
@@ -433,7 +456,7 @@ export function jevRequest(state, text, vm, { only = null } = {}) {
     );
     // Typed follow-ups: a second answer for a step that takes several ("I pay for two"), how the
     // step was spoken of (chosen, compared or only mentioned), and a must versus a preference.
-    if (slot.multi) {
+    if (slot.multi && listing) {
       questions[`${name}_also`] = choice(`${slot.jev}${P.also}${P.scope}`, criteria);
       keys[`${name}_also`] = keys[name];
     }
@@ -451,7 +474,7 @@ export function jevRequest(state, text, vm, { only = null } = {}) {
   // One number, two possible meanings ("my team of 10": people with an account, or people at the
   // same moment?): a typed question decides which step it answers.
   for (const split of CONVERSATION.splits ?? []) {
-    const steps = split.slots.map(SLOT).filter((s) => s.relevant(c) || s.isStatic(c));
+    const steps = split.slots.map(SLOT).filter(asked);
     if (steps.length < 2) continue;
     questions[`split_${split.id}`] = choice(`${split.instructions}${P.scope}`, {
       ...split.criteria,
@@ -473,8 +496,9 @@ export function jevRequest(state, text, vm, { only = null } = {}) {
   // Asked only while quiet: otherwise "go on" is just "go ahead".
   if (state.muted) questions.intent_resume = noul(P.resume);
   questions.intent_list = noul(P.listOptions);
-  questions.intent_cannot_see = noul(P.cannotSee);
-  questions.intent_can_see = noul(P.canSee);
+  // Asked only when it would change the setting: reading the options out, or stopping that.
+  if (state.profile?.listOptions) questions.intent_can_see = noul(P.canSee);
+  else questions.intent_cannot_see = noul(P.cannotSee);
   questions.intent_more_detail = noul(P.moreDetail);
   questions.intent_less_detail = noul(P.lessDetail);
   // Several models on one machine: add one, single one out, remove one.
@@ -514,20 +538,16 @@ export function jevRequest(state, text, vm, { only = null } = {}) {
     });
   }
   const comparable = SLOTS.filter((s) => s.facts && s.relevant(c) && optionsOf(s, c).length >= 2);
-  if (comparable.length) {
+  if (comparing && comparable.length) {
     questions.compare_slot = choice(P.compareSlot, {
       ...Object.fromEntries(comparable.map((s) => [s.id, s.plural])),
       none: P.noneShort,
     });
   }
-  // "What hardware can I pick from?": which step's options to read out.
-  const listable = SLOTS.filter((s) => s.kind === 'choice' && (s.relevant(c) || s.isStatic(c)));
-  questions.list_slot = choice(P.listSlot, {
-    ...Object.fromEntries(listable.map((s) => [s.id, s.plural])),
-    none: P.noneShort,
-  });
-  // "Which computer should I get?": which step a suggestion is asked for.
-  questions.suggest_slot = choice(P.suggestSlot, {
+  // "What hardware can I pick from?", "Which computer should I get?": which step's options to read
+  // out, or which step a suggestion is asked for (intent_list and the suggestion step say which).
+  const listable = SLOTS.filter((s) => s.kind === 'choice' && asked(s));
+  questions.named_slot = choice(P.namedSlot, {
     ...Object.fromEntries(listable.map((s) => [s.id, s.plural])),
     none: P.noneShort,
   });
@@ -539,7 +559,9 @@ export function jevRequest(state, text, vm, { only = null } = {}) {
       none: P.noneShort,
     };
     questions.compare_first = choice(`${P.compareFirst}${P.scope}`, criteria);
-    questions.compare_last = choice(`${P.compareLast}${P.scope}`, criteria);
+    // The first-named option also corroborates a choice (rule 4c), so only the last waits for a
+    // comparison.
+    if (comparing) questions.compare_last = choice(`${P.compareLast}${P.scope}`, criteria);
   }
   if (CONVERSATION.goals?.length)
     questions.intent_goal = choice(P.goal, {
@@ -794,7 +816,7 @@ export function resolveAnswers(state, answers, request, partial) {
     if (yes('intent_resume')) actions.push({ type: 'voice', on: true });
     if (yes('intent_repeat')) actions.push({ type: 'repeat' });
     if (yes('intent_list')) {
-      const named = answers.list_slot;
+      const named = answers.named_slot;
       // Only a clearly named step is listed; otherwise the options of the current question.
       const slot = named?.type === 'choice' && p(named) >= T.take ? named.choice : null;
       actions.push(slot ? { type: 'list', slot } : { type: 'list' });
@@ -847,7 +869,7 @@ export function resolveAnswers(state, answers, request, partial) {
       if (yes(name) && (!view.values[slot.id] || slot.requestsSuggestion)) {
         actions.push({ type: 'set', slot: slot.id, value: true });
         setSlots.add(slot.id);
-        const named = answers.suggest_slot;
+        const named = answers.named_slot;
         if (
           slot.requestsSuggestion &&
           named?.type === 'choice' &&
