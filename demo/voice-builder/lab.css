@@ -1,0 +1,481 @@
+/* The lab beside the speedometer (lab.js): physics, what if, run it, share; the what-if badge;
+   the peak-load card on the bench. Colours from the page palette (index.html :root). */
+
+/* ---------- tools under the speedometer ---------- */
+.lab-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: var(--spd-w, 232px);
+}
+.lab-tools[hidden] {
+  display: none;
+}
+.lab-tools button {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    600 12px/1.3 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.lab-tools button[hidden] {
+  display: none;
+}
+.lab-tools button:hover,
+.lab-tools button[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: rgb(var(--accent-rgb) / 0.12);
+}
+.lab-tools button:focus-visible,
+.lab button:focus-visible,
+.lab input:focus-visible,
+.lab a:focus-visible,
+.lab summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* The dial opens the physics with a click (the button is the keyboard's way). */
+#speedo .spd {
+  cursor: pointer;
+}
+.whatif-badge {
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px dashed var(--lit);
+  border-radius: 4px;
+  color: var(--lit);
+  font:
+    600 11px/1.4 system-ui,
+    sans-serif;
+}
+.whatif-badge[hidden] {
+  display: none;
+}
+#speedo[data-preview='true'] .spd {
+  outline: 1px dashed var(--lit);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+/* ---------- the panel ---------- */
+#lab[hidden] {
+  display: none;
+}
+.lab {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(78vh, 760px);
+  overflow: auto;
+  padding: 12px 16px 16px;
+  border-radius: 14px;
+  background: rgb(var(--bg-rgb) / 0.97);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 24px 60px -24px var(--shadow);
+  color: var(--text);
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+  overscroll-behavior: contain;
+}
+@media (min-width: 1200px) and (orientation: landscape) {
+  .gauges #lab {
+    flex: 0 0 auto;
+    width: 600px;
+    max-height: calc(100dvh - 400px);
+  }
+}
+@media (min-width: 1200px) and (max-width: 1699px) and (orientation: landscape) {
+  .stage .gauges #lab {
+    position: fixed;
+    top: 24px;
+    right: 32px;
+    width: min(600px, 44vw);
+    max-height: calc(100dvh - 400px);
+    z-index: 5;
+  }
+  .stage:has(#lab:not([hidden])) #rail {
+    visibility: hidden;
+  }
+}
+.lab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 8px;
+}
+.lab-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+.lab-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.lab-x {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lab-lead {
+  margin: 0 0 10px;
+}
+.lab-note {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.lab-note.is-warn {
+  color: var(--warn);
+}
+.lab-flag {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 0 6px;
+  border: 1px solid var(--warn);
+  border-radius: 3px;
+  color: var(--warn);
+  font:
+    600 11px/1.6 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lab-chosen {
+  margin-left: 6px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.lab-t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.lab-t th,
+.lab-t td {
+  padding: 6px 6px 6px 0;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.lab-t th[scope='row'] {
+  width: 26%;
+  color: var(--ink);
+  font-weight: 600;
+}
+.lab-t thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.lab-t tr.is-cur th,
+.lab-t tr.is-cur td {
+  background: rgb(var(--accent-rgb) / 0.08);
+}
+.lab-v {
+  width: 18%;
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+}
+.lab-s {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+}
+.lab-src,
+.lab-docs a,
+.lab-meas a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lab-when {
+  color: var(--muted);
+  font-size: 11px;
+}
+.lab-bar {
+  display: flex;
+  height: 14px;
+  margin: 4px 0;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.lab-seg {
+  min-width: 2px;
+}
+.lab-seg.is-mem,
+.lab-sw.is-mem {
+  background: var(--accent);
+}
+.lab-seg.is-host,
+.lab-sw.is-host {
+  background: repeating-linear-gradient(45deg, var(--warn) 0 3px, transparent 3px 6px);
+}
+.lab-seg.is-link,
+.lab-sw.is-link {
+  background: var(--lit);
+}
+.lab-seg.is-layer,
+.lab-sw.is-layer {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px);
+}
+.lab-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  list-style: none;
+}
+.lab-sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.lab-meas {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: rgb(var(--accent-rgb) / 0.06);
+}
+.lab-more {
+  margin-top: 10px;
+}
+.lab-more summary {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab-list {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.lab-k {
+  color: var(--ink);
+  font-weight: 600;
+}
+.lab-cmd {
+  margin: 14px 0 0;
+}
+.lab-cmd h3 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.lab-code {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.lab-code pre,
+.lab-pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--well);
+  color: var(--ink);
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.lab-url {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--well);
+  color: var(--ink);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.lab-docs {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lab-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.lab-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    600 12.5px/1.3 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lab-btn.is-solid {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.lab-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.lab-w {
+  margin: 0 0 12px;
+}
+.lab-w label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.lab-w output {
+  color: var(--text);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.lab-w.is-moved output {
+  color: var(--lit);
+}
+.lab-w input[type='range'] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0 2px;
+  accent-color: var(--accent);
+}
+.lab-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+.lab-eff {
+  margin: 6px 0;
+  color: var(--ink);
+}
+.lab-multi {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.lab-multi legend {
+  padding: 0 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- peak load on the bench ---------- */
+.bench-peak {
+  position: absolute;
+  z-index: 3;
+  top: 52px;
+  left: 32px;
+  width: min(330px, 40%);
+  padding: 8px 12px 10px;
+  border-radius: 10px;
+  background: rgb(var(--bg-rgb) / 0.92);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text);
+  font:
+    12px/1.4 system-ui,
+    sans-serif;
+}
+.bench-peak[hidden],
+.stage:has(#lab:not([hidden])) .bench-peak,
+.stage:has(#capmap:not([hidden])) .bench-peak {
+  display: none;
+}
+.pk-h {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.pk-est {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid rgb(var(--warn-rgb) / 0.6);
+  border-radius: 3px;
+  color: var(--warn);
+  font:
+    10px ui-monospace,
+    monospace;
+}
+.pk-sub,
+.pk-note {
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.pk-t {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pk-t th,
+.pk-t td {
+  padding: 3px 4px 3px 0;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.pk-t thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pk-t th[scope='row'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media not ((min-width: 1200px) and (orientation: landscape)) {
+  .bench-peak {
+    position: static;
+    width: auto;
+    margin: 8px 12px 0;
+  }
+  .lab-t th[scope='row'] {
+    width: 34%;
+  }
+  .lab-t td:last-child {
+    min-width: 40%;
+  }
+}
+
+/* A correction in progress that has changed something: the banner stands out. */
+.correction:not([data-steps='0']) {
+  box-shadow: inset 3px 0 0 var(--warn);
+}

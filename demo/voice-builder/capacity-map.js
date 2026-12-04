@@ -101,8 +101,12 @@ function tipHtml(r) {
     const each = r.machines > 1 ? ' per machine' : '';
     out += row('Memory', `${fmtGb(m.usedGb)} / ${fmtGb(m.capacityGb)} GB${off}${each}`);
   }
-  if (r.maxConcurrency != null)
-    out += row('Max sessions', `${r.maxConcurrency}${r.limitedBy ? ` · ${r.limitedBy}` : ''}`);
+  // Usable sessions keep every conversation at the speed floor (QA 10); the most that fit in
+  // memory is shown only when it differs.
+  if (r.usableConcurrency != null)
+    out += row('Usable sessions', `${r.usableConcurrency} at ≥ ${A.minUsableTps} tok/s each`);
+  if (r.maxConcurrency != null && r.maxConcurrency !== r.usableConcurrency)
+    out += row('Most that fit', `${r.maxConcurrency}${r.limitedBy ? ` · ${r.limitedBy}` : ''}`);
   if (r.powerW != null) {
     const usd = fmtUsd(r.electricityUsdPerHour);
     out += row('Power', `${Math.round(r.powerW)} W${usd ? ` · ${usd}/h` : ''}`);
@@ -549,7 +553,9 @@ export function createCapacityMap(host, { onPick } = {}) {
     const point = { contextTokens: current.contextTokens, concurrency: current.concurrency ?? 1 };
     const r = { ...atFull(capacityOf({ ...shown, ...point })), ...point };
     now.textContent = `Your build: ${describe(r)}${
-      r.maxConcurrency != null ? ` · up to ${sessions(r.maxConcurrency)} at this context` : ''
+      r.usableConcurrency != null
+        ? ` · up to ${sessions(r.usableConcurrency)} at ≥ ${A.minUsableTps} tok/s each`
+        : ''
     }`;
   }
 

@@ -281,6 +281,46 @@
 .rail .enter .rt-fill {
   transform: scaleX(0) !important;
 }
+/* Speed bar and the per-row badge (speed, measured run, fit) on one line, wrapping when narrow. */
+.rt-mb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  max-width: 100%;
+}
+.rt-b {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.rt-bs {
+  color: var(--r-fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rt-bm {
+  color: var(--r-text);
+  font-variant-numeric: tabular-nums;
+}
+.rt-bfull {
+  color: var(--r-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rt-bf {
+  font-weight: 600;
+}
+.rt-bx {
+  color: var(--r-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
 /* Fit/status shape on the glyph's corner: the shape carries the meaning, the tone repeats it. */
 .rt-st {
   position: absolute;
@@ -440,6 +480,54 @@
     sans-serif;
   text-anchor: middle;
   dominant-baseline: central;
+}
+/* A whole leading number ("100", "1,000") is smaller, so it fits the tile. */
+.g-letter.is-long {
+  font-size: 13px;
+}
+/* A long choice ("Restricted data on your own server, the rest …") wraps instead of being cut
+   to a prefix every row shares. */
+.rt-l.is-long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: normal;
+}
+/* What a data sheet or evidence export did, said in the page (it opens in another window). */
+.rail-toast {
+  position: fixed;
+  right: 32px;
+  bottom: 132px;
+  z-index: 30;
+  max-width: min(360px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--popover);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 12px 30px -12px var(--shadow);
+  color: var(--ink);
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  opacity: 0;
+  transform: translateY(6px);
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+.rail-toast.is-on {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 .g-badge {
   fill: var(--bg);
@@ -749,13 +837,13 @@
 /* ---------- motion: enter staggered and eased, leave fast ---------- */
 .rail [data-key] {
   transition:
-    opacity 0.45s var(--r-ease),
-    transform 0.55s var(--r-ease);
-  transition-delay: calc(var(--d0, 0ms) + var(--i, 0) * 45ms);
+    opacity 0.26s var(--r-ease),
+    transform 0.34s var(--r-ease);
+  transition-delay: calc(var(--d0, 0ms) + var(--i, 0) * 28ms);
 }
 .rail .enter {
   opacity: 0;
-  transform: translateX(18px);
+  transform: translateX(10px);
 }
 .rail .enter .g-arc {
   stroke-dasharray: 0 100 !important;
@@ -1238,6 +1326,10 @@
 .rmx-w {
   background: var(--r-accent);
 }
+/* The engines' own overhead, apart from the weights: a muted solid. */
+.rmx-o {
+  background: var(--r-muted);
+}
 .rmx-r {
   background: repeating-linear-gradient(
     -45deg,
@@ -1538,7 +1630,8 @@
 }
 .sl-acts .ra:focus-visible,
 .src-b:focus-visible {
-  outline: 2px solid var(--r-fg);
+  /* The source buttons also sit in the comparison view, outside the rail's own palette. */
+  outline: 2px solid var(--r-fg, var(--ink));
   outline-offset: 2px;
 }
 /* Tablets and phones: the cards sit side by side in a strip that scrolls sideways (each a little
@@ -1963,6 +2056,12 @@
   color: var(--r-fg);
   font-size: 12.5px;
   font-weight: 600;
+}
+.lg-sum[data-tone='unknown'] {
+  color: var(--r-muted);
+}
+.lg-auto {
+  font-style: italic;
 }
 .lg-sum[data-tone='bad'] {
   color: var(--r-bad);

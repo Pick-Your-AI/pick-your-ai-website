@@ -17,16 +17,19 @@ import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
 import { CURRENCIES, formatMoney, formatRate, regionGroups, resolvePrice } from './electricity.js';
 import { makeContext } from './domain.js';
+import { economicsFor } from './offers.js';
 import addOptions from './compare.json' with { type: 'json' };
-import { fmtMeasured, measuredHtml, measuredNear, mixGauge } from './gauge.js';
+import { fmtMeasured, measuredHtml, measuredNear, mixGauge, ttftText } from './gauge.js';
 import {
   KIND_WORD,
+  comparablePrice,
   costSources,
   costText,
   factSources,
   factValue,
   labelOf,
   money,
+  perMtokText,
   plainValue,
   privacySources,
   privacyLines,
@@ -44,6 +47,8 @@ import {
   reqWord,
   requirementRows,
   seatRuleText,
+  tcoText,
+  unknownWord,
   wantedRequirements,
 } from './candidate-view.js';
 
@@ -124,20 +129,24 @@ export function measure(c) {
     engineId: v.engine ?? null,
     reserve: Boolean(v.reserve),
   };
-  const contextTokens = Number(v.ctx ?? A.defaultContextTokens);
-  const concurrency = Number(v.concurrency ?? 1);
-  const single = capacityOf({ ...base, contextTokens, concurrency });
+  const contextTokens = Number(v.ctx ?? c.opts?.contextTokens ?? A.defaultContextTokens);
   // Several models on the machine, or users stated: the load model's figures, as the speedometer
-  // shows them (gauge.js mixGauge): each user's speed at busy times and the whole machine's
-  // memory. Which other context lengths that workload would fit is not estimated (unknown).
+  // shows them (gauge.js mixGauge): the headline speed, each user's at busy times and the whole
+  // machine's memory. One model with its users keeps its capacity at the busy streams (QA 12);
+  // with other models beside it, which other context lengths would fit is not estimated (unknown).
   const mix = mixGauge(c)?.result ?? null;
+  const alone = (c.deployments?.length ?? 1) <= 1;
+  const concurrency =
+    mix?.busyStreams != null ? Math.max(1, mix.busyStreams) : Number(v.concurrency ?? 1);
+  const single = capacityOf({ ...base, contextTokens, concurrency });
   const r = mix
     ? {
         ...single,
         ...mix,
+        aggregateTps: mix.aggregateTps ?? (alone ? single.aggregateTps : null),
         memory: { ...single.memory, ...mix.memory },
-        maxConcurrency: null,
-        usableConcurrency: null,
+        maxConcurrency: alone ? single.maxConcurrency : null,
+        usableConcurrency: alone ? single.usableConcurrency : null,
         usdPerMillionTokens: null,
       }
     : single;
@@ -149,7 +158,7 @@ export function measure(c) {
       fits:
         x.tokens === contextTokens
           ? verdict(r)
-          : mix
+          : mix && !alone
             ? null
             : verdict(capacityOf({ ...base, contextTokens: x.tokens, concurrency })),
     }));
@@ -163,6 +172,8 @@ export function measure(c) {
     largest: largest ?? (contexts.every((x) => x.fits === false) ? 0 : null),
     hw: HARDWARE.find((h) => h.id === v.hw),
     count: base.count,
+    // Time to first token for the stated prompt (estimate; a public run's where one exists).
+    ttft: r.fits ? (c.ttft ?? null) : null,
   };
 }
 
@@ -226,12 +237,18 @@ const SECTIONS = [
       {
         key: 'speed',
         label: 'Per session',
-        unit: '',
+        // The headline everywhere: one conversation at its start; busy times are labelled under it.
+        unit: "at a conversation's start",
         est: true,
         cell: (m, y, s) =>
           m.r.fits && m.r.perStreamTps != null
             ? `<span class="cmp-line">${fig(tps(m.r.perStreamTps), 'tok/s')}${y === m ? '' : delta(m.r.perStreamTps, y.r.perStreamTps, DIFF.speed)}</span>` +
               bar(m.r.perStreamTps, s.perStream, y.r.perStreamTps) +
+              (m.r.busyTps != null
+                ? small(
+                    `${tps(m.r.busyTps)} tok/s per user at busy times (p${Math.round((m.r.percentile ?? 0.95) * 100)})`,
+                  )
+                : '') +
               (m.r.measured ? `<span class="cmp-meas">${measuredHtml(m.r.measured)}</span>` : '')
             : null,
       },
@@ -243,8 +260,26 @@ const SECTIONS = [
         cell: (m, y, s) =>
           m.r.fits && m.r.aggregateTps != null
             ? `<span class="cmp-line">${fig(tps(m.r.aggregateTps), 'tok/s')}${y === m ? '' : delta(m.r.aggregateTps, y.r.aggregateTps, DIFF.speed)}</span>` +
-              bar(m.r.aggregateTps, s.aggregate, y.r.aggregateTps)
+              bar(m.r.aggregateTps, s.aggregate, y.r.aggregateTps) +
+              small(
+                m.r.busyStreams != null
+                  ? `${num(m.concurrency)} busy at once (p${Math.round((m.r.percentile ?? 0.95) * 100)})`
+                  : `${num(m.concurrency)} at once`,
+              )
             : null,
+      },
+      {
+        key: 'ttft',
+        label: 'First token',
+        unit: 'for the stated prompt',
+        est: true,
+        cell: (m) => {
+          const t = ttftText(m.ttft);
+          return t
+            ? `<span class="cmp-line">${fig(esc(t.short.replace(/^first token /, '')))}</span>` +
+                small(esc(t.long.replace(/^./, (ch) => ch.toUpperCase())))
+            : unknown(m.r.fits ? 'unknown (no tensor rate in the catalog)' : 'unknown');
+        },
       },
     ],
   },
@@ -366,7 +401,7 @@ const SECTIONS = [
         est: false,
         cell: (m, y, s) =>
           m.r.hardwareUsd != null
-            ? `<span class="cmp-line">${fig(formatMoney(m.r.hardwareUsd, 'USD'))}${y === m ? '' : delta(m.r.hardwareUsd, y.r.hardwareUsd, DIFF.cost)}</span>` +
+            ? `<span class="cmp-line">${fig(formatMoney(m.r.hardwareUsd, 'USD'))}${y === m || !comparablePrice(m.hw?.price, y.hw?.price) ? '' : delta(m.r.hardwareUsd, y.r.hardwareUsd, DIFF.cost)}</span>` +
               bar(m.r.hardwareUsd, s.price, y.r.hardwareUsd) +
               small(
                 `${esc(priceNote(m))}${m.r.hardwareUsdSource ? ` · <a href="${esc(m.r.hardwareUsdSource)}" target="_blank" rel="noopener">source</a>` : ''}`,
@@ -462,6 +497,16 @@ export function localCandidate(c, m, price, scenario = null, given = null) {
                 ? 'your electricity price'
                 : 'hours of use',
           ],
+          // Hours unknown: the same 8 h / 24 h a day band the builds table shows (QA 25).
+          band:
+            hour != null
+              ? {
+                  low: hour * 8 * DAYS_PER_MONTH,
+                  high: hour * 24 * DAYS_PER_MONTH,
+                  currency: price.currency,
+                  hour,
+                }
+              : null,
           sources: elecSource,
         };
   const upfront =
@@ -470,6 +515,8 @@ export function localCandidate(c, m, price, scenario = null, given = null) {
           amount: r.hardwareUsd,
           currency: 'USD',
           basis: `list price if you buy it${m.hw?.price ? ` (${m.hw.price.basis}, ${m.hw.price.date})` : ''}`,
+          // What the price buys (graphics card only, whole computer), for comparablePrice.
+          scope: m.hw?.price?.scope ?? null,
           sources: r.hardwareUsdSource
             ? [
                 {
@@ -555,6 +602,8 @@ export function localCandidate(c, m, price, scenario = null, given = null) {
     why: given?.why ?? '',
     action: given?.action ?? 'set:route:own_device',
     fits: r.fits,
+    // Unit economics of this build at your use (offers.js economicsFor via providers.js).
+    economics: given?.economics ?? c.routeTops?.own_device?.economics ?? null,
   };
 }
 
@@ -594,7 +643,7 @@ function status(m) {
     return '<span class="cmp-status" data-tone="unknown">?&nbsp;system RAM not chosen yet</span>';
   return NO_FIT.has(r.reasonCode)
     ? `<span class="cmp-status" data-tone="bad">✕&nbsp;doesn't run: ${esc(r.reason ?? '')}</span>`
-    : `<span class="cmp-status" data-tone="unknown">?&nbsp;unknown: ${esc(r.reason ?? '')}</span>`;
+    : `<span class="cmp-status" data-tone="unknown">?&nbsp;${r.reason ? `unknown: ${esc(r.reason)}` : 'not worked out yet'}</span>`;
 }
 
 /** Union of the on-screen boxes of a figure's drawn parts, or null. */
@@ -788,7 +837,7 @@ export function createCompare(
       `<div class="cmp-actions">` +
       (yours
         ? ''
-        : `<button type="button" class="cmp-switch" data-switch="${index}">Switch to this build</button>` +
+        : `<button type="button" class="cmp-switch" data-switch="${index}">Switch to this build<span class="sr-only">: ${esc(t.hw)}, ${esc(t.spec)}</span></button>` +
           `<button type="button" class="ib" data-remove="${index}" aria-label="Remove ${esc(t.hw)} from the comparison" data-tip="Remove">${iconSvg('remove')}</button>`) +
       `</div></th>`
     );
@@ -894,7 +943,7 @@ export function createCompare(
         : '<p class="cmp-spec">Every machine in the catalog is in the comparison.</p>') +
       (ways
         ? `<h3 class="cmp-add-h">Or not on your own machine</h3>` +
-          `<p class="cmp-spec">Other ways to get the AI, at your use.</p>` +
+          `<p class="cmp-spec">Other ways to get an AI at your use. Each runs its own model, named under it${you.model?.name ? `, not ${esc(you.model.name)}` : ''}.</p>` +
           ways
         : '');
   }
@@ -1087,6 +1136,207 @@ export function createCompare(
       };
     }
     return null;
+  }
+
+  // ----- unit economics (wow4/5): cost per million output tokens, break-even against the cheapest
+  // API at your use, and cash over 1, 3 and 5 years (offers.js economicsFor, via providers.js).
+  // Unknowns stay named; nothing unknown is drawn or summed as $0.
+  const reqText = (n) =>
+    n >= 1e6
+      ? `${Math.round(n / 1e5) / 10}M`
+      : n >= 1e4
+        ? `${Math.round(n / 1e3)}K`
+        : n >= 1e3
+          ? `${Math.round(n / 100) / 10}K`
+          : `${Math.round(n)}`;
+  const usd = (x) => money(x, 'USD');
+  /** Who the fixed line is: owning (your machine, servers) or renting. */
+  const fixedWord = (cand) => (cand.kind === 'rental' ? 'Renting' : 'Owning');
+  /** The break-even in one sentence (the chart's text alternative and its visible caption). */
+  function breakEvenWords(be, cand, refTitle) {
+    const who = fixedWord(cand);
+    const r = be.requestsPerDay;
+    const cap = be.capacityRequestsPerDay;
+    const parts = [
+      `${who} beats ${refTitle} above about ${reqText(r)} requests a day`,
+      be.within === false
+        ? `but this option serves only about ${reqText(cap)} a day, so the API stays cheaper at every rate it can serve`
+        : cap != null
+          ? `it serves up to about ${reqText(cap)} a day`
+          : null,
+    ].filter(Boolean);
+    let s = `${parts.join('; ')}.`;
+    if (be.stated != null)
+      s += ` At your ${reqText(be.stated)} a day, ${be.statedBeats ? who.toLowerCase() : 'the API'} is cheaper.`;
+    if (be.partial) s += ` Not included: ${be.unknowns.map(unknownWord).join(', ')}.`;
+    return s;
+  }
+  /**
+   * Break-even mini chart: $ a month (y) against requests a day (x), the fixed cost of owning or
+   * renting (solid, ending at what the option can serve) against the API (dashed), the crossing
+   * marked, and your stated rate as a tick. Shapes and dash, never colour alone.
+   */
+  function breakEvenSvg(be, words) {
+    const pts = be.series;
+    const W = 232;
+    const H = 118;
+    const L = 40;
+    const R = 10;
+    const T = 10;
+    const B = 24;
+    const xMax = pts.at(-1).requestsPerDay || 1;
+    const yMax =
+      Math.max(...pts.map((p) => Math.max(p.api ?? 0, p.fixedHigh ?? p.fixed ?? 0))) * 1.1 || 1;
+    const x = (q) => (L + (W - L - R) * (q / xMax)).toFixed(1);
+    const y = (v) => (T + (H - T - B) * (1 - v / yMax)).toFixed(1);
+    const path = (key) =>
+      pts
+        .filter((p) => p[key] != null)
+        .map((p, i) => `${i ? 'L' : 'M'}${x(p.requestsPerDay)} ${y(p[key])}`)
+        .join(' ');
+    const fixed = pts.find((p) => p.fixed != null)?.fixed ?? null;
+    const ranged = pts.filter((p) => p.fixedLow != null && p.fixed != null);
+    const band = ranged.length
+      ? `<path class="cmp-be-band" d="${ranged.map((p, i) => `${i ? 'L' : 'M'}${x(p.requestsPerDay)} ${y(p.fixedHigh)}`).join(' ')} ${[
+          ...ranged,
+        ]
+          .reverse()
+          .map((p) => `L${x(p.requestsPerDay)} ${y(p.fixedLow)}`)
+          .join(' ')} Z"/>`
+      : '';
+    const cap = be.capacityRequestsPerDay;
+    const capMark =
+      cap != null && cap < xMax
+        ? `<line class="cmp-be-cap" x1="${x(cap)}" x2="${x(cap)}" y1="${T}" y2="${H - B}"/>` +
+          `<text class="cmp-be-t" x="${x(cap)}" y="${T - 2}" text-anchor="middle">capacity</text>`
+        : '';
+    const r = be.requestsPerDay;
+    const cross =
+      r != null && r <= xMax && fixed != null
+        ? `<circle class="cmp-be-x" cx="${x(r)}" cy="${y(fixed)}" r="3.5"/>`
+        : '';
+    const you =
+      be.stated != null && be.stated <= xMax
+        ? `<path class="cmp-be-you" d="M${x(be.stated)} ${H - B} l-4 7 h8 z"/>` +
+          `<text class="cmp-be-t" x="${x(be.stated)}" y="${H - 2}" text-anchor="middle">you</text>`
+        : '';
+    return (
+      `<svg class="cmp-be" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Break-even chart, monthly cost against requests a day. ${words}`)}" focusable="false">` +
+      `<line class="cmp-be-axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>` +
+      `<line class="cmp-be-axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/>` +
+      `<text class="cmp-be-t" x="${L - 4}" y="${T + 4}" text-anchor="end">${esc(usd(yMax))}</text>` +
+      `<text class="cmp-be-t" x="${L - 4}" y="${H - B}" text-anchor="end">$0</text>` +
+      `<text class="cmp-be-t" x="${L}" y="${H - B + 11}" text-anchor="start">0</text>` +
+      `<text class="cmp-be-t" x="${W - R}" y="${H - B + 11}" text-anchor="end">${esc(reqText(xMax))}/day</text>` +
+      band +
+      `<path class="cmp-be-api" d="${path('api')}"/>` +
+      `<path class="cmp-be-own" d="${path('fixed')}"/>` +
+      capMark +
+      cross +
+      you +
+      `</svg>`
+    );
+  }
+  function economicsSection(you, cols, row, keyOf) {
+    // Options added from the lists carry no economics yet: worked out here the same way
+    // providers.js does for the shortlist (same reference API, rental and tariff).
+    const v = you.values ?? {};
+    const ctx = {
+      scenario: you.scenario ?? {},
+      reference: you.routeTops?.model_api ?? null,
+      rental: you.routeTops?.rented_gpu ?? null,
+      rentalSessions: Number(v.peakConcurrency ?? 1),
+      state: v.state ?? 'US',
+      tariff: v.tariff ?? (v.org && v.org !== 'me' ? 'commercial' : 'residential'),
+    };
+    const econs = cols.map((col) => col.cand.economics ?? economicsFor(col.cand, ctx));
+    if (!econs.some(Boolean)) return '';
+    const notWorked = unknown('not worked out') + small('No cost figures for this option yet');
+    const ref = econs.find((e) => e?.reference?.title)?.reference ?? null;
+    const rows = [
+      row(
+        'permtok',
+        'Cost per million tokens',
+        'output tokens, at your use',
+        (col, i) => {
+          const e = econs[i];
+          if (!e) return notWorked;
+          const t = perMtokText(e.perMtok);
+          if (t.na) return na(t.sub);
+          return (
+            `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main), esc(t.period ?? ''))}${t.estimate ? estTag : ''}` +
+            srcBtn(
+              `${keyOf(col)}-mtok`,
+              `${col.cand.title}: cost per million output tokens`,
+              [`${t.main}${t.period ?? ''}`, t.sub].filter(Boolean).join(' · '),
+              (e.perMtok?.inputs ?? []).flatMap((f) =>
+                f.source
+                  ? [{ label: f.label, url: f.source, checked: f.checked, status: f.status }]
+                  : [],
+              ),
+              t.estimate ? ESTIMATE : null,
+            ) +
+            `</span>` +
+            small(esc(t.sub))
+          );
+        },
+        true,
+        'Unit economics',
+      ),
+      row(
+        'breakeven',
+        'Break-even with an API',
+        ref?.title ? `against ${ref.title}, $ a month` : '$ a month against requests a day',
+        (col, i) => {
+          const e = econs[i];
+          if (!e) return notWorked;
+          const be = e.breakEven;
+          if (!be) return na('pays per use: nothing fixed to win back');
+          const refTitle = e.reference?.title ?? 'the cheapest API';
+          if (be.requestsPerDay == null || !be.series?.length)
+            return (
+              unknown('unknown') +
+              small(
+                esc(
+                  `Unknown: ${(be.unknowns ?? []).map(unknownWord).join(', ') || 'not worked out'}`,
+                ),
+              )
+            );
+          const words = breakEvenWords(be, col.cand, refTitle);
+          return (
+            `<figure class="cmp-be-fig">${breakEvenSvg(be, words)}` +
+            `<figcaption class="cmp-be-key" aria-hidden="true"><span class="cmp-be-k-own">${esc(fixedWord(col.cand).toLowerCase())}</span><span class="cmp-be-k-api">API</span></figcaption></figure>` +
+            small(esc(words))
+          );
+        },
+      ),
+      ...[1, 3, 5].map((n) =>
+        row(
+          `tco${n}`,
+          `Cash over ${n} ${n === 1 ? 'year' : 'years'}`,
+          'up front + every month',
+          (col, i) => {
+            const e = econs[i];
+            if (!e) return notWorked;
+            if (!e.tco) return na('no purchase or rental to add up');
+            const t = tcoText(e.tco.years.find((y) => y.years === n));
+            if (!t) return unknown();
+            const line = (word, x) =>
+              x.na
+                ? ''
+                : `<span class="cmp-tco-l"><span class="cmp-tco-k">${esc(word)}</span> ${x.unknown ? unknown(x.main) : `<b>${esc(x.main)}</b>`}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>`;
+            return (
+              `<span class="cmp-tco">` +
+              line('Own', t.own) +
+              line(e.tco.rental?.title ? `Rent (${e.tco.rental.title})` : 'Rent', t.rent) +
+              line(e.reference?.title ? `API (${e.reference.title})` : 'API', t.api) +
+              `</span>`
+            );
+          },
+        ),
+      ),
+    ];
+    return `<tbody aria-label="Unit economics">${rows.join('')}</tbody>`;
   }
 
   function phase3Sections(you, cols, row, keyOf) {
@@ -1344,11 +1594,19 @@ export function createCompare(
       return t.none ? { ...t, amount: 0, currency: null, complete: true, any: true } : t;
     });
     const refCost = costs.find((t) => t.complete && !t.estimate) ?? null;
-    const refUp = ups.find((t) => t.complete) ?? null;
-    const upDelta = (t) => {
+    const refUpIndex = ups.findIndex((t) => t.complete);
+    const refUp = ups[refUpIndex] ?? null;
+    const upDelta = (t, i) => {
       if (!refUp || t === refUp || !t.complete || (t.any && refUp.any)) return '';
-      // "Nothing to buy" compares with any currency; two prices need the same one.
+      // "Nothing to buy" compares with any currency; two prices need the same one, and must buy
+      // the same kind of thing (a graphics card alone is not a whole computer: QA 26).
       if (!t.any && !refUp.any && t.currency !== refUp.currency) return '';
+      if (
+        !t.any &&
+        !refUp.any &&
+        !comparablePrice(cols[i].cand.upfront, cols[refUpIndex].cand.upfront)
+      )
+        return '';
       const cur = t.any ? refUp.currency : t.currency;
       return moneyDelta(
         { ...t, currency: cur, complete: true },
@@ -1371,17 +1629,31 @@ export function createCompare(
         (col, i) => {
           const t = costs[i];
           const mc = col.cand.monthlyCost;
+          // Your own machine without hours of use: electricity at 8 h and at 24 h a day, as the
+          // builds table shows it (an estimate, never one figure).
+          const band = t.unknown && mc?.band ? mc.band : null;
+          const bandMain = band
+            ? `${money(band.low, band.currency)}–${money(band.high, band.currency)}`
+            : null;
           return (
-            `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main), esc(t.period ?? ''))}${t.estimate ? estTag : ''}${moneyDelta(t, refCost)}` +
+            `<span class="cmp-line">${band ? fig(esc(bandMain), '/month') + estTag : t.unknown ? unknown(t.main) : fig(esc(t.main), esc(t.period ?? ''))}${t.estimate ? estTag : ''}${moneyDelta(t, refCost)}` +
             srcBtn(
               `${keyOf(col)}-cost`,
               `${col.cand.title}: cost at this use`,
-              [`${t.main}${t.period ?? ''}`, t.basis].filter(Boolean).join(' · '),
+              band
+                ? `${bandMain}/month · electricity at full power, 8 h to 24 h a day`
+                : [`${t.main}${t.period ?? ''}`, t.basis].filter(Boolean).join(' · '),
               costSources(mc),
-              mc?.estimate ? ESTIMATE : null,
+              mc?.estimate || band ? ESTIMATE : null,
             ) +
             `</span>` +
-            small(esc([t.basis !== t.sub ? t.basis : '', t.sub].filter(Boolean).join(' · ')))
+            small(
+              esc(
+                band
+                  ? `Electricity at full power (${money(band.hour, band.currency)}/h): 8 h a day to 24 h a day; your hours of use are not stated`
+                  : [t.basis !== t.sub ? t.basis : '', t.sub].filter(Boolean).join(' · '),
+              ),
+            )
           );
         },
         true,
@@ -1390,7 +1662,7 @@ export function createCompare(
       row('upfront', 'Upfront', 'to pay before you start', (col, i) => {
         const t = ups[i];
         return (
-          `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main))}${upDelta(t)}` +
+          `<span class="cmp-line">${t.unknown ? unknown(t.main) : fig(esc(t.main))}${upDelta(t, i)}` +
           (t.none
             ? ''
             : srcBtn(
@@ -1470,6 +1742,7 @@ export function createCompare(
       `<colgroup><col class="cmp-labels" />${'<col class="cmp-build" />'.repeat(n)}</colgroup>` +
       `<thead><tr><td class="cmp-corner"></td>${cols.map((col) => candHead(you, col)).join('')}</tr></thead>` +
       `<tbody aria-label="At your use">${common.join('')}</tbody>` +
+      economicsSection(you, cols, row, keyOf) +
       phase3Sections(you, cols, row, keyOf) +
       sections +
       `<tbody aria-hidden="true"><tr class="cmp-end"><td></td>${cols.map(({ index }) => `<td class="${index < 0 ? 'cmp-you' : ''}"></td>`).join('')}</tr></tbody>`;

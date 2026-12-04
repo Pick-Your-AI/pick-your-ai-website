@@ -251,7 +251,7 @@
         }
       ],
       "goodFor": ["coding", "agents", "reasoning"],
-      "goodForNote": "Card: gains in coding, research and long multi-step agent tasks",
+      "goodForNote": "From its model card: gains in coding, research and long multi-step agent tasks",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B",
         "https://huggingface.co/api/models/Qwen/Qwen3.8-2.4T-A95B",
@@ -348,7 +348,7 @@
         }
       ],
       "goodFor": ["agents"],
-      "goodForNote": "Card: a world model that simulates environments for AI agents",
+      "goodForNote": "From its model card: a world model that simulates environments for AI agents",
       "sources": [
         "https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B",
         "https://huggingface.co/api/models/Qwen/Qwen-AgentWorld-35B-A3B",
@@ -448,7 +448,7 @@
         }
       ],
       "goodFor": ["coding", "agents"],
-      "goodForNote": "Card: built for coding agents and local development",
+      "goodForNote": "From its model card: built for coding agents and local development",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3-Coder-Next",
         "https://huggingface.co/api/models/Qwen/Qwen3-Coder-Next",
@@ -548,7 +548,7 @@
         }
       ],
       "goodFor": ["chat", "documents"],
-      "goodForNote": "Card: instruct model, strong on very long inputs up to 256K",
+      "goodForNote": "From its model card: instruct model, strong on very long inputs up to 256K",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
         "https://huggingface.co/api/models/Qwen/Qwen3-Next-80B-A3B-Instruct",
@@ -656,7 +656,7 @@
         }
       ],
       "goodFor": ["coding", "agents", "reasoning", "vision"],
-      "goodForNote": "Card: coding and agent tasks, thinking mode, reads images and video",
+      "goodForNote": "From its model card: coding and agent tasks, thinking mode, reads images and video",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.8-27B",
         "https://huggingface.co/api/models/Qwen/Qwen3.8-27B",
@@ -752,7 +752,7 @@
         }
       ],
       "goodFor": ["vision"],
-      "goodForNote": "Card: experimental preview of the Qwen4 design; reads images",
+      "goodForNote": "From its model card: experimental preview of the Qwen4 design; reads images",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
         "https://huggingface.co/api/models/Qwen/Qwen3.8-Flash-Next",
@@ -844,7 +844,7 @@
         }
       ],
       "goodFor": ["coding", "agents", "vision"],
-      "goodForNote": "Card: focused on agentic coding and whole-repository work",
+      "goodForNote": "From its model card: focused on agentic coding and whole-repository work",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
         "https://huggingface.co/api/models/Qwen/Qwen3.6-35B-A3B",
@@ -929,7 +929,7 @@
         }
       ],
       "goodFor": ["reasoning", "coding", "agents", "vision", "multilingual"],
-      "goodForNote": "Card: reads images, 201 languages, strong at code and agents",
+      "goodForNote": "From its model card: reads images, 201 languages, strong at code and agents",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.5-9B",
         "https://huggingface.co/api/models/Qwen/Qwen3.5-9B",
@@ -1024,7 +1024,7 @@
         }
       ],
       "goodFor": ["reasoning", "coding", "agents", "vision", "multilingual"],
-      "goodForNote": "Card: reads images, 201 languages, strong at code and agents",
+      "goodForNote": "From its model card: reads images, 201 languages, strong at code and agents",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.5-122B-A10B",
         "https://huggingface.co/api/models/Qwen/Qwen3.5-122B-A10B",
@@ -1109,7 +1109,7 @@
         }
       ],
       "goodFor": ["reasoning", "agents"],
-      "goodForNote": "Card: reasoning and agent tasks, for low latency and local use",
+      "goodForNote": "From its model card: reasoning and agent tasks, for low latency and local use",
       "sources": [
         "https://huggingface.co/openai/gpt-oss-20b",
         "https://huggingface.co/api/models/openai/gpt-oss-20b",
@@ -1193,7 +1193,7 @@
         }
       ],
       "goodFor": ["reasoning", "agents"],
-      "goodForNote": "Card: high reasoning and agent tasks, general purpose",
+      "goodForNote": "From its model card: high reasoning and agent tasks, general purpose",
       "sources": [
         "https://huggingface.co/openai/gpt-oss-120b",
         "https://huggingface.co/api/models/openai/gpt-oss-120b",
@@ -1285,7 +1285,7 @@
         }
       ],
       "goodFor": ["reasoning", "agents", "coding", "vision", "multilingual"],
-      "goodForNote": "Card: reasoning, agents, coding and images, over 140 languages",
+      "goodForNote": "From its model card: reasoning, agents, coding and images, over 140 languages",
       "sources": [
         "https://huggingface.co/google/gemma-4-31B-it",
         "https://huggingface.co/api/models/google/gemma-4-31B-it",
@@ -1378,7 +1378,7 @@
         }
       ],
       "goodFor": ["reasoning", "agents", "coding", "vision", "multilingual"],
-      "goodForNote": "Card: reasoning, agents, coding and images, over 140 languages",
+      "goodForNote": "From its model card: reasoning, agents, coding and images, over 140 languages",
       "sources": [
         "https://huggingface.co/google/gemma-4-26B-A4B-it",
         "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it",
@@ -1470,10 +1470,18 @@
           "gb": 5.15,
           "repo": "mlx-community/gemma-4-e4b-it-4bit",
           "format": "mlx"
+        },
+        {
+          "q": "LiteRT",
+          "bits": 4,
+          "gb": 3.66,
+          "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+          "format": "litertlm",
+          "note": "Google's LiteRT-LM file for phones (gemma-4-E4B-it.litertlm, 3,659,530,240 bytes per the Hugging Face API); mixed-precision weights, about 3.7 bits per parameter on average (derived: file size ÷ 8.0 B parameters)"
         }
       ],
       "goodFor": ["reasoning", "agents", "coding", "vision", "multilingual"],
-      "goodForNote": "Card: on-device model for reasoning, coding and images",
+      "goodForNote": "From its model card: on-device model for reasoning, coding and images",
       "sources": [
         "https://huggingface.co/google/gemma-4-E4B-it",
         "https://huggingface.co/api/models/google/gemma-4-E4B-it",
@@ -1481,8 +1489,190 @@
         "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf",
         "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF",
         "https://huggingface.co/mlx-community/gemma-4-e4b-it-8bit",
-        "https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit"
+        "https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit",
+        "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm"
       ]
+    },
+    {
+      "id": "gemmae2",
+      "shape": {
+        "blocks": 35,
+        "hidden": 1536,
+        "qHeads": 8,
+        "headDim": 256,
+        "source": "https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "gemma",
+      "repo": "google/gemma-4-E2B-it",
+      "l1": "Gemma 4",
+      "l2": "E2B",
+      "created": "2026-03-02",
+      "params": "5.1 B",
+      "paramsB": 5.1,
+      "activeParamsB": 2.3,
+      "activeSource": "card",
+      "paramsSpoken": "5.1 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "From its model card: 2.3B effective parameters, 5.1B with embeddings; the per-layer embedding tables are only used for lookups",
+        "Built for phones: Google AI Edge Gallery offers it on Android phones with 8 GB of memory or more"
+      ],
+      "spoken": "Gemma 4 E2B",
+      "describe": "Google Gemma 4 E2B: the smallest Gemma 4 model, made for phones, about 2 billion effective parameters, also \"Gemma E2B\", \"the tiny Gemma\" or \"Gemma 2B\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 3,
+        "kvHeads": 1,
+        "headDim": 512,
+        "note": "7 of 35 layers use full attention, but the last 20 layers reuse earlier caches (num_kv_shared_layers), leaving 3 full-attention caches; the rest use a 512-token sliding window. Full-attention KV heads are not set in config, so the 1 general KV head is assumed"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 10.25,
+          "repo": "google/gemma-4-E2B-it",
+          "format": "safetensors"
+        },
+        {
+          "q": "QAT Q4_0",
+          "bits": 4,
+          "gb": 3.35,
+          "repo": "google/gemma-4-E2B-it-qat-q4_0-gguf",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 5.05,
+          "repo": "unsloth/gemma-4-E2B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 3.11,
+          "repo": "unsloth/gemma-4-E2B-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 5.87,
+          "repo": "mlx-community/gemma-4-e2b-it-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 3.55,
+          "repo": "mlx-community/gemma-4-e2b-it-4bit",
+          "format": "mlx"
+        },
+        {
+          "q": "LiteRT",
+          "bits": 4,
+          "gb": 2.59,
+          "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+          "format": "litertlm",
+          "note": "Google's LiteRT-LM file for phones (gemma-4-E2B-it.litertlm, 2,588,147,712 bytes per the Hugging Face API); mixed 2/4/8-bit weights per its model card, about 4 bits per parameter on average (derived: file size ÷ 5.1 B parameters)"
+        }
+      ],
+      "goodFor": ["chat", "reasoning", "coding", "vision", "multilingual"],
+      "goodForNote": "From its model card: made for phones and edge devices, for reasoning, coding and images, in over 140 languages",
+      "sources": [
+        "https://huggingface.co/google/gemma-4-E2B-it",
+        "https://huggingface.co/api/models/google/gemma-4-E2B-it",
+        "https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json",
+        "https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf",
+        "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF",
+        "https://huggingface.co/mlx-community/gemma-4-e2b-it-8bit",
+        "https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit",
+        "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm",
+        "https://github.com/google-ai-edge/gallery/blob/67d8ccbc0ce71e640a563706936e95eb9182535b/model_allowlists/1_0_23.json"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "q3_4b",
+      "shape": {
+        "blocks": 36,
+        "hidden": 2560,
+        "qHeads": 32,
+        "headDim": 128,
+        "source": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "qwen",
+      "repo": "Qwen/Qwen3-4B-Instruct-2507",
+      "l1": "Qwen3",
+      "l2": "4B",
+      "created": "2025-08-05",
+      "params": "4.0 B",
+      "paramsB": 4.0,
+      "activeParamsB": 4.0,
+      "activeSource": "config",
+      "paramsSpoken": "4 billion",
+      "licence": "Apache-2.0",
+      "notes": ["Dense model", "Small enough for phones with 8 GB or more and any laptop"],
+      "spoken": "Qwen 3 4B",
+      "describe": "Qwen3 4B Instruct 2507: a small dense Qwen3 model, 4 billion parameters, also \"Qwen 4B\" or \"the tiny Qwen\"",
+      "contextMax": 262144,
+      "kv": {
+        "layers": 36,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "Every layer uses full attention with 8 KV heads (config.json)"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 8.05,
+          "repo": "Qwen/Qwen3-4B-Instruct-2507",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 4.28,
+          "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 2.5,
+          "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 4.27,
+          "repo": "mlx-community/Qwen3-4B-Instruct-2507-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 2.26,
+          "repo": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["chat", "reasoning", "coding", "multilingual"],
+      "goodForNote": "From its model card: instruction following, reasoning, coding and tool use, in many languages",
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507",
+        "https://huggingface.co/api/models/Qwen/Qwen3-4B-Instruct-2507",
+        "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/config.json",
+        "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF",
+        "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-8bit",
+        "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit"
+      ],
+      "checked": "2026-12-03"
     },
     {
       "id": "llama70",
@@ -1561,7 +1751,7 @@
         }
       ],
       "goodFor": ["chat", "multilingual"],
-      "goodForNote": "Card: tuned for multilingual assistant-style chat",
+      "goodForNote": "From its model card: tuned for multilingual assistant-style chat",
       "sources": [
         "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct",
         "https://huggingface.co/api/models/meta-llama/Llama-3.3-70B-Instruct",
@@ -1646,7 +1836,7 @@
         }
       ],
       "goodFor": ["chat", "vision", "multilingual"],
-      "goodForNote": "Card: assistant chat and image reasoning in many languages",
+      "goodForNote": "From its model card: assistant chat and image reasoning in many languages",
       "sources": [
         "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct",
         "https://huggingface.co/api/models/meta-llama/Llama-4-Scout-17B-16E-Instruct",
@@ -1729,7 +1919,7 @@
         }
       ],
       "goodFor": ["chat", "agents", "vision", "multilingual"],
-      "goodForNote": "Card: follows instructions, calls tools, reads images, many languages",
+      "goodForNote": "From its model card: follows instructions, calls tools, reads images, many languages",
       "sources": [
         "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
         "https://huggingface.co/api/models/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
@@ -1819,7 +2009,7 @@
         }
       ],
       "goodFor": ["chat", "reasoning", "agents", "vision", "multilingual"],
-      "goodForNote": "Card: general assistant with reasoning mode, tools and images",
+      "goodForNote": "From its model card: general assistant with reasoning mode, tools and images",
       "sources": [
         "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
         "https://huggingface.co/api/models/mistralai/Mistral-Small-4-119B-2603",
@@ -1898,7 +2088,7 @@
         }
       ],
       "goodFor": ["reasoning"],
-      "goodForNote": "Card: small model for reasoning and logic, mainly English",
+      "goodForNote": "From its model card: small model for reasoning and logic, mainly English",
       "sources": [
         "https://huggingface.co/microsoft/phi-4",
         "https://huggingface.co/api/models/microsoft/phi-4",
@@ -1976,7 +2166,7 @@
         }
       ],
       "goodFor": ["reasoning", "coding", "agents", "vision"],
-      "goodForNote": "Card: better reasoning, coding, agent tasks and image benchmarks",
+      "goodForNote": "From its model card: better reasoning, coding, agent tasks and image benchmarks",
       "sources": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
         "https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -2563,6 +2753,301 @@
       },
       "scaleOut": { "unit": "machine" },
       "checked": "2026-12-02"
+    },
+    {
+      "id": "s26ultra",
+      "class": "phone",
+      "speedClass": "phone",
+      "label": "Galaxy S26 Ultra · 12 GB",
+      "short": "Galaxy S26 Ultra",
+      "spoken": "a Galaxy S26 Ultra",
+      "word": "phone",
+      "describe": "A Samsung Galaxy S26 Ultra, or another recent Android flagship with a Snapdragon 8 Elite Gen 5 chip and 12 GB of memory",
+      "sub": "12 GB memory · Snapdragon 8 Elite Gen 5",
+      "icon": "phone",
+      "drawing": "phone",
+      "memory": "unified",
+      "unifiedGb": 12,
+      "unifiedGbNote": "12 GB with 256 or 512 GB of storage, 16 GB with 1 TB (Samsung; memory may vary by market)",
+      "unifiedGbSource": "https://news.samsung.com/global/samsung-unveils-galaxy-s26-series-the-most-intuitive-galaxy-ai-phone-yet",
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 84.8,
+      "gpuBandwidthStatus": "derived",
+      "gpuBandwidthNote": "[derived] the chip's maximum: LPDDR5X at up to 5,300 MHz (Qualcomm) is 10,600 MT/s × an assumed 64-bit bus = 84.8 GB/s; Qualcomm does not state the bus width and Samsung does not publish the phone's memory speed",
+      "gpuBandwidthSource": "https://www.qualcomm.com/content/dam/qcomm-martech/dm-assets/documents/Snapdragon-8-Elite-Gen-5-product-brief.pdf",
+      "gpuShare": 0.5,
+      "gpuShareNote": "[assumption] an app may use about half of a phone's memory for the model; this reproduces Google AI Edge Gallery's own gates (Gemma 4 E2B from 8 GB, E4B from 12 GB)",
+      "backends": ["Android"],
+      "backend": "Android",
+      "cpu": "Qualcomm Snapdragon 8 Elite Gen 5 for Galaxy",
+      "bandwidth": "about 85 GB/s (derived chip maximum)",
+      "bandwidthSpoken": "about 85 gigabytes per second, the chip's derived maximum",
+      "contexts": [
+        { "tokens": 4096, "label": "4K", "thousands": 4, "describe": "4K tokens, a short chat" },
+        { "tokens": 8192, "label": "8K", "thousands": 8, "describe": "8K tokens, a longer chat" },
+        { "tokens": 32768, "label": "32K", "thousands": 32, "describe": "32K tokens, long notes" }
+      ],
+      "contextsNote": "[assumption] phone apps keep conversations short; Google measured its phone speeds at a 2,048-token context",
+      "pros": [
+        "runs small models offline, nothing leaves the phone",
+        "Google measured Gemma 4 on this phone"
+      ],
+      "cons": [
+        "only small models fit in a phone's memory",
+        "long conversations slow it down and use the battery"
+      ],
+      "sources": [
+        "https://news.samsung.com/global/samsung-unveils-galaxy-s26-series-the-most-intuitive-galaxy-ai-phone-yet",
+        "https://www.qualcomm.com/content/dam/qcomm-martech/dm-assets/documents/Snapdragon-8-Elite-Gen-5-product-brief.pdf",
+        "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm"
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Qualcomm publishes no FP16 TFLOPS figure for the phone GPU",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "A phone runs on its battery; not modelled"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not priced here: the phone you already have",
+        "date": "2026-12-03"
+      },
+      "scaleOut": { "unit": "machine" },
+      "maxCount": 1,
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "pixel10",
+      "class": "phone",
+      "speedClass": "phone",
+      "label": "Pixel 10 or 11 · 12 GB",
+      "short": "Pixel",
+      "spoken": "a Pixel 10 or 11",
+      "word": "phone",
+      "describe": "A Google Pixel 10, Pixel 11 or their Pro models (12 GB of memory or more)",
+      "sub": "12 GB memory · Google Tensor",
+      "icon": "phone",
+      "drawing": "phone",
+      "memory": "unified",
+      "unifiedGb": 12,
+      "unifiedGbNote": "Pixel 10 and Pixel 11: 12 GB; the Pro models have 12 or 16 GB (Google Store)",
+      "unifiedGbSource": "https://store.google.com/us/product/pixel_10_specs?hl=en-US",
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": null,
+      "gpuBandwidthStatus": "unknown",
+      "gpuBandwidthNote": "Google publishes neither the memory type nor the bandwidth of Tensor G5 or G6, so the speed cannot be estimated",
+      "gpuShare": 0.5,
+      "gpuShareNote": "[assumption] an app may use about half of a phone's memory for the model; this reproduces Google AI Edge Gallery's own gates (Gemma 4 E2B from 8 GB, E4B from 12 GB)",
+      "backends": ["Android"],
+      "backend": "Android",
+      "cpu": "Google Tensor G5 or G6",
+      "bandwidth": "not published",
+      "bandwidthSpoken": "not published by Google",
+      "contexts": [
+        { "tokens": 4096, "label": "4K", "thousands": 4, "describe": "4K tokens, a short chat" },
+        { "tokens": 8192, "label": "8K", "thousands": 8, "describe": "8K tokens, a longer chat" },
+        { "tokens": 32768, "label": "32K", "thousands": 32, "describe": "32K tokens, long notes" }
+      ],
+      "contextsNote": "[assumption] phone apps keep conversations short; Google measured its phone speeds at a 2,048-token context",
+      "pros": ["runs small models offline, nothing leaves the phone"],
+      "cons": [
+        "no published speed for an open model on a Pixel 10 or 11",
+        "only small models fit in a phone's memory"
+      ],
+      "sources": [
+        "https://store.google.com/us/product/pixel_10_specs?hl=en-US",
+        "https://store.google.com/us/product/pixel_11_specs?hl=en-US"
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Google publishes no FP16 TFLOPS figure for Tensor",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "A phone runs on its battery; not modelled"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not priced here: the phone you already have",
+        "date": "2026-12-03"
+      },
+      "scaleOut": { "unit": "machine" },
+      "maxCount": 1,
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "android8",
+      "class": "phone",
+      "speedClass": "phone",
+      "label": "Android phone · 8 GB",
+      "short": "8 GB Android phone",
+      "spoken": "an Android phone with 8 GB",
+      "word": "phone",
+      "describe": "An Android phone with 8 GB of memory, such as a Pixel 10a, or \"an older Android phone\"",
+      "sub": "8 GB memory · e.g. Pixel 10a",
+      "icon": "phone",
+      "drawing": "phone",
+      "memory": "unified",
+      "unifiedGb": 8,
+      "unifiedGbNote": "Pixel 10a: 8 GB (Google Store); other 8 GB phones differ",
+      "unifiedGbSource": "https://store.google.com/us/product/pixel_10a_specs?hl=en-US",
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": null,
+      "gpuBandwidthStatus": "unknown",
+      "gpuBandwidthNote": "No memory bandwidth is published for Tensor G4 or for mid-range phones, so the speed cannot be estimated",
+      "gpuShare": 0.5,
+      "gpuShareNote": "[assumption] an app may use about half of a phone's memory for the model; this reproduces Google AI Edge Gallery's own gates (Gemma 4 E2B from 8 GB, E4B from 12 GB)",
+      "backends": ["Android"],
+      "backend": "Android",
+      "cpu": "e.g. Google Tensor G4",
+      "bandwidth": "not published",
+      "bandwidthSpoken": "not published",
+      "contexts": [
+        { "tokens": 4096, "label": "4K", "thousands": 4, "describe": "4K tokens, a short chat" },
+        { "tokens": 8192, "label": "8K", "thousands": 8, "describe": "8K tokens, a longer chat" },
+        { "tokens": 32768, "label": "32K", "thousands": 32, "describe": "32K tokens, long notes" }
+      ],
+      "contextsNote": "[assumption] phone apps keep conversations short; Google measured its phone speeds at a 2,048-token context",
+      "pros": ["runs the smallest models offline"],
+      "cons": [
+        "no published speed for an open model on a mid-range phone",
+        "8 GB holds only the smallest models"
+      ],
+      "sources": ["https://store.google.com/us/product/pixel_10a_specs?hl=en-US"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "No FP16 TFLOPS figure is published",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "A phone runs on its battery; not modelled"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not priced here: the phone you already have",
+        "date": "2026-12-03"
+      },
+      "scaleOut": { "unit": "machine" },
+      "maxCount": 1,
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "iphone17pro",
+      "class": "phone",
+      "speedClass": "phone",
+      "label": "iPhone 17 Pro",
+      "short": "iPhone 17 Pro",
+      "spoken": "an iPhone 17 Pro",
+      "word": "iPhone",
+      "describe": "An iPhone 17 Pro or 17 Pro Max, or \"my iPhone\" when it is one of these",
+      "sub": "A19 Pro · memory not published",
+      "icon": "phone",
+      "drawing": "phone",
+      "memory": "unified",
+      "unifiedGb": null,
+      "unifiedGbNote": "Apple does not publish iPhone memory; a version counts as fitting only where a published measurement ran it on this phone",
+      "unifiedGbSource": "https://www.apple.com/iphone-17-pro/specs/",
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": null,
+      "gpuBandwidthStatus": "unknown",
+      "gpuBandwidthNote": "Apple publishes neither the memory type nor the bandwidth of the A19 Pro, so the speed cannot be estimated; measured speeds are shown where they exist",
+      "backends": ["iOS"],
+      "backend": "iOS",
+      "cpu": "Apple A19 Pro",
+      "bandwidth": "not published",
+      "bandwidthSpoken": "not published by Apple",
+      "contexts": [
+        { "tokens": 4096, "label": "4K", "thousands": 4, "describe": "4K tokens, a short chat" },
+        { "tokens": 8192, "label": "8K", "thousands": 8, "describe": "8K tokens, a longer chat" },
+        { "tokens": 32768, "label": "32K", "thousands": 32, "describe": "32K tokens, long notes" }
+      ],
+      "contextsNote": "[assumption] phone apps keep conversations short; Google measured its phone speeds at a 2,048-token context",
+      "pros": [
+        "runs small models offline, nothing leaves the phone",
+        "Google measured Gemma 4 on this phone"
+      ],
+      "cons": [
+        "Apple publishes no memory size, so other versions are unknown",
+        "only small models fit in a phone's memory"
+      ],
+      "sources": [
+        "https://www.apple.com/iphone-17-pro/specs/",
+        "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm"
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "A phone runs on its battery; not modelled"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not priced here: the phone you already have",
+        "date": "2026-12-03"
+      },
+      "scaleOut": { "unit": "machine" },
+      "maxCount": 1,
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "ipadprom5",
+      "class": "phone",
+      "speedClass": "phone",
+      "label": "iPad Pro (M5) · 12 GB",
+      "short": "iPad Pro",
+      "spoken": "an iPad Pro with an M5 chip",
+      "word": "iPad",
+      "describe": "An iPad Pro with the M5 chip (12 GB with 256 or 512 GB of storage)",
+      "sub": "12 GB memory · 153 GB/s",
+      "icon": "phone",
+      "drawing": "phone",
+      "memory": "unified",
+      "unifiedGb": 12,
+      "unifiedGbNote": "12 GB with 256 or 512 GB of storage, 16 GB with 1 or 2 TB (Apple)",
+      "unifiedGbSource": "https://www.apple.com/ipad-pro/specs/",
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 153,
+      "gpuBandwidthStatus": "published",
+      "gpuBandwidthSource": "https://www.apple.com/ipad-pro/specs/",
+      "gpuShare": 0.5,
+      "gpuShareNote": "[assumption] an app may use about half of a tablet's memory for the model, as for phones",
+      "backends": ["iOS"],
+      "backend": "iOS",
+      "cpu": "Apple M5",
+      "bandwidth": "153 GB/s",
+      "bandwidthSpoken": "153 gigabytes per second",
+      "contexts": [
+        { "tokens": 4096, "label": "4K", "thousands": 4, "describe": "4K tokens, a short chat" },
+        { "tokens": 8192, "label": "8K", "thousands": 8, "describe": "8K tokens, a longer chat" },
+        { "tokens": 32768, "label": "32K", "thousands": 32, "describe": "32K tokens, long notes" }
+      ],
+      "contextsNote": "[assumption] tablet apps keep conversations short, as on phones",
+      "pros": ["the same memory speed as a MacBook Air", "runs small models offline"],
+      "cons": [
+        "no published speed for an open model on an iPad",
+        "apps limit how much memory a model may use"
+      ],
+      "sources": ["https://www.apple.com/ipad-pro/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "A tablet runs on its battery; not modelled"
+      },
+      "price": {
+        "usd": null,
+        "scope": "system",
+        "basis": "not priced here: the tablet you already have",
+        "date": "2026-12-03"
+      },
+      "scaleOut": { "unit": "machine" },
+      "maxCount": 1,
+      "checked": "2026-12-03"
     }
   ],
   "hosts": [
@@ -2985,6 +3470,19 @@
       "multiGpu": {
         "split": "layer",
         "setting": "--split-mode layer (default); row and an experimental tensor mode also exist",
+        "splits": [
+          {
+            "id": "layer",
+            "setting": "--split-mode layer",
+            "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
+          },
+          {
+            "id": "tensor",
+            "setting": "--split-mode row",
+            "note": "row split shares each weight matrix across the GPUs; modelled as a tensor split",
+            "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
+          }
+        ],
         "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
         "checked": "2026-12-02"
       },
@@ -3462,6 +3960,18 @@
       "multiGpu": {
         "split": "tensor",
         "setting": "--tensor-parallel-size N",
+        "splits": [
+          {
+            "id": "tensor",
+            "setting": "--tensor-parallel-size N",
+            "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html"
+          },
+          {
+            "id": "layer",
+            "setting": "--pipeline-parallel-size N",
+            "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html"
+          }
+        ],
         "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
         "checked": "2026-12-02"
       },
@@ -3604,6 +4114,259 @@
         "source": "https://lmstudio.ai/docs/developer/core/ttl-and-auto-evict",
         "checked": "2026-12-02"
       }
+    },
+    {
+      "id": "edgegallery",
+      "class": "phone",
+      "name": "Google AI Edge Gallery",
+      "spoken": "Google's AI Edge Gallery app",
+      "describe": "Google AI Edge Gallery, \"Edge Gallery\" or \"the Google AI app\": Google's free app that downloads Gemma models and runs them on the phone with LiteRT-LM",
+      "formats": ["litertlm"],
+      "backends": ["Android", "iOS"],
+      "api": null,
+      "chatUi": true,
+      "pros": [
+        "free and open source (Apache-2.0), from Google",
+        "runs offline once the model is downloaded",
+        "offers Gemma 4 E2B on Android phones from 8 GB and E4B from 12 GB"
+      ],
+      "cons": [
+        "a Beta release",
+        "sends usage analytics: its App Store label lists a device ID and diagnostics linked to you"
+      ],
+      "bestFor": ["chat_app", "easy_setup", "phone"],
+      "app": {
+        "price": {
+          "value": "free",
+          "source": "https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "licence": {
+          "value": "Apache-2.0",
+          "source": "https://github.com/google-ai-edge/gallery",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "platforms": {
+          "value": "Android 12 and up, iOS 17 and up",
+          "source": "https://github.com/google-ai-edge/gallery",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "offline": {
+          "value": "runs on the phone; no internet needed after the model download",
+          "source": "https://github.com/google-ai-edge/gallery",
+          "checked": "2026-12-03",
+          "status": "published",
+          "note": "Google's README claim, not independently verified"
+        },
+        "dataCollected": {
+          "value": "App Store: device ID and diagnostics linked to you (analytics); Play: no data shared with third parties",
+          "source": "https://apps.apple.com/us/app/google-ai-edge-gallery/id6749645337",
+          "checked": "2026-12-03",
+          "status": "published",
+          "note": "store labels are declared by the developer; the Android build ships Firebase Analytics"
+        },
+        "iosModels": {
+          "value": "Gemma 4 on iOS is inferred from the App Store text; the repository's iOS model list names only Gemma 3n and Gemma 3 1B",
+          "source": "https://github.com/google-ai-edge/gallery/blob/67d8ccbc0ce71e640a563706936e95eb9182535b/model_allowlists/ios_1_0_0.json",
+          "checked": "2026-12-03",
+          "status": "inferred"
+        },
+        "start": {
+          "android": "https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery",
+          "ios": "https://apps.apple.com/us/app/google-ai-edge-gallery/id6749645337"
+        }
+      },
+      "sources": [
+        "https://github.com/google-ai-edge/gallery",
+        "https://github.com/google-ai-edge/gallery/blob/67d8ccbc0ce71e640a563706936e95eb9182535b/model_allowlists/1_0_23.json",
+        "https://apps.apple.com/us/app/google-ai-edge-gallery/id6749645337",
+        "https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery"
+      ],
+      "concurrency": {
+        "batching": false,
+        "default": 1,
+        "max": 1,
+        "note": "a chat app on the phone: one conversation at a time",
+        "source": "https://github.com/google-ai-edge/gallery",
+        "checked": "2026-12-03"
+      },
+      "multiGpu": null,
+      "decodeEfficiency": 0.6,
+      "calibration": {
+        "note": "[assumption] no phone calibration: the generic share of peak bandwidth (assumptions.decodeEfficiency). Cross-check: Google's Galaxy S26 Ultra GPU runs (52.1 tok/s for Gemma 4 E2B, 22.1 for E4B) imply about 0.72 and 0.54 of the derived 84.8 GB/s chip maximum",
+        "source": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm",
+        "checked": "2026-12-03"
+      },
+      "offload": false,
+      "memory": { "kv": "slots" },
+      "loading": { "swap": true, "maxLoaded": 1 },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "pocketpal",
+      "class": "phone",
+      "name": "PocketPal AI",
+      "spoken": "the PocketPal app",
+      "describe": "PocketPal AI, \"Pocket Pal\": a free open-source phone app that runs any GGUF model from Hugging Face with llama.cpp",
+      "formats": ["gguf"],
+      "backends": ["Android", "iOS"],
+      "api": null,
+      "chatUi": true,
+      "pros": [
+        "free and open source (MIT)",
+        "runs any GGUF model, offline after the download",
+        "App Store label: Data Not Collected"
+      ],
+      "cons": [
+        "its Play label says it may collect personal and financial info (purchases, accounts)",
+        "you pick the file yourself"
+      ],
+      "bestFor": ["chat_app", "gguf", "phone"],
+      "app": {
+        "price": {
+          "value": "free, with in-app purchases on Android",
+          "source": "https://play.google.com/store/apps/details?id=com.pocketpalai",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "licence": {
+          "value": "MIT",
+          "source": "https://github.com/a-ghorbani/pocketpal-ai",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "platforms": {
+          "value": "iOS 15.1 and up, Android",
+          "source": "https://github.com/a-ghorbani/pocketpal-ai",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "offline": {
+          "value": "works offline after the model download, no account; chats leave the phone only through features you turn on",
+          "source": "https://github.com/a-ghorbani/pocketpal-ai",
+          "checked": "2026-12-03",
+          "status": "published",
+          "note": "the developer's README, not independently verified"
+        },
+        "dataCollected": {
+          "value": "App Store: Data Not Collected; Play: may collect and share personal and financial info",
+          "source": "https://apps.apple.com/us/app/pocketpal-ai/id6502579498",
+          "checked": "2026-12-03",
+          "status": "published",
+          "note": "store labels are declared by the developer and differ between stores"
+        },
+        "start": {
+          "android": "https://play.google.com/store/apps/details?id=com.pocketpalai",
+          "ios": "https://apps.apple.com/us/app/pocketpal-ai/id6502579498"
+        }
+      },
+      "sources": [
+        "https://github.com/a-ghorbani/pocketpal-ai",
+        "https://apps.apple.com/us/app/pocketpal-ai/id6502579498",
+        "https://play.google.com/store/apps/details?id=com.pocketpalai"
+      ],
+      "concurrency": {
+        "batching": false,
+        "default": 1,
+        "max": 1,
+        "note": "a chat app on the phone: one conversation at a time",
+        "source": "https://github.com/a-ghorbani/pocketpal-ai",
+        "checked": "2026-12-03"
+      },
+      "multiGpu": null,
+      "decodeEfficiency": 0.6,
+      "offload": false,
+      "memory": { "kv": "slots" },
+      "loading": { "swap": true, "maxLoaded": 1 },
+      "calibration": {
+        "note": "[assumption] PocketPal runs llama.cpp (llama.rn), so llama.cpp's measured values are used where a class matches; none is measured for phones, so the generic share of peak bandwidth applies (assumptions.decodeEfficiency)",
+        "source": "https://github.com/a-ghorbani/pocketpal-ai",
+        "checked": "2026-12-03",
+        "classesFrom": "llamacpp"
+      },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "locally",
+      "class": "phone",
+      "name": "Locally AI",
+      "spoken": "the Locally app",
+      "describe": "Locally AI by LM Studio, \"Locally\": LM Studio's free iPhone and iPad app that runs models from its own list with Apple MLX",
+      "formats": ["mlx"],
+      "backends": ["iOS"],
+      "api": null,
+      "chatUi": true,
+      "models": {
+        "only": ["q3_4b"],
+        "note": "runs the models in its own list (Llama 3.2, Gemma 2 and 3, Qwen 3 4B, DeepSeek); of the catalog's models only Qwen3 4B is on it",
+        "source": "https://locallyai.app/",
+        "checked": "2026-12-03"
+      },
+      "pros": ["free, from LM Studio", "\"100% offline\"; App Store label: Data Not Collected"],
+      "cons": ["iPhone and iPad only (iOS 18.1 and up)", "only the models in its own list"],
+      "bestFor": ["chat_app", "easy_setup", "phone"],
+      "app": {
+        "price": {
+          "value": "free",
+          "source": "https://apps.apple.com/us/app/locally-ai-by-lm-studio/id6741426692",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "licence": {
+          "value": "closed source",
+          "source": "https://apps.apple.com/us/app/locally-ai-by-lm-studio/id6741426692",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "platforms": {
+          "value": "iPhone, iPad (iOS 18.1 and up)",
+          "source": "https://lmstudio.ai/locally",
+          "checked": "2026-12-03",
+          "status": "published"
+        },
+        "offline": {
+          "value": "\"100% Offline\", no login",
+          "source": "https://apps.apple.com/us/app/locally-ai-by-lm-studio/id6741426692",
+          "checked": "2026-12-03",
+          "status": "published",
+          "note": "the optional LM Link chats with LM Studio on your own computer, not on the phone"
+        },
+        "dataCollected": {
+          "value": "App Store: Data Not Collected",
+          "source": "https://apps.apple.com/us/app/locally-ai-by-lm-studio/id6741426692",
+          "checked": "2026-12-03",
+          "status": "published",
+          "note": "store labels are declared by the developer"
+        },
+        "start": { "ios": "https://apps.apple.com/us/app/locally-ai-by-lm-studio/id6741426692" }
+      },
+      "sources": [
+        "https://lmstudio.ai/locally",
+        "https://locallyai.app/",
+        "https://apps.apple.com/us/app/locally-ai-by-lm-studio/id6741426692"
+      ],
+      "concurrency": {
+        "batching": false,
+        "default": 1,
+        "max": 1,
+        "note": "a chat app on the phone: one conversation at a time",
+        "source": "https://lmstudio.ai/locally",
+        "checked": "2026-12-03"
+      },
+      "multiGpu": null,
+      "decodeEfficiency": 0.6,
+      "calibration": {
+        "note": "[assumption] no phone calibration for MLX on iOS: the generic share of peak bandwidth (assumptions.decodeEfficiency)",
+        "source": "https://lmstudio.ai/locally",
+        "checked": "2026-12-03"
+      },
+      "offload": false,
+      "memory": { "kv": "slots" },
+      "loading": { "swap": true, "maxLoaded": 1 },
+      "checked": "2026-12-03"
     }
   ],
   "usageProfiles": [
@@ -3713,6 +4476,8 @@
     "decodeEfficiencyNote": "[assumption] share of peak memory bandwidth reached while generating, used only for an engine without its own measured decodeEfficiency (see each engine's calibration)",
     "minUsableTps": 10,
     "minUsableTpsNote": "[assumption] slowest estimated speed a suggested best-quality or lightest build may have",
+    "pickHeadroom": 0.1,
+    "pickHeadroomNote": "[assumption] a suggested best-quality build leaves at least 10% of the usable memory free, for a longer conversation and the other apps; when no build does, the rule is dropped",
     "fastTps": 30,
     "fastTpsNote": "[assumption] per-stream speed shown as 'fast' in the capacity map and speedometer",
     "shortContextTokens": 1024,
@@ -3746,6 +4511,123 @@
     "loadPrefillNote": "[assumption] prompt reading takes the share of machine time equal to its mean compute load (arrivals × prompt FLOPs ÷ prefill rate), and stretches decode rounds by 1 ÷ (1 − that share)",
     "loadSlotsNote": "[assumption] engines that reserve memory (slots, vLLM's pool) are sized for the chosen percentile of streams; more streams than that wait in a queue",
     "loadOffloadNote": "[assumption] spilling models to system RAM is not modelled when several models share a machine; such a mix is reported as unknown",
-    "loadPowerNote": "[assumption] the machine draws its rated maximum while any stream is active and its stated idle power otherwise; without a stated idle power the rated maximum is reported"
-  }
+    "loadPowerNote": "[assumption] the machine draws its rated maximum while any stream is active and its stated idle power otherwise; without a stated idle power the rated maximum is reported",
+    "rentalSpeedNote": "[assumption] a rented or hosted GPU's speed is estimated from its published memory bandwidth with the engine's measured efficiency; several GPUs in one instance are counted as one pool with their bandwidth added, without the cost of the links between them (not stated by providers), so it is an upper bound",
+    "peakQueueNote": "[assumption] at the stated peak every request starts at once; replicas serve up to their usable sessions and the rest wait for a slot in arrival order, each wave one reply long (time to first token plus the reply at the per-session speed)"
+  },
+  "rentalGpus": [
+    {
+      "gpu": "a100-40gb",
+      "bandwidthGBs": 1555,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf",
+      "note": "datasheet: 1,555 GB/s for both the 40GB PCIe and SXM cards",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "a100-80gb",
+      "bandwidthGBs": 1935,
+      "backend": "CUDA",
+      "confidence": "low",
+      "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf",
+      "note": "form factor not stated by the provider: the PCIe card's 1,935 GB/s; the SXM card has 2,039 GB/s",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "h100-80gb",
+      "bandwidthGBs": 3350,
+      "backend": "CUDA",
+      "confidence": "low",
+      "source": "https://www.nvidia.com/en-us/data-center/h100/",
+      "note": "form factor not stated by the provider: the SXM card's 3.35 TB/s; the PCIe card is slower",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "h100-nvl-94gb",
+      "bandwidthGBs": 3900,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/h100/",
+      "note": "H100 NVL: 3.9 TB/s",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "h200-141gb",
+      "bandwidthGBs": 4800,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/h200/",
+      "note": "H200 SXM and H200 NVL: 4.8 TB/s",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "h200-nvl-143gb",
+      "bandwidthGBs": 4800,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/h200/",
+      "note": "H200 NVL: 4.8 TB/s",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "b200",
+      "bandwidthGBs": 8000,
+      "backend": "CUDA",
+      "confidence": "low",
+      "source": "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+      "note": "derived: DGX B200 states 64 TB/s for its 8 GPUs, 8 TB/s each",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "l40s-48gb",
+      "bandwidthGBs": 864,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/l40s/",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "l40-48gb",
+      "bandwidthGBs": 864,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/l40/",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "l4-24gb",
+      "bandwidthGBs": 300,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/l4/",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "a10-24gb",
+      "bandwidthGBs": 600,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/products/a10-gpu/",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "mi300x-192gb",
+      "bandwidthGBs": 5300,
+      "backend": "ROCm",
+      "confidence": "low",
+      "source": "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html",
+      "note": "AMD: 5.3 TB/s peak; no engine calibration on AMD GPUs in the catalog",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "mi350x-288gb",
+      "bandwidthGBs": 8000,
+      "backend": "ROCm",
+      "confidence": "low",
+      "source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi350x.html",
+      "note": "AMD: 8 TB/s; no engine calibration on AMD GPUs in the catalog",
+      "checked": "2026-12-03"
+    }
+  ]
 }

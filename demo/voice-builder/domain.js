@@ -214,6 +214,19 @@ function withWords(c) {
     have.length && have.every((x) => x.monthlyCost?.amount != null)
       ? have.reduce((a, x) => a + x.monthlyCost.amount, 0)
       : null;
+  // Unknowns every option shares (a rental's storage and egress) are said once, after the list;
+  // each option then reads its known amount only ("about $1,460.50 a month").
+  const unknownsOf = (x) => [...(x.monthlyCost?.unknowns ?? [])].sort().join('|');
+  const shared =
+    list.length > 1 &&
+    list.every((x) => x.monthlyCost?.amount != null && x.monthlyCost.unknowns?.length) &&
+    list.every((x) => unknownsOf(x) === unknownsOf(list[0]))
+      ? list[0].monthlyCost.unknowns
+      : null;
+  for (const x of list)
+    x.costShort = shared
+      ? phrases.say('cost.about', { amount: money(x.monthlyCost.amount) })
+      : x.cost;
   const need = list[0]?.facts?.find((f) => f.key === 'need');
   c.shortlistInfo = {
     count: list.length,
@@ -236,6 +249,13 @@ function withWords(c) {
     needGb: need?.value ?? null,
     hours: c.scenario?.hoursPerMonth ?? null,
     checked,
+    sharedUnknownsLine: shared
+      ? say1('shortlist.shared_unknowns', {
+          unknowns: shared.map((u) =>
+            phrases.has(`unknown.${u}`) ? phrases.say(`unknown.${u}`, {}) : u,
+          ),
+        })
+      : '',
     ...phase3Words(c),
   };
   return c;
@@ -371,6 +391,7 @@ function buildOptions(spec, c) {
       const fields = source.item ?? item;
       const scope = { ...c, item };
       const env = envOf(c, scope);
+      if (source.where && !holds(source.where, env)) continue;
       const option = { item };
       for (const [k, v] of Object.entries(fields))
         option[k] = OPTION_LITERALS.has(k) ? v : resolve(v, scope, env);

@@ -28,7 +28,7 @@ import {
   rackTag,
   facilityLines,
 } from './bench/build.js';
-import { SLOT } from './domain.js';
+import { SLOT, SLOTS } from './domain.js';
 import { frontier, optionsOf } from './engine.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -119,6 +119,7 @@ function memoryLines(c, unit = null) {
         out.push(
           mem(modelFill(d.index), d.label, `${gb(d.weights + d.reserved + d.busy)} GB`, 0.88),
         );
+    if (m.overhead > 0) out.push(mem('url(#bench-oh)', 'engine overhead', `${gb(m.overhead)} GB`));
     if (m.kept > 0) out.push(mem('url(#bench-os)', 'kept for the system', `${gb(m.kept)} GB`));
     out.push(mem('var(--anatomy-shade-0)', 'free', `${gb(m.free)} GB`));
     if (all.over > 0)
@@ -176,7 +177,10 @@ function factsOf(slot, c, unit = null) {
       title,
       lines: [
         ...(count ? [text(count)] : []),
-        text(`${hw.bandwidth} memory bandwidth${(hw.gpus ?? 1) > 1 ? ' per GPU' : ''}`),
+        // Some catalog figures already say "per GPU" (an 8-GPU server's): say it once.
+        text(
+          `${String(hw.bandwidth ?? '?').replace(/\s*per GPU$/i, '')} memory bandwidth${(hw.gpus ?? 1) > 1 ? ' per GPU' : ''}`,
+        ),
         ...memoryLines(c),
       ],
     };
@@ -359,7 +363,8 @@ function deploymentFacts(c, key) {
   else if (d.resident === true) {
     const i = d.index;
     lines.push(
-      mem(modelFill(i), 'weights', `${gb(m.weights)} GB`, 0.88),
+      mem(modelFill(i), 'weights (the file)', `${gb(m.weights)} GB`, 0.88),
+      mem('url(#bench-oh)', 'engine overhead', `${gb(m.overhead)} GB`),
       mem(modelFill(i), 'cache reserved', `${gb(m.reserved)} GB`, 0.5),
       mem(modelFill(i), 'cache at busy moments', `${gb(m.busy)} GB`, 0.28),
     );
@@ -390,8 +395,9 @@ function deploymentValue(d) {
     streamsP95: r.streams?.p95 ?? r.streams?.pq,
     tpsP50: r.perStreamTps?.p50,
     tpsP95: r.perStreamTps?.pq,
-    memoryGb: m.weights + m.reserved + m.busy,
+    memoryGb: m.weights + m.overhead + m.reserved + m.busy,
     weightsGb: m.weights,
+    overheadGb: m.overhead,
     reservedGb: m.reserved,
     busyGb: m.busy,
     resident: d.resident,
@@ -412,6 +418,9 @@ const PART_SLOTS = [
   'ram',
   'engine',
   'ctx',
+  'kv',
+  'concurrency',
+  'users',
   'usage',
   'purpose',
 ];
@@ -1068,7 +1077,11 @@ export function createBench(root, { onAction = () => {} } = {}) {
     drawBays(c, bays);
 
     const open = frontier(c).map((s) => s.label);
-    desc.textContent = describeBench(c, open);
+    // With no part on the bench yet, the description still names what was decided ("Writing").
+    const said = SLOTS.filter((s) => decided(c, s.id) && relevant(c, s.id)).map((s) =>
+      valueOf(c, s.id),
+    );
+    desc.textContent = describeBench(c, open, said);
     if (focusSlot) focusOn(focusSlot, !instant);
   }
 
@@ -1366,7 +1379,8 @@ export function createBench(root, { onAction = () => {} } = {}) {
     // The part takes about a third of the free region, the bench stays recognisable around it:
     // a gentle zoom (never out past the full view), centred on the part, then shifted back so an
     // edge of the bench stays in view on each axis.
-    const s = Math.max(1, Math.min(1.6, (0.33 * region.w) / box.w, (0.33 * region.h) / box.h));
+    // At most 1.35×, so the board's far edge stays clear of the rail (QA: 1.6× slid under it).
+    const s = Math.max(1, Math.min(1.35, (0.33 * region.w) / box.w, (0.33 * region.h) / box.h));
     const bench = nodes.get('bench') ? boxOf(nodes.get('bench')) : box;
     const inset = 0.06;
     const place = (lo, size, b0, bsize, p0, psize) => {

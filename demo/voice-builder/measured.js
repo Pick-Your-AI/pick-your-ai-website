@@ -99,6 +99,10 @@ export function measuredFor({
   return {
     tps: r.tps,
     aggregateTps: r.agg ?? null,
+    // Time to first token where the source measured it (on-device rows: `tt` seconds for a
+    // `tp`-token prompt); null elsewhere.
+    ttftSeconds: r.tt ?? null,
+    ttftPromptTokens: r.tt != null ? (r.tp ?? null) : null,
     match: differs.length ? 'near' : 'exact',
     differs,
     quant: r.rq ?? r.q,

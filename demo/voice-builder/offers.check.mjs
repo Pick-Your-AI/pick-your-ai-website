@@ -2,24 +2,49 @@
 // Run: node demo/voice-builder/offers.check.mjs
 import assert from 'node:assert/strict';
 import {
+  ECONOMICS_DEFAULTS,
   REQUIREMENTS,
   SNAPSHOT,
   apiModels,
   apiQuote,
+  apiRates,
+  breakEven,
   checklistFor,
   coloLine,
   complianceFor,
+  costPerMtok,
+  economicsFor,
   endpointsFor,
   facilityCost,
   facilityStates,
   impliedRequirements,
   onpremFor,
   openModels,
+  outputTokensPerMonth,
+  ownershipCost,
   plansFor,
   rentalGpus,
   rentalsFor,
+  requestCost,
   teamPlansFor,
 } from './offers.js';
+import {
+  comparablePrice,
+  costText,
+  evidenceFor,
+  factValue,
+  hostPath,
+  keyFacts,
+  labelOf,
+  licenseText,
+  money,
+  perMtokText,
+  plainValue,
+  privacyLines,
+  tcoText,
+  tokensText,
+  upfrontText,
+} from './candidate-view.js';
 import plansFile from './offers/plans.json' with { type: 'json' };
 import apiFile from './offers/api.json' with { type: 'json' };
 import endpointsFile from './offers/endpoints.json' with { type: 'json' };
@@ -37,6 +62,7 @@ import {
   coloRange,
   freshnessLabel,
   isFractional,
+  regionWord,
   rentalFreshness,
   ucRows,
 } from './offers/sources.js';
@@ -503,7 +529,8 @@ check('endpointsFor: catalog id, HF id and quantization filter', () => {
   assert.ok(byCatalog.length >= 5);
   assert.deepEqual(byCatalog, byHf);
   const fp4 = endpointsFor({ openModelId: 'gptoss120', quantization: 'FP4' });
-  assert.ok(fp4.length > 0 && fp4.every((e) => e.quantization.value === 'fp4'));
+  // Number formats read in capitals (QA 46: "Fp4" → "FP4"); the filter still takes any case.
+  assert.ok(fp4.length > 0 && fp4.every((e) => e.quantization.value === 'FP4'));
   const groq = byCatalog.find((e) => e.provider === 'groq');
   assert.equal(groq.claimed.label, 'claimed by the provider');
   assert.equal(groq.retention.zeroRetention, true);
@@ -680,11 +707,11 @@ check('freshness labels: live with the source’s time, else the snapshot date',
   const tz = { timeZone: 'UTC' };
   assert.equal(
     freshnessLabel({ live: true, checkedAt: '2026-12-03T14:05:59Z', ...tz }),
-    'live · checked 14:05',
+    'live · checked 3 Dec 2026, 14:05 UTC',
   );
   assert.equal(
     freshnessLabel({ live: true, checkedAt: '2026-10-29' }),
-    'live · updated 29 Oct 2026',
+    'live · source dated 29 Oct 2026',
   );
   assert.equal(freshnessLabel({ checkedAt: '2026-12-03' }), 'snapshot · 3 Dec 2026');
   assert.equal(freshnessLabel({ checkedAt: null }), 'snapshot · date unknown');
@@ -694,15 +721,15 @@ check('freshness labels: live with the source’s time, else the snapshot date',
   const row = (p) => ({ perGpuHour: p, checkedAt: '2026-12-03T14:05:00Z' });
   assert.equal(
     rentalFreshness(snap, { updatedAt: '2026-12-03T14:06:00Z', row: row(2.49) }, tz).text,
-    'live · checked 14:05',
+    'live · checked 3 Dec 2026, 14:05 UTC',
   );
   assert.equal(
     rentalFreshness(snap, { updatedAt: '2026-12-03T14:06:00Z', row: row(2.1) }, tz).text,
-    'live · checked 14:05: now $2.10/GPU-h (snapshot $2.49/GPU-h)',
+    'live · checked 3 Dec 2026, 14:05 UTC: now $2.10/GPU-h (snapshot $2.49/GPU-h)',
   );
   assert.equal(
     rentalFreshness(snap, { updatedAt: '2026-12-03T14:06:00Z', row: null }, tz).text,
-    'live · checked 14:06: not offered now',
+    'live · checked 3 Dec 2026, 14:06 UTC: not offered now',
   );
 });
 
@@ -1240,10 +1267,643 @@ check('pure: repeated calls return equal, independent results', () => {
   assert.notEqual(complianceFor({ subjectId: 'openai' }).facts[0].value, 'mutated');
 });
 
+// ---------------------------------------------------------------- QA sweep 2026-12-03 (FixData)
+const SRC_X = 'https://example.invalid/source';
+
+check(
+  'QA 1: the no-training fact is labelled as the protection, so "Yes" means not trained on',
+  () => {
+    for (const p of teamPlansFor({ seats: 12 })) {
+      const row = p.admin.find((f) => f.key === 'no_training');
+      if (!row) continue;
+      assert.equal(row.label, 'Not used to train models', p.id);
+      // Every stated value leads with yes or no, so "Not used to train models: Yes" is the claim.
+      if (row.value != null) assert.match(String(row.value), /^(yes|no)\b/i, p.id);
+    }
+    assert.ok(!JSON.stringify(teamPlansFor({ seats: 12 })).includes('Training on your data'));
+  },
+);
+
+check(
+  'QA 5: a server to buy shows its purchase price first and names it as not in the month',
+  () => {
+    const cand = {
+      kind: 'system',
+      nodes: 2,
+      facts: [
+        { key: 'nodes', label: 'nodes', value: 2 },
+        { key: 'gpus', label: 'GPUs per node', value: 8 },
+        { key: 'memory', label: 'accelerator memory per node', value: 768, unit: 'GB' },
+        { key: 'price', label: 'price per node', value: 219119.85, unit: 'USD' },
+      ],
+      upfront: {
+        amount: 438239.7,
+        currency: 'USD',
+        basisCode: 'hardware',
+        sources: [{ url: SRC_X, checked: '2026-12-02' }],
+      },
+    };
+    const [first] = keyFacts(cand, 3);
+    assert.equal(first.key, 'upfront');
+    assert.equal(factValue(first), '$438,239.70');
+    assert.equal(first.source, SRC_X);
+    // A quote-required system: unknown, never $0.
+    const quote = keyFacts({ ...cand, upfront: { amount: null, quote: true, sources: [] } }, 1)[0];
+    assert.equal(factValue(quote), null);
+    assert.equal(quote.status, 'unknown');
+    const t = costText({
+      amount: 997.54,
+      currency: 'USD',
+      partial: true,
+      unknowns: ['network and bandwidth'],
+      excludes: [{ label: 'hardware purchase', amount: 438239.7, currency: 'USD' }],
+    });
+    assert.match(t.sub, /not included: hardware purchase \(\$438,239\.70 up front\), network/);
+    const complete = costText({ amount: 30, currency: 'USD', excludes: [{ amount: 1999 }] });
+    assert.match(complete.sub, /^Not included: hardware purchase \(\$1,999 up front\)/);
+    const unknown = costText({ amount: null, excludes: [{ amount: null, quote: true }] });
+    assert.match(unknown.sub, /quote required/);
+  },
+);
+
+check('QA 7: an unknown seat price never reads as $0; a free plan reads $0 as its price', () => {
+  const unknownPrice = licenseText({ seats: 3, perSeat: null, monthly: null, partial: true });
+  assert.equal(unknownPrice.main, 'unknown');
+  assert.ok(!/\$0/.test(`${unknownPrice.formula} ${unknownPrice.main}`));
+  assert.match(unknownPrice.formula, /price per seat unknown/);
+  const free = licenseText({ seats: 1, perSeat: null, monthly: 0, partial: false });
+  assert.equal(free.formula, '1 seat × $0 (free plan)');
+  assert.equal(free.main, '$0');
+  const flat = licenseText({ seats: 1, billedSeats: 1, perSeat: null, monthly: 20 });
+  assert.equal(flat.formula, '1 seat × $20 a subscription');
+  // Every app plan in the snapshot: "price per seat unknown" only beside an unknown total.
+  for (const p of plansFor({})) {
+    const t = licenseText({
+      seats: 1,
+      billedSeats: p.billedUnits,
+      perSeat: p.price?.perSeat ? p.price.value : null,
+      monthly: p.monthlyCost.amount,
+      partial: p.monthlyCost.amount == null || p.monthlyCost.partial,
+      unknowns: p.monthlyCost.unknowns,
+    });
+    if (/unknown/.test(t.formula)) assert.equal(t.main, 'unknown', p.id);
+  }
+});
+
+check(
+  'QA 13: an agreement to sign is stated and to sign, never also missing; no file names or odd vendor names',
+  () => {
+    const dpa = {
+      req: 'dpa',
+      value: 'yes — DPA with SCCs',
+      source: SRC_X,
+      checked: '2026-12-02',
+      status: 'sourced',
+      agreement: true,
+    };
+    const cand = {
+      key: 'plan:x',
+      evidence: {
+        met: [dpa],
+        missing: [
+          { ...dpa, why: 'signature' },
+          { req: 'residency_eu', why: 'not_confirmed', source: null },
+        ],
+        checklist: [],
+      },
+    };
+    const ev = evidenceFor(cand, {});
+    assert.deepEqual(
+      ev.missing.map((x) => x.req),
+      ['residency_eu'],
+    );
+    assert.deepEqual(
+      ev.toSign.map((x) => x.req),
+      ['dpa'],
+    );
+    assert.equal(ev.toSign[0].outcome, 'to_sign');
+    assert.ok(ev.met.find((x) => x.req === 'dpa').toSign);
+    const text = JSON.stringify([checklistsFile, teamAdminFile, complianceFile]);
+    for (const d of checklistsFile.domains)
+      for (const q of d.questions)
+        assert.ok(!/\.json\b/.test(`${q.question} ${q.why ?? ''}`), `file name in ${q.id}`);
+    // The DPA page (spacexsi.com, checked 2026-12-03) names the company "SpaceX Super Intelligence".
+    assert.ok(!/"SpaceXSI \(formerly xAI\)"/.test(text));
+    assert.ok(text.includes('SpaceX Super Intelligence (SpaceXSI, formerly xAI)'));
+  },
+);
+
+check('QA 25: unknowns, privacy enums and context read in words', () => {
+  const t = costText({ amount: null, unknowns: ['requestsPerDay', 'inputTokens', 'outputTokens'] });
+  assert.equal(
+    t.sub,
+    'Unknown: requests per day, input tokens per request, output tokens per request',
+  );
+  assert.deepEqual(privacyLines({ trainingDefault: 'user_choice', retention: '30 days' }), [
+    'Training: your choice in settings',
+    'Kept: 30 days',
+  ]);
+  assert.deepEqual(privacyLines({ trainingDefault: 'on' }), ['Training: on by default']);
+  assert.equal(tokensText(262144), '256K tokens');
+  assert.equal(tokensText(128000), '128K tokens');
+  assert.equal(tokensText(131072), '128K tokens');
+  assert.equal(factValue({ value: 262144, unit: 'tokens' }), '256K tokens');
+});
+
+check('QA 26: prices are compared only when they buy the same thing', () => {
+  const card = { amount: 1999, currency: 'USD', basis: 'NVIDIA launch price, graphics card only' };
+  const mac = { amount: 1299, currency: 'USD', basis: 'Apple online store, 13-inch, M5, 16 GB' };
+  assert.equal(upfrontText(card).scope, 'gpu');
+  assert.match(upfrontText(card).covers, /graphics card only/);
+  assert.equal(upfrontText(mac).scope, 'system');
+  assert.equal(comparablePrice(card, mac), false);
+  assert.equal(comparablePrice(mac, { ...mac, amount: 2000 }), true);
+  assert.equal(
+    comparablePrice({ amount: 5 }, { amount: 6 }),
+    false,
+    'unstated scope: no difference',
+  );
+  // Every catalog price states what it covers.
+  for (const h of catalog.hardware)
+    if (h.price?.usd != null)
+      assert.ok(upfrontText({ amount: h.price.usd, scope: h.price.scope }).covers, h.id);
+});
+
+check(
+  'QA 29: a rate and the month at that rate never share a label; rates keep their precision',
+  () => {
+    const line = {
+      key: 'line_0',
+      label: 'Input',
+      value: 2.25,
+      unit: 'USD',
+      quantity: 60e6,
+      quantityUnit: 'tokens',
+      rate: 0.0375,
+      rateUnit: 'USD per 1M tokens',
+    };
+    const rate = { key: 'inputRate', label: 'input', value: 0.0375, unit: 'USD per 1M tokens' };
+    assert.notEqual(labelOf(line), labelOf(rate));
+    assert.equal(labelOf(line), 'Input this month');
+    assert.equal(labelOf(rate), 'Input price');
+    assert.equal(factValue(rate), '$0.0375 per 1M tokens');
+    // The total reproduces from what is shown: 60M × $0.0375 = $2.25.
+    assert.equal(factValue(line), '$2.25 (60M tokens × $0.0375 per 1M tokens)');
+    for (const m of apiModels())
+      for (const r of [m.input, m.output])
+        if (r.value != null && r.value < 1 && r.value > 0)
+          assert.ok(
+            factValue({ value: r.value, unit: 'USD per 1M tokens' }).includes(
+              String(Number(r.value.toFixed(4))),
+            ),
+            m.id,
+          );
+  },
+);
+
+check('QA 31: cloud regions read in English ("16区" → "zone 16")', () => {
+  assert.equal(regionWord('16区'), 'zone 16');
+  assert.equal(regionWord('Ashburn, VA'), 'Ashburn, VA');
+  assert.equal(regionWord(null), null);
+  for (const g of rentalGpus())
+    for (const r of rentalsFor({ gpu: g.gpu, commitment: 'any' }))
+      assert.ok(
+        !/[\u3400-\u9fff]/.test(String(r.region.value ?? '')),
+        `${r.id}: ${r.region.value}`,
+      );
+});
+
+check(
+  'QA 35: no doubled product words, cents kept at any size, audit-log text as a sentence',
+  () => {
+    for (const p of plansFile.plans) assert.ok(!/\b(\w+) \1\b/i.test(p.title), p.title);
+    for (const e of plansFile.excluded ?? []) assert.ok(!/\b(\w+) \1\b/i.test(e.name), e.name);
+    assert.ok(
+      plansFile.plans.some((p) => p.title === 'Microsoft 365 Copilot Business (SMB add-on)'),
+    );
+    assert.equal(money(1249.5, 'USD'), '$1,249.50');
+    assert.equal(money(1250, 'USD'), '$1,250');
+    assert.equal(money(438239.7, 'USD'), '$438,239.70');
+    assert.ok(
+      !JSON.stringify(teamAdminFile).includes('no Compliance API Logs Platform on Business'),
+    );
+  },
+);
+
+check('QA 46: number formats in capitals, sources by name, live times with date and zone', () => {
+  assert.equal(plainValue('fp4'), 'FP4');
+  assert.equal(plainValue('bf16 weights'), 'BF16 weights');
+  assert.equal(plainValue('mxfp4'), 'MXFP4');
+  for (const e of endpointsFor({ openModelId: 'gptoss120' }))
+    if (e.quantization.value)
+      assert.equal(e.quantization.value, e.quantization.value.toUpperCase());
+  assert.equal(hostPath(`${UC.api}?gpu=a100`), 'United Compute GPU price data (API)');
+  assert.equal(hostPath('https://www.example.com/pricing'), 'example.com/pricing');
+  assert.match(
+    freshnessLabel({ live: true, checkedAt: '2026-12-03T17:47:00Z', timeZone: 'Europe/Berlin' }),
+    /^live · checked 3 Dec 2026, 18:47 (CET|GMT\+1)$/,
+  );
+});
+
+// ---------------------------------------------------------------- unit economics
+check('economics: request cost and output tokens a month, unknowns named, never 0', () => {
+  assert.equal(outputTokensPerMonth({ requestsPerDay: 100, outputTokens: 500 }), 1.5e6);
+  assert.equal(outputTokensPerMonth({ requestsPerDay: null, outputTokens: 500 }), null);
+  const r = requestCost({ inputRate: 0.1, outputRate: 0.5, inputTokens: 2000, outputTokens: 500 });
+  assert.ok(close(r.amount * 1e6, 450));
+  const cached = requestCost({
+    inputRate: 1,
+    outputRate: 2,
+    cachedInputRate: 0.1,
+    cachedShare: 0.5,
+    inputTokens: 1000,
+    outputTokens: 100,
+  });
+  assert.ok(close(cached.amount * 1e6, 500 + 50 + 200));
+  const u = requestCost({
+    inputRate: 0.1,
+    outputRate: null,
+    inputTokens: 2000,
+    outputTokens: null,
+  });
+  assert.equal(u.amount, null);
+  assert.deepEqual(u.unknowns, ['output tokens per request', 'output rate']);
+  assert.equal(apiRates('no-such-model'), null);
+  const m = apiModels()[0];
+  assert.equal(apiRates(m.id).output.value, m.output.value);
+});
+
+check('economics: cost per million output tokens per route', () => {
+  // API: output rate + input per output token: 0.5 + (2000/500) × 0.1 = 0.9.
+  const api = costPerMtok({
+    kind: 'usage',
+    inputRate: 0.1,
+    outputRate: 0.5,
+    inputTokens: 2000,
+    outputTokens: 500,
+  });
+  assert.ok(close(api.amount, 0.9));
+  assert.equal(api.listOutput, 0.5);
+  const apiUnknown = costPerMtok({ kind: 'usage', inputRate: 0.1, outputRate: 0.5 });
+  assert.equal(apiUnknown.amount, null, 'request size unknown: not worked out');
+  assert.equal(apiUnknown.listOutput, 0.5, 'the list rate still shows');
+  assert.equal(perMtokText(apiUnknown).main, '$0.50 list');
+  // Rental: $2/h × 730 h ÷ min(demand, capacity). Demand 1000 × 500 × 30 = 15M tokens.
+  const rent = costPerMtok({
+    kind: 'rental',
+    hourly: 2,
+    tokensPerSecond: 1000,
+    hoursPerMonth: 730,
+    requestsPerDay: 1000,
+    outputTokens: 500,
+  });
+  assert.ok(close(rent.amount, (2 * 730) / 15));
+  assert.ok(close(rent.atFullUse, (2 / 3.6e6) * 1e6), 'full use: $/h ÷ tokens an hour');
+  assert.ok(close(rent.utilisation, 15e6 / (1000 * 3600 * 730)));
+  // Owned: $36,000 over 3 years + $500 electricity, at full use of 730 h × 2000 tok/s.
+  const own = costPerMtok({
+    kind: 'owned',
+    capex: 36000,
+    energyMonthly: 500,
+    tokensPerSecond: 2000,
+    hoursPerMonth: 730,
+  });
+  assert.ok(close(own.amount, (1000 + 500) / ((2000 * 3600 * 730) / 1e6)));
+  assert.equal(own.partial, false);
+  assert.equal(own.inputs.find((i) => i.key === 'lifeYears').status, 'assumed');
+  assert.equal(ECONOMICS_DEFAULTS.lifeYears, 3);
+  // Unknown hardware price: a known subtotal (electricity) with the price named, never as $0.
+  const noPrice = costPerMtok({
+    kind: 'owned',
+    capex: null,
+    energyMonthly: 500,
+    tokensPerSecond: 2000,
+    hoursPerMonth: 730,
+  });
+  assert.equal(noPrice.partial, true);
+  assert.deepEqual(noPrice.unknowns, ['hardware price']);
+  assert.match(perMtokText(noPrice).main, /\+$/);
+  // Unknown throughput: no figure at all.
+  const noSpeed = costPerMtok({
+    kind: 'owned',
+    capex: 36000,
+    energyMonthly: 500,
+    hoursPerMonth: 730,
+  });
+  assert.equal(noSpeed.amount, null);
+  assert.ok(noSpeed.unknowns.includes('throughput (output tokens per second)'));
+  assert.equal(perMtokText(noSpeed).main, 'unknown');
+  // Colocation range: low and high ends; the figure is the low end.
+  const colo = costPerMtok({
+    kind: 'owned',
+    capex: 36000,
+    energyMonthly: 500,
+    colo: true,
+    coloMonthly: { low: 300, high: 600 },
+    tokensPerSecond: 2000,
+    hoursPerMonth: 730,
+  });
+  assert.ok(colo.low < colo.high && colo.amount === colo.low);
+  assert.ok(perMtokText(colo).main.includes('–'));
+  const coloUnknown = costPerMtok({
+    kind: 'owned',
+    capex: 36000,
+    energyMonthly: 500,
+    colo: true,
+    tokensPerSecond: 2000,
+    hoursPerMonth: 730,
+  });
+  assert.ok(coloUnknown.unknowns.includes('colocation fee') && coloUnknown.partial);
+  // App plans: n/a with the reason.
+  const plan = costPerMtok({ kind: 'plan' });
+  assert.equal(plan.applies, false);
+  assert.equal(perMtokText(plan).main, 'n/a');
+  assert.match(plan.reason, /per seat/);
+});
+
+check('economics: break-even requests a day, capacity and chart series', () => {
+  const b = breakEven({
+    fixedMonthly: 1500,
+    apiPerRequest: 0.001,
+    capacityRequestsPerDay: 100000,
+    requestsPerDay: 60000,
+  });
+  assert.equal(b.requestsPerDay, 50000);
+  assert.equal(b.within, true);
+  assert.equal(b.statedBeats, true);
+  assert.ok(b.series.length > 2 && b.series[0].requestsPerDay === 0);
+  for (const p of b.series) assert.ok(close(p.api, p.requestsPerDay * 30 * 0.001));
+  const tooSmall = breakEven({
+    fixedMonthly: 1500,
+    apiPerRequest: 0.001,
+    capacityRequestsPerDay: 10000,
+  });
+  assert.equal(tooSmall.within, false, 'the API stays cheaper up to what the machine can serve');
+  assert.ok(
+    tooSmall.series.some((p) => p.fixed === null),
+    'the fixed line ends at capacity',
+  );
+  const unknown = breakEven({ fixedMonthly: null, apiPerRequest: 0.001 });
+  assert.equal(unknown.requestsPerDay, null);
+  assert.ok(unknown.unknowns.includes('fixed monthly cost'));
+  assert.deepEqual(unknown.series, []);
+  const band = breakEven({
+    fixedMonthly: 1500,
+    fixedLow: 1500,
+    fixedHigh: 1800,
+    apiPerRequest: 0.001,
+  });
+  assert.equal(band.low, 50000);
+  assert.equal(band.high, 60000);
+});
+
+check('economics: cash over 1/3/5 years, with ranges and named unknowns', () => {
+  const [y1, y3] = ownershipCost({
+    capex: 36000,
+    energyMonthly: 500,
+    colo: true,
+    coloMonthly: { low: 300, high: 600 },
+    rentMonthly: 1460,
+    apiMonthly: null,
+    apiUnknowns: ['requests per day'],
+  });
+  assert.equal(y1.years, 1);
+  assert.equal(y3.own.low, 36000 + 36 * 800);
+  assert.equal(y3.own.high, 36000 + 36 * 1100);
+  assert.ok(y3.own.unknowns.includes('resale value'));
+  assert.equal(y3.rent.amount, 1460 * 36);
+  assert.equal(y3.api.amount, null);
+  assert.deepEqual(y3.api.unknowns, ['requests per day']);
+  assert.equal(tcoText(y3).api.main, 'unknown');
+  assert.match(tcoText(y3).own.main, /^\$64,800–\$75,600\+$/);
+  const noPrice = ownershipCost({ capex: null, energyMonthly: 500, years: [3] })[0];
+  assert.ok(noPrice.own.unknowns.includes('hardware price'));
+  assert.equal(noPrice.own.amount, 18000, 'electricity alone, marked partial');
+  assert.equal(noPrice.own.partial, true);
+  const owned = ownershipCost({ owned: true, energyMonthly: 100, years: [1] })[0];
+  assert.equal(owned.own.amount, 1200, 'already owned: no purchase counted');
+});
+
+check('economicsFor: candidates of every route, against a reference API', () => {
+  const api = apiModels().find((m) => m.input.value != null && m.output.value != null);
+  const reference = { kind: 'api', id: api.id, key: `api:${api.id}`, title: api.name };
+  const scenario = { requestsPerDay: 1000, inputTokens: 2000, outputTokens: 500 };
+  const perReq = (2000 * api.input.value + 500 * api.output.value) / 1e6;
+  // API candidate: its own list rates.
+  const a = economicsFor(reference, { scenario, reference });
+  assert.ok(close(a.perMtok.amount, (perReq / 500) * 1e6));
+  assert.equal(a.breakEven, null);
+  // App plan: n/a.
+  assert.equal(economicsFor({ kind: 'plan' }, { scenario, reference }).perMtok.applies, false);
+  // Server to buy, sized for 64 at the peak by load.js; colocation range from facility lines.
+  const sys = {
+    kind: 'system',
+    route: 'buy_or_colo',
+    upfront: {
+      amount: 41700,
+      currency: 'USD',
+      sources: [{ url: SRC_X, checked: '2026-12-02', status: 'sourced' }],
+    },
+    load: { peakStreams: 64, atTarget: { tps: 20, peakStreams: 64, capacityStreams: 72 } },
+    facility: {
+      itKw: 1.2,
+      pue: 1.5,
+      lines: [
+        { key: 'it', rate: 0.13 },
+        { key: 'colo', amountRange: { low: 200, high: 400 } },
+      ],
+      monthly: {
+        unknowns: [
+          'demand charges and time-of-use rates',
+          'colocation space and power fee (quote required)',
+        ],
+      },
+    },
+    monthlyCost: { unknowns: [] },
+  };
+  const e = economicsFor(sys, { scenario, reference });
+  assert.equal(e.perMtok.inputs.find((i) => i.key === 'tokensPerSecond').value, 1280);
+  const energy = 1.2 * 1.5 * 730 * 0.13;
+  assert.ok(close(e.perMtok.monthly, 41700 / 36 + energy + 200));
+  assert.ok(e.perMtok.unknowns.includes('demand charges and time-of-use rates'));
+  assert.ok(
+    !e.perMtok.unknowns.some((u) => /colocation/.test(u)),
+    'the range stands in for the fee',
+  );
+  assert.ok(close(e.breakEven.requestsPerDay, (41700 / 36 + energy + 200) / (30 * perReq)));
+  assert.equal(e.reference.id, api.id);
+  assert.equal(e.tco.years.length, 3);
+  assert.ok(close(e.tco.years[0].api.amount, perReq * 1000 * 30 * 12));
+  assert.ok(e.tco.years[0].rent.unknowns[0].includes('64 sessions'), 'no rental of another size');
+  const sized = economicsFor(sys, {
+    scenario,
+    reference,
+    rental: { monthlyCost: { amount: 900, unknowns: ['storage'] } },
+    rentalSessions: 64,
+  });
+  assert.equal(sized.tco.years[0].rent.amount, 10800);
+  // Quote-required price: the purchase is named, the rest still counted.
+  const quote = economicsFor(
+    { ...sys, upfront: { amount: null, quote: true, sources: [] } },
+    { scenario, reference },
+  );
+  assert.ok(quote.perMtok.unknowns.includes('hardware price (quote required)'));
+  assert.equal(quote.breakEven.requestsPerDay, null);
+  assert.ok(quote.tco.years[0].own.unknowns.includes('hardware price'));
+  // Rental: hourly × hours ÷ tokens; storage and egress stay named.
+  const r = economicsFor(
+    {
+      kind: 'rental',
+      hourly: { amount: 2, source: SRC_X },
+      throughput: { tokensPerSecond: 500, streams: 4 },
+      monthlyCost: { unknowns: ['storage'] },
+    },
+    { scenario, reference },
+  );
+  assert.ok(close(r.perMtok.monthly, 2 * 730));
+  assert.ok(r.perMtok.unknowns.includes('storage'));
+  assert.ok(r.tco.years.every((y) => y.own === null));
+  // A home machine: hours unknown → unknown, not zero.
+  const local = economicsFor(
+    {
+      kind: 'local',
+      route: 'own_device',
+      upfront: { amount: 1999, sources: [] },
+      powerKw: { value: 0.6 },
+      facts: [{ key: 'tps', value: 100 }],
+    },
+    { scenario: { requestsPerDay: 50, inputTokens: 2000, outputTokens: 500 }, reference },
+  );
+  assert.equal(local.perMtok.amount, null);
+  assert.ok(local.perMtok.unknowns.includes('hours a month'));
+  const localHours = economicsFor(
+    {
+      kind: 'local',
+      route: 'own_device',
+      upfront: { amount: 1999, sources: [] },
+      powerKw: { value: 0.6 },
+      facts: [{ key: 'tps', value: 100 }],
+    },
+    {
+      scenario: { requestsPerDay: 50, inputTokens: 2000, outputTokens: 500, hoursPerMonth: 240 },
+      reference,
+      state: 'US',
+      tariff: 'residential',
+    },
+  );
+  assert.ok(localHours.perMtok.amount > 0);
+  assert.match(
+    localHours.perMtok.inputs.find((i) => i.key === 'tokensPerSecond').note,
+    /one stream/,
+  );
+});
+
+check('QA 13/32: evidence request and data sheet words (datasheet.js)', async () => {
+  globalThis.matchMedia ??= () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  const D = await import('./datasheet.js');
+  const dpa = {
+    req: 'dpa',
+    label: 'Data processing agreement (DPA)',
+    value: 'yes',
+    source: SRC_X,
+    checked: '2026-12-02',
+    toSign: true,
+  };
+  const html = D.evidenceRequestHtml(
+    {
+      candidate: { title: 'Team plan', kind: 'plan' },
+      evidence: {
+        met: [dpa],
+        missing: [
+          {
+            req: 'dpa',
+            outcome: 'not_confirmed',
+            why: 'Offered, but only with an agreement your organisation signs.',
+          },
+          { req: 'residency_eu', label: 'Data stored in the EU', outcome: 'not_confirmed' },
+        ],
+        checklist: [],
+      },
+      routes: {
+        dataClass: 'eu_personal',
+        load: { peakStreams: 10, vendorRun: true, atTarget: null, withNodeDown: null },
+      },
+    },
+    { date: '2026-12-03' },
+  );
+  assert.ok(
+    !html.includes('With one node down') && !html.includes('At target'),
+    'no node rows for an app',
+  );
+  assert.ok(html.includes('Missing evidence (1)'), 'the DPA is not missing');
+  assert.ok(html.includes('Agreements to sign (1)'));
+  const { makeContext } = await import('./domain.js');
+  const c = makeContext({ model: 'q36', hw: 'desktop5090', ram: 64, engine: 'llamacpp' });
+  const d = D.sheetData(c);
+  for (const a of d.assumptions) assert.ok(!/\b[a-z]+[A-Z]\w* = /.test(a), `raw key: ${a}`);
+  const svg = D.datasheetSvg(c, { size: 'a4' });
+  // Every text that starts left stays inside the 1000-unit sheet at mono glyph widths.
+  for (const m of svg.matchAll(
+    /<text x="([\d.]+)"[^>]*font-size="([\d.]+)"(?![^>]*text-anchor)[^>]*>([^<]*)<\/text>/g,
+  )) {
+    const width = m[3].replace(/&[a-z]+;|&#\d+;/g, 'x').length * Number(m[2]) * 0.6;
+    assert.ok(Number(m[1]) + width <= 1000 + 1, `overflows: ${m[3].slice(0, 60)}`);
+  }
+});
+
+check(
+  'wiring (providers.js): economics, purchase left out of the month, prices off Capabilities',
+  async () => {
+    const { makeContext } = await import('./domain.js');
+    const buy = makeContext({
+      route: 'buy_or_colo',
+      org: 'company',
+      model: 'q35b',
+      concurrency: 64,
+    });
+    const sys = buy.shortlist[0];
+    assert.equal(sys.monthlyCost.excludes[0].key, 'hardware');
+    assert.equal(sys.monthlyCost.excludes[0].amount, sys.upfront.amount);
+    assert.match(costText(sys.monthlyCost).sub, /hardware purchase \(\$[\d,.]+ up front\)/);
+    assert.equal(upfrontText(sys.upfront).scope, 'nodes');
+    assert.ok(sys.economics.perMtok.applies);
+    assert.equal(sys.economics.reference.key, buy.routeTops.model_api.key);
+    assert.equal(sys.economics.tco.years.length, 3);
+    const api = makeContext({
+      route: 'model_api',
+      requestsPerDay: 1000,
+      inputTokens: 2000,
+      outputTokens: 400,
+    });
+    for (const x of api.shortlist) {
+      assert.ok(x.economics.perMtok.amount > 0, x.title);
+      for (const f of x.facts)
+        if (/Rate$/.test(f.key)) assert.notEqual(f.row, 'capabilities', `${x.title} ${f.key}`);
+    }
+    const apps = makeContext({ route: 'assistant_app' });
+    assert.equal(apps.shortlist[0].economics.perMtok.applies, false);
+    const local = makeContext({
+      model: 'q36',
+      hw: 'desktop5090',
+      ram: 64,
+      engine: 'llamacpp',
+      recipe: 'UD-Q4_K_M',
+      concurrency: 1,
+    });
+    const own = local.routeTops.own_device;
+    assert.ok(own.throughput.tokensPerSecond > 0 && own.powerKw.value > 0);
+    assert.ok(own.economics.perMtok.unknowns.includes('hours a month'), 'no hours: unknown, not 0');
+  },
+);
+
 let failed = 0;
 for (const [name, fn] of checks) {
   try {
-    fn();
+    await fn();
     console.log(`ok   ${name}`);
   } catch (err) {
     failed += 1;

@@ -549,7 +549,8 @@ export function endpointsFor({ openModelId, quantization } = {}) {
           checked: price.checked,
           status: 'sourced',
         })),
-        quantization: sourced(e.quantization, e.src.quantization, {
+        // Number formats are written in capitals (FP4, BF16, MXFP4), as their specs write them.
+        quantization: sourced(e.quantization?.toUpperCase() ?? null, e.src.quantization, {
           note: e.quantization ? 'as reported by the Hugging Face router' : undefined,
         }),
         contextLimit: sourced(e.contextLimit, e.src.context, {
@@ -746,7 +747,9 @@ const ADMIN_LABEL = {
   audit_logs: 'Audit logs',
   retention_controls: 'Retention controls',
   residency: 'Data residency',
-  no_training: 'Training on your data',
+  // The fact's value says yes or no to this label ("yes — no training on business data"), so
+  // the label is the protection itself: "Training on your data: Yes" read as the opposite.
+  no_training: 'Not used to train models',
   dpa: 'Data processing agreement',
   baa: 'Business associate agreement (HIPAA)',
   fedramp: 'FedRAMP',
@@ -1291,6 +1294,680 @@ export function facilityStates() {
       .map((r) => ({ code: r.code, area: r.area }))
       .sort((a, b) => a.area.localeCompare(b.area)),
   ];
+}
+
+// ---------------------------------------------------------------- unit economics
+// Cost per million output tokens on every route at the stated use, the requests per day where
+// owning or renting beats a reference API, and cash over 1/3/5 years. Every input is a fact row
+// (value, unit, source, checked, status, editable); an unknown input leaves the result unknown,
+// or a known subtotal with the unknown named, never 0.
+const PER_M_OUT = 'USD per 1M output tokens';
+const DAYS = 30;
+
+/**
+ * Defaults the economics assume when the speaker said nothing: the hardware written off evenly
+ * over `lifeYears` with no resale value (an assumption, editable), periods for cash over time.
+ */
+export const ECONOMICS_DEFAULTS = Object.freeze({
+  lifeYears: 3,
+  lifeNote:
+    'assumed: straight-line write-off with no resale value; change it to your own depreciation period',
+  years: Object.freeze([1, 3, 5]),
+  days: DAYS,
+});
+
+const input = (key, label, value, extra = {}) => ({
+  key,
+  label,
+  value: value ?? null,
+  unit: extra.unit ?? null,
+  source: extra.source ?? null,
+  checked: extra.checked ?? null,
+  status: value == null ? 'unknown' : (extra.status ?? 'sourced'),
+  editable: Boolean(extra.editable),
+  ...(extra.note ? { note: extra.note } : {}),
+});
+const mul = (...xs) => (xs.some((x) => x == null) ? null : xs.reduce((a, b) => a * b, 1));
+
+/** Output tokens a month at the stated requests per day and output tokens per request. */
+export function outputTokensPerMonth({ requestsPerDay, outputTokens, days = DAYS } = {}) {
+  return mul(finite(requestsPerDay), finite(outputTokens), finite(days));
+}
+
+/**
+ * Cost of one request at list rates: input (uncached and cached at their rates) plus output,
+ * unrounded (a cent-rounded line would hide sub-cent requests). null when a rate or the request
+ * shape is unknown; `unknowns` names which.
+ */
+export function requestCost({
+  inputRate,
+  outputRate,
+  cachedInputRate,
+  cachedShare = 0,
+  inputTokens,
+  outputTokens,
+} = {}) {
+  const share = Math.min(1, Math.max(0, finite(cachedShare) ?? 0));
+  const inTok = finite(inputTokens);
+  const outTok = finite(outputTokens);
+  const inR = finite(inputRate);
+  const outR = finite(outputRate);
+  const cR = share > 0 ? finite(cachedInputRate) : 0;
+  const unknowns = [
+    inTok == null && 'input tokens per request',
+    outTok == null && 'output tokens per request',
+    inR == null && 'input rate',
+    outR == null && 'output rate',
+    cR == null && 'cached input rate',
+  ].filter(Boolean);
+  if (unknowns.length) return { amount: null, currency: CURRENCY, unknowns };
+  return {
+    amount: (inTok * (1 - share) * inR + inTok * share * cR + outTok * outR) / 1e6,
+    currency: CURRENCY,
+    unknowns: [],
+  };
+}
+
+/** List rates of an API model (api.json) as rate facts, or null for an unknown id. */
+export function apiRates(modelId) {
+  const m = findApiModel(modelId);
+  if (!m) return null;
+  return {
+    id: m.id,
+    name: m.name,
+    input: { ...m.rates.input, unit: PER_M },
+    output: { ...m.rates.output, unit: PER_M },
+    cachedInput: { ...m.rates.cachedInput, unit: PER_M },
+  };
+}
+
+/**
+ * Cost per million output tokens. `kind`:
+ * - 'usage' (a model API or provider endpoint): the list output rate, and per million output
+ *   tokens with the input each request sends (needs the request shape);
+ * - 'rental': the hours billed × the hourly rate ÷ the tokens served in them;
+ * - 'owned': the hardware written off over `lifeYears` + electricity (+ colocation, a range) a
+ *   month ÷ the tokens served that month;
+ * - 'plan': n/a, a flat price per seat with usage limits, not a price per token.
+ * Tokens served: the stated demand (output tokens a month) when known, at most what the machine
+ * produces in the billed or powered hours (`tokensPerSecond` × hours); else that full capacity,
+ * said so. `atFullUse` is the cost at full use of those hours.
+ */
+export function costPerMtok(x = {}) {
+  const kind = x.kind;
+  const base = {
+    kind,
+    applies: kind !== 'plan',
+    reason: null,
+    amount: null,
+    low: null,
+    high: null,
+    currency: CURRENCY,
+    unit: PER_M_OUT,
+    partial: false,
+    unknowns: [],
+    basis: null,
+    listOutput: null,
+    atFullUse: null,
+    utilisation: null,
+    overCapacity: false,
+    tokensPerMonth: null,
+    capacityTokensPerMonth: null,
+    inputs: [],
+  };
+  if (kind === 'plan')
+    return {
+      ...base,
+      reason: 'a flat price per seat; the plan sets usage limits, not a price per token',
+    };
+  if (kind === 'usage') {
+    const rate = (f) => (f && typeof f === 'object' ? finite(f.value) : finite(f));
+    const out = rate(x.outputRate);
+    const req = requestCost({
+      inputRate: rate(x.inputRate),
+      outputRate: out,
+      cachedInputRate: rate(x.cachedInputRate),
+      cachedShare: x.cachedShare,
+      inputTokens: x.inputTokens,
+      outputTokens: x.outputTokens,
+    });
+    const outTok = finite(x.outputTokens);
+    const src = (f) => (f && typeof f === 'object' ? f : {});
+    return {
+      ...base,
+      listOutput: out,
+      amount: req.amount == null || !outTok ? null : (req.amount / outTok) * 1e6,
+      unknowns: req.unknowns,
+      basis:
+        req.amount == null
+          ? 'list output rate; the input each request sends is not counted until the request size is known'
+          : 'list rates: output, plus the input each request sends, per million output tokens',
+      inputs: [
+        input('inputRate', 'input rate', rate(x.inputRate), { ...src(x.inputRate), unit: PER_M }),
+        input('outputRate', 'output rate', out, { ...src(x.outputRate), unit: PER_M }),
+        input('inputTokens', 'input tokens per request', finite(x.inputTokens), {
+          status: 'user',
+          editable: true,
+        }),
+        input('outputTokens', 'output tokens per request', outTok, {
+          status: 'user',
+          editable: true,
+        }),
+      ],
+    };
+  }
+  const tps = finite(x.tokensPerSecond);
+  const hours = finite(x.hoursPerMonth);
+  const demand = outputTokensPerMonth(x);
+  const capacity = mul(tps, 3600, hours);
+  const served =
+    demand != null && capacity != null ? Math.min(demand, capacity) : (capacity ?? null);
+  const unknowns = [
+    tps == null && 'throughput (output tokens per second)',
+    hours == null && 'hours a month',
+  ].filter(Boolean);
+  const tokenInputs = [
+    input('tokensPerSecond', 'output tokens per second, all sessions', tps, {
+      unit: 'tokens/s',
+      status: x.tokensPerSecondStatus ?? 'estimated',
+      ...(x.tokensPerSecondNote ? { note: x.tokensPerSecondNote } : {}),
+    }),
+    input('hoursPerMonth', 'hours a month', hours, {
+      unit: 'h',
+      status: x.hoursStatus ?? 'user',
+      editable: true,
+      ...(x.hoursNote ? { note: x.hoursNote } : {}),
+    }),
+  ];
+  let monthly = null;
+  let low = null;
+  let high = null;
+  let inputs = tokenInputs;
+  let basis;
+  if (kind === 'rental') {
+    const rate = finite(x.hourly);
+    if (rate == null) unknowns.push('hourly rate');
+    monthly = mul(rate, hours);
+    unknowns.push(...(x.unknowns ?? []));
+    inputs = [
+      input('hourly', 'rental per hour, the whole machine', rate, {
+        unit: 'USD per hour',
+        source: x.hourlySource,
+        checked: x.hourlyChecked,
+      }),
+      ...tokenInputs,
+    ];
+    basis = 'hourly rate × hours billed ÷ tokens served';
+  } else {
+    const capex = finite(x.capex);
+    const life = finite(x.lifeYears) ?? ECONOMICS_DEFAULTS.lifeYears;
+    const energy = finite(x.energyMonthly);
+    const colo = x.coloMonthly ?? null;
+    if (capex == null && !x.owned) unknowns.push(x.capexUnknown ?? 'hardware price');
+    if (energy == null) unknowns.push('electricity');
+    unknowns.push(...(x.unknowns ?? []));
+    const writeOff = x.owned ? 0 : capex == null ? null : capex / (life * 12);
+    const known = [writeOff, energy].filter((v) => v != null);
+    monthly = known.length ? known.reduce((a, b) => a + b, 0) : null;
+    // A published colocation range: the figure is its low end, `low`–`high` the band.
+    if (monthly != null && colo && finite(colo.low) != null && finite(colo.high) != null) {
+      low = monthly + colo.low;
+      high = monthly + colo.high;
+      monthly = low;
+    } else if (x.colo && monthly != null) unknowns.push('colocation fee');
+    inputs = [
+      input(
+        'capex',
+        x.owned ? 'hardware (already owned, not counted)' : 'hardware price',
+        x.owned ? 0 : capex,
+        {
+          unit: 'USD',
+          source: x.capexSource,
+          checked: x.capexChecked,
+          status: x.owned ? 'user' : x.capexStatus,
+          editable: true,
+        },
+      ),
+      input('lifeYears', 'written off over', life, {
+        unit: 'years',
+        status: x.lifeYears == null ? 'assumed' : 'user',
+        editable: true,
+        note: ECONOMICS_DEFAULTS.lifeNote,
+      }),
+      input('energyMonthly', 'electricity a month', energy, {
+        unit: 'USD',
+        status: energy == null ? 'unknown' : 'derived',
+        ...(x.energyNote ? { note: x.energyNote } : {}),
+      }),
+      ...(x.colo
+        ? [
+            input('coloMonthly', 'colocation a month (published range)', colo && finite(colo.low), {
+              unit: 'USD',
+              status: colo ? 'range' : 'unknown',
+              editable: true,
+              note: colo ? `${usd(colo.low)}–${usd(colo.high)} a month, not a quote` : undefined,
+            }),
+          ]
+        : []),
+      ...tokenInputs,
+    ];
+    basis = x.owned
+      ? 'electricity ÷ tokens served (the hardware is already owned)'
+      : `hardware over ${life} years + electricity${x.colo ? ' + colocation' : ''} ÷ tokens served`;
+  }
+  const perM = (v) => (v == null || !served ? null : (v / served) * 1e6);
+  const partial = unknowns.length > 0;
+  return {
+    ...base,
+    amount: perM(monthly),
+    low: perM(low),
+    high: perM(high),
+    partial: partial && monthly != null && served != null,
+    unknowns,
+    basis:
+      demand == null
+        ? `${basis}, at full use of the hours (requests per day not stated)`
+        : `${basis}, at your requests`,
+    atFullUse: capacity ? (monthly == null ? null : (monthly / capacity) * 1e6) : null,
+    utilisation: demand != null && capacity ? Math.min(1, demand / capacity) : null,
+    overCapacity: demand != null && capacity != null && demand > capacity,
+    monthly,
+    tokensPerMonth: served,
+    capacityTokensPerMonth: capacity,
+    inputs,
+  };
+}
+
+/**
+ * Requests a day where a fixed monthly cost (owning or renting for the stated hours) beats paying
+ * an API per request: fixed ÷ (days × API cost per request). Above `capacityRequestsPerDay` the
+ * machine cannot keep up (more machines would change the fixed cost), so `within` says whether the
+ * break-even is reachable. `series` is the chart: monthly cost of each at `points` request rates
+ * from 0 to a ceiling past the break-even and the stated use; the fixed line ends at capacity.
+ * `fixedLow`/`fixedHigh` give a band when the fixed cost is a range (colocation).
+ */
+export function breakEven({
+  fixedMonthly,
+  fixedLow = null,
+  fixedHigh = null,
+  apiPerRequest,
+  capacityRequestsPerDay = null,
+  requestsPerDay = null,
+  days = DAYS,
+  points = 24,
+  unknowns = [],
+} = {}) {
+  const fixed = finite(fixedMonthly);
+  const per = finite(apiPerRequest);
+  const cap = finite(capacityRequestsPerDay);
+  const missing = [
+    ...unknowns,
+    fixed == null && 'fixed monthly cost',
+    per == null && 'API cost per request',
+  ].filter(Boolean);
+  const at = (f) => (f == null || per == null || per <= 0 ? null : f / (days * per));
+  const r = at(fixed);
+  const out = {
+    requestsPerDay: r,
+    low: at(finite(fixedLow)),
+    high: at(finite(fixedHigh)),
+    capacityRequestsPerDay: cap,
+    within: r == null || cap == null ? null : r <= cap,
+    stated: finite(requestsPerDay),
+    statedBeats:
+      r == null || finite(requestsPerDay) == null
+        ? null
+        : finite(requestsPerDay) >= r && (cap == null || finite(requestsPerDay) <= cap),
+    partial: missing.length > 0 && r != null,
+    unknowns: missing,
+    series: [],
+  };
+  if (r == null) return out;
+  const top = Math.max(r * 2, finite(requestsPerDay) ?? 0, Math.min(cap ?? 0, r * 4)) || 1;
+  for (let i = 0; i <= points; i += 1) {
+    const q = (top * i) / points;
+    out.series.push({
+      requestsPerDay: q,
+      api: q * days * per,
+      fixed: cap != null && q > cap ? null : fixed,
+      ...(finite(fixedLow) != null ? { fixedLow, fixedHigh } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Cash over each period in `years`: owning = hardware up front + (electricity + colocation) each
+ * month; renting and the API = their monthly cost × months. A part that is unknown is named and
+ * the rest is a known subtotal; a range (colocation) gives low and high. Never discounted.
+ */
+export function ownershipCost({
+  years = ECONOMICS_DEFAULTS.years,
+  capex,
+  owned = false,
+  energyMonthly,
+  coloMonthly = null,
+  colo = false,
+  ownUnknowns = [],
+  rentMonthly,
+  rentUnknowns = [],
+  apiMonthly,
+  apiUnknowns = [],
+} = {}) {
+  const cx = owned ? 0 : finite(capex);
+  const energy = finite(energyMonthly);
+  const lo = coloMonthly ? finite(coloMonthly.low) : null;
+  const hi = coloMonthly ? finite(coloMonthly.high) : null;
+  const ownMissing = [
+    cx == null && 'hardware price',
+    energy == null && 'electricity',
+    colo && lo == null && 'colocation fee',
+    ...ownUnknowns,
+    'resale value',
+    'support contracts and spare parts',
+    'staff time',
+  ].filter(Boolean);
+  const total = (monthly, unknowns, n, upfront = 0) => {
+    const m = finite(monthly);
+    return {
+      amount: m == null && !upfront ? null : cents((upfront ?? 0) + (m ?? 0) * n),
+      partial: unknowns.length > 0 && (m != null || Boolean(upfront)),
+      unknowns: m == null && !unknowns.length ? ['monthly cost'] : [...unknowns],
+    };
+  };
+  return years.map((y) => {
+    const n = y * 12;
+    const known = cx != null || energy != null;
+    const base = (cx ?? 0) + (energy ?? 0) * n;
+    return {
+      years: y,
+      own: {
+        amount: known ? cents(base + (lo != null ? lo * n : 0)) : null,
+        low: known && lo != null ? cents(base + lo * n) : null,
+        high: known && hi != null ? cents(base + hi * n) : null,
+        partial: known,
+        unknowns: ownMissing,
+      },
+      rent: total(rentMonthly, rentUnknowns, n),
+      api: total(apiMonthly, apiUnknowns, n),
+    };
+  });
+}
+
+/**
+ * The economics of one candidate (the routes contract's shortlist items) at the stated use:
+ * { perMtok, breakEven, tco, reference }. `ctx`: { scenario (requestsPerDay, inputTokens,
+ * outputTokens, cachedShare, hoursPerMonth), reference (an API candidate: its id and rates, the
+ * break-even and TCO's API column), rental and rentalSessions (a rental candidate and the
+ * sessions it is sized for: the TCO's rent column, used only at the candidate's own size),
+ * state, tariff, lifeYears, years }. Throughput: `cand.throughput.tokensPerSecond` (all
+ * sessions), else a sized server's load at the peak, else the speed fact (one stream, said so).
+ * Pure; unknowns stay named.
+ */
+export function economicsFor(cand, ctx = {}) {
+  if (!cand) return null;
+  const s = ctx.scenario ?? {};
+  const shape = {
+    requestsPerDay: s.requestsPerDay,
+    inputTokens: s.inputTokens,
+    outputTokens: s.outputTokens,
+    cachedShare: s.cachedShare ?? 0,
+  };
+  const factOf = (c, key) => (c?.facts ?? []).find((f) => f.key === key) ?? null;
+  const ratesOf = (c) => {
+    if (!c) return null;
+    if (c.kind === 'api') {
+      const r = apiRates(c.id);
+      return r && { input: r.input, output: r.output, cachedInput: r.cachedInput };
+    }
+    if (c.kind === 'endpoint')
+      return {
+        input: factOf(c, 'inputRate'),
+        output: factOf(c, 'outputRate'),
+        cachedInput: factOf(c, 'cachedInputRate'),
+      };
+    return null;
+  };
+  const ref = ctx.reference ?? null;
+  const refRates = ratesOf(ref);
+  const refReq = refRates
+    ? requestCost({
+        inputRate: refRates.input?.value,
+        outputRate: refRates.output?.value,
+        cachedInputRate: refRates.cachedInput?.value,
+        ...shape,
+      })
+    : { amount: null, unknowns: ['reference API'] };
+  const reference = ref
+    ? {
+        key: ref.key ?? null,
+        id: ref.id ?? null,
+        title: ref.title ?? null,
+        perRequest: refReq.amount,
+        perMtok: costPerMtok({
+          kind: 'usage',
+          inputRate: refRates?.input,
+          outputRate: refRates?.output,
+          cachedInputRate: refRates?.cachedInput,
+          ...shape,
+        }),
+      }
+    : null;
+  const apiMonthly =
+    refReq.amount != null && finite(s.requestsPerDay) != null
+      ? refReq.amount * s.requestsPerDay * DAYS
+      : null;
+  const apiUnknowns = [
+    ...refReq.unknowns,
+    finite(s.requestsPerDay) == null && 'requests per day',
+  ].filter(Boolean);
+
+  const kind = cand.kind;
+  if (kind === 'plan')
+    return { perMtok: costPerMtok({ kind: 'plan' }), breakEven: null, tco: null, reference };
+  if (kind === 'api' || kind === 'endpoint') {
+    const r = ratesOf(cand);
+    return {
+      perMtok: costPerMtok({
+        kind: 'usage',
+        inputRate: r?.input,
+        outputRate: r?.output,
+        cachedInputRate: r?.cachedInput,
+        ...shape,
+      }),
+      breakEven: null,
+      tco: null,
+      reference,
+    };
+  }
+
+  // Throughput: all sessions together when the route gives it; for a sized server, the speed per
+  // session at the peak × the sessions served; else one stream (said so).
+  const tpsFact = factOf(cand, 'tps');
+  const at = cand.load?.atTarget ?? null;
+  const servedStreams =
+    at && finite(at.tps) != null && finite(at.peakStreams) != null
+      ? Math.min(at.peakStreams, finite(at.capacityStreams) ?? at.peakStreams)
+      : null;
+  const tp =
+    cand.throughput ??
+    (servedStreams
+      ? {
+          tokensPerSecond: at.tps * servedStreams,
+          streams: servedStreams,
+          status: 'estimated',
+          note: `${servedStreams} sessions at once × ~${Math.round(at.tps * 10) / 10} tok/s each at the peak`,
+        }
+      : null);
+  const tokensPerSecond = finite(tp?.tokensPerSecond) ?? finite(tpsFact?.value);
+  const tpsNote = tp
+    ? (tp.note ?? (tp.streams != null ? `${tp.streams} sessions at once` : null))
+    : tpsFact
+      ? 'one stream at a time; serving several at once yields more tokens per hour'
+      : null;
+  const tpsStatus = tp?.status ?? tpsFact?.status ?? 'estimated';
+  // Sessions this option is sized for: a rental counts for cash over time only at the same size.
+  const sessions = finite(tp?.streams) ?? finite(cand.load?.peakStreams) ?? 1;
+  const rentalLike = kind === 'rental';
+  const facility = cand.facility ?? null;
+  const owned = cand.route === 'own_server';
+  const statedHours = finite(s.hoursPerMonth);
+  // Servers run around the clock unless told otherwise; a machine at home runs the stated hours.
+  const hours =
+    statedHours ??
+    (kind === 'system' || owned || rentalLike ? HOURS_PER_MONTH : finite(ctx.hoursPerMonth));
+  const hoursStatus = statedHours != null ? 'user' : hours != null ? 'assumed' : 'unknown';
+  const hoursNote = statedHours == null && hours != null ? 'assumed on all month (730 h)' : null;
+  const common = {
+    ...shape,
+    tokensPerSecond,
+    tokensPerSecondStatus: tpsStatus,
+    tokensPerSecondNote: tpsNote,
+    hoursPerMonth: hours,
+    hoursStatus,
+    hoursNote,
+  };
+  const capacityRequestsPerDay =
+    tokensPerSecond != null && hours != null && finite(s.outputTokens)
+      ? (tokensPerSecond * 3600 * hours) / DAYS / s.outputTokens
+      : null;
+  const years = ctx.years ?? ECONOMICS_DEFAULTS.years;
+
+  if (rentalLike) {
+    const hourly = finite(cand.hourly?.amount);
+    const perMtok = costPerMtok({
+      kind: 'rental',
+      hourly,
+      hourlySource: cand.hourly?.source,
+      hourlyChecked: cand.hourly?.checked,
+      unknowns: cand.monthlyCost?.unknowns ?? [],
+      ...common,
+    });
+    return {
+      perMtok,
+      breakEven: breakEven({
+        fixedMonthly: perMtok.monthly,
+        apiPerRequest: refReq.amount,
+        capacityRequestsPerDay,
+        requestsPerDay: s.requestsPerDay,
+        unknowns: refReq.amount == null ? refReq.unknowns : [],
+      }),
+      tco: {
+        years: ownershipCost({
+          years,
+          capex: null,
+          rentMonthly: perMtok.monthly,
+          rentUnknowns: cand.monthlyCost?.unknowns ?? [],
+          apiMonthly,
+          apiUnknowns,
+        }).map(({ years: y, rent, api }) => ({ years: y, own: null, rent, api })),
+        inputs: perMtok.inputs,
+      },
+      reference,
+    };
+  }
+
+  // Owned or bought: hardware, electricity at the facility's tariff (else the local power draw
+  // at the stated tariff), colocation for servers to buy.
+  const up = cand.upfront ?? null;
+  const capex = owned ? 0 : finite(up?.amount);
+  const itKw = finite(facility?.itKw) ?? finite(cand.powerKw?.value ?? cand.powerKw);
+  let energy = null;
+  let energyNote = null;
+  let price = null;
+  if (facility?.lines) {
+    const it = facility.lines.find((l) => l.key === 'it');
+    const rate = it?.rate ?? null;
+    const pue = facility.pue ?? facility.assumptions?.find((a) => a.key === 'pue')?.value ?? null;
+    energy = mul(itKw, pue, hours, rate);
+    price = rate;
+    energyNote = `${itKw ?? '?'} kW × PUE ${pue ?? '?'} × $${rate ?? '?'}/kWh × ${hours ?? '?'} h`;
+  } else if (itKw != null) {
+    const f = facilityCost({
+      state: ctx.state ?? 'US',
+      tariff: ctx.tariff ?? 'residential',
+      itKw,
+      hoursPerMonth: hours ?? undefined,
+      pue: 1,
+    });
+    price = f.lines[0].rate;
+    energy = hours == null ? null : f.monthly.amount;
+    energyNote = `${itKw} kW × $${price ?? '?'}/kWh (${f.state} ${f.tariff} average) × ${hours ?? '?'} h; no data-centre overhead at home`;
+  }
+  const colo = kind === 'system';
+  const coloLineOf = facility?.lines?.find((l) => l.key === 'colo') ?? null;
+  const coloMonthly = coloLineOf?.amountRange
+    ? { low: coloLineOf.amountRange.low, high: coloLineOf.amountRange.high }
+    : null;
+  const capexUnknown = up?.quote ? 'hardware price (quote required)' : 'hardware price';
+  // The facility's own unknowns (demand charges, network…); a colocation fee the published range
+  // stands in for is not also unknown.
+  const facilityUnknowns = (facility?.monthly?.unknowns ?? []).filter(
+    (u) => !(coloMonthly && /colocation/i.test(u)),
+  );
+  const perMtok = costPerMtok({
+    kind: 'owned',
+    owned,
+    capex,
+    capexUnknown,
+    capexSource: up?.sources?.[0]?.url ?? null,
+    capexChecked: up?.sources?.[0]?.checked ?? null,
+    capexStatus: up?.sources?.[0]?.status ?? 'sourced',
+    lifeYears: ctx.lifeYears,
+    energyMonthly: energy,
+    energyNote,
+    colo,
+    coloMonthly,
+    ...common,
+    unknowns: facilityUnknowns,
+  });
+  const life = finite(ctx.lifeYears) ?? ECONOMICS_DEFAULTS.lifeYears;
+  const writeOff = owned ? 0 : capex == null ? null : capex / (life * 12);
+  // Fixed a month: write-off + electricity, + colocation at the low end of its range (the high
+  // end as the band's top).
+  const base = writeOff == null || energy == null ? null : writeOff + energy;
+  const fixed = base == null ? null : base + (coloMonthly ? coloMonthly.low : 0);
+  // A rental counts only when it is sized for the same sessions (ctx.rentalSessions).
+  const rent = ctx.rental && finite(ctx.rentalSessions) === sessions ? ctx.rental : null;
+  return {
+    perMtok,
+    breakEven: breakEven({
+      fixedMonthly: fixed,
+      fixedLow: base != null && coloMonthly ? base + coloMonthly.low : null,
+      fixedHigh: base != null && coloMonthly ? base + coloMonthly.high : null,
+      apiPerRequest: refReq.amount,
+      capacityRequestsPerDay,
+      requestsPerDay: s.requestsPerDay,
+      unknowns: [
+        writeOff == null && capexUnknown,
+        energy == null && 'electricity',
+        colo && !coloMonthly && 'colocation fee',
+        ...facilityUnknowns,
+        ...(refReq.amount == null ? refReq.unknowns : []),
+      ].filter(Boolean),
+    }),
+    tco: {
+      years: ownershipCost({
+        years,
+        capex,
+        owned,
+        energyMonthly: energy,
+        coloMonthly,
+        colo,
+        rentMonthly: rent?.monthlyCost?.amount ?? null,
+        rentUnknowns: rent
+          ? (rent.monthlyCost?.unknowns ?? [])
+          : [`a rental sized for ${sessions} ${sessions === 1 ? 'session' : 'sessions'} at once`],
+        apiMonthly,
+        ownUnknowns: facilityUnknowns,
+        apiUnknowns,
+      }),
+      inputs: perMtok.inputs,
+      rental: rent ? { key: rent.key ?? null, title: rent.title ?? null } : null,
+      price,
+    },
+    reference,
+  };
 }
 
 // ---------------------------------------------------------------- regulated checklists

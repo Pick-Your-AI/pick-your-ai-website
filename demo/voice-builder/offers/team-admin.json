@@ -60,7 +60,7 @@
           "status": "sourced"
         },
         "audit_logs": {
-          "value": "no Compliance API Logs Platform on Business",
+          "value": "no — the audit-log platform (Compliance API) is on Enterprise, not Business",
           "source": "https://chatgpt.com/business/pricing/",
           "checked": "2026-12-02",
           "status": "sourced",
@@ -1775,7 +1775,7 @@
     },
     {
       "id": "xai-grok-business",
-      "vendor": "SpaceXSI (formerly xAI)",
+      "vendor": "SpaceX Super Intelligence (SpaceXSI, formerly xAI)",
       "title": "Grok Teams / Enterprise",
       "planIds": ["grok-business"],
       "seats": {

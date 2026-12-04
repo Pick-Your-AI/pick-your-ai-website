@@ -116,6 +116,12 @@ const productOf = (o) =>
     ?.replace(/@.*$/, '') ?? '';
 const round4 = (v) => Math.round(v * 1e4) / 1e4;
 const PRICING_WORD = { on_demand: 'on demand', spot: 'spot (the cloud can stop it)' };
+/**
+ * A cloud's region as an English reader reads it: numbered zones a cloud writes in Chinese
+ * ("16区", zone 16) become "zone 16"; other names stay as the cloud writes them.
+ */
+export const regionWord = (name) =>
+  name == null ? name : String(name).replace(/(\d+)\s*区/g, 'zone $1');
 const CLOUD_WORD = { datacenter: 'data center', community: 'marketplace host' };
 
 /**
@@ -130,7 +136,7 @@ export function ucRow(o) {
   if ((o.pricing !== 'on_demand' && o.pricing !== 'spot') || !isFresh(o)) return null;
   const product = productOf(o);
   const cloud = o.cloud_type === 'community' ? 'community' : 'datacenter';
-  const named = (o.regions ?? []).map((r) => r.location ?? r.id);
+  const named = (o.regions ?? []).map((r) => regionWord(r.location ?? r.id));
   const notes = [
     o.reseller ? 'resells another cloud’s GPUs' : null,
     o.via ? `listed through ${o.via}` : null,
@@ -169,6 +175,7 @@ export function ucExpand(r) {
   const count = r.gpusPerUnit;
   return {
     ...r,
+    region: regionWord(r.region),
     minGpus: 1,
     billing: count === 1 ? 'per_gpu' : 'per_instance',
     term: `${CLOUD_WORD[r.cloudType]}, ${PRICING_WORD[r.commitment]}${count > 1 ? `, whole ${count}-GPU machine` : ''}`,
@@ -328,10 +335,11 @@ export function mergeRentals(base, uc) {
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * How a price says where it came from: "live · checked 14:05" for a value the browser fetched
- * (the time is the source's own check time, in `timeZone`, default the reader's), "live · updated
- * 29 Oct 2026" when the live source states only a date, and "snapshot · 3 Dec 2026" for the
- * committed snapshot. An unknown date says so.
+ * How a price says where it came from: "live · checked 3 Dec 2026, 14:05 UTC" for a value the
+ * browser fetched (the source's own check time, with its date and time zone, in `timeZone`,
+ * default the reader's), "live · source dated 29 Oct 2026" when the live source states only a
+ * date (fetched now, but its data is that old), and "snapshot · 3 Dec 2026" for the committed
+ * snapshot. An unknown date says so.
  */
 export function freshnessLabel({ live = false, checkedAt = null, timeZone } = {}) {
   const at = checkedAt == null ? NaN : Date.parse(checkedAt);
@@ -344,14 +352,15 @@ export function freshnessLabel({ live = false, checkedAt = null, timeZone } = {}
     timeZone: dateOnly ? 'UTC' : timeZone,
   }).format(at);
   if (!live) return `snapshot · ${day}`;
-  if (dateOnly) return `live · updated ${day}`;
+  if (dateOnly) return `live · source dated ${day}`;
   const time = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
     timeZone,
+    timeZoneName: 'short',
   }).format(at);
-  return `live · checked ${time}`;
+  return `live · checked ${day}, ${time}`;
 }
 
 const perHour = (v) => `$${Number(v).toFixed(2)}/GPU-h`;

@@ -1447,10 +1447,11 @@ export function applyTurn(state, actions) {
       const a = queue.shift();
       const c = context(next);
       if (a.type === 'reset') {
+        // Start over lands on the same first screen as a fresh visit (QA 33): the literacy guess
+        // from clicks starts again too; what the person set themselves (detail, mute) stays.
         next = {
           ...initialState(),
           full: {},
-          literacy: state.literacy,
           detailOverride: state.detailOverride,
           profile: state.profile ?? initialState().profile,
           muted: state.muted,

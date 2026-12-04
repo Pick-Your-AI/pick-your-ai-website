@@ -5,7 +5,7 @@
 import { SLOT, hearingTerms, phrases } from './domain.js';
 import { CATALOG, coverage } from './providers.js';
 import { capacityOf } from './capacity.js';
-import { createSpeedometer, mixGauge } from './gauge.js';
+import { createSpeedometer, fmtGb, fmtTokens, fmtTps, mixGauge } from './gauge.js';
 import { createCapacityMap } from './capacity-map.js';
 import { createCompare } from './compare.js';
 import {
@@ -29,6 +29,8 @@ import { installTips, paintIcons, setIcon } from './icons.js';
 import { createMic, createPushToTalk, postJson } from './lifecycle.js';
 import { createLivePrices } from './live-prices.js';
 import { createTour } from './tour.js';
+import { createLab, peakHtml } from './lab.js';
+import * as estimator from './estimator.js';
 
 const $ = (id) => document.getElementById(id);
 // Icon buttons draw their icons from icons.js; one tooltip serves all of them.
@@ -162,6 +164,7 @@ function record(entry) {
 // A part picked in the rail flies from its tile into the figure: `arrivals` carries the tile's rect
 // to the next render.
 let arrivals = null;
+let optionCache = { state: null, lists: new Map() };
 const rail = createRail($('rail'), {
   onAction: (action, fromRect) => onClick(action, fromRect),
   // Overview: one tile per decided part; selecting one moves the figure to that part.
@@ -179,6 +182,18 @@ const rail = createRail($('rail'), {
     const slot = SLOT(slotId);
     if (!slot?.facts) return null;
     return slot.facts(context(state), value).map(([k, v], i) => (i === 0 ? v : `${k}: ${v}`));
+  },
+  // An option's own fields (speed, fit, measured run) for the rail's per-row badges: each step's
+  // options listed once per state, as the rail asks for every row.
+  optionItem: (slotId, value) => {
+    if (optionCache.state !== state) optionCache = { state, lists: new Map() };
+    let list = optionCache.lists.get(slotId);
+    if (!list) {
+      const slot = SLOT(slotId);
+      list = slot?.kind === 'choice' ? slot.options(context(state)) : [];
+      optionCache.lists.set(slotId, list);
+    }
+    return list.find((o) => String(o.value) === String(value))?.item ?? null;
   },
 });
 const bench = createBench($('bench'), { onAction: (action) => onClick(action) });
@@ -221,6 +236,7 @@ const compare = createCompare($('compare'), {
 // a shortlist option's key ("cmpc:<key>"); otherwise click actions that make a variant build.
 function openCompare(actions, candidate = null) {
   $('capmap').hidden = true;
+  lab.close();
   syncMapToggle();
   syncAvoid();
   if (overviewOpen) {
@@ -280,12 +296,19 @@ function capacityBase(values) {
     kvCache: values.kv ?? null,
   };
 }
-function renderGauges() {
-  // The model in view: with several on the machine, the one the conversation is about.
-  const c = context(state);
+/**
+ * What the speedometer shows for a state: the model in view (with several on the machine, as the
+ * load model sees it), its capacity result and the gauge's label. The what-if preview passes its
+ * own state; everything else passes the build.
+ */
+function gaugeOf(s) {
+  const c = context(s);
   const base = capacityBase(c.values);
   const current = {
-    contextTokens: Number(c.values.ctx ?? CATALOG.assumptions.defaultContextTokens),
+    // Unanswered: the context the build is sized for (a phone's own default, else the catalog's).
+    contextTokens: Number(
+      c.values.ctx ?? c.opts?.contextTokens ?? CATALOG.assumptions.defaultContextTokens,
+    ),
     concurrency: Number(c.values.concurrency ?? 1),
   };
   const mix = base ? mixGauge(c) : null;
@@ -298,14 +321,43 @@ function renderGauges() {
         .filter(Boolean)
         .join(' · ')
     : '';
-  if (mix) speedo.update(mix.result, { label: mix.label, concurrency: null });
+  const result = mix ? mix.result : base ? capacityOf({ ...base, ...current }) : null;
+  return { c, base, current, mix, result, label: mix ? mix.label : label };
+}
+function renderGauges(s = preview?.state ?? state) {
+  // The model in view: with several on the machine, the one the conversation is about.
+  const c = context(s);
+  const base = capacityBase(c.values);
+  const current = {
+    contextTokens: Number(
+      c.values.ctx ?? c.opts?.contextTokens ?? CATALOG.assumptions.defaultContextTokens,
+    ),
+    concurrency: Number(c.values.concurrency ?? 1),
+  };
+  const mix = base ? mixGauge(c) : null;
+  const label = base
+    ? [
+        base.count > 1 ? `${base.count} × ${c.hw?.short}` : c.hw?.short,
+        c.engine?.name,
+        `${Math.round(current.contextTokens / 1024)}K × ${current.concurrency}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  if (mix) speedo.update(mix.result, { label: mix.label, concurrency: null, ttft: c.ttft });
   else
     speedo.update(base ? capacityOf({ ...base, ...current }) : null, {
       label,
       concurrency: current.concurrency,
+      ttft: c.ttft,
     });
   $('capmap-toggle').hidden = !base;
   $('speedo').hidden = !base;
+  $('lab-tools').hidden = !c.values.model && !Object.keys(state.values ?? {}).length;
+  for (const b of document.querySelectorAll('#lab-tools [data-need-build]')) b.hidden = !base;
+  // A what-if is on the gauge: say so beside it, never let it pass for the build.
+  $('speedo').dataset.preview = String(Boolean(preview));
+  $('whatif-badge').hidden = !preview;
   if (!base) {
     $('capmap').hidden = true;
     syncMapToggle();
@@ -315,21 +367,26 @@ function renderGauges() {
     const sessions = SLOT('concurrency')?.options(c) ?? [];
     // Columns likewise: the context lengths the context step offers for this model.
     const contexts = (SLOT('ctx')?.options(c) ?? []).filter((o) => !o.disabled);
-    capmap.update(base, current, {
+    // Several models or users: the map's row is the streams busy at once at the percentile
+    // (load.js), not one session per user.
+    const busy = mix?.result.busyStreams;
+    capmap.update(base, busy != null ? { ...current, concurrency: Math.max(1, busy) } : current, {
       concurrencies: sessions.map((o) => Number(o.value)),
       contexts: contexts.map((o) => Number(o.value)),
     });
   }
   syncAvoid();
+  syncLab();
 }
 // Panels that need room push the figure out of the way (it moves and turns to stay whole).
-let avoiding = false;
+let avoiding = '';
 let overviewOpen = false;
 function syncAvoid(force = false) {
-  const open = !$('capmap').hidden;
-  if (open === avoiding && !force) return;
-  avoiding = open;
-  requestAnimationFrame(() => bench.avoid(open ? [$('capmap').getBoundingClientRect()] : []));
+  const panels = [$('capmap'), $('lab')].filter((p) => !p.hidden);
+  const key = panels.map((p) => p.id).join(' ');
+  if (key === avoiding && !force) return;
+  avoiding = key;
+  requestAnimationFrame(() => bench.avoid(panels.map((p) => p.getBoundingClientRect())));
 }
 addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
 function syncMapToggle() {
@@ -341,10 +398,422 @@ function syncMapToggle() {
 }
 $('capmap-toggle').addEventListener('click', () => {
   $('capmap').hidden = !$('capmap').hidden;
+  if (!$('capmap').hidden) lab.close();
   syncMapToggle();
   renderGauges();
   syncAvoid();
 });
+
+// ---------- the lab: physics, what if, run it, share (lab.js) ----------
+// A what-if preview: slider moves applied to the build through the pure engine and shown on the
+// speedometer and the capacity map only: no turn, no voice, the history stays. Apply commits them
+// as one click turn; any other turn, closing the panel or "Back to my build" drops them.
+let preview = null; // { moves: Map(control key → action), state }
+const USER_STOPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+function whatifControls(s) {
+  const c = context(s);
+  if (!c.values.model || !c.values.hw) return [];
+  const opts = (id) => {
+    const slot = SLOT(id);
+    return slot?.relevant(c) ? slot.options(c).filter((o) => !o.disabled) : [];
+  };
+  // An unanswered step shows what the estimate assumes for it (1 machine, the engine's default
+  // cache), never the first option as if it were chosen.
+  const fallbackOf = (slotId, stops) =>
+    ({
+      ctx: [CATALOG.assumptions.defaultContextTokens],
+      users: [1],
+      concurrency: [1, '1 at once'],
+      count: [1, c.hw?.countUnit === 'gpu' ? '1 GPU' : '1 machine'],
+      recipe: [c.chosen?.key, c.chosen ? `${c.chosen.key} (now)` : 'not chosen'],
+      kv: [stops.find((x) => /default/i.test(x.label))?.value],
+    })[slotId] ?? [];
+  const control = (key, label, slotId, stops) => {
+    if (!stops.length) return null;
+    const [fallback, fallbackLabel] = fallbackOf(slotId, stops);
+    const cur = c.values[slotId] ?? fallback;
+    let at = stops.findIndex((x) => String(x.value) === String(cur ?? ''));
+    if (at < 0) {
+      stops = [
+        { value: cur, label: fallbackLabel ?? `${cur ?? 'not set'} (now)`, action: null },
+        ...stops,
+      ];
+      at = 0;
+    }
+    return { key, label, slot: slotId, stops, at, moved: Boolean(preview?.moves.has(key)) };
+  };
+  const plain = (o) => String(o.label ?? o.value).split(' · ')[0];
+  const users = SLOT('users')?.relevant(c)
+    ? control(
+        'users',
+        'Users of this model',
+        'users',
+        USER_STOPS.map((n) => ({
+          value: n,
+          label: `${n} user${n === 1 ? '' : 's'}`,
+          action: `set:users:${n}`,
+        })),
+      )
+    : null;
+  return [
+    control(
+      'ctx',
+      'Context per conversation',
+      'ctx',
+      opts('ctx').map((o) => ({
+        value: o.value,
+        label: `${fmtTokens(Number(o.value))} tokens`,
+        action: `set:ctx:${o.value}`,
+      })),
+    ),
+    users ??
+      control(
+        'concurrency',
+        'Sessions at once',
+        'concurrency',
+        opts('concurrency').map((o) => ({
+          value: o.value,
+          label: `${o.value} at once`,
+          action: `set:concurrency:${o.value}`,
+        })),
+      ),
+    control(
+      'recipe',
+      'Version (quantization)',
+      'recipe',
+      opts('recipe').map((o) => ({
+        value: o.value,
+        label: plain(o),
+        action: `set:recipe:${o.value}`,
+      })),
+    ),
+    control(
+      'kv',
+      'KV cache precision',
+      'kv',
+      opts('kv').map((o) => ({ value: o.value, label: plain(o), action: `set:kv:${o.value}` })),
+    ),
+    control(
+      'count',
+      c.hw?.countUnit === 'gpu' ? 'GPUs in the machine' : 'Machines',
+      'count',
+      opts('count').map((o) => ({
+        value: o.value,
+        label: plain(o),
+        action: `set:count:${o.value}`,
+      })),
+    ),
+  ].filter(Boolean);
+}
+function previewMove(key, index) {
+  const ctl = whatifControls(preview?.state ?? state).find((x) => x.key === key);
+  const stop = ctl?.stops[index];
+  if (!stop) return;
+  const moves = new Map(preview?.moves ?? []);
+  // Back to the build's own value: that slider is no longer a move.
+  if (stop.action) moves.set(key, stop.action);
+  else moves.delete(key);
+  preview = moves.size
+    ? { moves, state: applyTurn(state, clickActions([...moves.values()])).state }
+    : null;
+  renderGauges();
+}
+function endPreview(apply) {
+  if (!preview) return;
+  const actions = [...preview.moves.values()];
+  preview = null;
+  if (apply) commit({ kind: 'click', action: actions.join(' ') }, clickActions(actions), null);
+  else renderGauges();
+}
+/** The preview against the build, in words: speed, memory and fit, before → after. */
+function effectText() {
+  if (!preview) return null;
+  const a = gaugeOf(state).result;
+  const b = gaugeOf(preview.state).result;
+  if (!a || !b) return null;
+  const speed = (r) =>
+    r.fits && r.perStreamTps != null
+      ? `${fmtTps(r.perStreamTps)} tok/s`
+      : r.fits
+        ? 'unknown'
+        : "doesn't fit";
+  const mem = (r) =>
+    r.memory?.usedGb != null
+      ? `${fmtGb(r.memory.usedGb + (r.memory.offloadedGb ?? 0))} GB`
+      : '? GB';
+  return `What if: ${speed(a)} → ${speed(b)} per stream · memory ${mem(a)} → ${mem(b)} of ${fmtGb(b.memory?.capacityGb)} GB (estimates; not applied yet).`;
+}
+/**
+ * Several GPUs in one machine: how the engines split the model (tensor or layer) and over which
+ * link, each with its speed for this build. The estimator's own options when it offers them
+ * (multiGpuOptions), else one row per engine that splits (the split follows the engine).
+ */
+function multiOf(g) {
+  const r = g.base ? capacityOf({ ...g.base, ...g.current }) : null;
+  if (!r || (r.gpus ?? 1) < 2) return null;
+  const pathWord = (p) =>
+    p?.kind === 'nvlink' ? 'NVLink' : p?.kind === 'staged' ? 'PCIe, staged through RAM' : 'PCIe';
+  const links = (r.links ?? []).map((l) => `PCIe ${l.gen}.0 ×${l.lanes}`);
+  const linkText = links.length
+    ? `${[...new Set(links)].join(', ')}${r.terms?.gpuPath ? ` (path: ${pathWord(r.terms.gpuPath)})` : ''}`
+    : 'link speed unknown';
+  const rows = [];
+  const opts = estimator.multiGpuOptions?.(g.base.hwId, g.base.count, g.base.engineId);
+  if (opts) {
+    for (const sp of opts.splits ?? [])
+      for (const ln of opts.links ?? []) {
+        if (!sp.supported || !ln.available) {
+          rows.push({
+            label: `${sp.label} · ${ln.label}`,
+            tps: null,
+            why: sp.supported ? ln.why : `${sp.label}: not offered by this engine`,
+            source: sp.source,
+          });
+          continue;
+        }
+        const x = capacityOf({ ...g.base, ...g.current, split: sp.id, link: ln.id });
+        rows.push({
+          label: `${sp.label} · ${ln.label}`,
+          tps: x.fits ? x.perStreamTps : null,
+          why: x.fits
+            ? `limited by ${x.bound ?? '?'}${x.terms?.linkSeconds ? `; links ${(x.terms.linkSeconds * 1000).toFixed(2)} ms per token` : ''}`
+            : x.reason,
+          current: x.split === r.split && ln.current,
+          source: sp.source,
+        });
+      }
+  } else
+    for (const e of CATALOG.engines ?? []) {
+      if (!e.multiGpu?.split) continue;
+      const x = capacityOf({ ...g.base, ...g.current, engineId: e.id });
+      if (x.reasonCode === 'engine_incompatible' || x.reasonCode === 'multi_gpu_unsupported')
+        continue;
+      rows.push({
+        label: `${e.multiGpu.split === 'tensor' ? 'Tensor split' : 'Layer split'} (${e.name})`,
+        tps: x.fits ? x.perStreamTps : null,
+        why: x.fits
+          ? `limited by ${x.bound ?? '?'}${x.terms?.linkSeconds ? `; links ${(x.terms.linkSeconds * 1000).toFixed(2)} ms per token` : ''}`
+          : x.reason,
+        current: e.id === g.base.engineId,
+        source: e.multiGpu.source,
+      });
+    }
+  return {
+    title: `${r.gpus} GPUs in one machine: split and link`,
+    rows,
+    note: `Link: ${linkText}. A tensor split reads 1/${r.gpus} of the weights per GPU but adds two all-reduces per layer; a layer split runs the GPUs one after another, so one stream is no faster than one GPU.`,
+  };
+}
+const SHARE_KEY = 'b';
+/** Only decided answers of known steps, as plain values: never anything said or typed. */
+function shareValues(values) {
+  return Object.fromEntries(
+    Object.entries(values ?? {}).filter(
+      ([k, v]) =>
+        SLOT(k.split('@')[0]) &&
+        v != null &&
+        v !== false &&
+        (typeof v === 'number' ||
+          typeof v === 'boolean' ||
+          (typeof v === 'string' && v.length <= 160 && /^[\w .:+@,/-]*$/.test(v))),
+    ),
+  );
+}
+const toB64 = (s) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(s)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+const fromB64 = (s) =>
+  new TextDecoder().decode(
+    Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0)),
+  );
+function shareView() {
+  const values = shareValues(state.values);
+  const count = Object.keys(values).length;
+  if (!count) return null;
+  const url = `${location.origin}${location.pathname}#${SHARE_KEY}=${toB64(JSON.stringify({ v: 1, values, dep: state.dep ?? 0 }))}`;
+  const g = gaugeOf(state);
+  const r = g.result;
+  const round = (x, d = 1) =>
+    x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d;
+  const json = JSON.stringify(
+    {
+      format: 'pickyour.ai voice builder build',
+      version: 1,
+      exported: new Date().toISOString(),
+      link: url,
+      values,
+      estimate: r
+        ? {
+            basis:
+              'estimate (est.) from the demo formulas (capacity.js, estimator.js); not a measurement',
+            label: g.label,
+            fits: r.fits,
+            perStreamTokensPerSecond: round(r.perStreamTps),
+            aggregateTokensPerSecond: round(r.aggregateTps),
+            memoryUsedGb: round(r.memory?.usedGb),
+            memoryCapacityGb: round(r.memory?.capacityGb),
+            limitedBy: r.bound ?? null,
+            reason: r.fits ? null : (r.reason ?? null),
+            measured: r.measured
+              ? {
+                  tokensPerSecond: r.measured.tps,
+                  source: r.measured.url,
+                  date: r.measured.date ?? null,
+                }
+              : null,
+          }
+        : null,
+    },
+    null,
+    2,
+  );
+  return { url, json, count };
+}
+function downloadJson() {
+  const s = shareView();
+  if (!s) return;
+  const url = URL.createObjectURL(new Blob([s.json], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), {
+    href: url,
+    download: 'pickyour-ai-build.json',
+  });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+/** A build from a shared link: its values through the engine's own checks, as a new turn. */
+function openShared() {
+  const m = new RegExp(`^#${SHARE_KEY}=([\\w-]+)$`).exec(location.hash);
+  if (!m) return false;
+  // `history` in this module is the undo history; the browser's is window.history.
+  window.history.replaceState(null, '', location.pathname + location.search);
+  let data;
+  try {
+    data = JSON.parse(fromB64(m[1]));
+  } catch {
+    showError('That build link is damaged: starting with an empty build.');
+    return false;
+  }
+  const values = shareValues(data?.values);
+  if (!Object.keys(values).length) return false;
+  state = applyTurn({ ...state, values, dep: 0 }, []).state;
+  return true;
+}
+function labView() {
+  const s = preview?.state ?? state;
+  const g = gaugeOf(s);
+  const alone = g.base ? capacityOf({ ...g.base, ...g.current }) : null;
+  return {
+    label: g.mix ? `${g.c.model?.name ?? 'This model'} alone on the machine` : g.label,
+    r: alone,
+    values: g.c.values,
+    whatif: {
+      controls: whatifControls(s),
+      moved: Boolean(preview),
+      effect: effectText(),
+      multi: multiOf(g),
+    },
+    share: shareView(),
+  };
+}
+const lab = createLab($('lab'), {
+  onPreview: previewMove,
+  onApply: () => endPreview(true),
+  onReset: () => endPreview(false),
+  onJson: downloadJson,
+  onClose: () => {
+    endPreview(false);
+    syncLabTools();
+    syncAvoid();
+  },
+});
+function syncLab() {
+  if (lab.mode) lab.update(labView());
+  syncLabTools();
+}
+function syncLabTools() {
+  for (const b of document.querySelectorAll('#lab-tools [data-lab]'))
+    b.setAttribute('aria-expanded', String(lab.mode === b.dataset.lab));
+}
+function openLab(mode) {
+  if (lab.mode === mode) return lab.close();
+  if (lab.mode) lab.close();
+  $('capmap').hidden = true;
+  syncMapToggle();
+  lab.open(mode, labView());
+  syncLabTools();
+  syncAvoid();
+}
+$('lab-tools').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lab]');
+  if (b) openLab(b.dataset.lab);
+});
+// The dial itself opens the physics too (the button under it is the keyboard's way).
+$('speedo').addEventListener('click', (e) => {
+  if (!e.target.closest('a, button') && e.target.closest('.spd')) openLab('physics');
+});
+
+// Peak load on the bench: teams and several users, at the stated peak and with one node down.
+const peakEl = Object.assign(document.createElement('aside'), { className: 'bench-peak' });
+peakEl.setAttribute('aria-label', 'Peak load');
+peakEl.hidden = true;
+$('bench').append(peakEl);
+const CHAT = CATALOG.usageProfiles.find((u) => u.id === 'chat');
+function peakView(c) {
+  if (c.load && !c.load.vendorRun && c.load.atTarget) {
+    const row = (x) =>
+      x && {
+        tps: x.tps,
+        ttft: x.ttftSeconds ?? (x.ttftMs != null ? x.ttftMs / 1000 : null),
+        pWait: x.pQueued ?? null,
+        waitText:
+          x.pQueued == null && x.capacityStreams != null && x.peakStreams != null
+            ? `${Math.max(0, x.peakStreams - x.capacityStreams)} of ${x.peakStreams}`
+            : null,
+        fits: x.fits,
+        outputTokens: CHAT.outputTokens,
+      };
+    return {
+      title: `${c.load.peakStreams} at once on ${c.load.nodes} node${c.load.nodes === 1 ? '' : 's'}${c.load.spare ? ' (one spare)' : ''}`,
+      peak: row(c.load.atTarget),
+      down: row(c.load.withNodeDown),
+      note: `Waits: requests beyond what the nodes serve at a usable speed. Reply: time to first token + a ${CHAT.outputTokens}-token reply (chat average, Azure trace).`,
+    };
+  }
+  const d = c.deployments?.find((m) => m.focused);
+  const res = d?.result;
+  if (!c.mix || !res || !(Number(d.users) > 1)) return null;
+  const out = d.profile?.outputTokens ?? CHAT.outputTokens;
+  const row = (x) =>
+    x && {
+      tps: x.perStreamTps?.pq ?? null,
+      ttft: x.ttftSeconds ?? null,
+      pWait: x.pQueued ?? null,
+      outputTokens: out,
+    };
+  const machines = c.mix.machine?.machines ?? 1;
+  let down;
+  if (machines > 1 && c.values.count != null) {
+    const fewer = buildContext(
+      applyTurn(state, parseAction(state, `set:count:${Number(c.values.count) - 1}`)).state,
+    );
+    down = row(fewer.deployments?.find((m) => m.focused)?.result) ?? null;
+  }
+  return {
+    title: `${d.name}: ${d.users} users, ${d.profile?.label ?? 'chat'}; ${res.streams?.p95 ?? '?'} stream${res.streams?.p95 === 1 ? '' : 's'} at busy moments${res.slots ? ` for ${res.slots} slot${res.slots === 1 ? '' : 's'}` : ''}`,
+    peak: row(res),
+    down,
+    note: `Busy moments: the 95th percentile of streams (load.js). Waits: the chance a request queues for a free slot. Reply: time to first token + a ${out}-token reply.${machines > 1 ? '' : ' One machine: no node to lose.'}`,
+  };
+}
+function renderPeak(c) {
+  const p = peakView(c);
+  peakEl.hidden = !p;
+  peakEl.innerHTML = p ? peakHtml(p) : '';
+}
 // Calm mode hides the typing box and tool buttons; remembered across reloads.
 function setCalm(on, moveFocus) {
   document.querySelector('.shell').classList.toggle('calm', on);
@@ -401,6 +870,7 @@ function render() {
   arrivals = null;
   renderGauges();
   compare.update();
+  renderPeak(c);
   $('notes').replaceChildren(
     ...(state.notes ?? []).map((n) =>
       Object.assign(document.createElement('li'), { textContent: n }),
@@ -455,10 +925,16 @@ function reply(text, { quietTurn = false } = {}) {
 // ---------- turns ----------
 function commit(input, actions, jev, before = state) {
   revision += 1;
+  // A what-if never outlives a turn: the new build is what the gauge shows.
+  preview = null;
   const { state: next, events } = applyTurn(state, actions);
   if (events.some((e) => e.type === 'flag')) return startCorrection('voice', input.text);
   const replayOnly = events.length > 0 && events.every((e) => e.type === 'repeat');
   state = next;
+  if (correcting) {
+    correcting.steps += 1;
+    syncCorrection();
+  }
   // "Stop.": cut the voice now and keep what was not heard yet for "go on".
   const voiceEvent = events.find((e) => e.type === 'voice');
   if (voiceEvent && !voiceEvent.on) {
@@ -756,7 +1232,7 @@ function startCorrection(via, said) {
     reply(phrases.say('reply.nothing_to_correct'));
     return;
   }
-  correcting = { turn: lastTurn.turn };
+  correcting = { turn: lastTurn.turn, steps: 0 };
   revision += 1;
   record({ type: 'flag', turn: lastTurn.turn, via, said: said ?? null });
   state = { ...lastTurn.before, literacy: state.literacy, hints: {} };
@@ -764,7 +1240,16 @@ function startCorrection(via, said) {
   render();
   $('correction').hidden = false;
   $('correction-turn').textContent = String(lastTurn.turn);
+  syncCorrection();
   reply(phrases.say('reply.flag'));
+}
+/** The banner counts what was shown since "That's wrong", so a forgotten correction stands out. */
+function syncCorrection() {
+  if (!correcting) return;
+  $('correction-steps').textContent = correcting.steps
+    ? ` ${correcting.steps} change${correcting.steps === 1 ? '' : 's'} shown so far: save them, or cancel (Esc).`
+    : ' Esc cancels.';
+  $('correction').dataset.steps = String(correcting.steps);
 }
 
 async function endCorrection(save) {
@@ -930,6 +1415,11 @@ function syncHistory() {
 $('undo').addEventListener('click', () => goTo(history.at - 1));
 $('redo').addEventListener('click', () => goTo(history.at + 1));
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && correcting && !typing(e) && !e.defaultPrevented) {
+    e.preventDefault();
+    endCorrection(false);
+    return;
+  }
   if (typing(e) || e.altKey || e.metaKey) return;
   // Arrow keys only when nothing else on the page uses them (the option tiles and the map do).
   const free = e.target === document.body || e.target.closest?.('.history');
@@ -946,6 +1436,8 @@ document.addEventListener('keydown', (e) => {
 $('reset').addEventListener('click', () => {
   transcript.committed = '';
   orb.setTranscript('', '');
+  // Starting over ends a correction that was never saved: there is nothing left to correct.
+  endCorrection(false);
   onClick('reset');
 });
 $('less-detail').addEventListener('click', () => onClick('detail:-1'));
@@ -972,8 +1464,11 @@ function showSession() {
 }
 showSession();
 $('coverage').textContent = phrases.say('ui.coverage', coverage());
+// A shared build link (#b=…): its decided values become the first frame of the history.
+const shared = openShared();
 render();
-pushFrame('', '');
+pushFrame('', shared ? 'Opened a shared build.' : '');
+if (shared) orb.setReply('Opened a shared build. Every number is an estimate; change anything.');
 // Guided tour (tour.js, "Take the tour" or ?tour=1): its steps click the real controls, or commit
 // the same click action where a step has no control on screen.
 createTour({

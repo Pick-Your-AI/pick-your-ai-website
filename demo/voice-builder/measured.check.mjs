@@ -199,6 +199,68 @@ check('error bounds per stratum on the public measured rows (single stream, defa
   assert.ok(w20(all) >= 0.5, `overall within ±20 %: ${w20(all).toFixed(2)}`);
 });
 
+check(
+  'no mislabelled rows: link names the same file, under the bandwidth ceiling, backend named',
+  () => {
+    // QA: an "…-NVFP4-GGUF" run filed as Q8_0 showed 71.8 tok/s beside a Q8_0 build on an RTX 5090,
+    // above what 1,792 GB/s can read from a 29 GB file.
+    assert.ok(!data.rows.some((r) => /NVFP4-GGUF/i.test(r.u) && r.rq === 'Q8_0'));
+    // QA: a CPU-only llama-bench run (`dev: none`, PR 26678) filed under an RTX PRO 6000.
+    assert.ok(!data.rows.some((r) => r.h === 'pro6000' && r.m === 'q36' && r.tps < 30));
+    for (const r of data.rows) {
+      if (r.s !== 1) continue;
+      const m = model(r.m);
+      const h = hardware(r.h);
+      const a = m.artifacts.find((x) => x.q === r.q && (x.format ?? 'gguf') === r.f);
+      const bw = h.gpuBandwidthGBs != null ? h.gpuBandwidthGBs * r.g : null;
+      if (!bw || !a) continue;
+      const share = m.activeParamsB && m.paramsB ? Math.min(1, m.activeParamsB / m.paramsB) : 1;
+      assert.ok(r.tps <= (bw / (a.gb * share)) * 1.25, `${r.h} ${r.m} ${r.q}: ${r.tps} tok/s`);
+    }
+    // A llama.cpp PR about the Vulkan backend on a CUDA card is never the build's own engine.
+    const vk = data.rows.find(
+      (r) => r.h === 'desktop5090' && r.m === 'gemmae4' && /Vulkan/.test(r.el ?? ''),
+    );
+    assert.ok(vk && vk.e == null, 'Vulkan PR run kept with its backend named');
+    const r = measuredFor({
+      hwId: 'desktop5090',
+      modelId: 'gemmae4',
+      artifact: artifact(model('gemmae4'), 'Q4_K_M'),
+      engineId: 'llamacpp',
+    });
+    if (r)
+      assert.ok(r.match === 'near' || r.engineId === 'llamacpp', 'not shown as the CUDA build');
+  },
+);
+
+check('phones: LiteRT-LM model-card runs, with time to first token, on the same file only', () => {
+  for (const [hwId, modelId, tps, ttft] of [
+    ['s26ultra', 'gemmae2', 52.1, 0.3],
+    ['iphone17pro', 'gemmae2', 56.5, 0.3],
+    ['s26ultra', 'gemmae4', 22.1, 0.8],
+    ['iphone17pro', 'gemmae4', 25.1, 0.9],
+  ]) {
+    const m = model(modelId);
+    const r = measuredFor({
+      hwId,
+      modelId,
+      artifact: artifact(m, 'LiteRT'),
+      engineId: 'edgegallery',
+    });
+    assert.equal(r?.match, 'exact', `${hwId} ${modelId}`);
+    assert.equal(r.tps, tps);
+    assert.equal(r.ttftSeconds, ttft);
+    assert.equal(r.ttftPromptTokens, 1024);
+    assert.match(r.url, /^https:\/\/huggingface\.co\/litert-community\//);
+    assert.equal(r.date, null, 'the model cards give no run date');
+    // Another file of the same model on the phone has no measured row (fit stays unconfirmed).
+    assert.equal(measuredFor({ hwId, modelId, artifact: artifact(m, 'Q4_K_M') }), null);
+  }
+  // Rows elsewhere carry no time to first token.
+  assert.ok(data.rows.filter((r) => r.tt != null).every((r) => r.src === 'hf:litert-community'));
+  assert.equal(data.sources['hf:litert-community'].licence, 'Apache-2.0 (model card repository)');
+});
+
 let failed = 0;
 for (const [name, fn] of checks) {
   try {

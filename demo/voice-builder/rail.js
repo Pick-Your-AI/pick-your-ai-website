@@ -154,6 +154,65 @@ function recipeGlyph(r) {
 // The option tiles only have the version's words ("8-bit GGUF"); the view model carries no bits.
 const bitsOf = (text) => num(/(\d+)\s*-?\s*bit/i.exec(text ?? '')?.[1]);
 
+// ---------- per-row badges (wow3): speed and fit of each option for the chosen model ----------
+// Fit enums (estimator placements) as short badge words: shape first, the tone repeats it.
+const FIT_BADGE = {
+  gpu: ['ok', '✓', 'fits on GPU'],
+  unified: ['ok', '✓', 'fits'],
+  offload: ['warn', '◐', 'part in RAM'],
+  none: ['bad', '✗', 'too big'],
+  beside_none: ['bad', '✗', 'no room next to the other model'],
+  depends_ram: ['m', '?', 'depends on RAM'],
+  unknown: ['m', '?', 'fit unknown'],
+};
+// The same fits, said for a version or context next to the models already on the machine.
+const BESIDE_BADGE = {
+  gpu: 'fits next to the other model',
+  unified: 'fits next to the other model',
+  offload: 'next to the other model: part in RAM',
+  none: 'no room next to the other model',
+  beside_none: 'no room next to the other model',
+  unknown: 'fit next to the other model unknown',
+};
+const fmtTps = (x) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString('en');
+/**
+ * A row's badge from the option's own fields: { tps, measured, fit, beside, fastest }. Speed is
+ * one conversation at its start (the headline, est.); a public run of the same build is marked.
+ */
+function badgeHtml(b) {
+  if (!b) return { html: '', words: '' };
+  const parts = [];
+  const words = [];
+  if (b.tps != null) {
+    parts.push(`<span class="rt-bs">~${esc(fmtTps(b.tps))} tok/s</span>`);
+    words.push(`about ${fmtTps(b.tps)} tokens a second at a conversation's start, estimated`);
+  }
+  // A context's cost in speed: the same conversation once its window is full (labelled).
+  if (b.full != null && b.tps != null && b.full < b.tps * 0.98) {
+    parts.push(`<span class="rt-bfull">↓ ${esc(fmtTps(b.full))} when full</span>`);
+    words.push(`about ${fmtTps(b.full)} when the window is full`);
+  }
+  if (b.measured?.tps != null) {
+    parts.push(`<span class="rt-bm">◆ ${esc(fmtTps(b.measured.tps))} measured</span>`);
+    words.push(
+      `measured ${fmtTps(b.measured.tps)}${b.measured.match === 'near' ? ' on a near build' : ''}`,
+    );
+  }
+  const fit = b.fit && FIT_BADGE[b.fit];
+  if (fit) {
+    const w = (b.beside && BESIDE_BADGE[b.fit]) || fit[2];
+    parts.push(`<span class="rt-bf t-${fit[0]}">${fit[1]} ${esc(w)}</span>`);
+    words.push(w);
+  }
+  if (b.fastest) {
+    parts.push(`<span class="rt-bx">fastest</span>`);
+    words.push('the fastest here');
+  }
+  return parts.length
+    ? { html: `<span class="rt-b">${parts.join('')}</span>`, words: sentences(words) }
+    : { html: '', words: '' };
+}
+
 /** Context: a bubble whose area is the KV cache it adds, against the largest option shown. */
 function bubbleGlyph(gb, max) {
   const r = 4 + 15 * Math.sqrt(clamp(gb / (max || gb || 1)));
@@ -178,8 +237,49 @@ function countGlyph(n, iconId) {
 }
 
 const iconGlyph = (id) => glyph(icon(id, 12, 12, 24));
-const letterGlyph = (label) =>
-  glyph(`<text class="g-letter" x="24" y="24">${esc([...String(label).trim()][0] ?? '?')}</text>`);
+/** A choice's first character, or its whole leading number ("10 hours", "200 at once"): a first
+ *  digit alone would draw 10, 100 and 1,000 the same. */
+const letterGlyph = (label) => {
+  const s = String(label ?? '').trim();
+  const n = /^\d[\d,]*(?:\.\d+)?/.exec(s)?.[0];
+  const t = n ?? [...s][0] ?? '?';
+  return glyph(
+    `<text class="g-letter${t.length > 2 ? ' is-long' : ''}" x="24" y="24">${esc(t)}</text>`,
+  );
+};
+/** Words joined as sentences, without doubling a full stop a part already ends with ("est."). */
+const sentences = (parts) =>
+  parts
+    .filter(Boolean)
+    .map((s) => String(s).replace(/\.+$/, ''))
+    .join('. ');
+/** A name that starts with "Your" reads inside a sentence ("to your own server"). */
+const lcYour = (s) => String(s ?? '').replace(/^Your\b/, 'your');
+/** A part's title without its kind in front ("Engine: llama.cpp", "Context 128K" under Context). */
+const bareTitle = (title, kind) => {
+  const t = String(title ?? '');
+  if (!kind) return t;
+  const k = kind.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return t.replace(new RegExp(`^${k}\\s*:?\\s+`, 'i'), '') || t;
+};
+/**
+ * Up or down in a list of tiles laid out in rows: the nearest tile in the next row that way
+ * (closest column); null when there is no row that way (the caller wraps through the list).
+ */
+function verticalOf(list, i, dir) {
+  const r = list[i].getBoundingClientRect();
+  let best = null;
+  let score = Infinity;
+  list.forEach((t, j) => {
+    if (j === i) return;
+    const q = t.getBoundingClientRect();
+    const dy = (q.top - r.top) * dir;
+    if (dy < 4) return;
+    const s = dy * 4 + Math.abs(q.left - r.left);
+    if (s < score) [best, score] = [j, s];
+  });
+  return best;
+}
 
 // ---------- view model → rail description ----------
 
@@ -213,6 +313,8 @@ const KIND_OF_SLOT = {
   purpose: 'purpose',
   count: 'count',
   concurrency: 'sessions',
+  users: 'sessions',
+  kv: 'kv',
   reserve: 'reserve',
 };
 const KIND_LABEL = {
@@ -228,6 +330,7 @@ const KIND_LABEL = {
   count: 'Units',
   sessions: 'Sessions',
   reserve: 'Kept free',
+  kv: 'KV cache',
 };
 const kindOf = (part) => part.glyph ?? KIND_OF_SLOT[part.slot] ?? part.icon ?? '';
 // Capacity rings in the overview share one fixed scale, so sizes compare across parts.
@@ -240,6 +343,7 @@ const PART_ICON = {
   purpose: 'chat',
   sessions: 'chat',
   reserve: 'shield',
+  kv: 'ram',
 };
 
 /** An overview part's picture, drawn only from its numeric `value`; a missing number draws none. */
@@ -289,7 +393,14 @@ function partGlyph(part, kind) {
 
 export function createRail(
   root,
-  { onAction, tipLines, onFocusPart = () => {}, onOverview = () => {}, onOverviewClose = () => {} },
+  {
+    onAction,
+    tipLines,
+    optionItem = () => null,
+    onFocusPart = () => {},
+    onOverview = () => {},
+    onOverviewClose = () => {},
+  },
 ) {
   root.classList.add('rail');
   root.setAttribute('role', 'region');
@@ -300,9 +411,26 @@ export function createRail(
     className: 'rail-sr',
     textContent: 'Arrow keys move between options. Press I for details.',
   });
+  // Options without details are not promised an I key.
+  const keysOnly = Object.assign(document.createElement('span'), {
+    id: `${uid}-keys0`,
+    className: 'rail-sr',
+    textContent: 'Arrow keys move between options.',
+  });
   const body = document.createElement('div');
   body.className = 'rail-body';
-  root.replaceChildren(keysHint, body);
+  root.replaceChildren(keysHint, keysOnly, body);
+  // What an export did (a print window, or a download when pop-ups are blocked), said in the page.
+  const toastEl = Object.assign(document.createElement('p'), { className: 'rail-toast' });
+  toastEl.setAttribute('role', 'status');
+  document.body.append(toastEl);
+  let toastTimer = 0;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-on'), 6500);
+  }
 
   const pop = document.createElement('div');
   pop.className = 'rail-pop';
@@ -335,9 +463,28 @@ export function createRail(
         : s.candidate
           ? m.exportCandidate(s.candidate, { format: s.format, routes: s.routes })
           : m.exportBuild(s.build, { format: s.format });
-    const fail = (error) => console.error('Data sheet export failed', error);
-    if (sheetModule) run(sheetModule).catch(fail);
-    else loadSheet().then(run).catch(fail);
+    const fail = (error) => {
+      console.error('Data sheet export failed', error);
+      toast(`The page could not be made: ${error.message}`);
+    };
+    const done = (how) =>
+      toast(
+        how === 'download'
+          ? 'Pop-ups are blocked here, so the page was downloaded instead.'
+          : how === 'window'
+            ? 'Opened in a new window: print it there, or save it as PDF.'
+            : 'Opening in a new window (downloaded instead if pop-ups are blocked).',
+      );
+    // Some exports return a promise, some nothing: both end in the same feedback.
+    const go = (m) => {
+      try {
+        return Promise.resolve(run(m)).then(done, fail);
+      } catch (error) {
+        return fail(error);
+      }
+    };
+    if (sheetModule) go(sheetModule);
+    else loadSheet().then(go, fail);
   }
 
   /** A setup that meets a stated requirement: units × machine, engine and version, the numbers. */
@@ -432,13 +579,58 @@ export function createRail(
     return out.length > 0;
   }
 
+  // ----- per-row badges: the option's own fields (`optionItem` reads them from the engine) -----
+  const rawOf = (item) => {
+    const set = setParts(item.action);
+    return set ? optionItem(set.slot.split('@')[0], set.value) : null;
+  };
+  /** Speed and fit of one option for the chosen model (wow3), or null where none is known. */
+  function badgeOf(item, sec) {
+    const raw = rawOf(item);
+    if (!raw) return null;
+    const slot = setParts(item.action).slot.split('@')[0];
+    if (slot === 'hw' && 'modelFit' in raw)
+      return {
+        tps: raw.modelTps,
+        measured: raw.modelMeasured,
+        fit: raw.modelFit,
+        fastest: raw.fastestForModel,
+      };
+    if (slot === 'engine')
+      return raw.compatible && raw.engineTps != null
+        ? {
+            tps: raw.engineTps,
+            // A run on another engine says nothing about this one.
+            measured: raw.engineMeasured?.differs?.includes('engine') ? null : raw.engineMeasured,
+          }
+        : null;
+    if (slot === 'ctx' || slot === 'recipe') {
+      // The row's own status already says how it fits alone; beside other models, that fit.
+      const beside = raw.othersGb > 0;
+      const runs = raw.fits || raw.fitBasis === 'measured';
+      return {
+        tps: runs ? raw.tps : null,
+        // Contexts differ in how far the speed falls once the window fills; the run at a
+        // conversation's start is the same for each, so it stays with the versions.
+        full: slot === 'ctx' && runs ? raw.tpsFull : null,
+        measured: slot === 'recipe' ? raw.measured : null,
+        fit: beside ? raw.fitWithOthers : sec.type === 'chips' ? raw.fit : null,
+        beside,
+      };
+    }
+    return null;
+  }
+
   // ----- tiles -----
-  function marks(item, current) {
+  /** The current/suggested/tag mark; a tag the row's small line already says is not repeated. */
+  function marks(item, current, sub = '') {
     let s = '';
+    const said = item.tag && norm(sub).includes(norm(item.tag));
     if (current) s += `<span class="mk mk-cur">${DOT}current</span>`;
     else if (item.tag && /suggest/i.test(item.tag))
       s += `<span class="mk mk-sugg">${STAR}${esc(item.tag.toLowerCase())}</span>`;
-    else if (item.tag) s += `<span class="mk mk-tag">${esc(item.tag.toLowerCase())}</span>`;
+    else if (item.tag && !said)
+      s += `<span class="mk mk-tag">${esc(item.tag.toLowerCase())}</span>`;
     return s;
   }
 
@@ -458,6 +650,7 @@ export function createRail(
     mainHtml = esc(main),
     sub,
     meter,
+    badge = '',
     label,
     current,
     hint,
@@ -471,11 +664,15 @@ export function createRail(
       `<li class="rl" data-key="${esc(key)}">` +
       `<button type="button" class="${cls}" data-action="${esc(item.action)}"${info ? ` data-detail="${esc(key)}" aria-keyshortcuts="I"` : ''} tabindex="-1" aria-label="${esc(label + state)}"${current ? ' aria-current="true"' : ''}>` +
       `<span class="rt-g">${glyphHtml}${statusBadge(item.status)}</span>` +
-      `<span class="rt-t">${main ? `<span class="rt-l" title="${esc(main)}">${mainHtml}</span>` : ''}${sub ? `<span class="rt-s" title="${esc(sub)}">${esc(sub)}</span>` : ''}` +
-      (meter
-        ? `<span class="rt-meter" aria-hidden="true">${BOLT}<span class="rt-bar"><span class="rt-fill" style="transform:scaleX(${clamp(meter).toFixed(3)})"></span></span></span>`
+      `<span class="rt-t">${main ? `<span class="rt-l${kind === 'row' && String(main).length > 26 ? ' is-long' : ''}" title="${esc(main)}">${mainHtml}</span>` : ''}${sub ? `<span class="rt-s" title="${esc(sub)}">${esc(sub)}</span>` : ''}` +
+      (meter || badge
+        ? `<span class="rt-mb">${
+            meter
+              ? `<span class="rt-meter" aria-hidden="true">${BOLT}<span class="rt-bar"><span class="rt-fill" style="transform:scaleX(${clamp(meter).toFixed(3)})"></span></span></span>`
+              : ''
+          }${badge}</span>`
         : '') +
-      `${marks(item, current)}</span>` +
+      `${marks(item, current, sub)}</span>` +
       `</button>` +
       (info
         ? `<button type="button" class="rt-i" data-info="${esc(key)}" tabindex="-1" aria-label="Details: ${esc(main)}" aria-expanded="false">i</button>`
@@ -498,11 +695,35 @@ export function createRail(
       return Boolean(p && norm(c) && p.includes(norm(c)));
     };
     const anyNamed = decided && sec.items.some((it) => it.hl && named(it));
-    const isCurrent = (it) => decided && it.hl && (anyNamed ? named(it) : true);
+    // A step already decided elsewhere on screen (its pill in another group): its lit option is
+    // the current choice, not something heard.
+    const decidedSlot = (it) => {
+      const set = setParts(it.action);
+      return Boolean(set && group.decidedSlots?.has(set.slot));
+    };
+    const isCurrent = (it) => it.hl && (decided ? (anyNamed ? named(it) : true) : decidedSlot(it));
 
     // Options the view model holds back (`more`) unfold in place behind a "+N" tile.
     const unfold = Boolean(sec.more?.length) && unfolded.has(sec.key);
-    const items = unfold ? [...sec.items, ...sec.more] : sec.items;
+    let items = unfold ? [...sec.items, ...sec.more] : sec.items;
+    let moreCount = sec.more?.length ?? 0;
+    // Two suggestions that are the same build ("fastest" and "lightest" both one model): one row
+    // that names both reasons.
+    if (sec.type === 'recipes') {
+      const same = new Map();
+      const all = [...sec.items, ...(sec.more ?? [])];
+      for (const it of all) {
+        const k = `${it.title}|${it.memLabel ?? ''}|${it.speed ?? ''}`;
+        const first = same.get(k);
+        if (!first) same.set(k, { ...it, sub: it.sub ?? it.tag });
+        else if ((it.sub ?? it.tag) && !String(first.sub).includes(it.sub ?? it.tag))
+          first.sub = [first.sub, it.sub ?? it.tag].filter(Boolean).join(' · ');
+      }
+      const merged = [...same.values()];
+      const shown = merged.filter((m) => sec.items.some((it) => it.key === m.key));
+      moreCount = merged.length - shown.length;
+      items = unfold ? merged : shown;
+    }
     const maxGb = Math.max(0, ...items.map((it) => gbOf(it.l2 ?? it.label) ?? 0));
     let kind = 'row';
     // Chips become round orbs when every label is a short name ("Qwen models", "32 GB").
@@ -528,15 +749,13 @@ export function createRail(
         // The size stays in one piece when the name wraps ("Qwen3.6" over "35B-A3B").
         mainHtml = `${esc(item.l1)} <span class="rt-nw">${esc(item.l2)}</span>`;
         title = `${item.l1} ${item.l2}`;
-        label = [
+        label = sentences([
           `${item.tag ? `${item.tag}: ` : ''}${title}`,
           f.params != null &&
             `${fmt(f.params)} B parameters${f.active ? `, ${fmt(f.active)} B active` : ''}`,
           item.meta,
           status,
-        ]
-          .filter(Boolean)
-          .join('. ');
+        ]);
         lines = [
           item.tag,
           item.meta,
@@ -546,22 +765,22 @@ export function createRail(
       } else if (sec.type === 'recipes') {
         glyphHtml = recipeGlyph({ ...item, bits: bitsOf(`${item.title} ${item.sub ?? ''}`) });
         main = item.title;
-        sub = item.tag;
+        // Its own line (format, where it runs; for a suggested build, what it is best at); the tag
+        // is the mark under it.
+        sub = item.sub ?? item.tag;
         title = item.title;
         // Speed as a slim bar against the fastest version shown; the words wait in the details.
         const tps = (it) => num(/~\s*(\d[\d,.]*)/.exec(it.speed ?? '')?.[1]);
         const fastest = Math.max(0, ...items.map((it) => tps(it) ?? 0));
         if (tps(item) && fastest) meter = tps(item) / fastest;
-        label = [
-          `${item.tag}: ${item.title}`,
+        label = sentences([
+          `${item.tag ? `${item.tag}: ` : ''}${item.title}`,
           item.sub,
           item.memLabel,
           item.ramLabel,
-          `Speed ${item.speed}`,
+          item.speed && `Speed ${item.speed}`,
           status,
-        ]
-          .filter(Boolean)
-          .join('. ');
+        ]);
         lines = [
           item.sub,
           item.memLabel,
@@ -605,12 +824,20 @@ export function createRail(
         // longer choices ("Also fits: 8-bit MLX"): a row, the lead-in as its small line
         const kv = KV.exec(item.label);
         main = kv ? kv[2] : item.label;
-        sub = kv ? kv[1] : '';
+        // A version the engine lists beside the suggestions ("Also fits"): its memory too.
+        const raw = rawOf(item);
+        const mem =
+          raw?.gb != null
+            ? `${fmt(raw.gb)} GB file${raw.ramGb > 0 ? ` · ${fmt(raw.ramGb)} GB in RAM` : ''}`
+            : '';
+        sub = [kv ? kv[1] : '', mem].filter(Boolean).join(' · ');
         glyphHtml = bitsOf(main) ? recipeGlyph({ bits: bitsOf(main) }) : letterGlyph(main);
         title = item.label;
-        label = item.label;
+        label = sentences([item.label, mem]);
         lines = [...(tipL ?? [])];
       }
+      const b = badgeHtml(badgeOf(item, sec));
+      if (b.words) label = sentences([label, b.words]);
       const info = addDetails(item.key, title, lines, [main, sub]);
       return tileHtml({
         key: item.key,
@@ -621,14 +848,15 @@ export function createRail(
         mainHtml,
         sub,
         meter,
+        badge: b.html,
         label,
         current,
         hint,
         info,
       });
     });
-    if (sec.more?.length && !unfold) {
-      const n = sec.more.length;
+    if (moreCount > 0 && !unfold) {
+      const n = moreCount;
       out.push(
         `<li class="rl rl-more" data-key="${esc(sec.key)}-more">` +
           `<button type="button" class="rt rt-${kind} rt-more" data-more="${esc(sec.key)}" tabindex="-1" aria-label="Show ${n} more" aria-expanded="false">` +
@@ -688,16 +916,20 @@ export function createRail(
       else
         rows += `<li class="rs-tx${tone !== 'm' ? ` t-${tone}` : cls.split(' ').includes('m') ? ' is-muted' : ''}">${esc(text)}</li>`;
     }
-    addDetails(
+    // The panel already shows every row: its details button only opens what the panel does not.
+    const extra = addDetails(
       sec.key,
       first[1],
       rest.map(([cls, text]) => ({ text, tone: toneOf(cls) })),
+      rest.map(([, text]) => text),
     );
     return (
       `<div class="rs" data-key="sum-${esc(sec.key)}">` +
       `<p class="rs-title"><span>${esc(first[1])}</span>` +
-      `<button type="button" class="rt-i is-inline" data-info="${esc(sec.key)}" aria-label="Details: ${esc(first[1])}" aria-expanded="false">i</button></p>` +
-      `<ul class="rs-rows" role="list">${rows}</ul></div>`
+      (extra
+        ? `<button type="button" class="rt-i is-inline" data-info="${esc(sec.key)}" aria-label="Details: ${esc(first[1])}" aria-expanded="false">i</button>`
+        : '') +
+      `</p><ul class="rs-rows" role="list">${rows}</ul></div>`
     );
   }
 
@@ -839,10 +1071,20 @@ export function createRail(
       const scale = Math.max(it.poolGb, it.usedGb);
       const pct = (gb) => `${(clamp((gb ?? 0) / scale) * 100 || 0).toFixed(2)}%`;
       const over = it.usedGb > it.poolGb;
-      const words = [it.memText, it.weightsText, it.reservedText, it.busyText].join('. ');
+      const words = [it.memText, it.weightsText, it.reservedText, it.busyText]
+        .filter(Boolean)
+        .join('. ');
+      // The engines' own overhead, drawn apart from the weights (QA 36): what the total holds
+      // beyond the files and the caches.
+      const overheadGb = Math.max(
+        0,
+        it.usedGb - (it.weightsGb ?? 0) - (it.reservedGb ?? 0) - (it.busyGb ?? 0),
+      );
+      const [weightsWords, engineWords] = String(it.weightsText ?? '').split(' + ');
       bar =
         `<div class="rmx-bar${over ? ' is-over' : ''}" role="img" aria-label="${esc(`Memory: ${words}`)}" data-key="${esc(`${sec.key}-bar`)}">` +
         `<span class="rmx-seg rmx-w" style="width:${pct(it.weightsGb)}"></span>` +
+        `<span class="rmx-seg rmx-o" style="width:${pct(overheadGb)}"></span>` +
         `<span class="rmx-seg rmx-r" style="width:${pct(it.reservedGb)}"></span>` +
         `<span class="rmx-seg rmx-b" style="width:${pct(it.busyGb)}"></span>` +
         (over ? `<span class="rmx-pool" style="left:${pct(it.poolGb)}"></span>` : '') +
@@ -850,10 +1092,12 @@ export function createRail(
         `<p class="rmx-mem" aria-hidden="true">${esc(it.memText)}</p>` +
         `<ul class="rmx-legend" role="list" aria-hidden="true">` +
         [
-          ['rmx-w', it.weightsText],
+          ['rmx-w', weightsWords],
+          ['rmx-o', engineWords?.replace(/^./, (ch) => ch.toUpperCase())],
           ['rmx-r', it.reservedText],
           ['rmx-b', it.busyText],
         ]
+          .filter(([, t]) => t)
           .map(([cls, t]) => `<li><i class="rmx-sw ${cls}"></i>${esc(t)}</li>`)
           .join('') +
         `</ul>`;
@@ -883,6 +1127,7 @@ export function createRail(
     const pills = new Map(vm.left.map((p) => [p.key, p]));
     const { key, slot, sections } = group;
     group.pill = pills.get(slot) ?? null;
+    group.decidedSlots = new Set(pills.keys());
     group.headingText = sections.find((s) => s.type === 'heading')?.text ?? '';
     const heading = sections.some((s) => s.type === 'heading');
     const focused = Boolean(group.pill) && vm.displayed.includes(slot);
@@ -1443,13 +1688,15 @@ export function createRail(
       total?.shareSum != null
         ? pctOf(total.shareSum)
         : legs.reduce((a, l) => a + (Number.isFinite(Number(l.share)) ? pctOf(l.share) : 0), 0);
+    // Nothing stated yet is not an error: the shares are asked for next.
+    const stated = Boolean(total?.sharesSet) || legs.some((l) => l.share != null);
     const ok = Math.abs(pct - 100) < 0.5;
     // The total names each leg whose cost is unknown by what it is, not by its key.
     const legName = (key) => {
       const leg = legs.find((l) => l.key === key);
-      return leg
-        ? `the ${leg.candidate?.title ?? ROUTE_WORD[leg.route] ?? 'unchosen'} leg`
-        : String(key);
+      if (!leg) return String(key);
+      const what = leg.candidate?.title ?? ROUTE_WORD[leg.route] ?? 'unchosen';
+      return /^Your\b/.test(what) ? `${lcYour(what)} leg` : `the ${what} leg`;
     };
     const t = total
       ? costText({ ...total, unknowns: (total.unknowns ?? []).map(legName) }, r.market)
@@ -1469,7 +1716,7 @@ export function createRail(
           return (
             `<li class="lg">` +
             `<p class="lg-t"><b>${esc(shareText(leg.share))}</b> ${esc(dataClassWord(leg.dataClass))}</p>` +
-            `<p class="lg-s">to ${esc(leg.candidate?.title ?? `${ROUTE_WORD[leg.route] ?? 'an option'}, not chosen yet`)}</p>` +
+            `<p class="lg-s">to ${esc(leg.candidate ? lcYour(leg.candidate.title) : `${lcYour(ROUTE_WORD[leg.route] ?? 'an option')}, not chosen yet`)}${leg.candidate && leg.example ? ' <span class="lg-auto">(an example: the first on that shortlist, not your choice yet)</span>' : ''}</p>` +
             `<p class="lg-c${c.unknown ? ' is-unknown' : ''}"><span>${c.unknown ? `Cost ${esc(c.sub.replace(/^./, (ch) => ch.toLowerCase()))}` : `${esc(c.main)}${esc(c.period ?? '')}${c.partial ? ` · ${esc(c.sub)}` : ''}`}</span>` +
             srcBtn(
               `lg-${i}-cost`,
@@ -1482,7 +1729,7 @@ export function createRail(
         })
         .join('') +
       `</ul>` +
-      `<p class="lg-sum" data-key="lg-sum" data-tone="${ok ? 'ok' : 'bad'}"><span aria-hidden="true">${ok ? '✓' : '✗'} </span>${ok ? 'Shares add up to 100%' : `Shares add up to ${Math.round(pct)}%; they must add up to 100%`}</p>` +
+      `<p class="lg-sum" data-key="lg-sum" data-tone="${ok ? 'ok' : stated ? 'bad' : 'unknown'}"><span aria-hidden="true">${ok ? '✓' : stated ? '✗' : '?'} </span>${ok ? 'Shares add up to 100%' : stated ? `Shares add up to ${Math.round(pct)}%; they must add up to 100%` : 'Shares not set yet: choose how the work divides below (they add up to 100%).'}</p>` +
       `<p class="rg-note" data-key="lg-fb">No fallback between the legs: if one is down, its work waits. Nothing moves to the other leg.</p>` +
       (t
         ? `<p class="lg-total" data-key="lg-total"><span class="sl-k">Total</span> <b>${esc(t.main)}</b>${esc(t.period ?? '')}${t.unknown || t.partial ? `<span class="sl-sub is-warn">${esc(t.sub)}</span>` : ''}</p>`
@@ -1520,6 +1767,16 @@ export function createRail(
       );
     };
     const spare = Number(r.values?.nodesSpare ?? load?.spare ?? 0) > 0;
+    // What one node down does, from the row above, never a fixed promise.
+    const down = load?.withNodeDown ?? null;
+    const downFits = down?.fits ?? null;
+    const spareText = spare
+      ? `Includes one spare node (drawn dashed on the bench).${downFits === false ? ' Even so, with one node down the peak does not fit.' : ''}`
+      : downFits === true
+        ? 'No spare node needed: with one down, the rest still carry the peak.'
+        : downFits === false
+          ? `No spare node: with one down, ${down?.nodes ? 'the rest cannot carry the peak' : 'nothing is left to serve the peak'}. A spare node would cover it.`
+          : 'No spare node: whether the rest carry the peak with one down is unknown.';
     return (
       `<section class="rg rg-cap" data-key="p3-capacity" aria-labelledby="${id}-h">` +
       headHtml('cap', fac ? 'Capacity and facility' : 'Load', [], `${id}-h`) +
@@ -1534,7 +1791,7 @@ export function createRail(
             loadRow('target', 'At target', load.atTarget) +
             loadRow('down', 'With one node down', load.withNodeDown) +
             `</ul>` +
-            `<p class="rg-note" data-key="cap-spare">${spare ? 'Includes one spare node (drawn dashed on the bench).' : 'No spare node: with one down, the rest carry the peak.'}${load.unknowns?.length ? ` Unknown: ${esc(load.unknowns.map((u) => UNKNOWN_WORD[u] ?? String(u).replace(/_/g, ' ')).join(', '))}.` : ''}</p>`
+            `<p class="rg-note" data-key="cap-spare">${esc(spareText)}${load.unknowns?.length ? ` Unknown: ${esc(load.unknowns.map((u) => UNKNOWN_WORD[u] ?? String(u).replace(/_/g, ' ')).join(', '))}.` : ''}</p>`
           : '') +
       (fac
         ? `<div class="cap-fac" data-key="cap-fac"><span class="sl-k">Facility power</span>` +
@@ -1745,12 +2002,14 @@ export function createRail(
             : `<li class="rp-x">${esc(text)}</li>`;
         })
         .join('');
-      const label = `${kindLabel ? `${kindLabel}: ` : ''}${p.title}.${open ? ' Shown on the build; description below.' : ''}`;
+      // The part's own words without its kind repeated ("Engine: llama.cpp" under "Engine").
+      const name = bareTitle(p.title, kindLabel);
+      const label = `${kindLabel ? `${kindLabel}: ` : ''}${name}.${open ? ' Shown on the build; description below.' : ''}`;
       return (
         `<li class="rl ov-part${open ? ' is-open' : ''}" data-key="ov-${esc(p.slot)}">` +
         `<button type="button" class="rt rt-row rt-part${open ? ' is-current' : ''}" data-part="${esc(p.slot)}" tabindex="-1" aria-controls="${esc(id)}" aria-label="${esc(label)}"${open ? ' aria-current="true"' : ''}>` +
         `<span class="rt-g">${partGlyph(p, kind)}</span>` +
-        `<span class="rt-t"><span class="rt-l">${esc(p.title)}</span>${kindLabel ? `<span class="rt-s">${esc(kindLabel)}</span>` : ''}` +
+        `<span class="rt-t"><span class="rt-l">${esc(name)}</span>${kindLabel ? `<span class="rt-s">${esc(kindLabel)}</span>` : ''}` +
         `${open ? `<span class="mk mk-cur">${DOT}on the build</span>` : ''}</span></button>` +
         `<div class="ov-desc" id="${esc(id)}" role="region" aria-label="${esc(p.title)}"><div class="ov-in">` +
         `<p class="ov-t">${esc(p.title)}</p><ul class="rp-l" role="list">${lines}</ul></div></div></li>`
@@ -1946,7 +2205,9 @@ export function createRail(
     const i = list.indexOf(tile);
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     let j = null;
-    if (step) j = (i + step + list.length) % list.length;
+    // In a grid (round tiles in rows) up and down move by row, to the nearest tile in the column.
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') j = verticalOf(list, i, step);
+    if (j == null && step) j = (i + step + list.length) % list.length;
     else if (e.key === 'Home') j = 0;
     else if (e.key === 'End') j = list.length - 1;
     if (j == null) return;
@@ -2062,6 +2323,19 @@ export function createRail(
     tpl.innerHTML = build();
     const next = document.createElement('div');
     next.append(tpl.content);
+    // One option name under two questions ("Data in the EU" as a must and as a nice-to-have):
+    // each button also says which question it answers.
+    const byName = new Map();
+    for (const b of next.querySelectorAll('button[aria-label]')) {
+      const k = b.getAttribute('aria-label');
+      byName.set(k, [...(byName.get(k) ?? []), b]);
+    }
+    for (const [k, same] of byName) {
+      if (same.length < 2) continue;
+      const qs = same.map((b) => b.closest('section')?.querySelector('.rg-q')?.textContent ?? '');
+      if (new Set(qs).size < 2) continue;
+      same.forEach((b, i) => qs[i] && b.setAttribute('aria-label', `${k} (${qs[i]})`));
+    }
     patchChildren(body, next);
 
     for (const list of body.querySelectorAll('.rg-tiles')) rove(list);
@@ -2076,30 +2350,40 @@ export function createRail(
     }
     if (sheets.size) loadSheet().catch(() => {});
     for (const t of body.querySelectorAll('.rt:not([aria-describedby])'))
-      t.setAttribute('aria-describedby', keysHint.id);
+      t.setAttribute('aria-describedby', t.dataset.detail ? keysHint.id : keysOnly.id);
     // aria-expanded is runtime state the reconcile leaves alone: set the disclosures' own.
     for (const b of body.querySelectorAll('[data-slmore]'))
       b.setAttribute('aria-expanded', String(openMore.has(b.dataset.slmore)));
 
+    // New content: the question and its tools show at once; only the options (rows, tiles, notes)
+    // come in, quickly staggered. Containers never fade, or their heading would wait with them.
     if (entered.length && !reduceMotion.matches) {
-      const d0 = leaving ? LEAVE_MS - 20 : 0;
+      const d0 = leaving ? LEAVE_MS - 40 : 0;
       let i = 0;
-      for (const el of entered) {
+      const leaves = entered.filter(
+        (el) =>
+          !el.matches('.rg, .rg-head, .rg-q, .rg-tools, .rg-tools *, h2, h3, [data-key^="sep"]') &&
+          !el.querySelector('[data-key]'),
+      );
+      for (const el of leaves) {
         el.classList.add('enter');
         if (el.classList.contains('rl') || el.classList.contains('ra')) i += 1;
-        el.style.setProperty('--i', String(Math.min(i, 12)));
+        el.style.setProperty('--i', String(Math.min(i, 8)));
         el.style.setProperty('--d0', `${d0}ms`);
       }
       body.getBoundingClientRect(); // commit the start state so the transitions run
       requestAnimationFrame(() => {
-        for (const el of entered) el.classList.remove('enter');
+        for (const el of leaves) el.classList.remove('enter');
       });
     }
 
+    // Focus that sat in a tile that left goes to the new question's options (its roving tile),
+    // not to a rail-wide tool above them.
     if (refocus) {
-      const first = [...body.querySelectorAll('.rt[tabindex="0"], .ra')].find(
-        (el) => !el.closest('.leaving'),
-      );
+      const live = (el) => !el.closest('.leaving');
+      const first =
+        [...body.querySelectorAll('.rt[tabindex="0"]')].find(live) ??
+        [...body.querySelectorAll('.rg .ra')].find(live);
       first?.focus({ preventScroll: true });
     }
     if (pop.dataset.for && (!details.has(pop.dataset.for) || !anchor?.isConnected)) hide();

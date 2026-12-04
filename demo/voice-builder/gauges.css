@@ -59,16 +59,19 @@
   gap: 6px;
   min-width: 0;
 }
+/* The build's label wraps to a second line rather than being cut ("32K x…"). */
 .spd-label {
+  display: -webkit-box;
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--g-muted);
   font-family: var(--g-mono);
   font-size: 10.5px;
   letter-spacing: 0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .spd-est {
   flex: none;
@@ -154,11 +157,9 @@
 .spd-depth {
   min-height: 14px;
   color: var(--g-muted);
-  font: 10px var(--g-mono);
+  font: 10px/1.35 var(--g-mono);
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;
 }
 .spd-needle {
   fill: var(--g-lit);
@@ -287,11 +288,8 @@
 }
 .spd-foot {
   margin-top: 3px;
-  overflow: hidden;
   color: var(--g-muted);
-  font: 10px var(--g-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: 10px/1.35 var(--g-mono);
 }
 .spd-foot:empty {
   display: none;

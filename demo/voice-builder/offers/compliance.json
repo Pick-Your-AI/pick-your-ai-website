@@ -438,7 +438,7 @@
     },
     {
       "id": "xai-api",
-      "provider": "SpaceXSI (formerly xAI)",
+      "provider": "SpaceX Super Intelligence (SpaceXSI, formerly xAI)",
       "service": "Grok API",
       "subjects": ["xai"],
       "facts": {

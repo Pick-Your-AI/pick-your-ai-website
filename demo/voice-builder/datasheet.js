@@ -29,6 +29,7 @@ import {
   privacySources,
   privacyLines,
   labelOf,
+  perMtokText,
   privacyText,
   reqWord,
   shareText,
@@ -75,6 +76,41 @@ const hostOf = (url) => {
     return String(url);
   }
 };
+
+// Words for a catalog assumption key, generic over the keys: camelCase split into words, common
+// acronyms in capitals, a unit suffix read as its unit ("engineOverheadGb" = 1 → "Engine overhead:
+// 1 GB", "unifiedGpuShare" = 0.75 → "Unified GPU share: 75%").
+const UNIT_SUFFIX = [
+  [/GBs$/, ' GB/s'],
+  [/Gb$/, ' GB'],
+  [/Ms$/, ' ms'],
+  [/Tokens$/, ' tokens'],
+  [/Bits$/, ' bits'],
+  [/Kw$/, ' kW'],
+  [/Tps$/, ' tok/s'],
+];
+const ACRONYM = /\b(kv|os|ram|gpu|gpus|cpu|moe|pue|ttft|mtp|vram|tp|pp)\b/g;
+function assumptionText(key, value) {
+  let base = String(key);
+  let unit = '';
+  for (const [re, u] of UNIT_SUFFIX)
+    if (re.test(base)) {
+      base = base.replace(re, '');
+      unit = u;
+      break;
+    }
+  const words = base
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(ACRONYM, (w) => w.toUpperCase())
+    .replace(/^./, (c) => c.toUpperCase());
+  if (value == null) return words;
+  const shown =
+    /share$/i.test(base) && typeof value === 'number' && value > 0 && value <= 1
+      ? `${Math.round(value * 100)}%`
+      : `${typeof value === 'number' ? value.toLocaleString('en') : value}${unit}`;
+  return `${words}: ${shown}`;
+}
 
 // ---------- data: one flat description of the build ----------
 
@@ -333,12 +369,12 @@ export function sheetData(c) {
   ]
     .map((k) => {
       const value = A[k];
-      // "…Note" keys are notes themselves; other keys show their value and note.
+      // "…Note" keys are notes themselves; other keys show their value and note, in words.
       if (k.endsWith('Note')) return typeof value === 'string' ? clean(value) : null;
       const note = A[`${k}Note`];
-      if (note) return `${k}${typeof value === 'number' ? ` = ${value}` : ''}: ${clean(note)}`;
-      if (value == null || typeof value === 'object') return null;
-      return `${k} = ${value}`;
+      if (value == null || (typeof value === 'object' && !note)) return null;
+      const v = assumptionText(k, typeof value === 'object' ? null : value);
+      return note ? `${v}: ${clean(note)}` : v;
     })
     .filter(Boolean);
   if (cap?.hardwareUsd == null && cap?.hardwareUsdNote)
@@ -565,6 +601,27 @@ function planView(d, x, y, w, h) {
   return s;
 }
 
+/**
+ * A value fitted to `width`: one line from `max` down to `min` size, else wrapped onto `lines`
+ * lines at `min`; else its first clause (up to the first "; ") with an ellipsis, `cut` true so
+ * the caller can print the whole value in the notes. Never wider than `width`.
+ */
+function fitValue(v, width, max, min, lines) {
+  const one = width / (v.length * 0.6);
+  if (one >= min) return { size: Math.min(max, one), lines: [v], cut: false };
+  const all = wrap(v, width, min, true);
+  if (all.length <= lines) return { size: min, lines: all, cut: false };
+  const head = wrap(`${v.split('; ')[0]} …`, width, min, true);
+  if (head.length <= lines) return { size: min, lines: head, cut: true };
+  const per = Math.max(4, Math.floor(width / (min * 0.6)));
+  const kept = all.slice(0, lines);
+  kept[lines - 1] = `${kept[lines - 1].slice(0, per - 2)} …`;
+  return { size: min, lines: kept, cut: true };
+}
+
+// A value cut to fit is printed whole at the top of the notes ("Speculative decoding: …").
+const noteCut = (d, r) => d.assumptions?.unshift(`${r.label}: ${r.value}`);
+
 function specTable(d, x, y, w, rowsPerCol, cols, rowH = 34, compact = false) {
   let s = '';
   const colW = (w - 20 * (cols - 1)) / cols;
@@ -583,9 +640,10 @@ function specTable(d, x, y, w, rowsPerCol, cols, rowH = 34, compact = false) {
       });
       const v = `${r.value}${r.mark === 'est' ? ` ${say('est').toLowerCase()}` : ''}`;
       const valueW = colW - 140;
-      const size = v.length * 5.9 > valueW ? Math.max(7.5, valueW / (v.length * 0.6)) : 10.5;
-      s += text(cx + colW, cy + rowH / 2 + 2.5, v, {
-        size: size.toFixed(1),
+      const fit = fitValue(v, valueW, 10.5, 7.5, 1);
+      if (fit.cut) noteCut(d, r);
+      s += text(cx + colW, cy + rowH / 2 + 2.5, fit.lines[0], {
+        size: fit.size.toFixed(1),
         font: MONO,
         anchor: 'end',
       });
@@ -599,9 +657,20 @@ function specTable(d, x, y, w, rowsPerCol, cols, rowH = 34, compact = false) {
       spacing: 0.9,
     });
     const valueW = colW - 30 - (r.mark ? 40 : 0);
-    const size =
-      r.value.length * 6.4 > valueW ? Math.max(8.5, valueW / (r.value.length * 0.56)) : 11.5;
-    s += text(cx + 30, cy + rowH / 2 + 9, r.value, { size: size.toFixed(1), font: MONO });
+    const fit = fitValue(r.value, valueW, 11.5, 8.5, 2);
+    if (fit.cut) noteCut(d, r);
+    if (fit.lines.length === 1)
+      s += text(cx + 30, cy + rowH / 2 + 9, fit.lines[0], {
+        size: fit.size.toFixed(1),
+        font: MONO,
+      });
+    else
+      fit.lines.forEach((part, k) => {
+        s += text(cx + 30, cy + rowH / 2 + 4 + k * 9.5, part, {
+          size: fit.size.toFixed(1),
+          font: MONO,
+        });
+      });
     if (r.mark) {
       const est = r.mark === 'est';
       s +=
@@ -1104,7 +1173,8 @@ function printPage(win, meta, make) {
 /**
  * Export the build's data sheet. 'svg' downloads one SVG (`size`: a4, letter or square); 'print'
  * opens a window with the sheet, paper-size buttons and print (the browser saves it as PDF).
- * A blocked pop-up falls back to the SVG download.
+ * A blocked pop-up falls back to the SVG download. Resolves to what happened: 'window' (the
+ * print window opened) or 'download' (a file was saved), for the page's own status line.
  */
 export async function exportDatasheet(c, { format = 'svg', size = 'a4' } = {}) {
   if (!c?.model || !c?.hw) throw new Error('A data sheet needs a model and a machine.');
@@ -1113,8 +1183,12 @@ export async function exportDatasheet(c, { format = 'svg', size = 'a4' } = {}) {
   const css = await benchCss();
   const make = (s) => datasheetSvg(c, { size: s, benchCss: css });
   const d = sheetData(c);
-  if (win) printPage(win, { title: say('title', { name: d.name }), name: d.name }, make);
-  else download(make(size), fileName(d.name, size));
+  if (win) {
+    printPage(win, { title: say('title', { name: d.name }), name: d.name }, make);
+    return 'window';
+  }
+  download(make(size), fileName(d.name, size));
+  return 'download';
 }
 
 /** The same from decided values ({ model, hw, ram, count, recipe, engine, ctx, concurrency, … }). */
@@ -1221,6 +1295,20 @@ export function candidateSheetSvg(
   for (const part of wrap(up.sub, pw - 24, 10)) {
     s += text(px + 12, cy, part, { size: 10, fill: MUTED });
     cy += 13;
+  }
+  // Cost per million output tokens at this use (offers.js economicsFor), when worked out.
+  const pm = cand.economics?.perMtok;
+  if (pm && cy < y + viewH - 60) {
+    const t = perMtokText(pm);
+    cy += 8;
+    s += label(px + 12, cy, 'Per 1M output tokens', 8);
+    cy += 18;
+    s += text(px + 12, cy, `${t.main}${t.period ?? ''}`, { size: 14, weight: 700 });
+    cy += 15;
+    for (const part of wrap(t.sub ?? '', pw - 24, 10).slice(0, 2)) {
+      s += text(px + 12, cy, part, { size: 10, fill: MUTED });
+      cy += 13;
+    }
   }
   const sc = routes.scenario;
   if (sc) {
@@ -1375,8 +1463,12 @@ export async function exportCandidate(cand, { format = 'svg', size = 'a4', route
   const css = await benchCss();
   const make = (s) => candidateSheetSvg(cand, { size: s, benchCss: css, routes });
   const meta = { title: `Data sheet: ${cand.title}`, name: cand.title };
-  if (win) printPage(win, meta, make);
-  else download(make(size), fileName(meta.name, size));
+  if (win) {
+    printPage(win, meta, make);
+    return 'window';
+  }
+  download(make(size), fileName(meta.name, size));
+  return 'download';
 }
 
 // ---------- decision and evidence request (teams, regulated data, on-prem, hybrid) ----------
@@ -1396,7 +1488,12 @@ export function evidenceRequestHtml(
   { date = new Date().toISOString().slice(0, 10) } = {},
 ) {
   const met = evidence.met ?? [];
-  const missing = evidence.missing ?? [];
+  // An agreement the vendor offers is a statement (met) and a signature to collect, never missing.
+  const toSign = evidence.toSign?.length ? evidence.toSign : met.filter((x) => x.toSign);
+  const signs = new Set(toSign.map((x) => x.req));
+  const missing = (evidence.missing ?? []).filter(
+    (x) => x.outcome !== 'to_sign' && x.why !== 'signature' && !signs.has(x.req),
+  );
   const checklist = evidence.checklist ?? [];
   const sources = [];
   const ref = (list) =>
@@ -1445,7 +1542,13 @@ export function evidenceRequestHtml(
       ref(costSources(cand.monthlyCost)),
     ]);
   if (lic) meta.push(['License', `${lic.formula} = ${lic.main}${lic.period}`, ref(lic.sources)]);
-  if (load) {
+  if (load?.vendorRun) {
+    // A service someone else runs: its capacity is the vendor's; no nodes to count here.
+    meta.push([
+      'Peak load',
+      `${load.peakStreams} at the same moment; the vendor runs the capacity (not published), so ask about rate limits at that peak`,
+    ]);
+  } else if (load) {
     const a = loadCaseText(load.atTarget);
     const b = loadCaseText(load.withNodeDown);
     meta.push(['At target', `${a.main}; ${a.verdict}${a.sub ? `; ${a.sub}` : ''}`]);
@@ -1481,6 +1584,12 @@ export function evidenceRequestHtml(
       (x) =>
         `<tr><th scope="row">${esc(x.label ?? reqWord(x.req))}</th><td><span aria-hidden="true">✓ </span>Vendor states: ${esc(factValue(x) ?? 'yes')}${x.note ? ` <span class="u">(${esc(x.note)})</span>` : ''}</td>` +
         `<td>${ref(evidenceSources(x))}</td><td class="d">${esc(DAY(x.checked))}</td></tr>`,
+    )
+    .join('');
+  const signRows = toSign
+    .map(
+      (x) =>
+        `<li><span aria-hidden="true">✎ </span>${esc(x.label ?? reqWord(x.req))} ${ref(evidenceSources(x))}</li>`,
     )
     .join('');
   const questions = checklist
@@ -1525,6 +1634,11 @@ export function evidenceRequestHtml(
       ? `<table><thead><tr><th scope="col">Requirement</th><th scope="col">Status</th><th scope="col">Why</th><th scope="col">Where we looked</th><th scope="col">Checked</th></tr></thead><tbody>${missingRows}</tbody></table>`
       : `<p class="u">Nothing missing among the stated requirements. That is not an approval: the questions below still apply.</p>`) +
     `</section>` +
+    (toSign.length
+      ? `<section aria-labelledby="h-sign"><h2 id="h-sign">Agreements to sign (${toSign.length})</h2>` +
+        `<p class="u">The vendor states these are offered. They become evidence once your organisation has signed them; keep the signed copy.</p>` +
+        `<ul>${signRows}</ul></section>`
+      : '') +
     `<section aria-labelledby="h-met"><h2 id="h-met">What the vendor states (${met.length})</h2>` +
     (met.length
       ? `<table><thead><tr><th scope="col">Requirement</th><th scope="col">Statement</th><th scope="col">Source</th><th scope="col">Checked</th></tr></thead><tbody>${metRows}</tbody></table>`
@@ -1545,8 +1659,9 @@ export function evidenceRequestHtml(
 /**
  * Open the decision and evidence request in a new window ('print', with print and download
  * buttons), or download it as an HTML file ('html'; also the fallback when pop-ups are blocked).
+ * Resolves to 'window' or 'download', like the data sheet exports.
  */
-export function exportEvidence(input, { format = 'print' } = {}) {
+export async function exportEvidence(input, { format = 'print' } = {}) {
   const html = evidenceRequestHtml(input);
   const name = `pickyour-ai-evidence-request-${slug(input?.candidate?.title ?? 'setup')}.html`;
   const save = (doc = document) => {
@@ -1558,7 +1673,10 @@ export function exportEvidence(input, { format = 'print' } = {}) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
   const win = format === 'print' ? window.open('', '_blank') : null;
-  if (!win) return save();
+  if (!win) {
+    save();
+    return 'download';
+  }
   win.document.open();
   win.document.write(html);
   win.document.close();
@@ -1568,4 +1686,5 @@ export function exportEvidence(input, { format = 'print' } = {}) {
     else if (b?.dataset.do === 'html') save(win.document);
   });
   win.document.querySelector('[data-do="print"]').focus();
+  return 'window';
 }

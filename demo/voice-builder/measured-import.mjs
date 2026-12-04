@@ -1,6 +1,7 @@
 // Builds measured.json: measured decode speeds that may be shown publicly, matched to catalog ids,
 // one best row per combination, each with its source's credit and its own link.
-// Run: node demo/voice-builder/measured-import.mjs --from <benchmark store dir>
+// Run: node demo/voice-builder/measured-import.mjs --from <benchmark store dir> [--ondevice <dir>]
+// (--ondevice: the research folder holding the phones' measurements.json; see below).
 // The store dir holds data/records.jsonl (normalized records with `public_display`, `licence`,
 // `attribution`, catalog ids and per-field provenance; see DATA_SOURCES.md §5b).
 //
@@ -102,6 +103,8 @@ const better = (a, b) =>
 const best = new Map();
 const dropped = {};
 const drop = (why) => (dropped[why] = (dropped[why] ?? 0) + 1);
+// Quant names a link may carry ("Qwen3.8-27B-NVFP4-GGUF"), to catch a record filed under another.
+const QUANT_TOKEN = /\b(?:NVFP4|MXFP4|FP8|AWQ|GPTQ|EXL2|IQ\d_[A-Z]+|Q\d_K_[SML]|Q\d_\d)\b/gi;
 for (const r of records) {
   if (!(r.tg_tps_per_stream > 0)) continue;
   if (!r.catalog_hardware_id || !r.model_id) continue;
@@ -113,6 +116,12 @@ for (const r of records) {
   if (r.spec_decode && !/^none$/i.test(r.spec_decode)) continue;
   if (r.gpu_layers != null && r.gpu_layers >= 0 && r.gpu_layers < 90 && r.hw_class !== 'apple') {
     drop('partial offload');
+    continue;
+  }
+  // llama-bench with `dev: none` ran on the CPU only (e.g. a CPU threading PR on a GPU machine):
+  // not a GPU build's speed (QA: 21.6 tok/s filed under an RTX PRO 6000).
+  if (/"dev":\s*"none"/i.test(r.notes ?? '')) {
+    drop('CPU only (llama-bench dev none)');
     continue;
   }
   const base = HW.get(r.catalog_hardware_id);
@@ -131,6 +140,33 @@ for (const r of records) {
     drop('quant not in catalog');
     continue;
   }
+  // A record whose own link names another file format than its quant label (an "…-NVFP4-GGUF"
+  // repository filed as Q8_0) ran a file we cannot identify: dropped, never shown as "exact".
+  const linkQuants = (String(r.source_url ?? '').match(QUANT_TOKEN) ?? []).map(normQuant);
+  if (linkQuants.length && !linkQuants.includes(normQuant(r.quant))) {
+    drop('link names another quant');
+    continue;
+  }
+  // Physics: one stream cannot read the weights much faster than the memory bandwidth allows.
+  // The ceiling is bandwidth ÷ the file's active share, +25% for tables a step does not read
+  // (embeddings); a row above it measured another file or another machine.
+  const bw = (base.gpuBandwidthGBs ?? r.bw_gbs ?? null) * n;
+  const activeShare =
+    model.activeParamsB && model.paramsB ? Math.min(1, model.activeParamsB / model.paramsB) : 1;
+  const ceiling = bw > 0 ? (bw / (art.artifact.gb * activeShare)) * 1.25 : Infinity;
+  if ((Number(r.concurrency) || 1) === 1 && r.tg_tps_per_stream > ceiling) {
+    drop('above the bandwidth ceiling');
+    continue;
+  }
+  // A llama.cpp PR thread about another backend (e.g. "vulkan: …" on a CUDA card) measured that
+  // backend: shown as a near engine with the backend named, never as the build's own engine.
+  const prBackend = /issue '(vulkan|sycl|opencl|hip|musa|cann|webgpu|metal|cuda):/i.exec(
+    r.notes ?? '',
+  )?.[1];
+  const otherBackend =
+    prBackend && !(base.backends ?? []).some((b) => b.toLowerCase() === prBackend.toLowerCase())
+      ? prBackend
+      : null;
   const kvTokens = Math.round(
     (r.ctx_depth ?? 0) + (r.prompt_tokens ?? 0) + (r.output_tokens ?? 0) / 2,
   );
@@ -148,8 +184,10 @@ for (const r of records) {
     f: format,
     qm: art.match,
     rq: r.quant ?? null,
-    e: engineId,
-    el: String(r.engine ?? '').slice(0, 24),
+    e: otherBackend ? null : engineId,
+    el: otherBackend
+      ? `${String(r.engine ?? '').slice(0, 24)}, ${{ vulkan: 'Vulkan', metal: 'Metal', webgpu: 'WebGPU' }[otherBackend.toLowerCase()] ?? otherBackend.toUpperCase()} backend`
+      : String(r.engine ?? '').slice(0, 24),
     b: bucketOf(kvTokens),
     t: kvTokens,
     kv,
@@ -165,6 +203,60 @@ for (const r of records) {
   const key = [row.h, row.g, row.m, row.q, row.f, row.e, row.b, row.s, row.kv].join('|');
   const had = best.get(key);
   if (!had || better(row, had) > 0) best.set(key, row);
+}
+
+// On-device phone runs (--ondevice <research dir>/ondevice): Google's LiteRT-LM model cards on
+// Hugging Face (litert-community, Apache-2.0 repos), GPU backend, 1,024-token prompt and 256
+// generated tokens at a 2,048-token context, no speculative decoding. Decode tok/s and time to
+// first token, as the cards publish them; the cards give no run date, so none is stored.
+const ONDEVICE_SOURCE = {
+  name: 'Google LiteRT-LM model card',
+  licence: 'Apache-2.0 (model card repository)',
+  home: 'https://huggingface.co/litert-community',
+};
+const PHONE_OF = { 'Galaxy S26 Ultra': 's26ultra', 'iPhone 17 Pro': 'iphone17pro' };
+const PHONE_MODEL_OF = { 'Gemma 4 E2B-it': 'gemmae2', 'Gemma 4 E4B-it': 'gemmae4' };
+const argDevice = process.argv.indexOf('--ondevice');
+const ondevice =
+  argDevice < 0
+    ? []
+    : JSON.parse(readFileSync(join(process.argv[argDevice + 1], 'measurements.json'), 'utf8'))
+        .measurements;
+for (const x of ondevice) {
+  const h = PHONE_OF[x.device];
+  const m = PHONE_MODEL_OF[x.model];
+  if (!h || !m || x.runtime !== 'LiteRT-LM' || x.backend !== 'GPU') continue;
+  if (!HW.has(h) || !artifactOf(MODELS.get(m), 'litertlm', 'LiteRT')) {
+    drop('ondevice_not_in_catalog');
+    continue;
+  }
+  if (
+    x.decode?.status !== 'measured' ||
+    !/huggingface\.co\/litert-community\//.test(x.decode.source)
+  ) {
+    drop('ondevice_not_model_card');
+    continue;
+  }
+  const row = {
+    h,
+    g: 1,
+    m,
+    q: 'LiteRT',
+    f: 'litertlm',
+    qm: 'exact',
+    rq: 'LiteRT (mixed 2/4/8-bit)',
+    e: 'edgegallery',
+    el: 'LiteRT-LM, GPU',
+    b: bucketOf(1024),
+    t: 1024,
+    s: 1,
+    tps: x.decode.value,
+    ...(x.ttft?.status === 'measured' ? { tt: x.ttft.value, tp: 1024 } : {}),
+    src: 'hf:litert-community',
+    by: 'Google',
+    u: x.decode.source,
+  };
+  best.set([row.h, row.g, row.m, row.q, row.f, row.e, row.b, row.s].join('|'), row);
 }
 
 const rows = [...best.values()]
@@ -186,6 +278,7 @@ const out = {
   buckets: BUCKETS,
   sources: Object.fromEntries(
     [...used].sort().map((s) => {
+      if (s === 'hf:litert-community') return [s, ONDEVICE_SOURCE];
       const r = records.find((x) => x.source === s);
       return [s, sourceOf(r)];
     }),

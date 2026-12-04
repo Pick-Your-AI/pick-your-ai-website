@@ -5,9 +5,11 @@
 // null, never a guess, and never a fit. See PICKER_ARCHITECTURE.md "Capacity model".
 import catalog from './catalog.json' with { type: 'json' };
 import {
+  backendsOf,
   bestOf,
   capacityGb,
   decodeRate,
+  defaultContextOf,
   defaultSlotsOf,
   depthRates,
   formatOf,
@@ -17,6 +19,7 @@ import {
   machineOf,
   placeArtifact,
   prefillSeconds,
+  isPhone,
   runs,
 } from './estimator.js';
 import { measuredFor } from './measured.js';
@@ -38,6 +41,7 @@ export function artifactKey(model, artifact) {
 
 /** Most units of `count` one build may have: GPUs per machine, or identical machines. */
 export function maxCountOf(hw, maxMachines = 8) {
+  if (hw.maxCount != null) return hw.maxCount;
   return hw.scaleOut?.unit === 'gpu' ? (A[hw.scaleOut.max] ?? 1) : maxMachines;
 }
 
@@ -125,9 +129,49 @@ function result(input, fields) {
     aggregateTpsFull: null,
     recipeBecause: null,
     speculative: null,
+    terms: null,
+    ramUnknown: false,
     ...fields,
     estimate: true,
     assumptions: [...new Set(fields.assumptions ?? [])],
+  };
+}
+
+/**
+ * The terms behind a decode speed (QA wow1), for the derivation panel: GPU bandwidth, bytes read
+ * per step (weights, KV at the class's KV-read factor), the engine's measured efficiency and
+ * fixed per-layer costs, the slot cap, host and link seconds, and the calibration stratum
+ * ('class', 'engine', 'assumption') with its confidence. null without a speed.
+ */
+function termsOf(rate) {
+  if (!rate) return null;
+  return {
+    bandwidthGBs: rate.bandwidthGBs,
+    memorySeconds: rate.memorySeconds,
+    computeSeconds: rate.computeSeconds,
+    hostSeconds: rate.hostSeconds,
+    linkSeconds: rate.linkSeconds,
+    stepSeconds: rate.stepSeconds,
+    peakSeconds: rate.peakSeconds,
+    efficiency: rate.efficiency,
+    kvFactor: rate.kvFactor,
+    calibratedBy: rate.calibratedBy,
+    stratum: rate.stratum,
+    speedClass: rate.speedClass,
+    confidence: rate.confidence,
+    weightsReadGb: rate.weightsReadGb,
+    kvReadGb: rate.kvReadGb,
+    kvTokens: rate.kvTokens,
+    served: rate.served,
+    waiting: rate.waiting,
+    hostBandwidthGBs: rate.hostBandwidthGBs,
+    linkGBs: rate.linkGBs,
+    layerUs: rate.layerUs,
+    moeLayerUs: rate.moeLayerUs,
+    blocks: rate.blocks,
+    gpuPath: rate.gpuPath,
+    plan: rate.plan,
+    bound: rate.bound,
   };
 }
 
@@ -191,12 +235,14 @@ function capacityCore(input) {
     ram = null,
     count = 1,
     engineId = null,
-    contextTokens = A.defaultContextTokens,
+    contextTokens = defaultContextOf(HARDWARE.get(hwId)),
     promptTokens = CHAT_PROMPT_TOKENS,
     concurrency = 1,
     reserve = false,
     minPerStreamTps = A.minUsableTps,
     kvCache = null,
+    split = null,
+    link = null,
   } = input;
   const inp = { ...input, contextTokens, concurrency, count };
   const used = [
@@ -223,8 +269,14 @@ function capacityCore(input) {
         ? `${engine.name} has no "${kvCache}" KV-cache setting in its docs`
         : 'A KV-cache setting needs an engine',
     );
-  if (base.ramConfigurable && ram == null)
-    return fail(inp, 'ram_unknown', 'System RAM not stated; needed for this machine');
+  // System RAM not chosen yet: the build is estimated without it (no offload possible); only a
+  // placement that needs RAM, or sessions that would spill into it, wait for the answer (QA 11).
+  const ramUnknown = Boolean(base.ramConfigurable && ram == null);
+  const ramMissing = (fields = {}) =>
+    fail(inp, 'ram_unknown', 'System RAM not stated; needed for this machine', {
+      ...fields,
+      ramUnknown,
+    });
   const n = Math.floor(Number(count) || 0);
   if (n < 1) return fail(inp, 'bad_count', 'Count must be at least 1');
   if (base.scaleOut?.unit === 'gpu') {
@@ -244,9 +296,17 @@ function capacityCore(input) {
     );
   if (!(concurrency >= 1)) return fail(inp, 'bad_concurrency', 'Concurrency must be at least 1');
 
-  const hw = machineOf(base, { ram, count: n, engine });
+  const hw = machineOf(base, { ram, count: n, engine, split, link });
   if (hw.gpus > 1 && !hw.split)
-    return fail(inp, 'multi_gpu_unsupported', `${engine.name} uses one GPU per machine`);
+    return fail(
+      inp,
+      'multi_gpu_unsupported',
+      hw.splitChosen
+        ? `${engine?.name ?? 'No engine'} does not offer a ${hw.splitChosen} split`
+        : `${engine.name} uses one GPU per machine`,
+    );
+  if (hw.gpus > 1 && link != null && !hw.gpuPath)
+    return fail(inp, 'link_unavailable', `${base.short} has no ${link} path between its GPUs`);
   if (hw.memory === 'unified') used.push('unifiedGpuShare');
   if (reserve) used.push('reserveGb');
   const opts = { reserve, contextTokens, kv };
@@ -339,6 +399,8 @@ function capacityCore(input) {
     freeGb: Math.max(0, p.poolGb - p.gpuGb),
     offloadedGb: p.ramGb,
   });
+  if (ramUnknown && (one.fit === 'none' || one.ramGb > 0))
+    return ramMissing({ ...shared, ...money, memory: memoryOf(one), assumptions: used });
   if (one.fit === 'none' || (one.ramGb > 0 && !offloadAllowed))
     return fail(
       inp,
@@ -359,7 +421,9 @@ function capacityCore(input) {
 
   // Sessions one machine holds: free memory over one session's cache, then the engine's limit.
   const ramFree = offloadAllowed && hw.ramGb ? hw.ramGb - A.osRamGb : 0;
-  const freeGb = one.poolGb + ramFree - artifact.gb - A.engineOverheadGb;
+  // Memory not published (phones whose fit a measured run shows): one session, as measured.
+  const freeGb =
+    one.poolGb == null ? kvPer : one.poolGb + ramFree - artifact.gb - A.engineOverheadGb;
   const memMax = Math.floor(freeGb / kvPer + 1e-9);
   const engineMax = shared.batching ? (engine?.concurrency?.max ?? Infinity) : 1;
   const perMachine = Math.min(memMax, engineMax);
@@ -373,6 +437,14 @@ function capacityCore(input) {
   // The headline is the speed at a conversation's start; `speed` adds half and full windows.
   const sessions = Math.ceil(concurrency / hw.machines);
   const p = placeArtifact(model, artifact, hw, { ...opts, sessions, speed: false });
+  if (ramUnknown && (p.fit === 'none' || p.ramGb > 0))
+    return ramMissing({
+      ...shared,
+      ...money,
+      memory: memoryOf(p),
+      maxConcurrency,
+      assumptions: used,
+    });
   const depth = depthRates(model, shared.batching ? p : one, hw);
   const rate = depth.short;
   const prefill = prefillSeconds(model, one, hw, { promptTokens });
@@ -430,6 +502,10 @@ function capacityCore(input) {
             sessions,
           }),
     computeKnown: rate?.computeKnown ?? null,
+    terms: termsOf(rate),
+    // Estimated without system RAM (not chosen yet): sessions that would spill into RAM are not
+    // counted, so maxConcurrency is a lower bound.
+    ramUnknown,
     usdPerMillionTokens:
       money.electricityUsdPerHour != null && aggregateTps
         ? money.electricityUsdPerHour / ((aggregateTps * 3600) / 1e6)
@@ -555,6 +631,128 @@ export function capacityGrid(base, { contexts, concurrencies }) {
   );
 }
 
+/**
+ * The count a build should start from (QA 47): the smallest number of GPUs or machines (1 up to
+ * maxCountOf) whose build fits the stated sessions at `minPerStreamTps` or faster each. `input`
+ * is capacityOf's without `count`. null when no count up to the most does it, or a needed answer
+ * (system RAM) is missing.
+ */
+export function suggestedCountOf(input) {
+  const base = HARDWARE.get(input.hwId);
+  if (!base) return null;
+  const min = input.minPerStreamTps ?? A.minUsableTps;
+  for (let n = 1; n <= maxCountOf(base); n++) {
+    const r = capacityOf({ ...input, count: n, suggest: false });
+    if (r.reasonCode === 'ram_unknown') return null;
+    // Usable sessions count full windows: the stated sessions stay at the floor all conversation.
+    if (r.fits && r.perStreamTps >= min && r.usableConcurrency >= (input.concurrency ?? 1))
+      return { count: n, perStreamTps: r.perStreamTps, usableConcurrency: r.usableConcurrency };
+  }
+  return null;
+}
+
+const RENTAL_GPUS = new Map((catalog.rentalGpus ?? []).map((g) => [g.gpu, g]));
+
+/**
+ * Estimated decode speed of a model on `count` rented GPUs of one kind (QA wow10): the GPU's
+ * published memory bandwidth (catalog `rentalGpus`, or the catalog machine with that card,
+ * `hwId`, whose measured calibration then applies) through the estimator's decode formula at a
+ * conversation's start, with the fastest engine that runs the file. Several GPUs count as one
+ * pool with their bandwidth added and no link cost (`rentalSpeedNote`), so the figure is an
+ * upper bound and its confidence 'low'. `confidence` is never above the bandwidth's own (low
+ * where the provider does not state the card's form factor). null when the bandwidth is not in
+ * the catalog, the model's cache size is unknown, or the version does not fit.
+ */
+export function rentalSpeedOf({
+  modelId,
+  artifact,
+  gpu,
+  hwId = null,
+  vramGb,
+  count = 1,
+  sessions = 1,
+  contextTokens = A.defaultContextTokens,
+}) {
+  const model = MODELS.get(modelId);
+  const base = hwId ? HARDWARE.get(hwId) : null;
+  const card = RENTAL_GPUS.get(gpu);
+  const perGpuGBs = base?.gpuBandwidthGBs ?? card?.bandwidthGBs ?? null;
+  if (!model?.kv || !artifact || !(perGpuGBs > 0) || !(vramGb > 0)) return null;
+  const n = Math.max(1, Math.floor(count));
+  const backend = base ? backendsOf(base) : [card.backend];
+  const hw = {
+    id: `rental:${gpu}`,
+    short: base?.short ?? gpu,
+    memory: 'dedicated',
+    backend: backend[0],
+    backends: backend,
+    vramGb: vramGb * n,
+    gpuBandwidthGBs: perGpuGBs * n,
+    tflopsFp16: base?.tflopsFp16 ? base.tflopsFp16 * n : null,
+    speedClass: base?.speedClass ?? null,
+    gpus: 1,
+    machines: 1,
+    ramGb: null,
+    engineId: null,
+  };
+  const p = placeArtifact(model, artifact, hw, { contextTokens, sessions, speed: false });
+  if (p.fit !== 'gpu') return null;
+  const rate = decodeRate(model, p, hw);
+  if (!rate) return null;
+  // A catalog machine with this card: its class calibration's confidence; else the bandwidth's.
+  const confidence = n > 1 ? 'low' : base ? rate.confidence : (card?.confidence ?? 'low');
+  return {
+    perStreamTps: rate.perStream,
+    aggregateTps: rate.aggregate,
+    streams: rate.served,
+    gpus: n,
+    bandwidthGBs: perGpuGBs,
+    confidence,
+    note: card?.note ?? null,
+    source: base ? null : (card?.source ?? null),
+    checked: base ? null : (card?.checked ?? null),
+    fromHardware: base?.id ?? null,
+    terms: termsOf(rate),
+    estimate: true,
+    assumptions: [...new Set([...rate.assumptions, 'rentalSpeedNote'])],
+  };
+}
+
+/**
+ * Queueing at a stated peak (QA wow13): `peakStreams` requests at once on replicas serving
+ * `capacityStreams` sessions at a usable speed, each reply `outputTokens` long at `tps` per
+ * session after `ttftSeconds` (`peakQueueNote`). Requests beyond the capacity wait for a slot in
+ * arrival order, one reply per wave. Returns the share that waits (`pQueued`), the reply time
+ * of a request served at once and of the 95th-percentile request, both from the request to the
+ * last token. `ttftKnown` false: the prompt time is not in the figures (no sourced compute
+ * rate). null without a speed or capacity.
+ */
+export function peakLoadOf({
+  tps,
+  capacityStreams,
+  peakStreams,
+  ttftSeconds = null,
+  outputTokens,
+}) {
+  if (!(tps > 0) || !(capacityStreams > 0) || !(peakStreams > 0) || !(outputTokens > 0))
+    return null;
+  const reply = (ttftSeconds ?? 0) + outputTokens / tps;
+  const waiting = Math.max(0, peakStreams - capacityStreams);
+  const waveOf = (i) => Math.floor(i / capacityStreams);
+  const p95Index = Math.max(0, Math.ceil(0.95 * peakStreams) - 1);
+  return {
+    pQueued: waiting / peakStreams,
+    waiting,
+    replySeconds: reply,
+    p95ReplySeconds: (waveOf(p95Index) + 1) * reply,
+    worstReplySeconds: (waveOf(peakStreams - 1) + 1) * reply,
+    ttftKnown: ttftSeconds != null,
+    outputTokens,
+    estimate: true,
+    assumptions: ['peakQueueNote'],
+  };
+}
+
 const byCost = (a, b) =>
   (a.result.hardwareUsd ?? Infinity) - (b.result.hardwareUsd ?? Infinity) ||
   (a.result.electricityUsdPerHour ?? Infinity) - (b.result.electricityUsdPerHour ?? Infinity) ||
@@ -615,7 +813,8 @@ export function solve({
     out.push({ hwId, count: r.count, recipe: r.recipe, engineId: r.engineId, ram, result: r });
     return true;
   };
-  for (const base of catalog.hardware) {
+  // Phones run one conversation in a phone app; they never serve a stated load.
+  for (const base of catalog.hardware.filter((h) => !isPhone(h))) {
     const rams = base.ramConfigurable ? RAM_OPTIONS : [null];
     for (const artifact of model.artifacts) {
       const recipe = artifactKey(model, artifact);

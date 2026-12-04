@@ -55,6 +55,50 @@ const CORRECTIONS = {
   },
 };
 
+// Wording fixes applied to the phase 3 files' text on every import (QA 2026-12-03): no file
+// names in buyer text, the vendor's own company name as its DPA page writes it (checked
+// 2026-12-03: spacexsi.com/legal/data-processing-addendum, "SpaceX Super Intelligence Data
+// Processing Addendum"), and a pricing-table cell restated as a sentence.
+const TEXT_FIXES = [
+  [/\s*\(see compliance\.json\)/g, ''],
+  [/;\s*see [\w-]+\.json [^.;]*\./g, '.'],
+  [/\(Mistral, SpaceXSI\)/g, '(for example Mistral, and SpaceX Super Intelligence for Grok)'],
+  [/^SpaceXSI \(formerly xAI\)$/, 'SpaceX Super Intelligence (SpaceXSI, formerly xAI)'],
+  [
+    /^no Compliance API Logs Platform on Business$/,
+    'no — the audit-log platform (Compliance API) is on Enterprise, not Business',
+  ],
+];
+/** Every string in `value` with TEXT_FIXES applied (a new value; the input is not changed). */
+function fixText(value) {
+  if (typeof value === 'string')
+    return TEXT_FIXES.reduce((s, [re, to]) => s.replace(re, to), value);
+  if (Array.isArray(value)) return value.map(fixText);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fixText(v)]));
+  return value;
+}
+
+/**
+ * A plan's title from its product and plan name without a doubled word: "Microsoft 365 Copilot"
+ * + "Copilot Business" → "Microsoft 365 Copilot Business"; a plan name that already starts with
+ * the product is used as is.
+ */
+function planTitle(product, plan) {
+  const p = String(product ?? '').trim();
+  const n = String(plan ?? '').trim();
+  if (!p) return n;
+  if (!n) return p;
+  if (n.toLowerCase().startsWith(p.toLowerCase())) return n;
+  const pw = p.split(/\s+/);
+  const nw = n.split(/\s+/);
+  for (let k = Math.min(pw.length, nw.length); k > 0; k -= 1) {
+    if (pw.slice(-k).join(' ').toLowerCase() === nw.slice(0, k).join(' ').toLowerCase())
+      return [...pw, ...nw.slice(k)].join(' ');
+  }
+  return `${p} ${n}`;
+}
+
 // ---------------------------------------------------------------- plans
 // Curation of each research record: stable id, scope, seat rules and which privacy family
 // applies. Values here only restate the research text in structured form; anything the
@@ -710,7 +754,7 @@ function buildPlans() {
     if (!meta) throw new Error(`no curation for plan ${key}`);
     if (meta.skip) {
       excluded.push({
-        name: `${rec.product} ${rec.plan}`,
+        name: planTitle(rec.product, rec.plan),
         reason: meta.skip,
         source: rec.price.url,
       });
@@ -726,7 +770,7 @@ function buildPlans() {
         vendor: vendorName(rec.vendor),
         product: rec.product,
         plan: planName,
-        title: `${rec.product} ${planName}`,
+        title: planTitle(rec.product, planName),
         scope: meta.scope,
         salesLed,
         price,
@@ -3048,8 +3092,10 @@ const files = {
     domains: lists,
   },
 };
-for (const name of ['team-admin.json', 'compliance.json', 'checklists.json'])
+for (const name of ['team-admin.json', 'compliance.json', 'checklists.json']) {
+  files[name] = fixText(files[name]);
   assertNoVerdicts(name, files[name]);
+}
 for (const [name, body] of Object.entries(files)) {
   writeFileSync(join(here, name), `${JSON.stringify(body, null, 2)}\n`);
 }

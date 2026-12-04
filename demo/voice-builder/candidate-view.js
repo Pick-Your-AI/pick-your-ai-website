@@ -5,7 +5,7 @@
 // "Show source" popover, a small non-modal dialog with the source link, date and status.
 // Unknown stays "unknown" with its reason, never 0; an inferred value says it is inferred.
 import { impliedRequirements } from './offers.js';
-import { freshnessLabel } from './offers/sources.js';
+import { COLOPRICE, UC, WATT_RACK, freshnessLabel } from './offers/sources.js';
 
 export const esc = (s) =>
   String(s ?? '').replace(
@@ -13,11 +13,14 @@ export const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
-/** Money in the candidate's own currency (no conversion): cents only when there are cents. */
+/**
+ * Money in the candidate's own currency (no conversion): cents only when there are cents, at any
+ * size, so a total reads the same on the card and in the reply ($1,249.50, never $1,250).
+ */
 export function money(amount, currency) {
   if (amount == null || !Number.isFinite(Number(amount))) return null;
   const n = Number(amount);
-  const cents = Math.round(n * 100) % 100 !== 0 && n < 1000;
+  const cents = Math.round(n * 100) % 100 !== 0;
   if (!currency) return n.toLocaleString('en-US', { maximumFractionDigits: cents ? 2 : 0 });
   try {
     return n.toLocaleString('en-US', {
@@ -65,18 +68,58 @@ const STATUS_WORD = {
 };
 export const statusWord = (status) => STATUS_WORD[status] ?? (status ? String(status) : 'Unknown');
 
-/** A label as it starts a line ("context" → "Context"). */
+// A fact's label by its key where the route's own word is ambiguous: a rate and the month's
+// amount at that rate are both "input" in the records, and must not read the same.
+const KEY_LABEL = {
+  inputRate: 'Input price',
+  outputRate: 'Output price',
+  cachedInputRate: 'Cached input price',
+  perGpuHour: 'Price per GPU-hour',
+};
+
+/** A label as it starts a line ("context" → "Context"; a month's line "Input this month"). */
 export const labelOf = (f) => {
-  const s = String(f?.label ?? f?.key ?? '');
+  const own = f?.key && KEY_LABEL[f.key];
+  if (own) return own;
+  let s = String(f?.label ?? f?.key ?? '');
+  // A usage line: an amount for the month, worked out as quantity × rate.
+  if (/^line_\d+$/.test(f?.key ?? '') && f.quantity != null) s = `${s} this month`;
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
 /** A value that may itself be a fact ({ value, … }) or a plain value. */
 const plain = (v) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
 
+/** A number as read: rates keep their significant decimals ($0.0375, never $0.04). */
+const num = (n) =>
+  Number(n).toLocaleString('en-US', {
+    maximumFractionDigits: Math.abs(n) > 0 && Math.abs(n) < 1 ? 4 : 2,
+  });
+/**
+ * Tokens of context as the rest of the page writes them: 128,000 → "128K", 262,144 → "256K"
+ * (a round thousand first, else a power-of-two K), otherwise the number.
+ */
+export const tokensText = (n) =>
+  n >= 1000 && n % 1000 === 0
+    ? `${n / 1000}K tokens`
+    : n >= 1024 && n % 1024 === 0
+      ? `${n / 1024}K tokens`
+      : `${num(n)} tokens`;
+/** A token count in millions when it is large ("60M tokens"). */
+const quantityText = (q, unit) =>
+  unit === 'tokens' && q >= 1e6
+    ? `${Number((q / 1e6).toPrecision(4)).toLocaleString('en-US')}M tokens`
+    : `${num(q)}${unit ? ` ${unit}` : ''}`;
+/** A rate with its unit: "$0.0375 per 1M tokens" for a USD rate, else the number and unit. */
+const rateText = (rate, unit) => {
+  const usd = /^USD per (.+)$/.exec(unit ?? '');
+  return usd ? `$${num(rate)} per ${usd[1]}` : `${num(rate)}${unit ? ` ${unit}` : ''}`;
+};
+
 /**
  * A fact's value in words, or null when it has none (the caller says "unknown"): money for a
- * currency unit, the price line's quantity × rate when it carries them.
+ * currency unit, the price line's quantity × rate when it carries them, rates at their full
+ * precision and context in K.
  */
 export function factValue(f) {
   const raw = plain(f?.value);
@@ -86,11 +129,12 @@ export function factValue(f) {
   const n = typeof raw === 'number' ? raw : null;
   let v;
   if (n != null && /^[A-Z]{3}$/.test(f.unit ?? '')) v = money(n, f.unit);
-  else if (n != null)
-    v = `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}${f.unit ? ` ${f.unit}` : ''}`;
+  else if (n != null && f.unit === 'tokens') v = tokensText(n);
+  else if (n != null && /^USD per /.test(f.unit ?? '')) v = rateText(n, f.unit);
+  else if (n != null) v = `${num(n)}${f.unit ? ` ${f.unit}` : ''}`;
   else v = `${raw}${f.unit ? ` ${f.unit}` : ''}`;
   if (f.quantity != null && f.rate != null)
-    v += ` (${Number(f.quantity).toLocaleString('en-US', { maximumFractionDigits: 2 })}${f.quantityUnit ? ` ${f.quantityUnit}` : ''} × ${f.rate}${f.rateUnit ? ` ${f.rateUnit}` : ''})`;
+    v += ` (${quantityText(Number(f.quantity), f.quantityUnit)} × ${rateText(f.rate, f.rateUnit)})`;
   return v;
 }
 
@@ -107,6 +151,8 @@ export function plainValue(text) {
     s = s.replace(/\s*\([^()]*\)/g, '');
   }
   s = s.split(/\s+[—–]\s+/)[0].trim();
+  // Number formats are written in capitals (FP4, BF16, MXFP4), never "Fp4".
+  s = s.replace(/\b(?:mx|nv)?(?:fp|bf|int)\d+\b/gi, (w) => w.toUpperCase());
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : null;
 }
 
@@ -139,10 +185,29 @@ const BASIS_WORD = {
 };
 const basisOf = (b) => (b ? (BASIS_WORD[b] ?? b) : '');
 
+// Unknowns some records name by their input's key: in words, never the raw key.
+const UNKNOWN_WORD = {
+  requestsPerDay: 'requests per day',
+  inputTokens: 'input tokens per request',
+  outputTokens: 'output tokens per request',
+  inputRate: 'input price',
+  outputRate: 'output price',
+  cachedInputRate: 'cached input price',
+  cacheCharges: 'cache write and storage charges',
+  hoursPerMonth: 'hours a month',
+  market: 'price for your market',
+};
+export const unknownWord = (u) => UNKNOWN_WORD[u] ?? String(u);
+
+/** What is left out of a monthly figure on purpose (a hardware purchase paid up front). */
+const excludeText = (x) =>
+  `${x.label ?? 'hardware purchase'} (${x.amount != null ? `${money(x.amount, x.currency ?? 'USD')} ${x.when ?? 'up front'}` : x.quote ? 'quote required' : 'price unknown'})`;
+
 /**
  * The cost at this use as words: `main` (the figure or "unknown"), `period`, `sub` (the basis or
  * the reason), `partial` (a known subtotal with named unknowns), `amount` and `currency` for
  * comparisons, `complete` when a difference may be worded against another complete cost.
+ * `mc.excludes` (a purchase paid up front) is always named as not included.
  */
 export function costText(mc, market = null) {
   if (market?.unknown)
@@ -153,13 +218,17 @@ export function costText(mc, market = null) {
       complete: false,
     };
   if (!mc) return { main: 'unknown', sub: 'No cost found for this use', unknown: true };
-  const unknowns = (mc.unknowns ?? []).filter(Boolean);
+  const unknowns = [...new Set((mc.unknowns ?? []).filter(Boolean).map(unknownWord))];
+  const excludes = (mc.excludes ?? []).map(excludeText);
+  const left = [...excludes, ...unknowns];
   if (mc.amount == null)
     return {
       main: 'unknown',
       sub: unknowns.length
-        ? `Unknown: ${unknowns.join(', ')}`
-        : basisOf(mc.basis) || 'No published price',
+        ? `Unknown: ${unknowns.join(', ')}${excludes.length ? `; also not included: ${excludes.join(', ')}` : ''}`
+        : excludes.length
+          ? `Not included: ${excludes.join(', ')}`
+          : basisOf(mc.basis) || 'No published price',
       basis: basisOf(mc.basis),
       unknown: true,
       complete: false,
@@ -170,7 +239,7 @@ export function costText(mc, market = null) {
     return {
       main: `${figure}+`,
       period: '/month',
-      sub: `Known so far; not included: ${unknowns.length ? unknowns.join(', ') : 'some costs'}`,
+      sub: `Known so far; not included: ${left.length ? left.join(', ') : 'some costs'}`,
       basis: basisOf(mc.basis),
       partial: true,
       amount: mc.amount,
@@ -180,33 +249,84 @@ export function costText(mc, market = null) {
   return {
     main: figure,
     period: '/month',
-    sub: basisOf(mc.basis),
+    sub: excludes.length ? `Not included: ${excludes.join(', ')}` : basisOf(mc.basis),
     basis: basisOf(mc.basis),
     amount: mc.amount,
     currency: mc.currency,
+    // A monthly figure that leaves a purchase out is complete as a month, never as a total.
     complete: true,
   };
 }
 
-/** Upfront cash: none, a figure, or unknown with its basis. */
+// What a hardware price buys, so two prices are compared only when they buy the same thing.
+const COVERS_WORD = {
+  gpu: 'graphics card only; the rest of the computer is extra',
+  system: 'the whole computer',
+};
+/**
+ * What a price covers: `up.scope` ('gpu' | 'system' | 'nodes'), else read from its basis words
+ * ("graphics card only"). null when it does not say.
+ */
+export function priceScope(up) {
+  if (!up) return null;
+  if (up.scope) return up.scope;
+  if (up.basisCode === 'hardware' && up.nodes != null) return 'nodes';
+  const b = `${up.basis ?? ''}`;
+  if (/graphics card only|card only/i.test(b)) return 'gpu';
+  if (/online store|marketplace|laptop|computer|mini|studio|macbook/i.test(b)) return 'system';
+  return null;
+}
+/** Whether two prices buy the same kind of thing (a difference may then be worded). */
+export const comparablePrice = (a, b) => {
+  const x = priceScope(a);
+  return x != null && x === priceScope(b);
+};
+
+/** Upfront cash: none, a figure, or unknown with its basis; `covers` says what it buys. */
 export function upfrontText(up) {
   if (up == null) return { main: 'none', sub: 'Nothing to buy up front', none: true };
+  const scope = priceScope(up);
+  const covers =
+    scope === 'nodes'
+      ? `${up.nodes} ${up.nodes === 1 ? 'server' : 'servers'}, as listed`
+      : (COVERS_WORD[scope] ?? null);
   if (up.amount == null)
-    return { main: 'unknown', sub: basisOf(up.basis) || 'No published price', unknown: true };
+    return {
+      main: 'unknown',
+      sub: up.quote ? 'Quote required' : basisOf(up.basis) || 'No published price',
+      unknown: true,
+      covers,
+      scope,
+    };
   return {
     main: money(up.amount, up.currency),
-    sub: basisOf(up.basis),
+    sub: [basisOf(up.basis), covers && !basisOf(up.basis).includes(covers) ? covers : null]
+      .filter(Boolean)
+      .join('; '),
     amount: up.amount,
     currency: up.currency,
     complete: true,
+    covers,
+    scope,
   };
 }
 
+// Privacy enums as words ("user_choice" → "your choice in settings").
+const PRIVACY_WORD = {
+  on: 'on by default',
+  off: 'off by default',
+  user_choice: 'your choice in settings',
+  none: 'none',
+  unknown: 'not published',
+  kept: 'kept by the provider',
+  local: 'on your machine',
+};
 /** A privacy field as words: a plain value, or a fact object's value ("inferred" said so). */
 function fieldText(v) {
   const x = plain(v);
   if (x == null || x === '' || typeof x === 'object') return null;
-  return v?.status === 'inferred' ? `${x} (inferred)` : String(x);
+  const w = PRIVACY_WORD[x] ?? String(x).replace(/_/g, ' ');
+  return v?.status === 'inferred' ? `${w} (inferred)` : w;
 }
 /** Training and retention as short lines ("Training: off", "Kept: 30 days"); absent ones left out. */
 export function privacyLines(p) {
@@ -234,9 +354,38 @@ export function privacyText(p, cand = null) {
     .replace(/^./, (ch) => ch.toUpperCase());
 }
 
-/** The card's key facts: the first `n`, in the order the route gives them. */
+/**
+ * The card's key facts: the first `n`, in the order the route gives them. A purchase (a server or
+ * a computer to buy) leads with what it costs up front, so the price is never below the fold.
+ */
 export function keyFacts(cand, n = 3) {
-  return (cand.facts ?? []).slice(0, n);
+  const facts = cand.facts ?? [];
+  const up = cand.upfront;
+  if (
+    !up ||
+    (cand.kind !== 'system' && cand.kind !== 'local') ||
+    facts.some((f) => f.key === 'upfront')
+  )
+    return facts.slice(0, n);
+  const src = up.sources?.[0] ?? null;
+  const lead = {
+    key: 'upfront',
+    label: 'paid up front',
+    value: up.amount ?? null,
+    unit: up.amount != null ? (up.currency ?? 'USD') : null,
+    source: src?.url ?? null,
+    checked: src?.checked ?? null,
+    status: up.amount == null ? 'unknown' : (src?.status ?? 'sourced'),
+    note: [
+      up.quote ? 'quote required' : null,
+      cand.nodes != null && up.amount != null && cand.kind === 'system'
+        ? `${cand.nodes} × the price per node; not in the monthly cost`
+        : 'not in the monthly cost',
+    ]
+      .filter(Boolean)
+      .join('; '),
+  };
+  return [lead, ...facts.filter((f) => f.key !== 'price' || cand.kind !== 'system')].slice(0, n);
 }
 
 /** A fact's sources as a list (one fact cites one URL; a cost may cite several rows). */
@@ -298,7 +447,16 @@ export function allSources(cand) {
   return out;
 }
 
-const hostPath = (url) => {
+// Machine-readable sources read as their publisher's name, not a raw API path.
+const SOURCE_NAME = [
+  [UC.api, `${UC.name} GPU price data (API)`],
+  [UC.providersApi, `${UC.name} cloud list (API)`],
+  [WATT_RACK.data, `${WATT_RACK.name} colocation price data`],
+  [COLOPRICE.data, `${COLOPRICE.name} colocation index data`],
+];
+export const hostPath = (url) => {
+  const named = SOURCE_NAME.find(([prefix]) => prefix && String(url).startsWith(prefix));
+  if (named) return named[1];
   try {
     const u = new URL(url);
     const path = u.pathname.replace(/\/$/, '');
@@ -469,6 +627,8 @@ export const OUTCOME = {
   yes: { icon: '✓', word: 'Vendor states it', tone: 'ok' },
   no: { icon: '✗', word: 'Not offered', tone: 'bad' },
   not_confirmed: { icon: '?', word: 'Not confirmed', tone: 'unknown' },
+  // Offered by the vendor; the evidence is the agreement once your organisation signs it.
+  to_sign: { icon: '✎', word: 'Offered; your organisation signs it', tone: 'unknown' },
 };
 
 /** A `meets` entry ('yes' | 'no' | 'not_confirmed', or { outcome, note, fact }) as one shape. */
@@ -554,7 +714,10 @@ function evidenceItems(list, cand, kind) {
       return WHY_WORD[x.why]
         ? {
             ...x,
-            outcome: x.outcome ?? (x.why === 'not_offered' ? 'no' : 'not_confirmed'),
+            outcome:
+              x.why === 'signature'
+                ? 'to_sign'
+                : (x.outcome ?? (x.why === 'not_offered' ? 'no' : 'not_confirmed')),
             why: WHY_WORD[x.why],
           }
         : x;
@@ -566,7 +729,9 @@ function evidenceItems(list, cand, kind) {
 /**
  * The evidence for a candidate at the stated data class: its own, else the context's when it is
  * the active candidate, else worked out from its requirement rows (met = vendor states it; missing
- * = not offered or not confirmed). Checklist questions belong to the data class, not the option.
+ * = not offered or not confirmed). An agreement the vendor offers but your organisation has not
+ * signed (a DPA, a BAA) is met as a statement and listed under `toSign`, never also as missing.
+ * Checklist questions belong to the data class, not the option.
  */
 export function evidenceFor(cand, routes) {
   const checklist = routes?.evidence?.checklist ?? [];
@@ -574,17 +739,32 @@ export function evidenceFor(cand, routes) {
   const own =
     cand?.evidence ??
     (routes?.evidence && (!cand || active?.key === cand.key) ? routes.evidence : null);
-  if (own)
+  if (own) {
+    const met = evidenceItems(own.met, cand, 'met');
+    const all = evidenceItems(own.missing, cand, 'missing');
+    const toSign = all.filter((x) => x.outcome === 'to_sign');
+    const signs = new Set(toSign.map((x) => x.req));
     return {
-      met: evidenceItems(own.met, cand, 'met'),
-      missing: evidenceItems(own.missing, cand, 'missing'),
+      met: met.map((x) =>
+        signs.has(x.req)
+          ? {
+              ...x,
+              toSign: true,
+              note: x.note ?? 'offered; it counts once your organisation signs it',
+            }
+          : x,
+      ),
+      missing: all.filter((x) => x.outcome !== 'to_sign'),
+      toSign,
       checklist: Array.isArray(own.checklist) ? own.checklist : checklist,
     };
+  }
   if (!cand?.meets && !cand?.requirements) return null;
   const rows = requirementRows(cand, wantedRequirements(routes));
   return {
     met: rows.filter((r) => r.outcome === 'yes').map((r) => evidenceItem(r, 'met')),
     missing: rows.filter((r) => r.outcome !== 'yes').map((r) => evidenceItem(r, 'missing')),
+    toSign: [],
     checklist,
   };
 }
@@ -613,29 +793,41 @@ const amountOf = (v) => (v && typeof v === 'object' ? (v.amount ?? v.value ?? nu
 
 /**
  * License cost in words: seats × price per seat = a month. Seats are accounts, not people using
- * it at the same moment; an unknown price stays unknown and a partial total says so.
+ * it at the same moment. A plan billed per subscription shows its own price per subscription; a
+ * free plan reads $0 as its stated price; an unknown price stays unknown (never "= $0").
  */
 export function licenseText(l, currency = 'USD') {
   if (!l) return null;
   const seats = l.seats ?? null;
-  const per = amountOf(l.perSeat);
   const monthly = amountOf(l.monthly);
+  const units = l.billedSeats ?? seats ?? 1;
+  // No per-seat price: a flat subscription's price per account, worked out from its total.
+  const flat = amountOf(l.perSeat) == null && monthly != null && units > 0;
+  const per = flat ? monthly / units : amountOf(l.perSeat);
   const cur = l.currency ?? l.perSeat?.currency ?? l.monthly?.currency ?? currency;
   const seatWord =
     seats == null ? 'seats not stated' : `${n0(seats)} ${Number(seats) === 1 ? 'seat' : 'seats'}`;
-  const perWord = per == null ? 'price per seat unknown' : `${money(per, cur)} a seat`;
-  const unknowns = (l.unknowns ?? []).filter(Boolean);
+  const perWord =
+    per == null
+      ? 'price per seat unknown'
+      : per === 0
+        ? '$0 (free plan)'
+        : `${money(per, cur)} ${flat ? 'a subscription' : 'a seat'}`;
+  const unknowns = (l.unknowns ?? []).filter(Boolean).map(unknownWord);
   return {
     main: monthly == null ? 'unknown' : `${money(monthly, cur)}${l.partial ? '+' : ''}`,
     period: monthly == null ? '' : '/month',
     formula: `${seatWord} × ${perWord}`,
-    sub: l.partial
-      ? `Known so far; not included: ${unknowns.join(', ') || 'some costs'}`
-      : monthly == null
-        ? 'Seat price not published for your market'
-        : '',
+    sub:
+      monthly == null
+        ? unknowns.length
+          ? `Unknown: ${unknowns.join(', ')}`
+          : 'Seat price not published for your market'
+        : l.partial
+          ? `Known so far; not included: ${unknowns.join(', ') || 'some costs'}`
+          : '',
     unknown: monthly == null,
-    partial: Boolean(l.partial),
+    partial: Boolean(l.partial) && monthly != null,
     complete: monthly != null && !l.partial,
     amount: monthly,
     currency: cur,
@@ -649,6 +841,70 @@ export function licenseText(l, currency = 'USD') {
           },
         ]
       : [],
+  };
+}
+
+/** A cost per million output tokens in words (offers.js costPerMtok): figure, range, basis. */
+export function perMtokText(p) {
+  if (!p) return { main: 'unknown', sub: 'Not worked out', unknown: true };
+  if (!p.applies) return { main: 'n/a', sub: p.reason ?? 'Not priced per token', na: true };
+  const unknowns = (p.unknowns ?? []).map(unknownWord);
+  const fig = (v) =>
+    v == null ? null : v < 0.01 ? 'under 1¢' : money(Math.round(v * 100) / 100, p.currency);
+  if (p.amount == null)
+    return {
+      main: p.listOutput != null ? `${fig(p.listOutput)} list` : 'unknown',
+      period: p.listOutput != null ? ' per 1M output tokens' : '',
+      sub: unknowns.length ? `Unknown: ${unknowns.join(', ')}` : (p.basis ?? ''),
+      unknown: p.listOutput == null,
+      list: p.listOutput != null,
+    };
+  const range =
+    p.low != null && p.high != null && p.high !== p.low ? `${fig(p.low)}–${fig(p.high)}` : null;
+  return {
+    main: `${range ?? fig(p.amount)}${p.partial ? '+' : ''}`,
+    period: ' per 1M output tokens',
+    sub: [
+      p.basis,
+      p.listOutput != null ? `list output price ${fig(p.listOutput)}` : null,
+      p.utilisation != null ? `${n0(p.utilisation * 100)}% of capacity in use` : null,
+      p.overCapacity ? 'your requests need more than this capacity' : null,
+      p.partial ? `not included: ${unknowns.join(', ')}` : null,
+    ]
+      .filter(Boolean)
+      .join('; '),
+    amount: p.amount,
+    partial: Boolean(p.partial),
+    estimate: (p.inputs ?? []).some((i) => i.status === 'estimated' || i.status === 'assumed'),
+  };
+}
+
+/** One period of cash over time (offers.js ownershipCost): own, rent and API in words. */
+export function tcoText(row) {
+  if (!row) return null;
+  const one = (x) => {
+    if (!x) return { main: 'n/a', na: true };
+    const range = x.low != null && x.high != null && x.high !== x.low;
+    const unknowns = (x.unknowns ?? []).map(unknownWord);
+    if (x.amount == null)
+      return {
+        main: 'unknown',
+        sub: unknowns.length ? `Unknown: ${unknowns.join(', ')}` : '',
+        unknown: true,
+      };
+    return {
+      main: `${range ? `${money(x.low, 'USD')}–${money(x.high, 'USD')}` : money(x.amount, 'USD')}${x.partial ? '+' : ''}`,
+      sub: x.partial ? `not included: ${unknowns.join(', ')}` : '',
+      amount: x.amount,
+      partial: Boolean(x.partial),
+    };
+  };
+  return {
+    years: row.years,
+    label: `${row.years} ${row.years === 1 ? 'year' : 'years'}`,
+    own: one(row.own),
+    rent: one(row.rent),
+    api: one(row.api),
   };
 }
 

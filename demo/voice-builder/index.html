@@ -538,6 +538,7 @@
     <link rel="stylesheet" href="gauges.css" />
     <link rel="stylesheet" href="compare.css" />
     <link rel="stylesheet" href="tour.css" />
+    <link rel="stylesheet" href="lab.css" />
   </head>
   <body>
     <main class="shell">
@@ -549,6 +550,9 @@
         <section id="rail" aria-label="Options"></section>
         <div class="gauges">
           <div class="gauges-col">
+            <p id="whatif-badge" class="whatif-badge" role="status" hidden>
+              What-if preview: not applied
+            </p>
             <div id="speedo"></div>
             <button
               id="capmap-toggle"
@@ -561,8 +565,43 @@
               data-icon="map"
               hidden
             ></button>
+            <!-- The lab (lab.js): how the speed is worked out, what-if sliders, launch commands,
+                 a link and JSON of the build. Each opens one panel beside the speedometer. -->
+            <div id="lab-tools" class="lab-tools" role="group" aria-label="Look closer" hidden>
+              <button
+                type="button"
+                data-lab="physics"
+                data-need-build
+                aria-controls="lab"
+                aria-expanded="false"
+              >
+                How is this calculated?
+              </button>
+              <button
+                type="button"
+                data-lab="whatif"
+                data-need-build
+                aria-controls="lab"
+                aria-expanded="false"
+              >
+                What if…
+              </button>
+              <button
+                type="button"
+                data-lab="launch"
+                data-need-build
+                aria-controls="lab"
+                aria-expanded="false"
+              >
+                Run it
+              </button>
+              <button type="button" data-lab="share" aria-controls="lab" aria-expanded="false">
+                Share
+              </button>
+            </div>
           </div>
           <section id="capmap" aria-label="Capacity map" hidden></section>
+          <section id="lab" hidden></section>
         </div>
         <section id="notes-box" class="notes" hidden aria-labelledby="notes-title">
           <h2 id="notes-title">Noted, not used in the build yet:</h2>
@@ -577,7 +616,7 @@
             <p>
               Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
               before that turn. Say or click what should have happened, then save. If a word was
-              misheard, add it to the dictionary in the drawer.
+              misheard, add it to the dictionary in the drawer.<span id="correction-steps"></span>
             </p>
             <div class="row">
               <label for="correction-note" class="status">Note (optional)</label>

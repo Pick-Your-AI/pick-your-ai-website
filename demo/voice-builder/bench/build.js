@@ -225,11 +225,13 @@ const FILL_KINDS = ['w', 'kv', 'oh', 'os'];
 /**
  * Fill kinds per cell for the frame being drawn: one model fills weights, KV cache, engine
  * overhead; several models each fill weights (`w`), reserved cache (`r`) and busy-time cache at
- * the 95th percentile (`b`), in their own pattern (`w0`, `r0`, `b0`, `w1`, …). Set by buildBench.
+ * the 95th percentile (`b`), in their own pattern (`w0`, `r0`, `b0`, `w1`, …), and their engines'
+ * overhead together (`oh`). Set by buildBench.
  */
 let KINDS = FILL_KINDS;
 const mixKinds = (n) => [
   ...Array.from({ length: n }, (_, i) => [`w${i}`, `r${i}`, `b${i}`]).flat(),
+  'oh',
   'os',
 ];
 /**
@@ -277,20 +279,21 @@ export function mixOf(c) {
 }
 
 /**
- * One deployment's memory on the machine (estimates from the load model): its weights (with the
- * engine's overhead), the cache its engine reserves up front, and the cache that grows only while
- * it is busy, at the 95th percentile of streams. A swapped-out or not yet ready model holds none,
- * and deployments that share one loaded copy (same model, version and engine) count it once, at
- * the first of them.
+ * One deployment's memory on the machine (estimates from the load model): its weights (the file
+ * alone), its engine's own overhead, the cache its engine reserves up front, and the cache that
+ * grows only while it is busy, at the 95th percentile of streams. A swapped-out or not yet ready
+ * model holds none, and deployments that share one loaded copy (same model, version and engine)
+ * count it once, at the first of them.
  */
 export function deploymentMemory(d) {
   const r = d.result;
   const m = r?.memory;
   if (!m || d.resident !== true || r.sharesModelWith?.some((j) => j < r.index))
-    return { weights: 0, reserved: 0, busy: 0 };
+    return { weights: 0, overhead: 0, reserved: 0, busy: 0 };
   const streams = r.streams?.p95 ?? r.streams?.pq ?? 0;
   return {
     weights: m.weightsGb ?? 0,
+    overhead: m.overheadGb ?? 0,
     reserved: m.kvReservedGb ?? 0,
     busy: m.allocation === 'dynamic' ? (m.kvPerSessionGb ?? 0) * streams : 0,
   };
@@ -311,18 +314,21 @@ function memoryBands(c, share = 1) {
   } else if (c.hw && c.opts.reserve)
     reserved.push({ kind: 'os', gb: A.reserveGb * share, tail: true });
   const mix = mixOf(c);
-  if (mix)
+  if (mix) {
+    const mems = mix.map((d) => [d, deploymentMemory(d)]);
     return {
-      bands: mix.flatMap((d) => {
-        const m = deploymentMemory(d);
-        return [
+      bands: [
+        ...mems.flatMap(([d, m]) => [
           { kind: `w${d.index}`, gb: m.weights * share },
           { kind: `r${d.index}`, gb: m.reserved * share },
           { kind: `b${d.index}`, gb: m.busy * share },
-        ];
-      }),
+        ]),
+        // The engines' own overhead, apart from the weights (QA 36).
+        { kind: 'oh', gb: mems.reduce((n, [, m]) => n + m.overhead, 0) * share },
+      ],
       reserved,
     };
+  }
   if (!ch || !ch.fits) return { bands: [], reserved };
   const oh = A.engineOverheadGb;
   const weights = Math.max(0, ch.gpuGb - ch.kvGb - oh);
@@ -342,10 +348,10 @@ function bankOf(c, capacity, share) {
   const gb = (kind) => bands.reduce((n, b) => n + (b.kind.startsWith(kind) ? b.gb : 0), 0);
   const kept = reserved.reduce((n, r) => n + r.gb, 0);
   const mix = Boolean(mixOf(c));
-  // Several models: weights carry their engine's overhead; the cache is reserved plus busy-time.
+  // Several models: each one's weights and cache (reserved plus busy-time), the engines' overhead.
   const weights = gb('w');
   const kv = mix ? gb('r') + gb('b') : gb('kv');
-  const overhead = mix ? 0 : gb('oh');
+  const overhead = gb('oh');
   const used = weights + kv + overhead;
   return {
     capacity,
@@ -3093,8 +3099,11 @@ export function readoutOf(c) {
   return 'nothing decided yet';
 }
 
-/** Text alternative for the whole figure. */
-export function describeBench(c, open) {
+/**
+ * Text alternative for the whole figure. `said`: the decided answers in words, named when no
+ * part stands on the bench yet ("Writing & emails"), so it never reads as nothing decided.
+ */
+export function describeBench(c, open, said = []) {
   const scene = sceneOf(c);
   if (scene) return describeScene(scene);
   const bits = [];
@@ -3105,26 +3114,40 @@ export function describeBench(c, open) {
     );
   const mix = mixOf(c);
   const ch = c.chosen;
+  // A model still being chosen ("Model 2") is an open step, never part of a decided build.
+  const pending = [];
   if (mix) {
     // Several models: each with its version, users, speed and memory; then whether they fit.
     for (const d of mix) {
+      if (!d.model || !d.chosen || !d.engine) {
+        const missing = [!d.model && 'model', !d.chosen && 'version', !d.engine && 'engine']
+          .filter(Boolean)
+          .join(', ');
+        pending.push(`${d.model ? deploymentName(d) : `model ${(d.index ?? 0) + 1}`}: ${missing}`);
+        if (!d.model) continue;
+      }
       const r = d.result ?? {};
       const m = deploymentMemory(d);
       const parts = [`model ${deploymentName(d)}`];
       if (d.chosen) parts.push(`version ${d.chosen.key}`);
       if (d.engine) parts.push(`on ${d.engine.name}`);
-      parts.push(`${d.users ?? 0} users`);
+      if (d.users != null) parts.push(`${d.users} ${d.users === 1 ? 'user' : 'users'}`);
       if (d.resident === false)
         parts.push(
           r.swap?.reloadSeconds != null
             ? `swapped out, reloads in about ${gb1(r.swap.reloadSeconds)} s (estimate)`
             : 'swapped out',
         );
-      else {
-        if (r.perStreamTps)
-          parts.push(`about ${tok(r.perStreamTps.p50)} tokens per second per stream (estimate)`);
+      else if (d.ready) {
+        // The headline speed (one conversation at its start), then each user's at busy times.
+        if (d.startTps != null)
+          parts.push(
+            `about ${tok(d.startTps)} tokens per second at a conversation's start` +
+              (d.tps != null ? `, about ${tok(d.tps)} per user at busy times` : '') +
+              ' (estimates)',
+          );
         parts.push(
-          `${gb1(m.weights + m.reserved + m.busy)} GB of memory at busy moments (estimate)`,
+          `${gb1(m.weights + m.overhead + m.reserved + m.busy)} GB of memory at busy moments (estimate)`,
         );
       }
       bits.push(parts.join(', '));
@@ -3147,7 +3170,8 @@ export function describeBench(c, open) {
         );
       else bits.push(`${gb1(ch.gpuGb)} of ${Math.round(ch.capacityGb)} GB used (estimate)`);
       if (ch.fits && ch.kvGb) bits.push(`KV cache ${gb1(ch.kvGb)} GB`);
-      if (ch.fits && ch.tps) bits.push(`about ${tok(ch.tps)} tokens per second (estimate)`);
+      if (ch.fits && ch.tps)
+        bits.push(`about ${tok(ch.tps)} tokens per second at a conversation's start (estimate)`);
     } else if (c.model) bits.push('version not chosen, so fit is unknown');
   }
   if (c.engine && !mix) bits.push(`engine ${c.engine.name}`);
@@ -3156,8 +3180,11 @@ export function describeBench(c, open) {
     bits.push(c.values.usage === 'chat' ? 'used through a chat app' : 'used through an API');
   const head = bits.length
     ? `Your build: ${bits.join('; ')}.`
-    : 'Your build: nothing decided yet, an empty bench.';
-  return `${head}${open.length ? ` Still open: ${open.join(', ')}.` : ' Every step is decided.'}`;
+    : said.length
+      ? `Your build: no parts on the bench yet; decided so far: ${said.join(', ')}.`
+      : 'Your build: nothing decided yet, an empty bench.';
+  const still = [open.join(', '), pending.join('; ')].filter(Boolean).join('; ');
+  return `${head}${still ? ` Still open: ${still}.` : ' Every step is decided.'}`;
 }
 
 export { esc };

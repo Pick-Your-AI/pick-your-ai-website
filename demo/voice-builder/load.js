@@ -17,6 +17,7 @@ import { artifactKey, maxCountOf, powerOf } from './capacity.js';
 import {
   decodeRate,
   defaultArtifact,
+  defaultContextOf,
   formatOf,
   gpuShare,
   kvCacheGb,
@@ -181,7 +182,7 @@ function resolve(base, ram, count, deployments) {
     const profile = profileOf(d.profile ?? 'chat');
     if (!profile || !(profile.outputTokens > 0) || !(profile.thinkSeconds >= 0))
       return bad('unknown_profile', `No usable usage profile "${d.profile?.id ?? d.profile}"`);
-    const contextTokens = Number(d.contextTokens ?? A.defaultContextTokens);
+    const contextTokens = Number(d.contextTokens ?? defaultContextOf(base));
     const need = (profile.promptTokens ?? 0) + profile.outputTokens;
     if (model.contextMax && contextTokens > model.contextMax)
       return bad(
@@ -531,6 +532,8 @@ export function loadOf(input) {
   if (!(percentile > 0 && percentile < 1))
     return fail('bad_percentile', 'Percentile must be between 0 and 1');
   if (!deployments.length) return fail('no_deployments', 'No deployments given');
+  if (base.memory === 'unified' && base.unifiedGb == null)
+    return fail('memory_unknown', `${base.short} memory is not published`, { fit: 'unknown' });
   const { served, problems } = resolve(base, ram, n, deployments);
   if (problems.length) return fail(problems[0].code, problems[0].reason, { problems });
 
@@ -645,7 +648,9 @@ export function loadOf(input) {
         ? 'swap'
         : r.fit === 'no'
           ? 'memory'
-          : (max?.limitedBy ?? (m.pBelowFloor > 1 - percentile ? r.dominant : null));
+          : m.pBelowFloor > 1 - percentile
+            ? r.dominant
+            : null;
       return {
         index: x.g.index,
         modelId: m.s.model.id,
@@ -694,7 +699,9 @@ export function loadOf(input) {
         },
         memory: {
           allocation: m.s.kind,
-          weightsGb: m.s.weightsGb,
+          // The file alone, and the engine's own overhead (both in `weightsGb` of the served model).
+          weightsGb: m.s.artifact.gb,
+          overheadGb: m.s.weightsGb - m.s.artifact.gb,
           kvReservedGb: m.kvReservedGb,
           kvPerSessionGb: m.s.kvOf ? m.s.kvOf(m.full) : null,
         },

@@ -12,38 +12,55 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 /**
  * With several models on the machine (or users stated), the model in view as the load model sees
- * it (load.js): its per-user speed at busy times (the percentile), the whole machine's memory, and
- * what limits it, as the fields of a capacityOf() result, with a label naming that basis. null
- * when the build has no mix or the model in view is not ready. The speedometer and the comparison
- * both read it, so they show the same workload.
+ * it (load.js): the headline speed (one conversation at its start, as everywhere), its per-user
+ * speed at busy times (the percentile, labelled beside it), the whole machine's memory, and what
+ * limits it, as the fields of a capacityOf() result, with a label naming the workload. null when
+ * the build has no mix or the model in view is not ready. The speedometer and the comparison both
+ * read it, so they show the same workload.
  */
 export function mixGauge(c) {
   const d = c.deployments?.find((m) => m.focused);
   if (!c.mix || !d?.ready) return null;
   const m = c.mix.machine;
   const fits = c.mixFit === 'yes' || c.mixFit === 'swap';
-  const reason = c.mixFit === 'invalid' ? phrases.say('members.fit.invalid', c) : null;
+  const reason =
+    c.mixFit === 'invalid'
+      ? phrases.say('members.fit.invalid', c)
+      : fits
+        ? null
+        : (c.mix.reason ?? null);
   const label = [
     d.name,
-    `busy times (p${Math.round(c.mix.percentile * 100)})`,
     `${d.users} × ${d.profile?.label ?? ''}`.trim(),
     d.status === 'swapped' ? 'swapped out' : null,
   ]
     .filter(Boolean)
     .join(' · ');
+  const full = d.chosen?.tpsFull ?? null;
   return {
     result: {
       fits,
       reasonCode: c.mixFit === 'no' ? 'too_big' : fits ? null : 'speed_unknown',
       reason,
-      perStreamTps: fits ? d.tps : null,
-      aggregateTps: null,
+      perStreamTps: fits ? (d.startTps ?? null) : null,
+      // Each user's speed at busy times (load.js percentile): labelled, never the headline.
+      busyTps: fits ? (d.tps ?? null) : null,
+      percentile: c.mix.percentile ?? null,
+      // Busy streams at that percentile and all of them together (load.js).
+      busyStreams: d.result?.streams?.pq ?? null,
+      aggregateTps: fits ? (d.result?.aggregateTps ?? null) : null,
+      speed:
+        fits && full != null && d.contextTokens != null
+          ? { full, fullTokens: d.contextTokens }
+          : null,
+      measured: fits ? (d.chosen?.measured ?? null) : null,
       memory: m
         ? {
             capacityGb: m.poolGb,
             poolGb: m.poolGb,
             usedGb: m.memoryGb.pq,
             weightsGb: c.mixMemory?.weightsGb ?? null,
+            overheadGb: c.mixMemory?.overheadGb ?? null,
           }
         : null,
       bound: ['bandwidth', 'compute'].includes(d.result?.binding) ? d.result.binding : null,
@@ -132,6 +149,29 @@ export function measuredHtml(mz) {
 export function measuredWords(mz) {
   const near = measuredNear(mz);
   return `measured ${fmtMeasured(mz.tps)} tokens per second${near ? ` ${near}` : ''} (${mz.sourceName}${mz.date ? `, ${mz.date}` : ''})`;
+}
+
+/** Seconds as said for a first token: "90 ms", "1.4 s". */
+const fmtSeconds = (s) => (s < 1 ? `${Math.round(s * 1000)} ms` : `${Math.round(s * 10) / 10} s`);
+/**
+ * Time to first token (context `ttft`: an estimate for the stated prompt, and a public run's where
+ * one exists) as a short line and a sentence, or null when neither is known.
+ */
+export function ttftText(t) {
+  if (!t || (t.seconds == null && t.measuredSeconds == null)) return null;
+  const prompt = (n) => (n ? ` for a ${Math.round(n).toLocaleString('en')}-token prompt` : '');
+  const est = t.seconds != null ? `~${fmtSeconds(t.seconds)}` : null;
+  const meas = t.measuredSeconds != null ? `${fmtSeconds(t.measuredSeconds)} measured` : null;
+  return {
+    short: `first token ${[est, meas].filter(Boolean).join(' · ')}`,
+    long: [
+      est && `first token in about ${fmtSeconds(t.seconds)}${prompt(t.promptTokens)} (estimate)`,
+      meas &&
+        `first token measured at ${fmtSeconds(t.measuredSeconds)}${prompt(t.measuredPromptTokens)}`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+  };
 }
 
 export function fmtGb(v) {
@@ -384,7 +424,7 @@ export function createSpeedometer(host) {
     }
   });
 
-  function update(r, { label = '', concurrency = r?.concurrency ?? null } = {}) {
+  function update(r, { label = '', concurrency = r?.concurrency ?? null, ttft = null } = {}) {
     const band = bandOf(r);
     const state = !r ? 'unknown' : band === 'none' ? 'none' : band === 'unknown' ? 'unknown' : 'ok';
     root.dataset.state = state;
@@ -399,9 +439,14 @@ export function createSpeedometer(host) {
     unit.textContent =
       per != null ? 'tok/s per stream' : state === 'none' ? "doesn't fit" : 'speed unknown';
     word.textContent = state === 'ok' ? BAND_LABEL[band] : '';
-    const many = concurrency != null && concurrency > 1;
-    ringText.textContent =
-      agg != null && many ? `Σ ${fmtTps(agg)} tok/s · ${concurrency} sessions` : '';
+    // Several models or users: the busy streams at the percentile; else the sessions asked.
+    const streams = r?.busyStreams ?? concurrency;
+    const many = streams != null && streams > 1;
+    const busyWords =
+      r?.busyStreams != null
+        ? `${streams} busy streams (p${Math.round((r.percentile ?? 0.95) * 100)})`
+        : `${streams} sessions`;
+    ringText.textContent = agg != null && many ? `Σ ${fmtTps(agg)} tok/s · ${busyWords}` : '';
     spring.set('needle', per != null ? fracOf(per, DECADES) : 0);
     spring.set('ring', agg != null && many ? fracOf(agg, RING_DECADES) : 0);
     // The headline is a conversation's start; the low end is the window filled (a dim arc from
@@ -410,11 +455,19 @@ export function createSpeedometer(host) {
     const filled = r?.speed ? fmtTokens(r.speed.fullTokens) : '';
     const drops = full != null && full < per * 0.99;
     range.setAttribute('d', drops ? arc(fracOf(full, DECADES), fracOf(per, DECADES), R + 4) : '');
-    depthText.textContent = drops
-      ? `at the start · ↓ ${fmtTps(full)} when a ${filled} conversation is full`
-      : per != null && r.speed
-        ? 'at the start of a conversation'
-        : '';
+    // Each user at busy times (several models or users): labelled beside the headline.
+    const busy = per != null && r.busyTps != null ? r.busyTps : null;
+    const pct = `p${Math.round((r?.percentile ?? 0.95) * 100)}`;
+    depthText.textContent = [
+      drops
+        ? `at the start · ↓ ${fmtTps(full)} with ${filled} filled`
+        : per != null && (r.speed || busy != null)
+          ? 'at the start of a conversation'
+          : '',
+      busy != null ? `busy times ${fmtTps(busy)} per user (${pct})` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
     // Memory bar: weights, then KV cache + engine overhead, against the machine's memory.
     const m = r?.memory;
@@ -455,6 +508,9 @@ export function createSpeedometer(host) {
     if (r?.powerW != null) bits.push(`${Math.round(r.powerW)} W`);
     const usd = fmtUsd(r?.electricityUsdPerHour);
     if (usd) bits.push(`${usd}/h`);
+    // Time to first token for the stated prompt (wow6): estimate, and a public run where one exists.
+    const first = state === 'ok' && ttft ? ttftText(ttft) : null;
+    if (first) bits.push(first.short);
     foot.textContent = bits.join(' · ');
     foot.title = foot.textContent;
 
@@ -472,8 +528,11 @@ export function createSpeedometer(host) {
       );
       if (drops)
         say.push(`dropping to about ${fmtTps(full)} when a ${filled} conversation is full`);
+      if (busy != null)
+        say.push(`about ${fmtTps(busy)} per user at busy times (${pct}), estimated`);
       if (agg != null && many)
-        say.push(`${fmtTps(agg)} tokens per second in total for ${concurrency} sessions`);
+        say.push(`${fmtTps(agg)} tokens per second in total for ${busyWords}`);
+      if (first) say.push(first.long);
       if (r.bound) say.push(`limited by ${BOUND_LABEL[r.bound] ?? r.bound}`);
       if (r.confidence === 'low') say.push('a low-confidence estimate for this class of machine');
       if (mz) say.push(measuredWords(mz));

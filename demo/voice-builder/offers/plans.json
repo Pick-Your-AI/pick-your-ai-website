@@ -6,7 +6,7 @@
   "research": "hosted-plans.json",
   "excluded": [
     {
-      "name": "Microsoft Copilot Copilot Pro (discontinued)",
+      "name": "Microsoft Copilot Pro (discontinued)",
       "reason": "discontinued; no longer sold",
       "source": "https://support.microsoft.com/en-us/microsoft-365-copilot/about-microsoft-copilot-pro"
     }
@@ -5848,7 +5848,7 @@
       "vendor": "Microsoft",
       "product": "Microsoft 365 Copilot",
       "plan": "Copilot Business (SMB add-on)",
-      "title": "Microsoft 365 Copilot Copilot Business (SMB add-on)",
+      "title": "Microsoft 365 Copilot Business (SMB add-on)",
       "scope": "team",
       "salesLed": false,
       "price": {
@@ -6021,7 +6021,7 @@
       "vendor": "Microsoft",
       "product": "Microsoft 365 Copilot",
       "plan": "Microsoft 365 Copilot (Enterprise)",
-      "title": "Microsoft 365 Copilot Microsoft 365 Copilot (Enterprise)",
+      "title": "Microsoft 365 Copilot (Enterprise)",
       "scope": "enterprise",
       "salesLed": false,
       "price": {

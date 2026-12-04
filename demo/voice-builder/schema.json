@@ -30,6 +30,7 @@
         "recipe",
         "engine",
         "ctx",
+        "kv",
         "usage",
         "purpose",
         "users",
@@ -300,6 +301,18 @@
     "noRoute": {
       "op": "not",
       "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "route" } } }
+    },
+    "needPurpose": {
+      "about": "The purpose row the chosen everyday need set (Private notes sets writing): its label then names the need.",
+      "op": "all",
+      "args": [
+        { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
+        {
+          "op": "eq",
+          "left": { "ref": { "scope": "context", "pointer": "/need/purpose" } },
+          "right": { "ref": { "scope": "item", "pointer": "/value" } }
+        }
+      ]
     },
     "hostedRoute": {
       "op": "eq",
@@ -653,6 +666,20 @@
       "question": [
         {
           "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "answer", "slot": "device" } },
+                "right": { "literal": "phone" }
+              },
+              { "op": "not", "arg": "@hostedRoute" }
+            ]
+          },
+          "text": "{@ask.device.phone}"
+        },
+        {
+          "when": {
             "op": "in",
             "left": { "ref": { "scope": "answer", "slot": "device" } },
             "right": { "literal": ["phone", "unsure"] }
@@ -742,32 +769,27 @@
           }
         },
         {
+          "about": "A phone with no app route (offline, private): which phone, so the AI can be sized for it. The laptop and Mac cards above stay for someone who also has a computer.",
           "when": {
-            "op": "in",
-            "left": { "ref": { "scope": "answer", "slot": "device" } },
-            "right": { "literal": ["phone", "unsure"] }
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "answer", "slot": "device" } },
+                "right": { "literal": "phone" }
+              },
+              { "op": "not", "arg": "@hostedRoute" }
+            ]
           },
-          "type": "chips",
-          "items": [
-            {
-              "key": "laptop-win",
-              "own": false,
-              "icon": "laptop",
-              "label": "{@chip.laptop_windows}",
-              "action": "set:device:windows",
-              "solid": true,
-              "w": 200
-            },
-            {
-              "key": "laptop-mac",
-              "own": false,
-              "icon": "laptop",
-              "label": "{@chip.laptop_mac}",
-              "action": "set:device:mac",
-              "solid": true,
-              "w": 200
-            }
-          ]
+          "type": "cards",
+          "w": 190,
+          "each": "phones",
+          "item": {
+            "icon": "{each.icon}",
+            "l1": "{each.label}",
+            "l2": "{each.sub}",
+            "action": "set:hw:{each.id}"
+          }
         }
       ]
     },
@@ -1504,8 +1526,28 @@
         "item": {
           "value": "{item.n}",
           "n": "{item.n}",
-          "label": "{@seats.label}",
-          "spoken": "{@seats.spoken}",
+          "label": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                "right": { "literal": 1 }
+              },
+              "text": "{@seats.label.one}"
+            },
+            { "text": "{@seats.label}" }
+          ],
+          "spoken": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/n" } },
+                "right": { "literal": 1 }
+              },
+              "text": "{@seats.spoken.one}"
+            },
+            { "text": "{@seats.spoken}" }
+          ],
           "describe": "{item.describe}"
         }
       },
@@ -1552,6 +1594,21 @@
       "question": "{@ask.peakConcurrency}",
       "jev": "How many people or requests use it at the very same moment (at once, simultaneously, at the busiest time)? A team size or number of accounts is not this.",
       "options": {
+        "where": {
+          "about": "No more at once than there are people with an account (QA 35).",
+          "op": "any",
+          "args": [
+            {
+              "op": "not",
+              "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "seats" } } }
+            },
+            {
+              "op": "lte",
+              "left": { "ref": { "scope": "item", "pointer": "/n" } },
+              "right": { "ref": { "scope": "answer", "slot": "seats" } }
+            }
+          ]
+        },
         "list": [
           { "n": 1, "describe": "One at a time" },
           { "n": 2, "describe": "Two at once" },
@@ -2501,12 +2558,29 @@
           "text": "{@note.bundle}"
         },
         {
-          "about": "Honest scope as a choice: someone who wants help with a task can compare ready-made apps instead of running a model.",
+          "about": "Honest scope as a choice: someone who wants help with a task can compare ready-made apps instead of running a model. Not offered when the words must stay on the device: no app plan keeps them there (QA 34).",
           "when": {
             "op": "all",
             "args": [
               { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "needs" } } },
-              "@noRoute"
+              "@noRoute",
+              {
+                "op": "any",
+                "args": [
+                  {
+                    "op": "not",
+                    "arg": {
+                      "op": "exists",
+                      "value": { "ref": { "scope": "answer", "slot": "dataBoundary" } }
+                    }
+                  },
+                  {
+                    "op": "ne",
+                    "left": { "ref": { "scope": "answer", "slot": "dataBoundary" } },
+                    "right": { "literal": "device_only" }
+                  }
+                ]
+              }
             ]
           },
           "type": "chips",
@@ -3088,10 +3162,20 @@
         {
           "when": {
             "op": "eq",
-            "left": { "ref": { "scope": "item", "pointer": "/fastestForModel" } },
+            "left": { "ref": { "scope": "item", "pointer": "/suggestedForModel" } },
             "right": { "literal": true }
           },
-          "because": "{@why.hw_fastest}"
+          "because": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/fastestForModel" } },
+                "right": { "literal": true }
+              },
+              "text": "{@why.hw_fastest}"
+            },
+            { "text": "{@why.hw_value}" }
+          ]
         }
       ],
       "noSuggestion": [
@@ -3467,6 +3551,13 @@
       "options": {
         "list": [
           {
+            "value": 1,
+            "n": 1,
+            "label": "1 {hw.countUnit|phrase:count.unit}",
+            "spoken": "one {hw.countUnit|phrase:count.unit}",
+            "describe": "Just one"
+          },
+          {
             "value": 2,
             "n": 2,
             "label": "2 {hw.countUnit|phrase:count.units}",
@@ -3587,6 +3678,16 @@
           }
         ]
       },
+      "recommend": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/n" } },
+            "right": { "ref": { "scope": "context", "pointer": "/hw/suggestedCount/count" } }
+          },
+          "because": "{@why.count}"
+        }
+      ],
       "pill": {
         "when": {
           "op": "gt",
@@ -3607,7 +3708,11 @@
             "left": { "ref": { "scope": "item", "pointer": "/n" } },
             "right": { "ref": { "scope": "context", "pointer": "/hw/countMax" } }
           },
-          "item": { "label": "{option.label}", "w": 100 }
+          "item": {
+            "label": "{option.label}",
+            "w": 100,
+            "tag": "{option.recommended|phrase:tag.suggested}"
+          }
         }
       ]
     },
@@ -4901,37 +5006,46 @@
         "list": [
           {
             "value": "coding",
-            "label": "Coding",
+            "label": [{ "when": "@needPurpose", "text": "{need.label}" }, { "text": "Coding" }],
             "spoken": "for coding",
             "describe": "Coding, programming, or code assistance"
           },
           {
             "value": "chat",
-            "label": "General chat",
+            "label": [
+              { "when": "@needPurpose", "text": "{need.label}" },
+              { "text": "General chat" }
+            ],
             "spoken": "as a general assistant",
             "describe": "A general chat assistant for everyday questions"
           },
           {
             "value": "agents",
-            "label": "Agents and tools",
+            "label": [
+              { "when": "@needPurpose", "text": "{need.label}" },
+              { "text": "Agents and tools" }
+            ],
             "spoken": "for agents and tool use",
             "describe": "Agents, tool use, or automating tasks"
           },
           {
             "value": "documents",
-            "label": "Documents",
+            "label": [{ "when": "@needPurpose", "text": "{need.label}" }, { "text": "Documents" }],
             "spoken": "for working with documents",
             "describe": "Searching, summarising or answering questions over documents"
           },
           {
             "value": "writing",
-            "label": "Writing",
+            "label": [{ "when": "@needPurpose", "text": "{need.label}" }, { "text": "Writing" }],
             "spoken": "for writing",
             "describe": "Writing, editing, or creative work"
           },
           {
             "value": "post_training",
-            "label": "Fine-tuning",
+            "label": [
+              { "when": "@needPurpose", "text": "{need.label}" },
+              { "text": "Fine-tuning" }
+            ],
             "spoken": "for fine-tuning",
             "describe": "Fine-tuning or post-training a model on their own data"
           }
@@ -5841,7 +5955,17 @@
               "memText": "{@members.memory}",
               "weightsText": "{@members.weights}",
               "reservedText": "{@members.reserved}",
-              "busyText": "{@members.busy}",
+              "busyText": [
+                {
+                  "when": {
+                    "op": "gt",
+                    "left": { "ref": { "scope": "context", "pointer": "/mixMemory/busyGb" } },
+                    "right": { "literal": 0.05 }
+                  },
+                  "text": "{@members.busy}"
+                },
+                { "text": "" }
+              ],
               "binding": "{mixBinding}",
               "bindingText": "{mixBinding|phrase:members.binding}",
               "note": "{@members.note}"
@@ -5891,6 +6015,8 @@
             "speedText": "{each.status|phrase:members.speed}",
             "binding": "{each.result.binding}",
             "bindingText": "{each.result.binding|phrase:members.binding}",
+            "startTps": "{each.startTps}",
+            "growthText": "{each.growthLimit|phrase:members.growth}",
             "removable": "{canRemoveMember}",
             "inMix": "{mixActive}",
             "ordinalText": "{each.ordinal|phrase:word.ordinal}"

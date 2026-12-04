@@ -104,6 +104,7 @@ A swapped model must still fit on its own when it is loaded: if one needs more t
   - `binding` (the current limit);
   - memory parts and suggested settings.
 - **Machine:** memory at p50 / pq, `pMemoryExceeded`, prompt-reading share, bandwidth share at p50 / pq, busy share, and power. Power is the stated idle power plus (rated maximum − idle) × busy share where the vendor states idle (Mac Studio 9 W, Mac mini 6 W, [Apple](https://support.apple.com/en-us/102027)); otherwise it is the rated maximum (`powerBasis`). Electricity cost follows from power.
+- **Servers at a stated peak** (one model, `providers.js` `replicaLoad` with `capacity.js` `peakLoadOf`): the peak is a number of requests at the same moment, not a user population, so it is not run through the binomial above. Replicas serve up to their usable sessions; the rest wait for a slot in arrival order, each wave one reply long (time to first token plus the chat profile's 211-token reply at the per-session speed). Reported at target and with one node down: `pQueued` (share that waits), `replySeconds` (served at once) and `p95ReplySeconds`; `ttftKnown` false when no tensor rate is published, so prompt time is left out.
 
 ## 6. Usage profiles (`catalog.usageProfiles`)
 
@@ -167,7 +168,7 @@ Measured anchors (CC BY 4.0, credit shown). Spheron: "Data from Spheron GPU benc
 
 Not modelled:
 
-- waiting time in the slot queue (only its probability), and Ollama's wait for other models to go idle (only `pOthersIdle`);
+- waiting time in the slot queue of a mix (only its probability; the single-model server peak has a wave estimate, §5), and Ollama's wait for other models to go idle (only `pOthersIdle`);
 - RAM offload in a mix;
 - pinning models to separate GPUs (every model is assumed to span all GPUs);
 - speculative decoding, quantized KV caches, and the FP8 / INT8 tensor rates for prompt reading;

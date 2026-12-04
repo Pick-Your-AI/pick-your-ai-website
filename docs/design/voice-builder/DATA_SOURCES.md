@@ -99,6 +99,22 @@ A reservation of GPU/unified memory, RAM and CPU threads; default values are pro
 
 `measured-import.mjs --from <benchmark store>` keeps measured decode rows that may be shown, matched to catalog hardware, model, version (exact quant name, else the nearest bits: shown as "near"), engine, cache-depth bucket and parallel sessions, one best row per combination (exact quant first, then controlled runs, then the newest), with the source's credit and the row's own link. 237 rows, 102 KB (store of 2026-12-03). Shown: llm-speed CSV release v2026-11-06 (CC BY 4.0), Spheron GPU benchmarks (CC BY 4.0), RigBase (CC BY 4.0, credited with the original link), tristanbes/m5-ultra-llm-bench (CC BY 4.0), MIT / Apache-2.0 / CC BY repositories (credited), and llama.cpp and MLX GitHub posts as facts with their link. Not shown: LocalScore (terms for its DB export not confirmed), repositories without a licence, llama.cpp thread #23313 (its posts forbid commercial use), RigBase rows that only relay a Reddit post, and llm-speed runs published after the CC BY release (API terms not confirmed). The rule is `publicRecord` in `measured.js`; `measured.check.mjs` checks it and every row's link and credit.
 
+Phones are added with `--ondevice <research>/ondevice`, which makes 239 rows. The four phone rows are Gemma 4 E2B and E4B (LiteRT, 2.6 GB and 3.7 GB files) on a Galaxy S26 Ultra and an iPhone 17 Pro.
+
+**Plausibility rules** (QA, 2026-12-03). Three kinds of record are dropped:
+
+- One whose own link names another file format than its quant label, such as an `…-NVFP4-GGUF` repository filed as Q8_0. It showed 71.8 tok/s beside a Q8_0 build on an RTX 5090.
+- A single stream faster than the memory bandwidth ÷ the file's active share allows, plus 25% for tables a decode step does not read.
+- A llama-bench run with `dev: none`, which ran on the CPU only. One such run, from a CPU threading PR, showed 21.6 tok/s filed under an RTX PRO 6000.
+
+A llama.cpp PR thread about another backend, such as a `vulkan:` PR on a CUDA card, keeps its row but names the backend. It does not count as the build's own engine, so it shows as "near".
+
+- **Source:** Google's LiteRT-LM model cards on Hugging Face (litert-community, Apache-2.0 repositories), checked 2026-12-03.
+- **Run:** GPU backend, a 1,024-token prompt, 256 generated tokens at a 2,048-token context, no speculative decoding.
+- **What each row stores:** decode tok/s, and the time to first token for that prompt (`tt`, `tp`). `measuredFor` returns these as `ttftSeconds` and `ttftPromptTokens`.
+- **No run date:** the cards give none, so none is stored.
+- **Fit:** Apple publishes no iPhone RAM, so a version counts as fitting on an iPhone only where a row like these measured the same file there.
+
 ## 6. Worked example `[estimate]`
 
 Model `Qwen/Qwen-AgentWorld-35B-A3B` (HF, created 2026-06-22, Apache-2.0, 34.66 B parameters, MoE 256 experts / 8 active, 40 layers of which 10 full attention, 2 KV heads, head dim 256, max context 262,144). 74 quantized derivatives on HF; `unsloth/…-GGUF` file sizes: Q3_K_XL 16.8 GB, Q4_K_M 22.13 GB, Q6_K 29.3 GB, Q8_0 36.9 GB, BF16 69.37 GB.
@@ -346,6 +362,28 @@ Five more snapshot files in `demo/voice-builder/offers/` serve the team, `own_se
   - **Unknown state, tariff, load or PUE** (below 1.0) gives an amount of null.
   - `facilityStates()` lists the picker's areas.
 - `checklistFor(dataClass)` returns the evidence questions for `health`, `legal`, `public_sector`, `eu_personal` or `student`. It returns `[]` for `none`.
+
+**Unit economics (`offers.js`).** These compare routes per million output tokens and over time. Every input is a fact row with a status (`sourced`, `assumed`, `user`, `estimated`, `derived`, `range` or `unknown`), and the user can edit the assumed ones. An unknown input leaves the figure unknown, or gives a known subtotal with the unknown named. It is never shown as 0.
+
+- `costPerMtok({ kind, … })` returns the cost per million output tokens:
+  - **`usage`** (API or endpoint): the list output price, plus the input each request sends, per output token. It needs the request size.
+  - **`rental`:** the hourly rate × the hours billed ÷ the tokens served in those hours.
+  - **`owned`:** the hardware written off over 3 years (an editable assumption, with no resale value), plus electricity, plus colocation for servers to buy. Colocation uses the published per-kW range, so the figure is a low–high band. The total is divided by the tokens served.
+  - **Tokens served:** the stated demand, capped at what the machine makes in the powered or billed hours. Without a demand it is that full capacity, and the basis says so.
+  - **`plan`:** n/a. A plan charges a flat price per seat, with usage limits instead of a price per token.
+- `breakEven({ fixedMonthly, apiPerRequest, capacityRequestsPerDay })` returns the requests per day at which a fixed monthly cost (owning, or renting for the stated hours) beats paying an API per request. It also says whether that point is within the machine's capacity, and gives a `series` for a small chart.
+- `ownershipCost({ years, capex, energyMonthly, coloMonthly, rentMonthly, apiMonthly })` returns the cash for owning, renting and the API over 1, 3 and 5 years.
+  - Resale value, support contracts and staff time are always named as not included.
+  - A rental counts only when it is sized for the same sessions.
+- `economicsFor(cand, ctx)` applies these three functions to one shortlist candidate. The reference API is the cheapest API at this use (`routeTops.model_api`), and the result names it.
+
+**Wording fixes in the snapshot** (QA sweep, 2026-12-03). `import.mjs` applies them again on every import (`TEXT_FIXES`, `planTitle`):
+
+- No file names in buyer text.
+- Plan titles without a doubled product word ("Microsoft 365 Copilot Business").
+- xAI's company is named as its DPA page names it: "SpaceX Super Intelligence (SpaceXSI)". Checked on 2026-12-03 at spacexsi.com/legal/data-processing-addendum.
+- Numbered zones from Chinese clouds read as "zone 16" (`regionWord`).
+- Endpoint number formats are in capitals (FP4, BF16).
 
 **Rights.**
 

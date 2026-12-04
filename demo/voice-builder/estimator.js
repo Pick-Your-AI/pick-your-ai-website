@@ -8,16 +8,42 @@
 // token is not in the catalog, so only a weights-only miss can be proven, never a fit).
 import catalog from './catalog.json' with { type: 'json' };
 import { engineRulesPass } from './canonical.js';
+import { measuredFor } from './measured.js';
 
 const A = catalog.assumptions;
 const HOSTS = new Map((catalog.hosts ?? []).map((h) => [h.id, h]));
 const ENGINES = catalog.engines ?? [];
+const HARDWARE_BY_ID = new Map(catalog.hardware.map((h) => [h.id, h]));
+const SPLIT_LABEL = { tensor: 'Tensor split', layer: 'Layer split' };
 const RANK = { gpu: 2, unified: 2, offload: 1, unknown: 0.5, none: 0 };
 /** Fits the estimator can state (as estimates); 'unknown' and 'none' are not fits. */
 export const FITS = new Set(['gpu', 'unified', 'offload']);
 export const fitsKnown = (p) => FITS.has(p.fit);
 
+/**
+ * Where a placement would live next to `othersGb` that other models on the same machine already
+ * hold: placeArtifact's rule with that much less free memory. null without other models.
+ */
+export function fitNextTo(p, othersGb, hw) {
+  if (!(othersGb > 0) || !FITS.has(p.fit) || p.poolGb == null) return null;
+  const pool = p.poolGb - othersGb;
+  if (p.totalGb <= pool) return hw.memory === 'unified' ? 'unified' : 'gpu';
+  if (hw.memory === 'unified') return 'none';
+  const ramFree = hw.ramGb ? hw.ramGb - A.osRamGb : 0;
+  return p.totalGb - pool <= ramFree ? 'offload' : 'none';
+}
+
 export const capacityGb = (hw) => (hw.memory === 'unified' ? hw.unifiedGb : hw.vramGb);
+/** A phone or tablet (catalog hardware `class: "phone"`): run by phone apps only. */
+export const isPhone = (hw) => hw?.class === 'phone';
+/**
+ * Context lengths offered on a machine: its own list where the catalog gives one (phones: short
+ * conversations, an assumption), else the catalog's. The first is the machine's default.
+ */
+export const contextsFor = (hw) => hw?.contexts ?? catalog.contexts;
+export const defaultContextOf = (hw) => hw?.contexts?.[0]?.tokens ?? A.defaultContextTokens;
+// The model an artifact belongs to (an engine may run only the models on its own list).
+const MODEL_OF = new Map(catalog.models.flatMap((m) => m.artifacts.map((a) => [a, m.id])));
 export const totalMemoryGb = (hw) =>
   hw.memory === 'unified' ? hw.unifiedGb : hw.vramGb + (hw.ramGb ?? 0);
 /** Share of unified memory the GPU may use: per machine when documented, else the assumption. */
@@ -60,6 +86,7 @@ export function enginesFor(hw, artifact, p) {
   return ENGINES.filter(
     (e) =>
       runs(e, format, hw) &&
+      (!e.models?.only || e.models.only.includes(MODEL_OF.get(artifact))) &&
       !(p?.ramGb > 0 && e.offload === false) &&
       (p?.sessions ?? 1) <= sessionLimit(e, format),
   );
@@ -77,8 +104,27 @@ export function splitOf(base, engine) {
   if (engine) return engine.multiGpu?.split ?? null;
   const splits = ENGINES.filter((e) =>
     runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(base).includes(b))),
-  ).map((e) => e.multiGpu?.split);
+  ).flatMap(splitsOf);
   return splits.includes('tensor') ? 'tensor' : splits.includes('layer') ? 'layer' : null;
+}
+
+/**
+ * Every split an engine's docs offer (catalog `multiGpu.splits`: llama.cpp --split-mode layer or
+ * row, vLLM tensor or pipeline parallel), its default first; [] for an engine that uses one GPU.
+ */
+export const splitsOf = (engine) =>
+  engine?.multiGpu?.splits?.map((s) => s.id) ??
+  (engine?.multiGpu?.split ? [engine.multiGpu.split] : []);
+
+/**
+ * The split one engine runs on a machine: the one chosen for the machine (`hw.splitChosen`,
+ * machineOf) where the engine offers it, else the engine's default; without an engine, the
+ * machine's. null: this engine cannot split that way, or uses one GPU.
+ */
+function splitFor(engine, hw) {
+  if (!engine) return hw.split;
+  if (hw.splitChosen) return splitsOf(engine).includes(hw.splitChosen) ? hw.splitChosen : null;
+  return engine.multiGpu?.split ?? null;
 }
 
 const GT_PER_LANE = { 3: 8, 4: 16, 5: 32 };
@@ -151,14 +197,15 @@ export function gpuLinksOf(base, gpus, slots = null) {
  * assumed where the host does not say (`p2pNote`); a host without it stages each copy through
  * system memory, which crosses PCIe twice (half the rate, twice the fixed cost).
  */
-function gpuPathOf(base, gpus, links) {
-  if (base.nvlink?.oneWayGBs && gpus <= (base.nvlink.maxGpus ?? 2))
+function gpuPathOf(base, gpus, links, link = null) {
+  if (link !== 'pcie' && base.nvlink?.oneWayGBs && gpus <= (base.nvlink.maxGpus ?? 2))
     return {
       kind: 'nvlink',
       gbs: base.nvlink.oneWayGBs,
       latencyUs: A.nvlinkLatencyUs,
       p2pKnown: true,
     };
+  if (link === 'nvlink') return null;
   if (!links?.length || links.some((l) => !l.gbs)) return null;
   const gbs = Math.min(...links.map((l) => l.gbs));
   const p2p = hostOf(base)?.p2p ?? null;
@@ -175,31 +222,116 @@ function gpuPathOf(base, gpus, links) {
  * bandwidth and compute are per GPU (decodeRate combines them by placement); `machines` says how
  * many copies serve sessions side by side. A dedicated-GPU machine also carries its host: system
  * RAM bandwidth for the RAM size (`hostMemory`), each GPU's PCIe link (`links`; `slots` names one
- * of the host's slot configurations) and the path between GPUs (`gpuPath`).
+ * of the host's slot configurations) and the path between GPUs (`gpuPath`). `split` ('tensor' |
+ * 'layer') chooses how several GPUs share the model where the engine offers it (else its default);
+ * `link` chooses the path between them: 'nvlink', 'pcie' (PCIe even where NVLink exists) or the id
+ * of one of the host's slot configurations.
  */
-export function machineOf(base, { ram = null, count = 1, engine = null, slots = null } = {}) {
+export function machineOf(
+  base,
+  { ram = null, count = 1, engine = null, slots = null, split = null, link = null } = {},
+) {
   const unit = base.scaleOut?.unit ?? 'machine';
   const n = Math.max(1, Math.floor(Number(count) || 1));
   const gpus = base.gpusPerMachine ?? (unit === 'gpu' ? n : 1);
-  const split = gpus > 1 ? splitOf(base, engine) : null;
+  const splitChosen = gpus > 1 && (split === 'tensor' || split === 'layer') ? split : null;
+  const chosenOk = splitChosen && (!engine || splitsOf(engine).includes(splitChosen));
+  const splitNow =
+    gpus > 1 ? (chosenOk ? splitChosen : splitChosen ? null : splitOf(base, engine)) : null;
   const ramGb = base.ramConfigurable && ram != null ? Number(ram) : null;
   const dedicated = base.memory === 'dedicated';
-  const wiring = dedicated ? gpuLinksOf(base, gpus, slots) : null;
+  const slotId = link && link !== 'pcie' && link !== 'nvlink' ? link : slots;
+  const wiring = dedicated ? gpuLinksOf(base, gpus, slotId) : null;
   return {
     ...base,
     ramGb,
     gpus,
-    split,
+    split: splitNow,
+    splitChosen,
+    linkChosen: gpus > 1 ? link : null,
     machines: unit === 'machine' ? n : 1,
     // The engine whose measured decode calibration applies (decodeRate); null = not chosen.
     engineId: engine?.id ?? null,
-    vramGb: dedicated ? base.vramGb * (split || gpus === 1 ? gpus : 1) : base.vramGb,
+    vramGb: dedicated ? base.vramGb * (splitNow || gpus === 1 ? gpus : 1) : base.vramGb,
     hostMemory: dedicated ? hostMemoryOf(base, ramGb) : null,
     links: wiring?.links ?? null,
     linksAssumed: wiring?.assumed ?? null,
     slots: wiring?.slots ?? null,
-    gpuPath: dedicated && gpus > 1 ? gpuPathOf(base, gpus, wiring?.links) : null,
+    gpuPath: dedicated && gpus > 1 ? gpuPathOf(base, gpus, wiring?.links, link) : null,
   };
+}
+
+/**
+ * What a multi-GPU build can choose (QA wow12): the splits the engine's docs offer (each with its
+ * setting and source; `supported` false for one the engine lacks) and the paths between the GPUs
+ * (NVLink where the card has it; PCIe through each of the host's slot configurations that seats
+ * `count` GPUs; `available` false with `why` otherwise). `current` marks what machineOf picks
+ * unasked. null for a single GPU or a machine whose GPU count is fixed by the catalog.
+ */
+export function multiGpuOptions(hwId, count, engineId = null) {
+  const base = HARDWARE_BY_ID.get(hwId);
+  if (!base) return null;
+  const engine = engineId ? (ENGINE_BY_ID.get(engineId) ?? null) : null;
+  const hw = machineOf(base, { count, engine });
+  if (!(hw.gpus > 1)) return null;
+  const offered = engine
+    ? (engine.multiGpu?.splits ?? (engine.multiGpu?.split ? [{ id: engine.multiGpu.split }] : []))
+    : [];
+  const splits = ['tensor', 'layer'].map((id) => {
+    const s = offered.find((x) => x.id === id);
+    return {
+      id,
+      label: SPLIT_LABEL[id],
+      setting: s?.setting ?? null,
+      supported: engine ? Boolean(s) : splitOf(base, null) != null,
+      source: s?.source ?? engine?.multiGpu?.source ?? null,
+      current: hw.split === id,
+    };
+  });
+  const nv = base.nvlink?.oneWayGBs ? base.nvlink : null;
+  const links = [
+    {
+      id: 'nvlink',
+      label: 'NVLink',
+      kind: 'nvlink',
+      gbs: nv?.oneWayGBs ?? null,
+      available: Boolean(nv && hw.gpus <= (nv.maxGpus ?? 2)),
+      why: nv ? (hw.gpus <= (nv.maxGpus ?? 2) ? null : 'too_many_gpus') : 'no_nvlink',
+      current: hw.gpuPath?.kind === 'nvlink',
+    },
+  ];
+  const host = hostOf(base);
+  const configs = (host?.slots ?? []).filter((s) => s.links.length >= hw.gpus);
+  if (configs.length)
+    for (const s of configs) {
+      const m = machineOf(base, { count, engine, link: s.id });
+      links.push({
+        id: s.id,
+        label: `PCIe ${s.links
+          .slice(0, hw.gpus)
+          .map((l) => `${l.gen}.0 x${l.lanes}${l.root === 'chipset' ? ' via chipset' : ''}`)
+          .join(' + ')}`,
+        kind: m.gpuPath?.kind ?? 'pcie',
+        gbs: m.gpuPath?.gbs ?? null,
+        lanes: m.links?.map((l) => `Gen ${l.gen} x${l.lanes}`) ?? [],
+        available: m.gpuPath != null,
+        why: m.gpuPath ? null : 'link_unknown',
+        current: hw.gpuPath?.kind !== 'nvlink' && hw.slots === s.id,
+        source: s.source ?? null,
+      });
+    }
+  else
+    links.push({
+      id: 'pcie',
+      label: 'PCIe',
+      kind: 'pcie',
+      gbs: machineOf(base, { count, engine, link: 'pcie' }).gpuPath?.gbs ?? null,
+      available: base.gpuLink != null,
+      why: base.gpuLink ? null : 'link_unknown',
+      current: hw.gpuPath?.kind !== 'nvlink',
+      assumed: true,
+    });
+  return { gpus: hw.gpus, splits, links };
 }
 
 /**
@@ -312,8 +444,19 @@ function calibrationOf(engine, model, hw) {
   return {
     engineId: engine?.id ?? null,
     speedClass: k ? hw.speedClass : null,
+    // Where the efficiency comes from: this class of machine, the engine's all-class fit, or the
+    // generic assumption (the derivation panel names it with the confidence).
+    stratum:
+      k?.decodeEfficiency != null
+        ? 'class'
+        : engine?.decodeEfficiency != null
+          ? 'engine'
+          : 'assumption',
     efficiency: k?.decodeEfficiency ?? engine?.decodeEfficiency ?? A.decodeEfficiency,
     kvFactor: k?.kvReadFactor ?? 1,
+    layerUs,
+    moeLayerUs,
+    blocks,
     stepSeconds: blocks == null ? 0 : (blocks * (layerUs + moeLayerUs)) / 1e6,
     stepKnown: blocks != null || layerUs + moeLayerUs === 0,
     confidence: k?.confidence ?? 'low',
@@ -388,7 +531,7 @@ function rateFor(model, p, hw, engine, sessions, kvBytes) {
   const c = calibrationOf(engine, model, hw);
   const kvGb = kvBytes * c.kvFactor;
   const N = hw.gpus ?? 1;
-  const split = N > 1 ? (engine ? (engine.multiGpu?.split ?? null) : hw.split) : null;
+  const split = N > 1 ? splitFor(engine, hw) : null;
   if (N > 1 && !split) return null;
   // An engine that cannot keep part of a model in system RAM cannot run an offloaded placement.
   if (p.ramGb > 0 && engine?.offload === false) return null;
@@ -601,6 +744,15 @@ export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = 
     peakSeconds: best.peakSeconds,
     efficiency: best.c.efficiency,
     calibratedBy: best.c.engineId,
+    stratum: best.c.stratum,
+    kvFactor: best.c.kvFactor,
+    layerUs: best.c.layerUs,
+    moeLayerUs: best.c.moeLayerUs,
+    blocks: best.c.blocks,
+    gpuPath: hw.gpuPath
+      ? { kind: hw.gpuPath.kind, gbs: hw.gpuPath.gbs, latencyUs: hw.gpuPath.latencyUs }
+      : null,
+    bandwidthGBs: hw.gpuBandwidthGBs,
     speedClass: best.c.speedClass,
     confidence: best.c.confidence,
     placement: best.placement,
@@ -656,7 +808,26 @@ export function placeArtifact(
   const fitOr = (fit) => (fit === 'none' || kvGb != null ? fit : 'unknown');
   const common = { artifact, sessions, kvGb, totalGb, contextTokens, kv };
   let p;
-  if (hw.memory === 'unified') {
+  if (hw.memory === 'unified' && hw.unifiedGb == null) {
+    // Memory not published (iPhones): only a published run of this very file on this machine,
+    // at a context within one depth bucket of the one asked, shows that it fits; else unknown.
+    const ran = measuredFor({
+      hwId: hw.id,
+      modelId: MODEL_OF.get(artifact),
+      artifact,
+      kvTokens: contextTokens,
+      sessions,
+    });
+    const proven = Boolean(ran && !ran.differs.includes('version'));
+    p = {
+      ...common,
+      poolGb: null,
+      gpuGb: totalGb,
+      ramGb: 0,
+      fit: proven ? 'unified' : 'unknown',
+      fitBasis: proven ? 'measured' : 'memory_unpublished',
+    };
+  } else if (hw.memory === 'unified') {
     // One physical pool shared by CPU and GPU: the GPU's share of it, never pool + RAM.
     const poolGb = hw.unifiedGb * gpuShare(hw) - reserveGb;
     p = {
@@ -719,7 +890,7 @@ export function prefillSeconds(model, p, hw, { promptTokens, cachedTokens = 0 })
       : 0;
   if (attention) keys.push('attentionFlopsNote');
   const N = hw.gpus ?? 1;
-  const split = N > 1 ? (engine ? (engine.multiGpu?.split ?? null) : hw.split) : null;
+  const split = N > 1 ? splitFor(engine, hw) : null;
   const rate = hw.tflopsFp16 * 1e12;
   let computeSeconds = linear / (rate * uLinear) + attention / (rate * uDense);
   let linkSeconds = 0;

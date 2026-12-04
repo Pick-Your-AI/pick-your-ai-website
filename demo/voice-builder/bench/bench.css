@@ -298,10 +298,21 @@
 .bench-bay[data-empty] .bay-edge {
   stroke: var(--anatomy-faint);
 }
-.bench-bay:hover .bay-edge,
-.bench-bay:focus-visible .bay-edge {
+.bench-bay:hover .bay-edge {
   stroke: var(--anatomy-hi);
   stroke-width: 1.5px;
+}
+/* Keyboard focus: a ring that stays 2.5 screen px whatever the zoom, in the accent and the ink
+   (two strokes, so it shows on light and dark parts alike). */
+.bench-bay:focus-visible .bay-edge {
+  stroke: var(--accent);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 0.6px var(--ink));
+}
+.bench-bay:focus-visible .bay-hit {
+  fill: rgb(var(--accent-rgb) / 0.1);
 }
 /* The "+" on a spot that adds another GPU or machine. */
 .bench-bay .bay-mark {

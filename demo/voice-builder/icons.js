@@ -124,15 +124,24 @@ export function installTips(doc = document) {
     timer = setTimeout(hide, 120);
   };
 
+  // A clicked or tapped button keeps its tip away until the pointer leaves it: the tip is for
+  // finding a button, and over the talk button or the typing field it only gets in the way.
+  let quiet = null;
   doc.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse') return;
     if (tip.contains(e.target)) return clearTimeout(timer);
     const el = e.target.closest?.('[data-tip]');
-    if (el) show(el);
+    if (quiet && el !== quiet) quiet = null;
+    if (el && el !== quiet) show(el);
     else if (owner) hideSoon();
   });
+  doc.addEventListener('pointerout', (e) => {
+    if (!e.relatedTarget && owner) hide(); // left the window
+  });
   doc.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse' && owner) hide();
+    if (!owner) return;
+    quiet = owner.contains(e.target) ? owner : null;
+    hide();
   });
   doc.addEventListener('focusin', (e) => {
     const el = e.target.closest?.('[data-tip]');
@@ -144,7 +153,7 @@ export function installTips(doc = document) {
   doc.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && owner) hide();
   });
-  // A toggle's tip follows its new state.
-  doc.addEventListener('click', () => owner && requestAnimationFrame(place));
+  // A toggle's tip follows its new state when it was pressed from the keyboard (focus keeps it).
+  doc.addEventListener('click', (e) => owner && e.detail === 0 && requestAnimationFrame(place));
   addEventListener('scroll', () => owner && place(), { capture: true, passive: true });
 }

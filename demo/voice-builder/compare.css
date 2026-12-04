@@ -377,6 +377,25 @@ html.vb-cmp-moving .shell {
     inset -2px 0 0 var(--lit),
     inset 0 -2px 0 var(--lit);
 }
+/* Wide screens: your build stays beside the labels while the others page past, so the
+   differences ("$700 dearer") always have their baseline in view. */
+@media (min-width: 900px) {
+  .cmp-table .cmp-you {
+    position: sticky;
+    left: calc(var(--cmp-label) + 2 * var(--cmp-gap));
+    z-index: 1;
+    box-shadow:
+      inset 2px 0 0 var(--lit),
+      inset -2px 0 0 var(--lit),
+      var(--cmp-gap) 0 0 var(--bg);
+  }
+  .cmp-table thead th.cmp-you {
+    z-index: 2;
+  }
+  .cmp-scroller {
+    scroll-padding-left: calc(var(--cmp-label) + var(--cmp-col) + 3 * var(--cmp-gap));
+  }
+}
 
 /* Column heads. */
 .cmp-col-top {
@@ -839,4 +858,86 @@ html.vb-cmp-moving .shell {
 }
 .cmp-add .cmp-add-h {
   margin-top: 22px;
+}
+
+/* Unit economics: the break-even mini chart (fixed cost solid, the API dashed: shape, not colour
+   alone) and cash over the years as labelled lines. */
+.cmp-be-fig {
+  margin: 4px 0 2px;
+}
+.cmp-be {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: visible;
+}
+.cmp-be-axis {
+  stroke: rgb(var(--ink-rgb) / 0.35);
+  stroke-width: 1;
+}
+.cmp-be-t {
+  fill: var(--muted);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-be-own {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.cmp-be-api {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+.cmp-be-band {
+  fill: rgb(var(--ink-rgb) / 0.12);
+}
+.cmp-be-cap {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+.cmp-be-x {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.cmp-be-you {
+  fill: var(--ink);
+}
+.cmp-be-key {
+  display: flex;
+  gap: 12px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.cmp-be-key span::before {
+  display: inline-block;
+  width: 16px;
+  margin-right: 5px;
+  border-top: 2px solid var(--ink);
+  vertical-align: middle;
+  content: '';
+}
+.cmp-be-key .cmp-be-k-api::before {
+  border-top: 2px dashed var(--accent);
+}
+.cmp-tco {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cmp-tco-l {
+  display: block;
+  font-size: 13px;
+}
+.cmp-tco-k {
+  color: var(--muted);
+}
+.cmp-tco-l small {
+  display: block;
 }
