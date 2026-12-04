@@ -80,7 +80,7 @@ Draft wording only, pending approval of the claims above.
 
 1. `/` — "PickYour.AI helps you plan an AI stack. Today's data is synthetic: see the banner." (10 s)
 2. `/templates` → **Self-hosted open model on one GPU (demo)** → **Use this build**. (10 s)
-3. `/builder` — "Ten parts, one per layer. The rules come from our shared research contract." (15 s)
+3. `/builder` — "Ten selections across three of the seven layers. The rules come from our shared research contract." (15 s)
 4. Point at the status strip — "Two checks are unknown: we have no calibrated memory estimate for this GPU. Unknown is not a pass, so the build is blocked, not green." (20 s)
 5. Point at the total — "An illustrative synthetic estimate, $793 for 30 days. Not a price, not a quote." (10 s)
 6. Close — QR (target to be decided). (10 s)
