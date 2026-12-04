@@ -50,8 +50,16 @@ interface BuilderApi {
     summary: string,
     changedKinds: ComponentKind[],
   ) => void;
-  /** Start a new build (optionally from a template build) and make it current. */
-  startNew: (template?: BuildSnapshot, name?: string) => void;
+  /**
+   * Start a new build (optionally from a template build) and make it current.
+   *
+   * `rebase` is for built-in fixture starters only: they are composed against the fixture catalog,
+   * so they must be re-pinned to the snapshot and pricebook this deployment publishes. A user's own
+   * build (imported, copied or opened from a share link) must be carried over verbatim — dropping
+   * the selections this deployment cannot resolve, or replacing the build's artifact locks, would
+   * silently rewrite someone's saved work. The default therefore preserves.
+   */
+  startNew: (template?: BuildSnapshot, name?: string, options?: { rebase?: boolean }) => void;
   open: (buildId: string) => Promise<void>;
   /** Restore an older revision's content as a new revision. */
   restore: (revision: number) => void;
@@ -89,6 +97,8 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
   const touched = useRef(false);
   const catalogById = catalog.byId;
   const snapshotId = catalog.data?.id;
+  // A static mirror publishes one pricebook; a new build must lock it rather than a fixture default.
+  const defaultPricebookId = catalogRepo.defaultPricebookId;
 
   const activate = useCallback((next: BuildDraft, revision: number | null) => {
     saveSession.current = { revision, queue: [], running: false, conflict: false, error: null };
@@ -106,7 +116,13 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
      * read as a recommendation, and "unknown is not pass" applies to a build nobody has configured.
      * Templates remain an explicit choice on /templates.
      */
-    const fresh = () => createDraft(createBuild({ catalogSnapshotId: snapshotId }));
+    const fresh = () =>
+      createDraft(
+        createBuild({
+          catalogSnapshotId: snapshotId,
+          pricebookId: defaultPricebookId,
+        }),
+      );
     (id ? builds.get(id) : Promise.reject(new Error('none')))
       .then((stored) => {
         if (cancelled || touched.current) return;
@@ -120,7 +136,7 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [activate, builds, snapshotId, ready]);
+  }, [activate, builds, snapshotId, ready, defaultPricebookId]);
 
   const persist = useCallback(
     (next: BuildDraft) => {
@@ -187,15 +203,43 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
   );
 
   const startNew = useCallback<BuilderApi['startNew']>(
-    (template, name) => {
+    (template, name, options) => {
       // Claim the draft immediately so a slower initial load cannot replace it.
       touched.current = true;
       const request = ++navigation.current;
+      const rebase = options?.rebase === true;
       void (async () => {
-        const catalogSnapshotId = snapshotId ?? (await catalogRepo.getSnapshot()).id;
+        /*
+         * Resolve the snapshot first: a starter must only carry items this build will be locked to,
+         * and the catalog query may still be loading when the click happens. The build is also
+         * created with this deployment's configured pricebook rather than a fixture default.
+         */
+        const snapshot = catalog.data ?? (await catalogRepo.getSnapshot());
         if (request !== navigation.current) return;
-        const base = createBuild({ catalogSnapshotId, name });
-        const build: BuildSnapshot = template
+        const catalogSnapshotId = snapshot.id;
+        const base = createBuild({
+          catalogSnapshotId,
+          name,
+          pricebookId: catalogRepo.defaultPricebookId,
+        });
+        /*
+         * A starter is composed from the fixture catalog. Spreading it wholesale would also copy its
+         * locks and selections, so a static deployment would receive a build pinned to a snapshot
+         * and pricebook it does not publish, and no evaluator or estimator could analyse it.
+         * Keep this deployment's locks, and keep only selections whose items actually exist here.
+         *
+         * That is only correct for a built-in starter. A user's own build is already pinned to the
+         * snapshot and pricebook it was created against, and carrying it over unchanged is what
+         * makes an import, a copy or a shared link reproduce the original: rebasing it would delete
+         * the selections this deployment cannot resolve and swap out the build's artifact locks.
+         */
+        const present = new Set(snapshot.items.map((i) => i.id));
+        const selections = (template?.selections ?? []).filter((s) =>
+          present.has(s.catalog_item_id),
+        );
+        const kept = new Set(selections.map((s) => s.id));
+        // Identity is always fresh; content and locks are the caller's choice of rebase or carry.
+        const fresh: BuildSnapshot | null = template
           ? {
               ...template,
               id: base.id,
@@ -206,7 +250,19 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
               owner_ref: base.owner_ref,
               name: name ?? template.name,
             }
-          : base;
+          : null;
+        const build: BuildSnapshot = !fresh
+          ? base
+          : rebase
+            ? {
+                ...fresh,
+                locks: base.locks,
+                selections,
+                links: (template!.links ?? []).filter(
+                  (l) => kept.has(l.from_selection_id) && kept.has(l.to_selection_id),
+                ),
+              }
+            : fresh;
         const next = createDraft(
           build,
           template ? `Created from "${template.name}"` : 'Created build',
@@ -218,7 +274,7 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
         void persist(next);
       })();
     },
-    [activate, persist, snapshotId, catalogRepo],
+    [activate, persist, catalogRepo, catalog.data],
   );
 
   const open = useCallback<BuilderApi['open']>(
