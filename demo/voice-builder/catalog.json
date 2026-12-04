@@ -4238,7 +4238,7 @@
       "pros": ["128 GB unified memory holds large models", "runs llama.cpp on Vulkan or ROCm"],
       "cons": [
         "256 GB/s, the slowest memory in this list",
-        "GPU can use about three quarters of memory",
+        "GPU can use about three quarters of memory in this estimate (a cautious default; on Linux the limit is a kernel setting an owner can raise)",
         "memory cannot be upgraded later"
       ],
       "sources": [
