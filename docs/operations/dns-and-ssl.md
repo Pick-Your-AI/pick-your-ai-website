@@ -5,7 +5,7 @@ State verified on 2026-10-16. **Change nothing here without recording the before
 ## Domain and DNS
 
 - Registrar: GoDaddy.com, LLC (RDAP). Registered 2026-10-16, expires 2028-10-16. The domain is **not** in the GoDaddy account that holds the hosting. It is registered elsewhere at GoDaddy.
-- Nameservers: Cloudflare (`cora.ns.cloudflare.com`, `nick.ns.cloudflare.com`). The zone `pickyour.ai` is on the Free plan and lives in the Cloudflare account labelled "Andrew@peltekci.com's Account".
+- Nameservers: Cloudflare (`cora.ns.cloudflare.com`, `nick.ns.cloudflare.com`). The zone `pickyour.ai` is on the Free plan and lives in the domain owner's Cloudflare account (account name kept out of this public repo).
 - Records (all three that exist):
 
 | Name | Type | Content | Proxy |
