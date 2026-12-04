@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- **Origin lock.** `public/.htaccess` now returns 403 to any request that reaches the GoDaddy origin without coming through Cloudflare. It checks the connection's peer IP against Cloudflare's published ranges, so a forged `CF-Connecting-IP` header doesn't get through. `/.well-known/` and `/cgi-bin/` stay open for AutoSSL. See `docs/operations/dns-and-ssl.md`.
+
 ### Changed
 
 - **Builder, catalog and compare rebuilt on a dense "parts list" layer** (`src/styles/dense.css`, `src/components/parts.tsx`) modelled on the PCPartPicker interaction patterns recorded in `docs/research/pcpartpicker-ux-notes.md`: fixed component rows in dependency order with "Choose …" empty states, a status strip carrying the worst outcome plus live estimates, a running total under the table, lettered findings with severity and outcome as words, an explicit "what was not checked" note, a compatibility filter that is on by default with `unknown` as its own bucket, `aria-sort` table headers, active-filter chips, and URL-carried filter state.
