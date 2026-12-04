@@ -27,7 +27,8 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--ink-rgb) / 0.18) transparent;
-  mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  /* Keyboard moves keep the option clear of the pinned question and the More button. */
+  scroll-padding-block: 64px 48px;
   color: var(--r-text);
   font:
     14px/1.35 system-ui,
@@ -61,12 +62,80 @@
   line-height: 1.3;
   text-wrap: balance;
 }
-/* A question and its tools (overview, remove, close), right-aligned on the same line. */
+/* A question and its tools (overview, remove, close), right-aligned on the same line. It stays
+   pinned at the rail's top while its options scroll under it (QA 44). */
 .rg-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0;
+  padding: 0 0 12px;
+  background: var(--bg);
+}
+/* Once the rail has scrolled, a pinned question's lower edge shades what passes under it. */
+.rail.is-scrolled .rg-head::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  background: linear-gradient(var(--bg), rgb(var(--bg-rgb) / 0));
+  pointer-events: none;
+}
+/* More options below the rail's foot: a pinned button that scrolls on (rail.js). */
+.rail-more {
+  position: sticky;
+  bottom: 10px;
+  z-index: 3;
+  align-self: center;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  min-height: 0;
+  margin-top: -28px;
+  padding: 0 12px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.3);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: 0 6px 16px -8px var(--shadow);
+  color: var(--r-fg);
+  font-size: 12px;
+  font-weight: 600;
+  visibility: hidden;
+  opacity: 0;
+}
+.rail-more.is-on {
+  visibility: visible;
+  opacity: 1;
+}
+.rail-more svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-more {
+    transition:
+      opacity 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+  .rail-more.is-on {
+    transition: opacity 0.2s ease;
+  }
+  .rail-more.is-on svg {
+    animation: rail-more-nudge 1.4s ease-in-out 3;
+  }
+}
+@keyframes rail-more-nudge {
+  50% {
+    transform: translateY(2px);
+  }
 }
 .rg-tools {
   display: flex;
@@ -910,15 +979,19 @@
     gap: 18px;
     padding: 10px 0 14px;
   }
-  .rg-head,
   .rg-note,
   .rail-note,
   .rs,
   .rc {
     margin-inline: 16px;
   }
+  /* The pinned question spans the rail, so options never show beside it. */
   .rg-head {
-    margin-bottom: 6px;
+    padding: 0 16px 6px;
+  }
+  /* Room up to the reply band, set by app.js; the options scroll inside it. */
+  .rail {
+    max-height: var(--rail-room, none);
   }
   .rg-q {
     font-size: 14px;
@@ -1941,10 +2014,19 @@
   background: rgb(var(--bg-rgb) / 0.72);
   backdrop-filter: blur(6px);
 }
+/* A card's heading belongs to its own frosted panel: it scrolls with the card. */
 .rg-ev .rg-head,
 .rg-lg .rg-head,
 .rg-cap .rg-head {
+  position: static;
   margin: 0;
+  padding: 0;
+  background: none;
+}
+.rail .rg-ev .rg-head::after,
+.rail .rg-lg .rg-head::after,
+.rail .rg-cap .rg-head::after {
+  content: none;
 }
 .rg-ev .rg-note,
 .rg-lg .rg-note,

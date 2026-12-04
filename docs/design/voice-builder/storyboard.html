@@ -336,8 +336,9 @@
       <p class="note">
         Mock for discussion, not product data. Model facts and file sizes from the Hugging Face API
         (checked 2026-12-01); fit, memory and speed figures are formula estimates (see
-        DATA_SOURCES.md) and would show as "estimate, not verified". Intelligence Index values are
-        pending an Artificial Analysis snapshot. Hover or focus a model card for its facts.
+        DATA_SOURCES.md) and would show as "estimate, not verified". Quality scores (Epoch AI,
+        LMArena) are shown per task in the demo, not here. Hover or focus a model card for its
+        facts.
       </p>
     </main>
 
@@ -363,7 +364,7 @@
             'Mixture of experts, ~95 B active (from name)',
             'Smallest file: 397 GB (1-bit GGUF)',
             'Licence: other',
-            'Intelligence Index: pending AA snapshot',
+            'Quality: per-task scores in the demo',
           ],
           fit: ['bad', "✗ Doesn't fit"],
         },
@@ -378,7 +379,7 @@
             '256 experts, 8 active per token',
             '4-bit file: 22.1 GB · 74 quantized versions',
             'Licence: Apache-2.0',
-            'Intelligence Index: pending AA snapshot',
+            'Quality: per-task scores in the demo',
           ],
           fit: ['ok', '✓ Fits on GPU · est.'],
         },
@@ -392,7 +393,7 @@
             'Created 2026-01-30 · 79.7 B parameters',
             '4-bit file: 48.4 GB',
             'Licence: Apache-2.0',
-            'Intelligence Index: pending AA snapshot',
+            'Quality: per-task scores in the demo',
           ],
           fit: ['warn', '◐ RAM offload · est.'],
         },
@@ -406,7 +407,7 @@
             'Created 2025-09-09 · 81.3 B parameters',
             '4-bit file: 48.4 GB',
             'Licence: Apache-2.0',
-            'Intelligence Index: pending AA snapshot',
+            'Quality: per-task scores in the demo',
           ],
           fit: ['warn', '◐ RAM offload · est.'],
         },

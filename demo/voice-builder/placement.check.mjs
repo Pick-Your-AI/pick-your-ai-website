@@ -3,6 +3,7 @@
 // node demo/voice-builder/placement.check.mjs
 import assert from 'node:assert/strict';
 import catalog from './catalog.json' with { type: 'json' };
+import { capacityOf } from './capacity.js';
 import {
   decodeRate,
   expertBytesOf,
@@ -27,9 +28,17 @@ function run(
   m,
   q,
   base,
-  { ram = null, count = 1, engineId = null, slots = null, sessions = 1, contextTokens = 4096 } = {},
+  {
+    ram = null,
+    count = 1,
+    engineId = null,
+    slots = null,
+    split = null,
+    sessions = 1,
+    contextTokens = 4096,
+  } = {},
 ) {
-  const hw = machineOf(base, { ram, count, engine: engineId && engine(engineId), slots });
+  const hw = machineOf(base, { ram, count, engine: engineId && engine(engineId), slots, split });
   const p = placeArtifact(m, artifact(m, q), hw, { contextTokens, sessions });
   return { hw, p, r: decodeRate(m, p, hw) };
 }
@@ -179,7 +188,7 @@ check('tensor parallel: PCIe Gen4 x8 < Gen4 x16 < NVLink', () => {
   assert.ok(!at(nvlink).r.assumptions.includes('p2pNote'));
 });
 
-check('tensor parallel adds up bandwidth less the all-reduces; copies serve many sessions', () => {
+check('tensor parallel adds up bandwidth less the all-reduces; it is one copy at any load', () => {
   const m = model('q27');
   const one = run(m, 'FP8', hardware('pro6000'), { ram: 128, engineId: 'vllm' });
   const two = run(m, 'FP8', hardware('pro6000'), { ram: 128, count: 2, engineId: 'vllm' });
@@ -193,14 +202,112 @@ check('tensor parallel adds up bandwidth less the all-reduces; copies serve many
       1e-6,
     ),
   );
-  // Several sessions on an 8-GPU server: copies of a model that fits one GPU beat one 8-way copy
-  // once the all-reduces cost more than the bandwidth they save.
-  const busy = run(model('gptoss120'), 'MXFP4', hardware('rtxproserver'), {
-    engineId: 'vllm',
-    sessions: 8,
+  // --tensor-parallel-size 8 runs one 8-way copy however many sessions there are; copies side
+  // by side are the data-parallel split, chosen on its own.
+  const busy = (split) =>
+    run(model('gptoss120'), 'MXFP4', hardware('rtxproserver'), {
+      engineId: 'vllm',
+      sessions: 8,
+      split,
+    }).r;
+  assert.deepEqual(busy(null).plan, { tensorParallel: 8, replicas: 1, pipeline: 1 });
+  assert.deepEqual(busy('data').plan, { tensorParallel: 1, replicas: 8, pipeline: 1 });
+  assert.ok(busy('data').assumptions.includes('replicasNote'));
+  assert.ok(!busy(null).assumptions.includes('replicasNote'));
+});
+
+check(
+  '2 × RTX 5090, a 35B MoE that fits one GPU: layer, row and a copy per GPU (llama.cpp)',
+  () => {
+    const m = model('q36');
+    const base = hardware('desktop5090');
+    const opts = { ram: 96, engineId: 'llamacpp', contextTokens: 8192 };
+    const at = (count, split, sessions = 1) =>
+      run(m, 'UD-Q4_K_M', base, { ...opts, count, split, sessions }).r;
+    const oneGpu = at(1, null);
+    // --split-mode layer: one copy, the GPUs take turns; one stream gets one GPU's speed (or a
+    // hair less for the hand-over), never more.
+    const layer = at(2, 'layer');
+    assert.equal(layer.placement, 'pipeline');
+    assert.ok(layer.perStream <= oneGpu.perStream && layer.perStream > 0.97 * oneGpu.perStream);
+    // --split-mode row: one copy (not one per GPU), each GPU reads half the weights, the main GPU
+    // reads the whole cache; unmeasured on these GPUs, so low confidence.
+    const row = at(2, 'tensor');
+    assert.deepEqual(row.plan, { tensorParallel: 2, replicas: 1, pipeline: 1 });
+    assert.ok(
+      close(
+        row.peakSeconds,
+        (row.weightsReadGb / 2 + row.kvReadGb * row.kvFactor) / base.gpuBandwidthGBs,
+      ),
+    );
+    assert.equal(row.confidence, 'low');
+    assert.ok(row.assumptions.includes('rowSplitNote'));
+    // One llama-server per GPU: each stream runs at exactly one GPU's speed, and sessions scale:
+    // 8 sessions as 4 per GPU beat 8 in one layer-split batch.
+    const data = at(2, 'data');
+    assert.ok(close(data.perStream, oneGpu.perStream));
+    assert.ok(at(2, 'data', 8).aggregate > 1.2 * at(2, 'layer', 8).aggregate);
+    assert.ok(close(at(2, 'data', 8).perStream, at(1, null, 4).perStream));
+    // Two copies hold two sets of weights, so fewer sessions fit than in one layer-split copy.
+    const cap = (split) =>
+      capacityOf({ modelId: 'q36', recipe: 'UD-Q4_K_M', hwId: base.id, count: 2, split, ...opts });
+    assert.equal(cap('data').copies, 2);
+    assert.ok(cap('data').maxConcurrency < cap('layer').maxConcurrency);
+    assert.ok(close(cap('data').memory.weightsGb, 2 * artifact(m, 'UD-Q4_K_M').gb));
+  },
+);
+
+check('2 × RTX 5090, Llama 3.3 70B 4-bit needs both GPUs: no copy per GPU', () => {
+  const m = model('llama70');
+  const opts = { ram: 96, count: 2, engineId: 'llamacpp' };
+  const at = (split) => run(m, 'Q4_K_M', hardware('desktop5090'), { ...opts, split });
+  assert.equal(at('layer').p.fit, 'gpu');
+  assert.equal(at('data').p.fit, 'none');
+  assert.equal(at('data').r, null);
+  const c = capacityOf({
+    modelId: 'llama70',
+    recipe: 'Q4_K_M',
+    hwId: 'desktop5090',
+    ...opts,
+    split: 'data',
   });
-  assert.deepEqual(busy.r.plan, { tensorParallel: 1, replicas: 8, pipeline: 1 });
-  assert.ok(busy.r.assumptions.includes('replicasNote'));
+  assert.equal(c.fits, false);
+  assert.equal(c.reasonCode, 'too_big');
+  // Row split reads half the weights per GPU; the layer split reads them all in turn.
+  assert.ok(at('tensor').r.perStream > at('layer').r.perStream);
+  assert.equal(at('tensor').r.confidence, 'low');
+  assert.notEqual(at('layer').r.confidence, 'low');
+});
+
+check('8 × RTX PRO 6000, vLLM: tensor parallel 8 vs pipeline parallel 8', () => {
+  const m = model('llama70');
+  const at = (split, sessions) =>
+    run(m, 'BF16', hardware('rtxproserver'), { engineId: 'vllm', split, sessions }).r;
+  const tp1 = at('tensor', 1);
+  const pp1 = at('layer', 1);
+  assert.deepEqual(tp1.plan, { tensorParallel: 8, replicas: 1, pipeline: 1 });
+  assert.deepEqual(pp1.plan, { tensorParallel: 1, replicas: 1, pipeline: 8 });
+  // One stream: pipeline stages run in turn (one GPU's speed for all the weights); tensor
+  // parallel reads an eighth per GPU, less the all-reduces.
+  assert.ok(tp1.perStream > 4 * pp1.perStream);
+  // vLLM keeps one batch per stage in flight: 8 sessions run as 8 batches of one, so each
+  // stream keeps its single-stream speed and the aggregate grows 8-fold.
+  const pp8 = at('layer', 8);
+  assert.equal(pp8.plan.batches, 8);
+  assert.ok(close(pp8.perStream, pp1.perStream, 1e-3));
+  assert.ok(pp8.assumptions.includes('pipelineBatchesNote'));
+  // Neither is measured on these GPUs.
+  for (const r of [tp1, pp1, pp8]) assert.equal(r.confidence, 'low');
+  // llama.cpp's layer split runs all its sessions as one batch: no such gain.
+  const l = (sessions) =>
+    run(model('q27'), 'Q8_0', hardware('desktop5090'), {
+      ram: 96,
+      count: 2,
+      engineId: 'llamacpp',
+      sessions,
+    }).r;
+  assert.equal(l(8).plan.batches, undefined);
+  assert.ok(l(8).perStream < l(1).perStream);
 });
 
 check('shared-memory SoC: one pool, counted once, never offloaded', () => {

@@ -38,6 +38,7 @@ import {
   kvCacheGb,
   kvOptionOf,
   waysOut,
+  multiGpuOptions,
 } from './estimator.js';
 
 export { enginesFor };
@@ -213,6 +214,15 @@ const withNames = (m) => ({
 });
 
 /**
+ * Several GPUs in one machine: the split and link steps' answers as capacityOf/machineOf take
+ * them (null: the engine's default split, the host's first slot layout that seats them all).
+ */
+export const gpuChoiceOf = (values) => ({
+  split: values.split ?? null,
+  link: values.link ?? null,
+});
+
+/**
  * The machine as decided: RAM size, `count` (GPUs in it, or identical machines, per the catalog's
  * `scaleOut.unit`) and the engine, which sets how several GPUs share the work.
  */
@@ -223,6 +233,9 @@ function hardwareFor(values) {
     ram: values.ram,
     count: values.count ?? 1,
     engine: ENGINES.find((e) => e.id === values.engine) ?? null,
+    // Several GPUs: how the engine splits the model and the path between them (the split and
+    // link steps).
+    ...gpuChoiceOf(values),
   });
   hw.capacityGb = capacityGb(hw);
   hw.totalGb = totalMemoryGb(hw);
@@ -257,6 +270,7 @@ function kvTipOf(model, values, opts, chosen, engine, concurrency) {
     hwId: values.hw,
     ram: values.ram != null ? Number(values.ram) : null,
     count: Number(values.count ?? 1),
+    ...gpuChoiceOf(values),
     engineId: engine.id,
     contextTokens: opts.contextTokens,
     concurrency: concurrency ?? 1,
@@ -339,6 +353,7 @@ function deriveOne(values, detail, othersGb = 0) {
       contextTokens: opts.contextTokens,
       concurrency: concurrency ?? 1,
       kvCache: values.kv ?? null,
+      ...gpuChoiceOf(values),
     });
   const ready = Boolean(model && hw && (!hw.ramConfigurable || hw.ramGb != null));
   const fit = ready ? modelFit(model, hw, opts, usable(hw)) : null;
@@ -375,8 +390,76 @@ function deriveOne(values, detail, othersGb = 0) {
     solveNone: solutions && !solutions.length ? solutions.reasonCode : null,
     solveClosest: solutions && !solutions.length ? solutions.closest : null,
     ttft: placement ? ttftOf(model, placement, hw, values, chosen) : null,
+    gpuOptions: gpuOptionsOf(values, hw, model, chosen, engine, opts, concurrency),
     assumptions: A,
   };
+}
+
+/**
+ * Several GPUs in one machine (QA wow12), for the split and link steps: the splits this engine's
+ * docs offer (catalog `multiGpu.splits`) and the paths between the GPUs (NVLink where the card
+ * has it, else each of the host's PCIe slot layouts that seats them all; estimator
+ * multiGpuOptions), each with this build's speed for one conversation at its start on it (est.,
+ * as the gauge). null for one GPU, or before a version and an engine are chosen.
+ */
+const gpuRuns = new Map();
+function gpuOptionsOf(values, hw, model, chosen, engine, opts, concurrency) {
+  if (!hw || !(hw.gpus > 1) || !model || !chosen || !engine) return null;
+  const count = Number(values.count ?? 1);
+  const o = multiGpuOptions(hw.id, count, engine.id);
+  if (!o) return null;
+  const input = {
+    modelId: model.id,
+    recipe: chosen.key,
+    hwId: hw.id,
+    ram: values.ram != null ? Number(values.ram) : null,
+    count,
+    engineId: engine.id,
+    contextTokens: opts.contextTokens,
+    concurrency: concurrency ?? 1,
+    reserve: opts.reserve,
+    kvCache: values.kv ?? null,
+    suggest: false,
+    ...gpuChoiceOf(values),
+  };
+  const run = (choice) => {
+    const key = JSON.stringify({ ...input, ...choice });
+    if (!gpuRuns.has(key)) {
+      if (gpuRuns.size > 64) gpuRuns.clear();
+      const r = capacityOf({ ...input, ...choice });
+      gpuRuns.set(key, {
+        tps: r.fits ? r.perStreamTps : null,
+        fits: r.fits,
+        reason: r.fits ? null : (r.reason ?? null),
+      });
+    }
+    return gpuRuns.get(key);
+  };
+  const fastest = (list) => {
+    const known = list.map((x) => x.tps).filter((t) => t != null);
+    const top = Math.max(...known, -1);
+    // A difference under 2 % is noise in an estimate: no option is "fastest" then.
+    const clear = known.length > 1 && top >= Math.min(...known) * 1.02;
+    return list.map((x) => ({ ...x, fastest: clear && x.tps === top }));
+  };
+  const splits = fastest(
+    o.splits
+      .filter((s) => s.supported)
+      .map((s) => ({
+        ...s,
+        engineName: engine.name,
+        isDefault: s.id === engine.multiGpu?.split,
+        ...run({ split: s.id }),
+      })),
+  );
+  const links = fastest(
+    o.links.map((l) =>
+      l.available
+        ? { ...l, ...run({ link: l.id }) }
+        : { ...l, tps: null, fits: null, reason: null, card: hw.short },
+    ),
+  );
+  return { gpus: hw.gpus, splits, links };
 }
 
 /** suggestedCountOf per build input, memoised: the context is derived many times per turn. */
@@ -558,6 +641,7 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
       hwId: values.hw,
       ram: values.ram != null ? Number(values.ram) : null,
       count: Number(values.count ?? 1),
+      ...gpuChoiceOf(values),
       reserve: Boolean(values.reserve),
       deployments: ready.map((m) => ({
         modelId: m.model.id,
@@ -588,7 +672,9 @@ export function deriveContext(values, detail = 2, focus = 0, view = focus, talk 
       m.growthLimit = runsAsIs ? (r?.maxUsersLimitedBy ?? null) : null;
       m.maxUsers = runsAsIs ? (r?.maxUsers ?? null) : null;
     });
-  }
+  } else if (!active)
+    // One model for one user is the single-model estimate: its speed at a conversation's start.
+    for (const m of ready) m.status = m.startTps != null ? 'single' : 'unknown';
   const results = ready.map((m) => m.result).filter(Boolean);
   const unknown = mixUnknownOf(mix, ready, members, contexts);
   // Memory of the whole machine, in three parts: weights (with each engine's own overhead), cache
@@ -1382,6 +1468,7 @@ function localCandidate(values, own) {
     engineId: values.engine ?? null,
     contextTokens: own.opts.contextTokens,
     kvCache: values.kv ?? null,
+    ...gpuChoiceOf(values),
     count: own.hw.countUnit === 'gpu' ? own.hw.gpus : Number(values.count ?? 1),
     concurrency: sessions,
   });
@@ -1832,6 +1919,7 @@ function serverCandidate(values, own, market) {
       engineId: values.engine ?? null,
       contextTokens: own.opts.contextTokens,
       kvCache: values.kv ?? null,
+      ...gpuChoiceOf(values),
     },
   };
   const nodes = hw.countUnit === 'gpu' ? 1 : Number(values.count ?? 1);
@@ -1892,6 +1980,8 @@ function systemCandidate(s, model, ctx, peak, spare, values, market) {
   const hw = s.catalogHw ? catalog.hardware.find((h) => h.id === s.catalogHw) : null;
   let load = null;
   let perNode = null;
+  // Why a node that holds the model still serves no session: its estimated speed for one session.
+  let slowText = null;
   let kwPerNode = s.powerKw?.max ?? null;
   let kwStatus = kwPerNode == null ? 'unknown' : (s.powerKw.status ?? 'sourced');
   if (hw) {
@@ -1903,6 +1993,8 @@ function systemCandidate(s, model, ctx, peak, spare, values, market) {
       contextTokens: ctx,
     });
     perNode = probe.usableConcurrency;
+    if (probe.fits && perNode === 0 && probe.perStreamTps != null)
+      slowText = `about ${Math.round(probe.perStreamTps * 10) / 10} tokens a second for one session with the ${probe.recipe} version (estimate), under the ${A.minUsableTps} a second counted as usable`;
     if (kwPerNode == null && probe.powerW != null) {
       kwPerNode = probe.powerW / 1000;
       kwStatus = 'inferred';
@@ -2038,7 +2130,11 @@ function systemCandidate(s, model, ctx, peak, spare, values, market) {
     affiliate: null,
     have: false,
     eligibility,
-    reasonText: null,
+    reasonText: tooMany
+      ? `would need more than ${MAX_NODES} nodes`
+      : perNode != null && perNode < 1
+        ? slowText
+        : null,
     reasonCode: tooMany ? 'too_many_nodes' : perNode != null && perNode < 1 ? 'too_slow' : null,
     reason: 'system',
     action: `set:system:${s.id}`,
@@ -2416,6 +2512,10 @@ export const COLLECTIONS = {
       engineName: c.engine.name,
       suggested: c.kvTip?.id === o.id,
     })),
+  // Several GPUs: the splits the chosen engine offers and the paths between the GPUs, each with
+  // this build's speed on it (gpuOptionsOf).
+  gpuSplits: (c) => c.gpuOptions?.splits ?? [],
+  gpuLinks: (c) => c.gpuOptions?.links ?? [],
   // Engines for this kind of machine (phone apps on phones, computer engines elsewhere), each with
   // the chosen version's speed on it at a conversation's start (`engineTps`, est.; a public
   // measurement where one matches, `engineMeasured`).

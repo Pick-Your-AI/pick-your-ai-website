@@ -1,0 +1,4140 @@
+{
+  "about": "Quality evidence for the catalog's models and the hosted API models (offers/api.json), for quality.js. Only records cleared for public display: Epoch AI's own benchmark runs and its Capabilities Index (CC-BY-4.0), LMArena's leaderboard dataset (CC-BY-4.0), the Aider leaderboard (Apache-2.0), and vendor-reported numbers from model cards, always labelled as such. Scores are kept as published (Epoch: fraction 0–1; vendor: percent; Arena and ECI: relative points); nothing here is averaged or blended. Compiled from the quality research checked on 2026-12-03.",
+  "checked": "2026-12-03",
+  "credit": "Benchmark data: Epoch AI (CC-BY-4.0), LMArena (CC-BY-4.0), Aider (Apache-2.0); vendor-reported numbers from each model card. Quantization studies: llama.cpp (MIT), mlx-lm (MIT), Kurtic et al. 2024 (CC-BY-4.0), quant publishers' model cards.",
+  "sources": {
+    "epoch": {
+      "name": "Epoch AI Benchmarking Hub",
+      "url": "https://epoch.ai/benchmarks",
+      "data": "https://epoch.ai/data/benchmark_data.zip",
+      "licence": "CC-BY-4.0",
+      "credit": "Epoch AI, 'Capabilities & benchmarking'",
+      "kind": "independent",
+      "label": "Independent run (Epoch AI, logs public)"
+    },
+    "eci": {
+      "name": "Epoch Capabilities Index",
+      "url": "https://epoch.ai/eci",
+      "data": "https://epoch.ai/data/eci_scores.csv",
+      "licence": "CC-BY-4.0",
+      "credit": "Epoch AI, 'Epoch Capabilities Index', epoch.ai/eci",
+      "kind": "composite",
+      "label": "Composite index (Epoch AI)"
+    },
+    "lmarena": {
+      "name": "LMArena leaderboard dataset",
+      "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset",
+      "licence": "CC-BY-4.0",
+      "credit": "LMArena (arena.ai)",
+      "kind": "preference",
+      "label": "Human preference (LMArena votes, relative scale)"
+    },
+    "aider": {
+      "name": "Aider polyglot leaderboard",
+      "url": "https://aider.chat/docs/leaderboards/",
+      "data": "https://github.com/Aider-AI/aider/blob/main/aider/website/_data/polyglot_leaderboard.yml",
+      "licence": "Apache-2.0",
+      "credit": "Aider",
+      "kind": "independent",
+      "label": "Independent leaderboard (Aider)"
+    },
+    "vendor": {
+      "name": "Model card or vendor paper",
+      "licence": "vendor's own numbers, cited with a link",
+      "credit": "each model's vendor",
+      "kind": "vendor",
+      "label": "Vendor-reported (not independently checked)"
+    },
+    "llamacpp": {
+      "name": "llama.cpp perplexity README",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/perplexity/README.md",
+      "licence": "MIT",
+      "credit": "llama.cpp contributors (J. Gaessler)",
+      "kind": "independent",
+      "label": "Independent measurement"
+    },
+    "mlxlm": {
+      "name": "mlx-lm BENCHMARKS.md",
+      "url": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/BENCHMARKS.md",
+      "licence": "MIT",
+      "credit": "Apple MLX maintainers",
+      "kind": "independent",
+      "label": "Independent of the model vendor (MLX maintainers)"
+    },
+    "kurtic": {
+      "name": "Kurtic et al. 2024, \"Give Me BF16 or Give Me Death\"? Accuracy-performance trade-offs in LLM quantization",
+      "url": "https://arxiv.org/abs/2411.02355",
+      "licence": "CC-BY-4.0",
+      "credit": "Kurtic et al. 2024 (Neural Magic / Red Hat)",
+      "kind": "study",
+      "label": "Paper by quantization-tool authors"
+    },
+    "publisher": {
+      "name": "Quant publisher's model card",
+      "licence": "model card, numbers cited with a link",
+      "credit": "each quant publisher (Red Hat AI, NVIDIA)",
+      "kind": "publisher",
+      "label": "Publisher-measured (they made the quantized file)"
+    },
+    "localbench": {
+      "name": "localbench: Qwen3.6-35B-A3B GGUF quality benchmark",
+      "url": "https://localbench.substack.com/p/qwen-36-35b-a3b-gguf-quality-benchmark",
+      "licence": "the author asks to share the link, not the tables",
+      "credit": "localbench (oobabooga)",
+      "kind": "link",
+      "label": "Link only"
+    }
+  },
+  "excluded": [
+    {
+      "name": "Artificial Analysis",
+      "why": "Its data terms (v1.1, 2026-08-19) bar tabular reuse and model-selection products without written consent; nothing collected.",
+      "url": "https://artificialanalysis.ai/docs/legal/Terms-of-Use.pdf"
+    },
+    {
+      "name": "SWE-bench official leaderboard",
+      "why": "CC-BY-NC-4.0, non-commercial only; left out (Epoch's own runs are used where they exist).",
+      "url": "https://www.swebench.com/"
+    },
+    {
+      "name": "Other leaderboards compiled by Epoch AI",
+      "why": "Each row keeps its original leaderboard's licence, not cleared for display here.",
+      "url": "https://epoch.ai/benchmarks"
+    },
+    {
+      "name": "Hugging Face Open LLM Leaderboard v2",
+      "why": "The results dataset states no licence, and the leaderboard retired on 2025-03-13.",
+      "url": "https://huggingface.co/datasets/open-llm-leaderboard/contents"
+    }
+  ],
+  "names": {
+    "GPQA diamond": "GPQA Diamond",
+    "LMArena text – overall": "LMArena text arena",
+    "LMArena text – instruction_following": "LMArena instruction following",
+    "LMArena text – coding": "LMArena coding",
+    "Aider polyglot": "Aider polyglot",
+    "Epoch Capabilities Index (ECI)": "Epoch Capabilities Index"
+  },
+  "eci": {
+    "label": "Capabilities index",
+    "caption": "Epoch Capabilities Index — composite of 50+ benchmarks",
+    "bench": "Epoch Capabilities Index (ECI)"
+  },
+  "tasks": [
+    {
+      "id": "conversation",
+      "label": "Conversation",
+      "short": "Conversation",
+      "ask": "which answers people prefer in blind side-by-side chats",
+      "independent": ["LMArena text – overall"],
+      "vendor": ["Arena Hard v2", "Arena-Hard v2*", "Arena Hard", "MultiChallenge", "Wildbench v2"]
+    },
+    {
+      "id": "instructions",
+      "label": "Following instructions",
+      "short": "Instructions",
+      "ask": "doing what it is told: format, length and other constraints",
+      "independent": ["LMArena text – instruction_following"],
+      "vendor": ["IFBench", "IFBench (AllenAI)", "IFEval", "MultiIF", "IF (Internal; accuracy)"]
+    },
+    {
+      "id": "reasoning",
+      "label": "Reasoning",
+      "short": "Reasoning",
+      "ask": "graduate-level science questions",
+      "independent": ["GPQA diamond"],
+      "vendor": [
+        "GPQA Diamond",
+        "GPQA Diamond (no tools)",
+        "GPQA Diamond (CoT)",
+        "GPQA Diamond (5-shot CoT )",
+        "GPQA"
+      ]
+    },
+    {
+      "id": "coding",
+      "label": "Coding",
+      "short": "Coding",
+      "ask": "writing and fixing code",
+      "independent": ["LMArena text – coding", "Aider polyglot"],
+      "vendor": [
+        "SWE-bench Verified",
+        "SWE-Bench Verified",
+        "LiveCodeBench v6",
+        "LiveCodeBench v6 (25.02-25.05)",
+        "LiveCodeBench",
+        "LiveCodeBench (10/01/2024-02/01/2025)"
+      ]
+    },
+    {
+      "id": "tools",
+      "label": "Using tools",
+      "short": "Tools",
+      "ask": "calling functions and APIs correctly",
+      "independent": [],
+      "vendor": [
+        "BFCL-V4",
+        "BFCL-v3",
+        "BFCL v2",
+        "TAU2-Bench",
+        "Tau2 (average over 3)",
+        "TAU3-Bench",
+        "TAU2-Retail",
+        "Tau-Bench Retail",
+        "MCP-Atlas",
+        "Toolathlon Verified (Pass@1)"
+      ]
+    },
+    {
+      "id": "listening",
+      "label": "Speech in",
+      "short": "Speech in",
+      "ask": "translating and transcribing speech it hears",
+      "extra": true,
+      "independent": [],
+      "vendor": ["FLEURS (lower is better)", "CoVoST"]
+    }
+  ],
+  "gaps": {
+    "q35b": "A world model for simulating agent environments: no general benchmark covers it. Its card reports only its own AgentWorldBench, which measures a different job.",
+    "q24t": "Vendor claims only. Epoch scores Qwen3.8 Max, the hosted official version built on these weights with extra features; that is not these open weights, so none of its scores is shown here.",
+    "qflash": "Vendor claims only: no independent benchmark found.",
+    "gemmae4": "Vendor claims only. Its card has the catalog's only speech scores (audio in).",
+    "mistral119": "Vendor claims only here; the few third-party leaderboard rows are not cleared for display.",
+    "mistral:mistral-small-4-0": "Only third-party leaderboard rows exist, and their licences are not cleared for display.",
+    "cohere:command-a-plus": "Only third-party leaderboard rows exist, and their licences are not cleared for display.",
+    "amazon-nova:amazon.nova-2-pro": "Only third-party leaderboard rows exist, and their licences are not cleared for display.",
+    "amazon-nova:amazon.nova-premier": "Its only result is a vendor submission to the SWE-bench leaderboard, licensed for non-commercial use only, so it is left out.",
+    "xai:grok-4.20-0309-non-reasoning": "Only the reasoning variant is benchmarked; its scores are not this model's.",
+    "google:gemini-2.5-flash-lite": "Epoch and LMArena list only preview builds, which are not this model."
+  },
+  "none": "No score in the sources checked on 2026-12-03.",
+  "cards": {
+    "gemma26": {
+      "url": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+      "setting": "instruction-tuned; thinking mode not stated per row (comparison column labelled 'Gemma 3 27B (no think)')",
+      "caveat": "Vendor-run (Google); shots/harness not stated"
+    },
+    "gemma31": {
+      "url": "https://huggingface.co/google/gemma-4-31B-it",
+      "setting": "instruction-tuned; thinking mode not stated per row (comparison column labelled 'Gemma 3 27B (no think)')",
+      "caveat": "Vendor-run (Google); shots/harness not stated"
+    },
+    "gemmae4": {
+      "url": "https://huggingface.co/google/gemma-4-E4B-it",
+      "setting": "instruction-tuned; thinking mode not stated per row (comparison column labelled 'Gemma 3 27B (no think)')",
+      "caveat": "Vendor-run (Google); shots/harness not stated"
+    },
+    "gptoss120": {
+      "url": "https://arxiv.org/abs/2508.10925",
+      "setting": "reasoning effort high; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "caveat": "Vendor-run (OpenAI), paper Table 3; Codeforces on a held-out split; no harness details for SWE-bench Verified in table"
+    },
+    "gptoss20": {
+      "url": "https://arxiv.org/abs/2508.10925",
+      "setting": "reasoning effort high; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "caveat": "Vendor-run (OpenAI), paper Table 3; Codeforces on a held-out split; no harness details for SWE-bench Verified in table"
+    },
+    "llama70": {
+      "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md",
+      "caveat": "Vendor-run (Meta), bf16"
+    },
+    "mistral119": {
+      "url": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+      "setting": "reasoning_effort=high (reasoning)",
+      "caveat": "Vendor-run (Mistral); values read from chart image in model card (images/image2.png, livecode.png, aime.png); setup not stated"
+    },
+    "mistral24": {
+      "url": "https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+      "setting": "instruct; as charted in Mistral Small 4 card",
+      "caveat": "Vendor-run (Mistral); 'IF (Internal)' is an internal benchmark"
+    },
+    "q122": {
+      "url": "https://huggingface.co/Qwen/Qwen3.5-122B-A10B",
+      "setting": "thinking mode (card: model thinks by default)",
+      "caveat": "Vendor-run; CodeForces on vendor's own query set; TAU2 airline with Anthropic-proposed fixes"
+    },
+    "q24t": {
+      "url": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B",
+      "setting": "card column 'Qwen3.8-Max' = hosted official version based on these weights (card); thinking/reasoning_effort not stated per row",
+      "caveat": "Vendor-run; harness per footnotes (Claude Code etc.); some baselines copied from other publishers incl. Artificial Analysis; in-house benchmarks (Qwen*Bench) not reproducible"
+    },
+    "q27": {
+      "url": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "setting": "thinking on by default (card); harness per footnote",
+      "caveat": "Vendor-run; SWE-bench Pro tasks 'corrected' by vendor; HLE judged by GPT-4o; in-house benchmarks"
+    },
+    "q36": {
+      "url": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
+      "setting": "thinking mode (card: model thinks by default)",
+      "caveat": "Vendor-run; SWE-bench series with internal agent scaffold (bash+file-edit), temp 1.0, 200K ctx; Terminal-Bench 2.0 Terminus-2 avg of 5"
+    },
+    "q9": {
+      "url": "https://huggingface.co/Qwen/Qwen3.5-9B",
+      "setting": "thinking mode (card: model thinks by default)",
+      "caveat": "Vendor-run; footnotes in card"
+    },
+    "qflash": {
+      "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+      "setting": "thinking default not stated in table; harness per footnote",
+      "caveat": "Vendor-run; DeepSWE best of two harnesses; SWE-bench Pro tasks corrected by vendor; HLE judged by GPT-4o"
+    },
+    "qnext": {
+      "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+      "setting": "instruct (non-thinking) model",
+      "caveat": "Vendor-run; Arena-Hard v2 judged by GPT-4.1 per card footnote"
+    },
+    "scout": {
+      "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama4/MODEL_CARD.md",
+      "caveat": "Vendor-run (Meta), bf16 per card"
+    }
+  },
+  "records": [
+    {
+      "model": "amazon-nova:amazon.nova-2-lite",
+      "bench": "LMArena text – coding",
+      "score": 1385.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1374, 1397],
+      "votes": 2568,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova 2 Lite"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-2-lite",
+      "bench": "LMArena text – instruction_following",
+      "score": 1335.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1325, 1345],
+      "votes": 3388,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova 2 Lite"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-2-lite",
+      "bench": "LMArena text – overall",
+      "score": 1361.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1356, 1368],
+      "votes": 12333,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova 2 Lite"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-lite",
+      "bench": "LMArena text – coding",
+      "score": 1238.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1229, 1249],
+      "votes": 3060,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Lite 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-lite",
+      "bench": "LMArena text – instruction_following",
+      "score": 1204.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1198, 1212],
+      "votes": 7809,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Lite 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-lite",
+      "bench": "LMArena text – overall",
+      "score": 1228.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1223, 1234],
+      "votes": 19372,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Lite 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-micro",
+      "bench": "LMArena text – coding",
+      "score": 1217.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1207, 1228],
+      "votes": 2981,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Micro 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-micro",
+      "bench": "LMArena text – instruction_following",
+      "score": 1174.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1167, 1181],
+      "votes": 7716,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Micro 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-micro",
+      "bench": "LMArena text – overall",
+      "score": 1208.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1203, 1214],
+      "votes": 19364,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Micro 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-pro",
+      "bench": "LMArena text – coding",
+      "score": 1269.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1261, 1279],
+      "votes": 3853,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Pro 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-pro",
+      "bench": "LMArena text – instruction_following",
+      "score": 1235.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1229, 1241],
+      "votes": 9525,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Pro 1.0"
+    },
+    {
+      "model": "amazon-nova:amazon.nova-pro",
+      "bench": "LMArena text – overall",
+      "score": 1258.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1254, 1263],
+      "votes": 24745,
+      "published": "2026-11-22",
+      "entry": "Amazon Nova Pro 1.0"
+    },
+    {
+      "model": "anthropic:claude-fable-5-2",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 172.87,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [169.46, 176.52],
+      "entry": "Claude Fable 5.2"
+    },
+    {
+      "model": "anthropic:claude-fable-5-2",
+      "bench": "GPQA diamond",
+      "score": 0.9388,
+      "unit": "fraction",
+      "by": "epoch",
+      "effort": "max"
+    },
+    {
+      "model": "anthropic:claude-fable-5-2",
+      "bench": "LMArena text – coding",
+      "score": 1486.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1467, 1505],
+      "votes": 958,
+      "published": "2026-11-22",
+      "entry": "Claude Fable 5.2 (Max)"
+    },
+    {
+      "model": "anthropic:claude-fable-5-2",
+      "bench": "LMArena text – instruction_following",
+      "score": 1487.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1473, 1502],
+      "votes": 1833,
+      "published": "2026-11-22",
+      "entry": "Claude Fable 5.2 (Max)"
+    },
+    {
+      "model": "anthropic:claude-fable-5-2",
+      "bench": "LMArena text – overall",
+      "score": 1477.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1469, 1486],
+      "votes": 5842,
+      "published": "2026-11-22",
+      "entry": "Claude Fable 5.2 (Max)"
+    },
+    {
+      "model": "anthropic:claude-haiku-4-5",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 142.68,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [140.97, 144.35],
+      "entry": "Claude Haiku 4.5"
+    },
+    {
+      "model": "anthropic:claude-haiku-4-5",
+      "bench": "GPQA diamond",
+      "score": 0.7121,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FGEaAdb9UmoUFbEtBx7WzAR.eval",
+      "effort": "32K"
+    },
+    {
+      "model": "anthropic:claude-haiku-4-5",
+      "bench": "GPQA diamond",
+      "score": 0.6048,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FcgnopvpB6mzsfb9yGnYK2z.eval"
+    },
+    {
+      "model": "anthropic:claude-haiku-4-5",
+      "bench": "LMArena text – coding",
+      "score": 1453.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1450, 1457],
+      "votes": 39452,
+      "published": "2026-11-22",
+      "entry": "Claude Haiku 4.5 (20251001)"
+    },
+    {
+      "model": "anthropic:claude-haiku-4-5",
+      "bench": "LMArena text – instruction_following",
+      "score": 1413.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1410, 1418],
+      "votes": 49152,
+      "published": "2026-11-22",
+      "entry": "Claude Haiku 4.5 (20251001)"
+    },
+    {
+      "model": "anthropic:claude-haiku-4-5",
+      "bench": "LMArena text – overall",
+      "score": 1396.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1394, 1399],
+      "votes": 153535,
+      "published": "2026-11-22",
+      "entry": "Claude Haiku 4.5 (20251001)"
+    },
+    {
+      "model": "anthropic:claude-haiku-5-5",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 160.08,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [157.93, 162.45],
+      "entry": "Claude Haiku 5.5"
+    },
+    {
+      "model": "anthropic:claude-haiku-5-5",
+      "bench": "GPQA diamond",
+      "score": 0.8965,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FZEKWTGJiWFscHimMkiUmec.eval",
+      "effort": "max"
+    },
+    {
+      "model": "anthropic:claude-haiku-5-5",
+      "bench": "LMArena text – coding",
+      "score": 1452.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1442, 1462],
+      "votes": 4369,
+      "published": "2026-11-22",
+      "entry": "Claude Haiku 5.5 (High)"
+    },
+    {
+      "model": "anthropic:claude-haiku-5-5",
+      "bench": "LMArena text – instruction_following",
+      "score": 1408.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1400, 1417],
+      "votes": 6589,
+      "published": "2026-11-22",
+      "entry": "Claude Haiku 5.5 (High)"
+    },
+    {
+      "model": "anthropic:claude-haiku-5-5",
+      "bench": "LMArena text – overall",
+      "score": 1397.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1392, 1404],
+      "votes": 18415,
+      "published": "2026-11-22",
+      "entry": "Claude Haiku 5.5 (High)"
+    },
+    {
+      "model": "anthropic:claude-opus-5-5",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 168.27,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [165.47, 171.32],
+      "entry": "Claude Opus 5.5"
+    },
+    {
+      "model": "anthropic:claude-opus-5-5",
+      "bench": "GPQA diamond",
+      "score": 0.9059,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F6gmbahPSxHf9xVhAYqpnhi.eval",
+      "effort": "max"
+    },
+    {
+      "model": "anthropic:claude-opus-5-5",
+      "bench": "LMArena text – coding",
+      "score": 1542.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1533, 1553],
+      "votes": 4152,
+      "published": "2026-11-22",
+      "entry": "Claude Opus 5.5 (High)"
+    },
+    {
+      "model": "anthropic:claude-opus-5-5",
+      "bench": "LMArena text – instruction_following",
+      "score": 1533.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1525, 1542],
+      "votes": 6613,
+      "published": "2026-11-22",
+      "entry": "Claude Opus 5.5 (High)"
+    },
+    {
+      "model": "anthropic:claude-opus-5-5",
+      "bench": "LMArena text – overall",
+      "score": 1514.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1508, 1520],
+      "votes": 18959,
+      "published": "2026-11-22",
+      "entry": "Claude Opus 5.5 (High)"
+    },
+    {
+      "model": "anthropic:claude-sonnet-5-5",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 166.15,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [163.56, 168.93],
+      "entry": "Claude Sonnet 5.5"
+    },
+    {
+      "model": "anthropic:claude-sonnet-5-5",
+      "bench": "GPQA diamond",
+      "score": 0.9558,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FQPk8jbJvo4986sbWtdte6J.eval",
+      "effort": "max"
+    },
+    {
+      "model": "anthropic:claude-sonnet-5-5",
+      "bench": "LMArena text – coding",
+      "score": 1499.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1489, 1510],
+      "votes": 3993,
+      "published": "2026-11-22",
+      "entry": "Claude Sonnet 5.5 (xHigh)"
+    },
+    {
+      "model": "anthropic:claude-sonnet-5-5",
+      "bench": "LMArena text – instruction_following",
+      "score": 1482.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1474, 1491],
+      "votes": 6018,
+      "published": "2026-11-22",
+      "entry": "Claude Sonnet 5.5 (xHigh)"
+    },
+    {
+      "model": "anthropic:claude-sonnet-5-5",
+      "bench": "LMArena text – overall",
+      "score": 1469.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1464, 1475],
+      "votes": 17616,
+      "published": "2026-11-22",
+      "entry": "Claude Sonnet 5.5 (xHigh)"
+    },
+    {
+      "model": "cohere:command-r-plus-08-2024",
+      "bench": "LMArena text – coding",
+      "score": 1187.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1173, 1201],
+      "votes": 1675,
+      "published": "2026-11-22",
+      "entry": "Command R+ (08-2024)"
+    },
+    {
+      "model": "cohere:command-r-plus-08-2024",
+      "bench": "LMArena text – instruction_following",
+      "score": 1196.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1187, 1206],
+      "votes": 4024,
+      "published": "2026-11-22",
+      "entry": "Command R+ (08-2024)"
+    },
+    {
+      "model": "cohere:command-r-plus-08-2024",
+      "bench": "LMArena text – overall",
+      "score": 1228.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1222, 1235],
+      "votes": 9866,
+      "published": "2026-11-22",
+      "entry": "Command R+ (08-2024)"
+    },
+    {
+      "model": "deepseek:deepseek-flash",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 159.23,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [157.07, 161.6],
+      "entry": "DeepSeek V4.1 Flash 1017"
+    },
+    {
+      "model": "deepseek:deepseek-flash",
+      "bench": "GPQA diamond",
+      "score": 0.9318,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FZK85PJtsCSeQJgV8dA4R4G.eval",
+      "effort": "max"
+    },
+    {
+      "model": "deepseek:deepseek-v4-pro",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 155.85,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [154.01, 157.81],
+      "entry": "DeepSeek V4 Pro 0813"
+    },
+    {
+      "model": "deepseek:deepseek-v4-pro",
+      "bench": "GPQA diamond",
+      "score": 0.9167,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FnEJGtXGN588zynPkynZkxz.eval",
+      "effort": "max"
+    },
+    {
+      "model": "deepseek:deepseek-v4-pro",
+      "bench": "LMArena text – coding",
+      "score": 1466.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1455, 1478],
+      "votes": 2739,
+      "published": "2026-11-22",
+      "entry": "DeepSeek-V4-Pro (High, 20260813)"
+    },
+    {
+      "model": "deepseek:deepseek-v4-pro",
+      "bench": "LMArena text – instruction_following",
+      "score": 1447.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1437, 1458],
+      "votes": 3390,
+      "published": "2026-11-22",
+      "entry": "DeepSeek-V4-Pro (High, 20260813)"
+    },
+    {
+      "model": "deepseek:deepseek-v4-pro",
+      "bench": "LMArena text – overall",
+      "score": 1444.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1438, 1451],
+      "votes": 9529,
+      "published": "2026-11-22",
+      "entry": "DeepSeek-V4-Pro (High, 20260813)"
+    },
+    {
+      "model": "dsflash",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 159.23,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [157.07, 161.6],
+      "entry": "DeepSeek V4.1 Flash 1017"
+    },
+    {
+      "model": "dsflash",
+      "bench": "GPQA diamond",
+      "score": 0.9318,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FZK85PJtsCSeQJgV8dA4R4G.eval",
+      "effort": "max"
+    },
+    {
+      "model": "gemma26",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 141.57,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [139.15, 143.95],
+      "entry": "Gemma 4 26B A4B"
+    },
+    {
+      "model": "gemma26",
+      "bench": "GPQA diamond",
+      "score": 0.7323,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FUsx9KaiXvHZU4qrzgc4sLg.eval",
+      "effort": "minimal"
+    },
+    {
+      "model": "gemma26",
+      "bench": "LMArena text – coding",
+      "score": 1446.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1432, 1461],
+      "votes": 1437,
+      "published": "2026-11-22",
+      "entry": "Gemma 4 26B A4B"
+    },
+    {
+      "model": "gemma26",
+      "bench": "LMArena text – instruction_following",
+      "score": 1420.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1407, 1434],
+      "votes": 1732,
+      "published": "2026-11-22",
+      "entry": "Gemma 4 26B A4B"
+    },
+    {
+      "model": "gemma26",
+      "bench": "LMArena text – overall",
+      "score": 1434.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1427, 1442],
+      "votes": 6060,
+      "published": "2026-11-22",
+      "entry": "Gemma 4 26B A4B"
+    },
+    {
+      "model": "gemma26",
+      "bench": "GPQA Diamond",
+      "score": 82.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemma26",
+      "bench": "LiveCodeBench v6",
+      "score": 77.1,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemma26",
+      "bench": "Tau2 (average over 3)",
+      "score": 68.2,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemma31",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 144.09,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [141.72, 146.55],
+      "entry": "Gemma 4 31B IT"
+    },
+    {
+      "model": "gemma31",
+      "bench": "GPQA diamond",
+      "score": 0.7576,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FP5L8qbXo42vTvbU3UvTNjk.eval",
+      "effort": "minimal"
+    },
+    {
+      "model": "gemma31",
+      "bench": "LMArena text – coding",
+      "score": 1459.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1444, 1474],
+      "votes": 1407,
+      "published": "2026-11-22",
+      "entry": "Gemma 4 31B"
+    },
+    {
+      "model": "gemma31",
+      "bench": "LMArena text – instruction_following",
+      "score": 1433.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1420, 1447],
+      "votes": 1796,
+      "published": "2026-11-22",
+      "entry": "Gemma 4 31B"
+    },
+    {
+      "model": "gemma31",
+      "bench": "LMArena text – overall",
+      "score": 1442.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1435, 1450],
+      "votes": 6118,
+      "published": "2026-11-22",
+      "entry": "Gemma 4 31B"
+    },
+    {
+      "model": "gemma31",
+      "bench": "GPQA Diamond",
+      "score": 84.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemma31",
+      "bench": "LiveCodeBench v6",
+      "score": 80.0,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemma31",
+      "bench": "Tau2 (average over 3)",
+      "score": 76.9,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemmae4",
+      "bench": "CoVoST",
+      "score": 35.54,
+      "unit": "as published",
+      "by": "vendor"
+    },
+    {
+      "model": "gemmae4",
+      "bench": "FLEURS (lower is better)",
+      "score": 0.08,
+      "unit": "as published (lower is better)",
+      "by": "vendor"
+    },
+    {
+      "model": "gemmae4",
+      "bench": "GPQA Diamond",
+      "score": 58.6,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemmae4",
+      "bench": "LiveCodeBench v6",
+      "score": 52.0,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "gemmae4",
+      "bench": "Tau2 (average over 3)",
+      "score": 42.2,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "google:gemini-3.1-flash-lite",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 145.01,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [142.9, 147.17],
+      "entry": "Gemini 3.1 Flash-Lite"
+    },
+    {
+      "model": "google:gemini-3.1-flash-lite",
+      "bench": "GPQA diamond",
+      "score": 0.8182,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FnE4hmJo3QV6X5jeGWAeAze.eval",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-3.1-flash-lite",
+      "bench": "GPQA diamond",
+      "score": 0.7424,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F99ys2jgQiPQ5UwrqnazfqA.eval",
+      "effort": "low"
+    },
+    {
+      "model": "google:gemini-3.1-flash-lite",
+      "bench": "GPQA diamond",
+      "score": 0.7374,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FCmHy8cVECGkvQTwakfjRo2.eval",
+      "effort": "minimal"
+    },
+    {
+      "model": "google:gemini-3.1-pro-preview",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 156.11,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [154.4, 157.94],
+      "entry": "Gemini 3.1 Pro"
+    },
+    {
+      "model": "google:gemini-3.1-pro-preview",
+      "bench": "GPQA diamond",
+      "score": 0.9444,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FBgmrBFsbsaD8rNpebv49Da.eval",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-3.1-pro-preview",
+      "bench": "GPQA diamond",
+      "score": 0.941,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FkR9F3oHBCnwQW4AiTPKwpd.eval"
+    },
+    {
+      "model": "google:gemini-3.1-pro-preview",
+      "bench": "LMArena text – coding",
+      "score": 1482.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1478, 1487],
+      "votes": 35951,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.1 Pro Preview"
+    },
+    {
+      "model": "google:gemini-3.1-pro-preview",
+      "bench": "LMArena text – instruction_following",
+      "score": 1465.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1461, 1469],
+      "votes": 45040,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.1 Pro Preview"
+    },
+    {
+      "model": "google:gemini-3.1-pro-preview",
+      "bench": "LMArena text – overall",
+      "score": 1480.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1477, 1483],
+      "votes": 131773,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.1 Pro Preview"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 145.58,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [143.99, 147.18],
+      "entry": "Gemini 3.5 Flash-Lite"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "GPQA diamond",
+      "score": 0.8333,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2Fchbh6XstiqtUa5W9zuyfjS.eval",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "GPQA diamond",
+      "score": 0.7576,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FdgSJTFQ4UtuQKEhB9ss6K7.eval",
+      "effort": "low"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "GPQA diamond",
+      "score": 0.7424,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F7aAKcnsCXoSumfAu8mr2un.eval",
+      "effort": "minimal"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "LMArena text – coding",
+      "score": 1453.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1447, 1461],
+      "votes": 9661,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.5 Flash-Lite"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "LMArena text – instruction_following",
+      "score": 1420.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1414, 1427],
+      "votes": 12552,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.5 Flash-Lite"
+    },
+    {
+      "model": "google:gemini-3.5-flash-lite",
+      "bench": "LMArena text – overall",
+      "score": 1435.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1430, 1439],
+      "votes": 34934,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.5 Flash-Lite"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 155.14,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [153.3, 157.1],
+      "entry": "Gemini 3.6 Flash"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "GPQA diamond",
+      "score": 0.9413,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F86SY5JbPB49xXhHFQW6tHu.eval",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "GPQA diamond",
+      "score": 0.8636,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FJoraLb9y55QXpMg4Rrmr5x.eval",
+      "effort": "low"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "GPQA diamond",
+      "score": 0.8586,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FaPmR8fV49N98a6NVKpASAf.eval",
+      "effort": "minimal"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "LMArena text – coding",
+      "score": 1491.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1484, 1498],
+      "votes": 10109,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.6 Flash (High)"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "LMArena text – instruction_following",
+      "score": 1467.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1461, 1474],
+      "votes": 12764,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.6 Flash (High)"
+    },
+    {
+      "model": "google:gemini-3.6-flash",
+      "bench": "LMArena text – overall",
+      "score": 1479.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1475, 1484],
+      "votes": 35239,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.6 Flash (High)"
+    },
+    {
+      "model": "google:gemini-3.8-flash",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 158.6,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [156.56, 160.85],
+      "entry": "Gemini 3.8 Flash"
+    },
+    {
+      "model": "google:gemini-3.8-flash",
+      "bench": "GPQA diamond",
+      "score": 0.9539,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FBr3mjs2GrYcCwX9AMwcihU.eval",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-3.8-flash",
+      "bench": "LMArena text – coding",
+      "score": 1509.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1504, 1515],
+      "votes": 19012,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.8 Flash (High)"
+    },
+    {
+      "model": "google:gemini-3.8-flash",
+      "bench": "LMArena text – instruction_following",
+      "score": 1494.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1489, 1500],
+      "votes": 27665,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.8 Flash (High)"
+    },
+    {
+      "model": "google:gemini-3.8-flash",
+      "bench": "LMArena text – overall",
+      "score": 1500.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1497, 1505],
+      "votes": 76031,
+      "published": "2026-11-22",
+      "entry": "Gemini 3.8 Flash (High)"
+    },
+    {
+      "model": "google:gemini-4-argon",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 166.28,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [163.65, 169.09],
+      "entry": "Gemini 4 Argon"
+    },
+    {
+      "model": "google:gemini-4-argon",
+      "bench": "GPQA diamond",
+      "score": 0.964,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FQEouTvczNsxgkR4i7i8wBF.eval",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-4-argon",
+      "bench": "LMArena text – coding",
+      "score": 1540.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1532, 1549],
+      "votes": 6727,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Argon (High)"
+    },
+    {
+      "model": "google:gemini-4-argon",
+      "bench": "LMArena text – instruction_following",
+      "score": 1536.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1529, 1544],
+      "votes": 10407,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Argon (High)"
+    },
+    {
+      "model": "google:gemini-4-argon",
+      "bench": "LMArena text – overall",
+      "score": 1527.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1523, 1533],
+      "votes": 28856,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Argon (High)"
+    },
+    {
+      "model": "google:gemini-4-carbon",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 168.89,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [166.0, 172.1],
+      "entry": "Gemini 4 Carbon"
+    },
+    {
+      "model": "google:gemini-4-carbon",
+      "bench": "GPQA diamond",
+      "score": 0.9653,
+      "unit": "fraction",
+      "by": "epoch",
+      "effort": "high"
+    },
+    {
+      "model": "google:gemini-4-carbon",
+      "bench": "LMArena text – coding",
+      "score": 1563.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1545, 1582],
+      "votes": 1059,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Carbon (High)"
+    },
+    {
+      "model": "google:gemini-4-carbon",
+      "bench": "LMArena text – instruction_following",
+      "score": 1539.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1523, 1556],
+      "votes": 1415,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Carbon (High)"
+    },
+    {
+      "model": "google:gemini-4-carbon",
+      "bench": "LMArena text – overall",
+      "score": 1538.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1529, 1548],
+      "votes": 4255,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Carbon (High)"
+    },
+    {
+      "model": "google:gemini-4-hydrogen",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 166.29,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [163.51, 169.3],
+      "entry": "Gemini 4 Hydrogen"
+    },
+    {
+      "model": "google:gemini-4-hydrogen",
+      "bench": "GPQA diamond",
+      "score": 0.9678,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FXRQWGQeJDNvVcvSYCn247P.eval",
+      "effort": "xhigh"
+    },
+    {
+      "model": "google:gemini-4-hydrogen",
+      "bench": "LMArena text – coding",
+      "score": 1512.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1494, 1531],
+      "votes": 1075,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Hydrogen (High)"
+    },
+    {
+      "model": "google:gemini-4-hydrogen",
+      "bench": "LMArena text – instruction_following",
+      "score": 1514.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1500, 1530],
+      "votes": 1689,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Hydrogen (High)"
+    },
+    {
+      "model": "google:gemini-4-hydrogen",
+      "bench": "LMArena text – overall",
+      "score": 1502.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1493, 1511],
+      "votes": 4737,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Hydrogen (High)"
+    },
+    {
+      "model": "google:gemini-4-neon",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 171.58,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [168.27, 175.32],
+      "entry": "Gemini 4 Neon"
+    },
+    {
+      "model": "google:gemini-4-neon",
+      "bench": "GPQA diamond",
+      "score": 0.9628,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FoRxFiWKdd7DmcfFkg999ph.eval",
+      "effort": "xhigh"
+    },
+    {
+      "model": "google:gemini-4-neon",
+      "bench": "LMArena text – coding",
+      "score": 1555.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1538, 1572],
+      "votes": 1320,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Neon (High)"
+    },
+    {
+      "model": "google:gemini-4-neon",
+      "bench": "LMArena text – instruction_following",
+      "score": 1535.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1521, 1549],
+      "votes": 1945,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Neon (High)"
+    },
+    {
+      "model": "google:gemini-4-neon",
+      "bench": "LMArena text – overall",
+      "score": 1522.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1514, 1531],
+      "votes": 5611,
+      "published": "2026-11-22",
+      "entry": "Gemini 4 Neon (High)"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "Aider polyglot",
+      "score": 41.8,
+      "unit": "percent",
+      "by": "aider",
+      "setting": "reasoning high; edit format diff; run 2025-08-06; 225 cases; well-formed 79.1%"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 140.26,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [138.37, 142.1],
+      "entry": "gpt-oss-120b"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "GPQA diamond",
+      "score": 0.7576,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "reasoning effort: high; served via openai",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FLC5Rhog6wt2PT84CtJ483h.eval",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "LMArena text – coding",
+      "score": 1379.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1372, 1387],
+      "votes": 6387,
+      "published": "2026-11-22",
+      "entry": "gpt-oss-120b"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "LMArena text – instruction_following",
+      "score": 1317.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1311, 1325],
+      "votes": 7835,
+      "published": "2026-11-22",
+      "entry": "gpt-oss-120b"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "LMArena text – overall",
+      "score": 1365.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1361, 1370],
+      "votes": 30104,
+      "published": "2026-11-22",
+      "entry": "gpt-oss-120b"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "GPQA Diamond (no tools)",
+      "score": 80.1,
+      "unit": "percent",
+      "by": "vendor",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "GPQA Diamond (no tools)",
+      "score": 73.1,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort medium; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "GPQA Diamond (no tools)",
+      "score": 67.1,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort low; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "low"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "SWE-Bench Verified",
+      "score": 62.4,
+      "unit": "percent",
+      "by": "vendor",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "SWE-Bench Verified",
+      "score": 52.6,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort medium; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "SWE-Bench Verified",
+      "score": 47.9,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort low; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "low"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "Tau-Bench Retail",
+      "score": 67.8,
+      "unit": "percent",
+      "by": "vendor",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "Tau-Bench Retail",
+      "score": 62.0,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort medium; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss120",
+      "bench": "Tau-Bench Retail",
+      "score": 49.4,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort low; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "low"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 134.97,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [132.48, 137.29],
+      "entry": "gpt-oss-20b"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "GPQA diamond",
+      "score": 0.608,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FGEwyLqZT93Hp55fdtHrJhm.eval",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "GPQA diamond",
+      "score": 0.5316,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FDCJQMqipndGxwMXe8BDGeg.eval",
+      "effort": "low"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "GPQA diamond",
+      "score": 0.4596,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FhYATFPeUnMq7Std2nLUVAJ.eval",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "LMArena text – coding",
+      "score": 1306.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1293, 1320],
+      "votes": 2111,
+      "published": "2026-11-22",
+      "entry": "gpt-oss-20b"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "LMArena text – instruction_following",
+      "score": 1236.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1224, 1248],
+      "votes": 2533,
+      "published": "2026-11-22",
+      "entry": "gpt-oss-20b"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "LMArena text – overall",
+      "score": 1287.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1281, 1294],
+      "votes": 10393,
+      "published": "2026-11-22",
+      "entry": "gpt-oss-20b"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "GPQA Diamond (no tools)",
+      "score": 71.5,
+      "unit": "percent",
+      "by": "vendor",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "GPQA Diamond (no tools)",
+      "score": 66.0,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort medium; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "GPQA Diamond (no tools)",
+      "score": 56.8,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort low; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "low"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "SWE-Bench Verified",
+      "score": 60.7,
+      "unit": "percent",
+      "by": "vendor",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "SWE-Bench Verified",
+      "score": 53.2,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort medium; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "SWE-Bench Verified",
+      "score": 37.4,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort low; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "low"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "Tau-Bench Retail",
+      "score": 54.8,
+      "unit": "percent",
+      "by": "vendor",
+      "effort": "high"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "Tau-Bench Retail",
+      "score": 47.3,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort medium; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "medium"
+    },
+    {
+      "model": "gptoss20",
+      "bench": "Tau-Bench Retail",
+      "score": 35.0,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning effort low; MXFP4 weights (all evals run with MXFP4 per HF card)",
+      "effort": "low"
+    },
+    {
+      "model": "llama70",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 126.2,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [123.27, 128.85],
+      "entry": "Llama 3.3 70B"
+    },
+    {
+      "model": "llama70",
+      "bench": "GPQA diamond",
+      "score": 0.4744,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FTxXS78Wg2pSCDbpmeJuzQn.eval"
+    },
+    {
+      "model": "llama70",
+      "bench": "LMArena text – coding",
+      "score": 1268.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1262, 1275],
+      "votes": 8730,
+      "published": "2026-11-22",
+      "entry": "Llama 3.3 70B Instruct"
+    },
+    {
+      "model": "llama70",
+      "bench": "LMArena text – instruction_following",
+      "score": 1241.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1237, 1247],
+      "votes": 18777,
+      "published": "2026-11-22",
+      "entry": "Llama 3.3 70B Instruct"
+    },
+    {
+      "model": "llama70",
+      "bench": "LMArena text – overall",
+      "score": 1274.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1271, 1278],
+      "votes": 54472,
+      "published": "2026-11-22",
+      "entry": "Llama 3.3 70B Instruct"
+    },
+    {
+      "model": "llama70",
+      "bench": "BFCL v2",
+      "score": 77.3,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "shots/metric per row (card table); shots 0; metric overall\\_ast\\_summary/macro\\_avg/valid"
+    },
+    {
+      "model": "llama70",
+      "bench": "GPQA Diamond (CoT)",
+      "score": 50.5,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "shots/metric per row (card table); shots 0; metric acc"
+    },
+    {
+      "model": "llama70",
+      "bench": "IFEval",
+      "score": 92.1,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "shots/metric per row (card table)"
+    },
+    {
+      "model": "mistral119",
+      "bench": "Arena Hard",
+      "score": 58.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "mistral119",
+      "bench": "Arena Hard",
+      "score": 55.8,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning_effort=none (instruct)"
+    },
+    {
+      "model": "mistral119",
+      "bench": "GPQA Diamond",
+      "score": 71.2,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "mistral119",
+      "bench": "GPQA Diamond",
+      "score": 59.1,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning_effort=none (instruct)"
+    },
+    {
+      "model": "mistral119",
+      "bench": "IFBench (AllenAI)",
+      "score": 48,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "mistral119",
+      "bench": "IFBench (AllenAI)",
+      "score": 35.7,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning_effort=none (instruct)"
+    },
+    {
+      "model": "mistral119",
+      "bench": "LiveCodeBench",
+      "score": 64,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "mistral119",
+      "bench": "LiveCodeBench",
+      "score": 32,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "reasoning_effort=none (instruct)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "GPQA diamond",
+      "score": 0.4905,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FV2CVKXcEdLnEXmppjUEB9M.eval"
+    },
+    {
+      "model": "mistral24",
+      "bench": "LMArena text – coding",
+      "score": 1362.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1353, 1373],
+      "votes": 3328,
+      "published": "2026-11-22",
+      "entry": "Mistral Small 3.2 (2506)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "LMArena text – instruction_following",
+      "score": 1309.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1300, 1318],
+      "votes": 4372,
+      "published": "2026-11-22",
+      "entry": "Mistral Small 3.2 (2506)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "LMArena text – overall",
+      "score": 1338.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1333, 1344],
+      "votes": 17427,
+      "published": "2026-11-22",
+      "entry": "Mistral Small 3.2 (2506)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "Arena Hard",
+      "score": 43.1,
+      "unit": "percent",
+      "by": "vendor",
+      "url": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+      "caveat": "Vendor-run (Mistral); values read from chart image in model card (images/image2.png, livecode.png, aime.png); setup not stated; differs from the Mistral Small 3.2 card's own table (different setup)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "Arena Hard v2",
+      "score": 43.1,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "instruct; setting not stated"
+    },
+    {
+      "model": "mistral24",
+      "bench": "GPQA Diamond",
+      "score": 50,
+      "unit": "percent",
+      "by": "vendor",
+      "url": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+      "caveat": "Vendor-run (Mistral); values read from chart image in model card (images/image2.png, livecode.png, aime.png); setup not stated; differs from the Mistral Small 3.2 card's own table (different setup)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "GPQA Diamond (5-shot CoT )",
+      "score": 46.13,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "instruct; shots as in column label"
+    },
+    {
+      "model": "mistral24",
+      "bench": "IF (Internal; accuracy)",
+      "score": 84.78,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "instruct; setting not stated"
+    },
+    {
+      "model": "mistral24",
+      "bench": "IFBench (AllenAI)",
+      "score": 34,
+      "unit": "percent",
+      "by": "vendor",
+      "url": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+      "caveat": "Vendor-run (Mistral); values read from chart image in model card (images/image2.png, livecode.png, aime.png); setup not stated; differs from the Mistral Small 3.2 card's own table (different setup)"
+    },
+    {
+      "model": "mistral24",
+      "bench": "Wildbench v2",
+      "score": 65.33,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "instruct; setting not stated"
+    },
+    {
+      "model": "mistral:mistral-large-4-0",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 154.48,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [151.82, 157.18],
+      "entry": "Mistral Large 4"
+    },
+    {
+      "model": "mistral:mistral-large-4-0",
+      "bench": "GPQA diamond",
+      "score": 0.8807,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FEkx5phukyiJhAcQodMfS2p.eval",
+      "effort": "high"
+    },
+    {
+      "model": "mistral:mistral-large-4-0",
+      "bench": "LMArena text – coding",
+      "score": 1460.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1448, 1473],
+      "votes": 2529,
+      "published": "2026-11-22",
+      "entry": "Mistral Large 4"
+    },
+    {
+      "model": "mistral:mistral-large-4-0",
+      "bench": "LMArena text – instruction_following",
+      "score": 1419.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1408, 1430],
+      "votes": 3826,
+      "published": "2026-11-22",
+      "entry": "Mistral Large 4"
+    },
+    {
+      "model": "mistral:mistral-large-4-0",
+      "bench": "LMArena text – overall",
+      "score": 1413.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1407, 1421],
+      "votes": 10705,
+      "published": "2026-11-22",
+      "entry": "Mistral Large 4"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 139.17,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [137.2, 140.99],
+      "entry": "GPT-5 nano"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "GPQA diamond",
+      "score": 0.6944,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F2pSDjMSGDh4HsAxkqUuNQP.eval",
+      "effort": "high"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "GPQA diamond",
+      "score": 0.6742,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FELAxkvAigvEVdMmhxiaMiy.eval",
+      "effort": "medium"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "GPQA diamond",
+      "score": 0.5758,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FmNZ34pXP8JN779JoHnjNQc.eval",
+      "effort": "low"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "GPQA diamond",
+      "score": 0.4848,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2Fhp4x7bhBYhkQqZoZFf4dTZ.eval",
+      "effort": "minimal"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "LMArena text – coding",
+      "score": 1351.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1337, 1366],
+      "votes": 1664,
+      "published": "2026-11-22",
+      "entry": "GPT-5 nano (High)"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "LMArena text – instruction_following",
+      "score": 1306.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1293, 1319],
+      "votes": 2017,
+      "published": "2026-11-22",
+      "entry": "GPT-5 nano (High)"
+    },
+    {
+      "model": "openai:gpt-5-nano",
+      "bench": "LMArena text – overall",
+      "score": 1320.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1313, 1327],
+      "votes": 8116,
+      "published": "2026-11-22",
+      "entry": "GPT-5 nano (High)"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 149.36,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [147.73, 151.06],
+      "entry": "GPT-5.4 Mini"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "GPQA diamond",
+      "score": 0.8687,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FgKB2rCD7mHzFN2MCt2YCni.eval",
+      "effort": "xhigh"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "GPQA diamond",
+      "score": 0.8359,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FAQF46S9hBhosKPEMy3fyB9.eval",
+      "effort": "high"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "GPQA diamond",
+      "score": 0.6414,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FQyz2Qt5x4P2XwB3w4h4jFR.eval",
+      "effort": "none"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "LMArena text – coding",
+      "score": 1438.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1433, 1444],
+      "votes": 17015,
+      "published": "2026-11-22",
+      "entry": "GPT-5.4 mini (High)"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "LMArena text – instruction_following",
+      "score": 1405.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1400, 1410],
+      "votes": 21401,
+      "published": "2026-11-22",
+      "entry": "GPT-5.4 mini (High)"
+    },
+    {
+      "model": "openai:gpt-5.4-mini",
+      "bench": "LMArena text – overall",
+      "score": 1411.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1408, 1415],
+      "votes": 62577,
+      "published": "2026-11-22",
+      "entry": "GPT-5.4 mini (High)"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 146.39,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [144.71, 148.1],
+      "entry": "GPT-5.4 Nano"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "GPQA diamond",
+      "score": 0.7847,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FfZB3qGSohAVYzN97mniuUp.eval",
+      "effort": "high"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "GPQA diamond",
+      "score": 0.7222,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FNq7w5iKALDSuT5oQdn5m8f.eval",
+      "effort": "low"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "GPQA diamond",
+      "score": 0.5556,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FgLewKMc7ttCD2moUrgAyYX.eval",
+      "effort": "none"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "LMArena text – coding",
+      "score": 1404.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1398, 1410],
+      "votes": 17389,
+      "published": "2026-11-22",
+      "entry": "GPT-5.4 nano (High)"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "LMArena text – instruction_following",
+      "score": 1361.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1356, 1367],
+      "votes": 21087,
+      "published": "2026-11-22",
+      "entry": "GPT-5.4 nano (High)"
+    },
+    {
+      "model": "openai:gpt-5.4-nano",
+      "bench": "LMArena text – overall",
+      "score": 1371.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1368, 1376],
+      "votes": 61458,
+      "published": "2026-11-22",
+      "entry": "GPT-5.4 nano (High)"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 160.05,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [158.01, 162.29],
+      "entry": "GPT-5.5"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "GPQA diamond",
+      "score": 0.9066,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F2CdomqtBVz2it7a2Zx2G2t.eval",
+      "effort": "low"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "GPQA diamond",
+      "score": 0.7727,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FKesKa5EXtFG7H4UMBFzgCh.eval",
+      "effort": "none"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "LMArena text – coding",
+      "score": 1493.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1488, 1499],
+      "votes": 18742,
+      "published": "2026-11-22",
+      "entry": "GPT-5.5 (High)"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "LMArena text – coding",
+      "score": 1482.5,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1477, 1488],
+      "votes": 19644,
+      "published": "2026-11-22",
+      "entry": "GPT-5.5"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "LMArena text – instruction_following",
+      "score": 1478.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1473, 1483],
+      "votes": 23489,
+      "published": "2026-11-22",
+      "entry": "GPT-5.5 (High)"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "LMArena text – instruction_following",
+      "score": 1475.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1470, 1480],
+      "votes": 24311,
+      "published": "2026-11-22",
+      "entry": "GPT-5.5"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "LMArena text – overall",
+      "score": 1471.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1467, 1475],
+      "votes": 68052,
+      "published": "2026-11-22",
+      "entry": "GPT-5.5 (High)"
+    },
+    {
+      "model": "openai:gpt-5.5",
+      "bench": "LMArena text – overall",
+      "score": 1466.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1463, 1470],
+      "votes": 69649,
+      "published": "2026-11-22",
+      "entry": "GPT-5.5"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 156.68,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [154.87, 158.64],
+      "entry": "GPT-5.6 Luna"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "GPQA diamond",
+      "score": 0.916,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FLWkDtkmd3TNmLzMhfZD5HW.eval",
+      "effort": "max"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "GPQA diamond",
+      "score": 0.8232,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FnW39ZzuDQ3xTAGVoEfFG95.eval",
+      "effort": "low"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "GPQA diamond",
+      "score": 0.6364,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FbDKKx7zTdW5WwMCfwqsLi4.eval",
+      "effort": "none"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "LMArena text – coding",
+      "score": 1467.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1461, 1474],
+      "votes": 10926,
+      "published": "2026-11-22",
+      "entry": "GPT-5.6 Luna (xHigh)"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "LMArena text – instruction_following",
+      "score": 1436.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1431, 1443],
+      "votes": 14335,
+      "published": "2026-11-22",
+      "entry": "GPT-5.6 Luna (xHigh)"
+    },
+    {
+      "model": "openai:gpt-5.6-luna",
+      "bench": "LMArena text – overall",
+      "score": 1430.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1427, 1435],
+      "votes": 40411,
+      "published": "2026-11-22",
+      "entry": "GPT-5.6 Luna (xHigh)"
+    },
+    {
+      "model": "openai:gpt-6-luna",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 156.36,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [154.49, 158.4],
+      "entry": "GPT-6 Luna"
+    },
+    {
+      "model": "openai:gpt-6-luna",
+      "bench": "GPQA diamond",
+      "score": 0.9047,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F7F3QFMAkwnCV62HcvxP96q.eval",
+      "effort": "max"
+    },
+    {
+      "model": "openai:gpt-6-luna",
+      "bench": "LMArena text – coding",
+      "score": 1433.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1428, 1439],
+      "votes": 27621,
+      "published": "2026-11-22",
+      "entry": "GPT-6 Luna (Max)"
+    },
+    {
+      "model": "openai:gpt-6-luna",
+      "bench": "LMArena text – instruction_following",
+      "score": 1403.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1399, 1409],
+      "votes": 41017,
+      "published": "2026-11-22",
+      "entry": "GPT-6 Luna (Max)"
+    },
+    {
+      "model": "openai:gpt-6-luna",
+      "bench": "LMArena text – overall",
+      "score": 1390.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1387, 1395],
+      "votes": 120692,
+      "published": "2026-11-22",
+      "entry": "GPT-6 Luna (Max)"
+    },
+    {
+      "model": "openai:gpt-6.1-terra",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 167.13,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [164.32, 170.17],
+      "entry": "GPT-6.1 Terra"
+    },
+    {
+      "model": "openai:gpt-6.1-terra",
+      "bench": "GPQA diamond",
+      "score": 0.9432,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F5Jm2Rvv9sNx7M8nodinFAp.eval",
+      "effort": "max"
+    },
+    {
+      "model": "openai:gpt-6.1-terra",
+      "bench": "LMArena text – coding",
+      "score": 1480.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1467, 1495],
+      "votes": 1933,
+      "published": "2026-11-22",
+      "entry": "GPT-6.1 Terra (Max)"
+    },
+    {
+      "model": "openai:gpt-6.1-terra",
+      "bench": "LMArena text – instruction_following",
+      "score": 1437.4,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1426, 1449],
+      "votes": 2909,
+      "published": "2026-11-22",
+      "entry": "GPT-6.1 Terra (Max)"
+    },
+    {
+      "model": "openai:gpt-6.1-terra",
+      "bench": "LMArena text – overall",
+      "score": 1426.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1418, 1434],
+      "votes": 9100,
+      "published": "2026-11-22",
+      "entry": "GPT-6.1 Terra (Max)"
+    },
+    {
+      "model": "openai:gpt-6.2-astra",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 171.38,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [168.13, 174.92],
+      "entry": "GPT-6.2 Astra"
+    },
+    {
+      "model": "openai:gpt-6.2-astra",
+      "bench": "GPQA diamond",
+      "score": 0.9684,
+      "unit": "fraction",
+      "by": "epoch",
+      "effort": "max"
+    },
+    {
+      "model": "openai:gpt-6.2-astra",
+      "bench": "LMArena text – coding",
+      "score": 1446.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1429, 1464],
+      "votes": 1173,
+      "published": "2026-11-22",
+      "entry": "GPT-6.2 Astra (Max)"
+    },
+    {
+      "model": "openai:gpt-6.2-astra",
+      "bench": "LMArena text – instruction_following",
+      "score": 1419.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1406, 1434],
+      "votes": 1767,
+      "published": "2026-11-22",
+      "entry": "GPT-6.2 Astra (Max)"
+    },
+    {
+      "model": "openai:gpt-6.2-astra",
+      "bench": "LMArena text – overall",
+      "score": 1413.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1405, 1422],
+      "votes": 5268,
+      "published": "2026-11-22",
+      "entry": "GPT-6.2 Astra (Max)"
+    },
+    {
+      "model": "openai:gpt-6.2-sol",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 168.08,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [165.13, 171.37],
+      "entry": "GPT-6.2 Sol"
+    },
+    {
+      "model": "openai:gpt-6.2-sol",
+      "bench": "GPQA diamond",
+      "score": 0.9621,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FD2iF9SqjZaKyP3dyi7vHDq.eval",
+      "effort": "max"
+    },
+    {
+      "model": "openai:gpt-6.2-sol",
+      "bench": "LMArena text – coding",
+      "score": 1449.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1433, 1466],
+      "votes": 1298,
+      "published": "2026-11-22",
+      "entry": "GPT-6.2 Sol (Max)"
+    },
+    {
+      "model": "openai:gpt-6.2-sol",
+      "bench": "LMArena text – instruction_following",
+      "score": 1429.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1416, 1443],
+      "votes": 1926,
+      "published": "2026-11-22",
+      "entry": "GPT-6.2 Sol (Max)"
+    },
+    {
+      "model": "openai:gpt-6.2-sol",
+      "bench": "LMArena text – overall",
+      "score": 1413.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1405, 1422],
+      "votes": 5526,
+      "published": "2026-11-22",
+      "entry": "GPT-6.2 Sol (Max)"
+    },
+    {
+      "model": "phi4",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 129.29,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [126.27, 132.05],
+      "entry": "Phi-4"
+    },
+    {
+      "model": "phi4",
+      "bench": "GPQA diamond",
+      "score": 0.5606,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FRAwuPRwJedy7P2KeQhEmr8.eval"
+    },
+    {
+      "model": "phi4",
+      "bench": "LMArena text – coding",
+      "score": 1231.3,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1221, 1241],
+      "votes": 3305,
+      "published": "2026-11-22",
+      "entry": "Phi-4"
+    },
+    {
+      "model": "phi4",
+      "bench": "LMArena text – instruction_following",
+      "score": 1201.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1194, 1208],
+      "votes": 9162,
+      "published": "2026-11-22",
+      "entry": "Phi-4"
+    },
+    {
+      "model": "phi4",
+      "bench": "LMArena text – overall",
+      "score": 1216.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1212, 1221],
+      "votes": 24126,
+      "published": "2026-11-22",
+      "entry": "Phi-4"
+    },
+    {
+      "model": "phi4",
+      "bench": "GPQA",
+      "score": 56.1,
+      "unit": "percent",
+      "by": "vendor",
+      "url": "https://huggingface.co/microsoft/phi-4",
+      "setting": "OpenAI simple-evals (card)",
+      "caveat": "Vendor-run (Microsoft) using simple-evals plus internal benchmarks"
+    },
+    {
+      "model": "q122",
+      "bench": "LMArena text – coding",
+      "score": 1435.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1429, 1443],
+      "votes": 8086,
+      "published": "2026-11-22",
+      "entry": "Qwen3.5-122B-A10B"
+    },
+    {
+      "model": "q122",
+      "bench": "LMArena text – instruction_following",
+      "score": 1399.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1393, 1406],
+      "votes": 9440,
+      "published": "2026-11-22",
+      "entry": "Qwen3.5-122B-A10B"
+    },
+    {
+      "model": "q122",
+      "bench": "LMArena text – overall",
+      "score": 1417.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1413, 1422],
+      "votes": 29406,
+      "published": "2026-11-22",
+      "entry": "Qwen3.5-122B-A10B"
+    },
+    {
+      "model": "q122",
+      "bench": "BFCL-V4",
+      "score": 72.2,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "GPQA Diamond",
+      "score": 86.6,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "IFBench",
+      "score": 76.1,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "IFEval",
+      "score": 93.4,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "LiveCodeBench v6",
+      "score": 78.9,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "MultiChallenge",
+      "score": 61.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "SWE-bench Verified",
+      "score": 72.0,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q122",
+      "bench": "TAU2-Bench",
+      "score": 79.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q24t",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 157.45,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [155.42, 159.64],
+      "setting": "Epoch entry 'Qwen 3.8 Max' (hosted official version based on Qwen3.8-2.4T-A95B per HF card",
+      "related": "Qwen 3.8 Max"
+    },
+    {
+      "model": "q24t",
+      "bench": "GPQA Diamond",
+      "score": 92.6,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q24t",
+      "bench": "IFBench",
+      "score": 82.8,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q24t",
+      "bench": "Toolathlon Verified (Pass@1)",
+      "score": 72.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q27",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 152.56,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [150.58, 154.68],
+      "entry": "Qwen 3.8 27B"
+    },
+    {
+      "model": "q27",
+      "bench": "GPQA diamond",
+      "score": 0.892,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FDaHSiK6jEVJXKi5zRoyUfg.eval",
+      "effort": "xhigh"
+    },
+    {
+      "model": "q27",
+      "bench": "LMArena text – coding",
+      "score": 1480.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1474, 1488],
+      "votes": 9898,
+      "published": "2026-11-22",
+      "entry": "Qwen3.8-27B"
+    },
+    {
+      "model": "q27",
+      "bench": "LMArena text – instruction_following",
+      "score": 1434.0,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1428, 1440],
+      "votes": 13153,
+      "published": "2026-11-22",
+      "entry": "Qwen3.8-27B"
+    },
+    {
+      "model": "q27",
+      "bench": "LMArena text – overall",
+      "score": 1437.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1433, 1442],
+      "votes": 37444,
+      "published": "2026-11-22",
+      "entry": "Qwen3.8-27B"
+    },
+    {
+      "model": "q27",
+      "bench": "GPQA Diamond",
+      "score": 89.2,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q27",
+      "bench": "IFBench",
+      "score": 79.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q27",
+      "bench": "LiveCodeBench v6",
+      "score": 90.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q36",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 144.11,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [142.21, 145.96],
+      "entry": "Qwen 3.6 35B-A3B"
+    },
+    {
+      "model": "q36",
+      "bench": "GPQA diamond",
+      "score": 0.8485,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2F9kErpmgQ42wTvgJaFn478v.eval",
+      "effort": "none"
+    },
+    {
+      "model": "q36",
+      "bench": "GPQA diamond",
+      "score": 0.8384,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FEWAyxFsRUvuu4NpmmLqWkn.eval"
+    },
+    {
+      "model": "q36",
+      "bench": "GPQA",
+      "score": 86.0,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q36",
+      "bench": "LiveCodeBench v6",
+      "score": 80.4,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q36",
+      "bench": "MCP-Atlas",
+      "score": 62.8,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q36",
+      "bench": "SWE-bench Verified",
+      "score": 73.4,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q36",
+      "bench": "TAU3-Bench",
+      "score": 67.2,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 139.52,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [137.3, 141.69],
+      "entry": "Qwen3.5-9B"
+    },
+    {
+      "model": "q9",
+      "bench": "GPQA diamond",
+      "score": 0.7898,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2Fo6migB5WP27uLr9nUWpCiM.eval"
+    },
+    {
+      "model": "q9",
+      "bench": "GPQA diamond",
+      "score": 0.7891,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FAczFCvkWR5SmdbV7eXruqj.eval",
+      "effort": "none"
+    },
+    {
+      "model": "q9",
+      "bench": "BFCL-V4",
+      "score": 66.1,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "GPQA Diamond",
+      "score": 81.7,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "IFBench",
+      "score": 64.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "IFEval",
+      "score": 91.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "LiveCodeBench v6",
+      "score": 65.6,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "MultiChallenge",
+      "score": 54.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "q9",
+      "bench": "TAU2-Bench",
+      "score": 79.1,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qcoder",
+      "bench": "SWE-bench Verified",
+      "score": 70.6,
+      "unit": "percent",
+      "by": "vendor",
+      "url": "https://huggingface.co/Qwen/Qwen3-Coder-Next",
+      "setting": "non-thinking only model (card); SWE-Agent scaffold",
+      "caveat": "Vendor-run (Qwen); values read from chart image benchmarks.png in model card"
+    },
+    {
+      "model": "qflash",
+      "bench": "GPQA Diamond",
+      "score": 91.7,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qflash",
+      "bench": "IFBench",
+      "score": 81.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qflash",
+      "bench": "LiveCodeBench v6",
+      "score": 91.9,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qflash",
+      "bench": "Toolathlon Verified (Pass@1)",
+      "score": 73.5,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "LMArena text – coding",
+      "score": 1440.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1432, 1449],
+      "votes": 4802,
+      "published": "2026-11-22",
+      "entry": "Qwen3-Next-80B-A3B-Instruct"
+    },
+    {
+      "model": "qnext",
+      "bench": "LMArena text – instruction_following",
+      "score": 1388.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1381, 1396],
+      "votes": 6382,
+      "published": "2026-11-22",
+      "entry": "Qwen3-Next-80B-A3B-Instruct"
+    },
+    {
+      "model": "qnext",
+      "bench": "LMArena text – overall",
+      "score": 1417.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1412, 1422],
+      "votes": 22670,
+      "published": "2026-11-22",
+      "entry": "Qwen3-Next-80B-A3B-Instruct"
+    },
+    {
+      "model": "qnext",
+      "bench": "Arena-Hard v2*",
+      "score": 82.7,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "BFCL-v3",
+      "score": 70.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "GPQA",
+      "score": 72.9,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "IFEval",
+      "score": 87.6,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "LiveCodeBench v6 (25.02-25.05)",
+      "score": 56.6,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "MultiIF",
+      "score": 75.8,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "qnext",
+      "bench": "TAU2-Retail",
+      "score": 57.3,
+      "unit": "percent",
+      "by": "vendor"
+    },
+    {
+      "model": "scout",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 127.71,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [125.02, 130.21],
+      "entry": "Llama 4 Scout"
+    },
+    {
+      "model": "scout",
+      "bench": "GPQA diamond",
+      "score": 0.5183,
+      "unit": "fraction",
+      "by": "epoch",
+      "setting": "not stated",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FMsXAXDEKP3xBKtiA7aTBBG.eval"
+    },
+    {
+      "model": "scout",
+      "bench": "LMArena text – coding",
+      "score": 1285.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1277, 1294],
+      "votes": 5219,
+      "published": "2026-11-22",
+      "entry": "Llama 4 Scout 17B 16E Instruct"
+    },
+    {
+      "model": "scout",
+      "bench": "LMArena text – instruction_following",
+      "score": 1247.7,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1240, 1255],
+      "votes": 7464,
+      "published": "2026-11-22",
+      "entry": "Llama 4 Scout 17B 16E Instruct"
+    },
+    {
+      "model": "scout",
+      "bench": "LMArena text – overall",
+      "score": 1279.1,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1274, 1284],
+      "votes": 29762,
+      "published": "2026-11-22",
+      "entry": "Llama 4 Scout 17B 16E Instruct"
+    },
+    {
+      "model": "scout",
+      "bench": "GPQA Diamond",
+      "score": 57.2,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "instruction-tuned; shots/metric per row (card table); shots 0; metric accuracy"
+    },
+    {
+      "model": "scout",
+      "bench": "LiveCodeBench (10/01/2024-02/01/2025)",
+      "score": 32.8,
+      "unit": "percent",
+      "by": "vendor",
+      "setting": "instruction-tuned; shots/metric per row (card table); shots 0; metric pass@1"
+    },
+    {
+      "model": "xai:grok-4.3",
+      "bench": "GPQA diamond",
+      "score": 0.8883,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FVw7spGUnJyf3vuzSjTcj2F.eval",
+      "effort": "high"
+    },
+    {
+      "model": "xai:grok-4.3",
+      "bench": "LMArena text – coding",
+      "score": 1413.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1408, 1420],
+      "votes": 19548,
+      "published": "2026-11-22",
+      "entry": "Grok 4.3"
+    },
+    {
+      "model": "xai:grok-4.3",
+      "bench": "LMArena text – instruction_following",
+      "score": 1365.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1361, 1371],
+      "votes": 24583,
+      "published": "2026-11-22",
+      "entry": "Grok 4.3"
+    },
+    {
+      "model": "xai:grok-4.3",
+      "bench": "LMArena text – overall",
+      "score": 1396.8,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1393, 1400],
+      "votes": 69922,
+      "published": "2026-11-22",
+      "entry": "Grok 4.3"
+    },
+    {
+      "model": "xai:grok-4.7",
+      "bench": "Epoch Capabilities Index (ECI)",
+      "score": 156.21,
+      "unit": "eci",
+      "by": "eci",
+      "ci": [154.39, 158.24],
+      "entry": "Grok 4.7"
+    },
+    {
+      "model": "xai:grok-4.7",
+      "bench": "GPQA diamond",
+      "score": 0.9274,
+      "unit": "fraction",
+      "by": "epoch",
+      "log": "https://logs.epoch.ai/inspect-viewer/36231d6d/viewer.html?log_file=https%3A%2F%2Flogs.epoch.ai%2Finspect_ai_logs%2FhxAhYJfXdPNanxatXpG5hC.eval",
+      "effort": "xhigh"
+    },
+    {
+      "model": "xai:grok-4.7",
+      "bench": "LMArena text – coding",
+      "score": 1424.2,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1415, 1433],
+      "votes": 5720,
+      "published": "2026-11-22",
+      "entry": "Grok 4.7 (xHigh)"
+    },
+    {
+      "model": "xai:grok-4.7",
+      "bench": "LMArena text – instruction_following",
+      "score": 1402.9,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1395, 1410],
+      "votes": 8808,
+      "published": "2026-11-22",
+      "entry": "Grok 4.7 (xHigh)"
+    },
+    {
+      "model": "xai:grok-4.7",
+      "bench": "LMArena text – overall",
+      "score": 1400.6,
+      "unit": "arena",
+      "by": "lmarena",
+      "ci": [1395, 1406],
+      "votes": 26362,
+      "published": "2026-11-22",
+      "entry": "Grok 4.7 (xHigh)"
+    }
+  ],
+  "quant": {
+    "label": "general study, not this model",
+    "reference": ["BF16", "F16", "FP16", "bf16", "fp16", "unquantized"],
+    "families": {
+      "gguf": {
+        "source": "llamacpp",
+        "model": "Meta-Llama-3-8B (base)",
+        "metric": "KLD",
+        "words": "mean KL divergence of the next-token probabilities from FP16 on Wikitext-2: 0 means identical, lower is closer",
+        "setting": "llama.cpp CUDA rev f364eb6f, Wikitext-2 test, FP16 reference logits",
+        "nearest": {
+          "Q4_K_XL": "Q4_K_M",
+          "Q3_K_XL": "Q3_K_M",
+          "Q2_K_XL": "Q2_K",
+          "Q6_K_XL": "Q6_K",
+          "Q8_K_XL": "Q8_0"
+        },
+        "steps": [
+          {
+            "q": "Q8_0",
+            "kld": 0.001355,
+            "imatrix": null,
+            "sizeGiB": 7.96
+          },
+          {
+            "q": "Q6_K",
+            "kld": 0.005452,
+            "imatrix": null,
+            "sizeGiB": 6.14
+          },
+          {
+            "q": "Q5_K_M",
+            "kld": 0.010762,
+            "imatrix": null,
+            "sizeGiB": 5.33
+          },
+          {
+            "q": "Q4_K_M",
+            "kld": 0.031273,
+            "imatrix": null,
+            "sizeGiB": 4.58
+          },
+          {
+            "q": "Q4_0",
+            "kld": 0.07194,
+            "imatrix": null,
+            "sizeGiB": 4.34
+          },
+          {
+            "q": "Q3_K_M",
+            "kld": 0.101913,
+            "imatrix": null,
+            "sizeGiB": 3.74
+          },
+          {
+            "q": "Q2_K",
+            "kld": 0.445132,
+            "imatrix": null,
+            "sizeGiB": 2.96
+          },
+          {
+            "q": "IQ4_XS",
+            "kld": 0.036334,
+            "imatrix": "Wikitext, 10M tokens",
+            "sizeGiB": 4.14
+          },
+          {
+            "q": "IQ2_XXS",
+            "kld": 0.812022,
+            "imatrix": "Wikitext, 10M tokens",
+            "sizeGiB": 2.24
+          },
+          {
+            "q": "IQ1_M",
+            "kld": 1.393084,
+            "imatrix": "Wikitext, 10M tokens",
+            "sizeGiB": 2.01
+          },
+          {
+            "q": "IQ1_S",
+            "kld": 2.254554,
+            "imatrix": "Wikitext, 10M tokens",
+            "sizeGiB": 1.88
+          }
+        ]
+      },
+      "mlx": {
+        "source": "mlxlm",
+        "metric": "points",
+        "words": "MMLU-Pro accuracy against bf16, in percentage points",
+        "setting": "mlx_lm.evaluate --task mmlu_pro; mlx-lm 0.28.2 on an M4 Max",
+        "steps": [
+          {
+            "q": "8bit",
+            "bits": 8,
+            "deltas": [
+              {
+                "model": "Qwen3-4B-Instruct-2507",
+                "points": -0.2,
+                "baseline": 64.05
+              },
+              {
+                "model": "Qwen3-30B-A3B-Instruct-2507",
+                "points": -0.16,
+                "baseline": 72.62
+              }
+            ]
+          },
+          {
+            "q": "6bit",
+            "bits": 6,
+            "deltas": [
+              {
+                "model": "Qwen3-4B-Instruct-2507",
+                "points": -0.52,
+                "baseline": 64.05
+              },
+              {
+                "model": "Qwen3-30B-A3B-Instruct-2507",
+                "points": -0.21,
+                "baseline": 72.62
+              }
+            ]
+          },
+          {
+            "q": "5bit",
+            "bits": 5,
+            "deltas": [
+              {
+                "model": "Qwen3-4B-Instruct-2507",
+                "points": -1.67,
+                "baseline": 64.05
+              },
+              {
+                "model": "Qwen3-30B-A3B-Instruct-2507",
+                "points": -0.65,
+                "baseline": 72.62
+              }
+            ]
+          },
+          {
+            "q": "4bit",
+            "bits": 4,
+            "deltas": [
+              {
+                "model": "Qwen3-4B-Instruct-2507",
+                "points": -3.33,
+                "baseline": 64.05
+              },
+              {
+                "model": "Qwen3-30B-A3B-Instruct-2507",
+                "points": -1.91,
+                "baseline": 72.62
+              }
+            ]
+          }
+        ]
+      },
+      "server": {
+        "source": "kurtic",
+        "metric": "points",
+        "words": "accuracy against BF16, in percentage points: Open LLM Leaderboard v2 average (Llama 3.1) and a reasoning average of AIME24, MATH-500 and GPQA Diamond (DeepSeek-R1 distills)",
+        "setting": "vLLM with lm-eval",
+        "steps": [
+          {
+            "q": "FP8",
+            "scheme": "FP8 W8A8",
+            "v2": [
+              {
+                "model": "Llama-3.1-8B-Instruct",
+                "points": 0.3
+              },
+              {
+                "model": "Llama-3.1-70B-Instruct",
+                "points": 0.0
+              },
+              {
+                "model": "Llama-3.1-405B-Instruct",
+                "points": 0.0
+              }
+            ],
+            "reasoning": [
+              {
+                "model": "DeepSeek-R1-Distill-Llama-8B",
+                "points": 0.4
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Llama-70B",
+                "points": 0.3
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-32B",
+                "points": -0.7
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-14B",
+                "points": 0.7
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-7B",
+                "points": -0.1
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-1.5B",
+                "points": 0.2
+              }
+            ]
+          },
+          {
+            "q": "INT8",
+            "scheme": "INT8 W8A8",
+            "v2": [
+              {
+                "model": "Llama-3.1-8B-Instruct",
+                "points": 0.4
+              },
+              {
+                "model": "Llama-3.1-70B-Instruct",
+                "points": -1.2
+              },
+              {
+                "model": "Llama-3.1-405B-Instruct",
+                "points": -0.8
+              }
+            ],
+            "reasoning": [
+              {
+                "model": "DeepSeek-R1-Distill-Llama-8B",
+                "points": -0.2
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Llama-70B",
+                "points": -0.2
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-32B",
+                "points": -0.3
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-14B",
+                "points": -0.5
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-7B",
+                "points": 0.5
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-1.5B",
+                "points": -1.5
+              }
+            ]
+          },
+          {
+            "q": "INT4",
+            "scheme": "INT4 W4A16 (GPTQ)",
+            "v2": [
+              {
+                "model": "Llama-3.1-8B-Instruct",
+                "points": -1.1
+              },
+              {
+                "model": "Llama-3.1-70B-Instruct",
+                "points": -1.1
+              },
+              {
+                "model": "Llama-3.1-405B-Instruct",
+                "points": -0.5
+              }
+            ],
+            "reasoning": [
+              {
+                "model": "DeepSeek-R1-Distill-Llama-8B",
+                "points": -1.8
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Llama-70B",
+                "points": -1.2
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-32B",
+                "points": -0.4
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-14B",
+                "points": -0.8
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-7B",
+                "points": -1.1
+              },
+              {
+                "model": "DeepSeek-R1-Distill-Qwen-1.5B",
+                "points": -3.2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "notMeasured": {
+      "QAT Q4_0": "Quantization-aware trained (made for 4-bit during training); the post-training studies here do not describe it.",
+      "LiteRT": "No study in these sources measures this format.",
+      "oQ4": "No study in these sources measures this format.",
+      "MXFP4": "No general study in these sources; publisher cards measure single models only.",
+      "NVFP4": "No general study in these sources; publisher cards measure single models only.",
+      "fp4": "The provider does not say which 4-bit format it serves, and no general study in these sources covers it.",
+      "FP8+INT8": "No study in these sources measures this mix.",
+      "UD-Q1_0": "No study in these sources measures this format."
+    },
+    "native": {
+      "gptoss20": "https://arxiv.org/abs/2508.10925",
+      "gptoss120": "https://arxiv.org/abs/2508.10925"
+    },
+    "nativeWords": "Released in MXFP4: OpenAI ran every evaluation on the MXFP4 weights, so there is no full-precision baseline to lose against.",
+    "measured": [
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "RedHatAI/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GPQA Diamond",
+        "points": 0.3,
+        "baseline": "Qwen/Qwen3.8-2.4T-A95B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "RedHatAI/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "DeepSWE (v1.1)",
+        "points": 0.0,
+        "baseline": "Qwen/Qwen3.8-2.4T-A95B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "RedHatAI/Qwen3.8-2.4T-A95B-NVFP4-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GPQA Diamond",
+        "points": 0.5,
+        "baseline": "Qwen/Qwen3.8-2.4T-A95B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.8-2.4T-A95B-NVFP4-FP8",
+        "variant": "NVFP4 (+FP8 mix)"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "GPQA Diamond",
+        "points": 0.03,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "HLE",
+        "points": -0.88,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "IFBench",
+        "points": 1.8,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "Terminal Bench 2.1",
+        "points": 0.37,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "GPQA Diamond",
+        "points": -0.22,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4 + NVFP4 KV]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "HLE",
+        "points": -0.79,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4 + NVFP4 KV]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "IFBench",
+        "points": 1.4,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4 + NVFP4 KV]"
+      },
+      {
+        "model": "q24t",
+        "q": "NVFP4",
+        "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "sameFile": true,
+        "publisher": "NVIDIA",
+        "bench": "Terminal Bench 2.1",
+        "points": 1.22,
+        "baseline": "Baseline(BF16)",
+        "url": "https://huggingface.co/nvidia/Qwen3.8-2.4T-A95B-NVFP4",
+        "variant": "NVFP4 [NVFP4 + NVFP4 KV]"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GSM8k Platinum",
+        "points": 0.24,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "IfEval",
+        "points": -0.36,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "AIME 2025",
+        "points": 0.0,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GPQA diamond",
+        "points": 1.35,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "Math 500",
+        "points": 0.0,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "Lcb Codegeneration V6",
+        "points": -0.76,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "MMLU Pro Chat",
+        "points": -0.04,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Overall",
+        "points": -0.44,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Single Turn",
+        "points": -0.53,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Multi-Turn",
+        "points": -3.75,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Agentic",
+        "points": 1.79,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "SWEBench Verified",
+        "points": -1.4,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8",
+        "variant": "FP8"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GSM8k Platinum",
+        "points": -0.11,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "IfEval",
+        "points": -0.4,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "AIME 2025",
+        "points": -0.42,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GPQA diamond",
+        "points": 0.34,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "Math 500",
+        "points": -0.07,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "Lcb Codegeneration V6",
+        "points": 1.53,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "MMLU Pro Chat",
+        "points": 0.04,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Overall",
+        "points": 0.11,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Single Turn",
+        "points": -0.48,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Multi-Turn",
+        "points": -1.37,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "BFCLv4 Agentic",
+        "points": 1.4,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q36",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "SWEBench Verified",
+        "points": -2.8,
+        "baseline": "Qwen/Qwen3.6-35B-A3B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GSM8K-Platinum (0-shot)",
+        "points": 0.11,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "MMLU-Pro (0-shot)",
+        "points": 0.0,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "Math 500 (0-shot)",
+        "points": -0.07,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "AIME 25 (0-shot)",
+        "points": 0.42,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "GPQA Diamond (0-shot)",
+        "points": -1.34,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "IFEval prompt-level strict (0-shot)",
+        "points": -0.95,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "IFEval inst-level strict (0-shot)",
+        "points": -0.11,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      },
+      {
+        "model": "q122",
+        "q": "FP8",
+        "repo": "RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "sameFile": false,
+        "publisher": "Red Hat AI",
+        "bench": "LiveCodeBench v6 (0-shot)",
+        "points": 0.57,
+        "baseline": "Qwen/Qwen3.5-122B-A10B",
+        "url": "https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-FP8-dynamic",
+        "variant": "FP8 (dynamic)"
+      }
+    ],
+    "links": {
+      "q36": {
+        "family": "gguf",
+        "source": "localbench",
+        "words": "Measured for this model across 64 GGUF versions; the author asks readers to share the link, not the numbers."
+      }
+    }
+  }
+}

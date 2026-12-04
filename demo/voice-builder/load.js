@@ -154,7 +154,7 @@ const noteOf = (k) =>
   k.endsWith('Note') ? A[k] : (A[`${k}Note`] ?? `[assumption] ${k} = ${JSON.stringify(A[k])}`);
 
 /** Deployments → served models (one per model × version × engine) with their user groups. */
-function resolve(base, ram, count, deployments) {
+function resolve(base, ram, count, deployments, gpu = {}) {
   const served = new Map();
   const problems = [];
   deployments.forEach((d, index) => {
@@ -163,7 +163,7 @@ function resolve(base, ram, count, deployments) {
     if (!model) return bad('unknown_model', `No model "${d.modelId}" in the catalog`);
     const engine = ENGINE.get(d.engineId);
     if (!engine) return bad('unknown_engine', `No engine "${d.engineId}"`);
-    const hw = machineOf(base, { ram, count, engine });
+    const hw = machineOf(base, { ram, count, engine, ...gpu });
     // No version chosen: the largest of `defaultMaxBits` or fewer this engine runs (capacityOf's
     // rule without the fit, which the mix decides).
     const artifact =
@@ -274,7 +274,7 @@ function resolve(base, ram, count, deployments) {
 // One evaluation at given users per deployment index (per machine). Returns a fresh state.
 
 function evaluate(ctx, users, { bins = 1024 } = {}) {
-  const { served, pool, q, floor, base, ram } = ctx;
+  const { served, pool, q, floor, base, ram, ramUnknown } = ctx;
   const prefillKnown = served.every((s) => s.groups.every((g) => g.prefillSeconds != null));
   const st = served.map((s) => {
     const groups = s.groups.map((g) => ({ g, N: users[g.index] }));
@@ -393,10 +393,12 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
   const dyn = dynamicPart(resident);
   const memoryQ = fixedGb + valueQuantile(dyn, q);
   const overflow = memoryQ > pool || tooBig.length > 0;
+  // Spilling into system RAM: possible where the machine has separate RAM and an engine offloads;
+  // with the RAM size not stated, whether it holds the spill is unknown (`ramUnknown`).
   const offloadable =
     overflow &&
     base.memory === 'dedicated' &&
-    ram > 0 &&
+    (ram > 0 || ramUnknown) &&
     st.some((m) => m.s.engine.offload !== false);
   const fit = kvUnknown
     ? 'unknown'
@@ -466,6 +468,8 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
  * @param {number} [input.count=1] GPUs in the machine (catalog scaleOut 'gpu') or identical
  *   machines ('machine'); every deployment's users are spread over the machines as whole users
  * @param {boolean} [input.reserve=false] hold back catalog `reserveGb` for other applications
+ * @param {string} [input.split] several GPUs: 'tensor' or 'layer' (else each engine's default)
+ * @param {string} [input.link] several GPUs: 'nvlink', 'pcie' or a host slot layout id
  * @param {Array<{modelId: string, recipe?: string, engineId: string, contextTokens?: number,
  *   users: number, profile?: string|object}>} input.deployments `profile` is a usage profile id
  *   (chat, completion, agent, rag, batch) or an object overriding promptTokens, cachedShare,
@@ -495,6 +499,8 @@ export function loadOf(input) {
     minPerStreamTps = A.minUsableTps,
     findMaxUsers = true,
     reserve = false,
+    split = null,
+    link = null,
   } = input;
   const keys = new Set([
     'decodeEfficiency',
@@ -521,8 +527,9 @@ export function loadOf(input) {
   });
   const base = HARDWARE.get(hwId);
   if (!base) return fail('unknown_hardware', `No machine "${hwId}" in the catalog`);
-  if (base.ramConfigurable && ram == null)
-    return fail('ram_unknown', 'System RAM not stated; needed for this machine');
+  // System RAM matters only when the mix would spill out of GPU memory (offload): without it the
+  // estimate stands as long as everything stays in GPU memory (`ramUnknown`, as capacity.js).
+  const ramUnknown = Boolean(base.ramConfigurable && ram == null);
   const n = Math.max(1, Math.floor(Number(count) || 1));
   if (base.scaleOut?.unit === 'gpu' && n > maxCountOf(base))
     return fail(
@@ -534,17 +541,17 @@ export function loadOf(input) {
   if (!deployments.length) return fail('no_deployments', 'No deployments given');
   if (base.memory === 'unified' && base.unifiedGb == null)
     return fail('memory_unknown', `${base.short} memory is not published`, { fit: 'unknown' });
-  const { served, problems } = resolve(base, ram, n, deployments);
+  const { served, problems } = resolve(base, ram, n, deployments, { split, link });
   if (problems.length) return fail(problems[0].code, problems[0].reason, { problems });
 
-  const view = machineOf(base, { ram, count: n });
+  const view = machineOf(base, { ram, count: n, split, link });
   const machines = view.machines;
   const pool =
     (base.memory === 'unified' ? base.unifiedGb * gpuShare(base) : view.vramGb) -
     (reserve ? A.reserveGb : 0);
   if (base.memory === 'unified') keys.add('unifiedGpuShare');
   if (reserve) keys.add('reserveGb');
-  const ctx = { served, pool, q: percentile, floor: minPerStreamTps, base, ram };
+  const ctx = { served, pool, q: percentile, floor: minPerStreamTps, base, ram, ramUnknown };
   // Users are whole people spread over identical machines: some hold one more than others (8 on
   // 3 machines: 3, 3, 2). The first machine holds every deployment's larger share; it sets fit,
   // memory and speed. Throughput and active streams add up what each machine actually serves.
@@ -712,6 +719,9 @@ export function loadOf(input) {
     }),
   );
   const swappedNames = r.swapped.map((m) => `${m.s.model.l1} ${m.s.model.l2}`).join(', ');
+  const kvMissing = served.some((s) => s.kvOf == null);
+  // GPU memory overflows and the RAM size that could hold the spill is not stated.
+  const needsRam = r.fit === 'unknown' && !kvMissing && ramUnknown;
   const reason =
     r.fit === 'no'
       ? r.tooBig.length
@@ -720,15 +730,20 @@ export function loadOf(input) {
       : r.fit === 'swap'
         ? `${swappedNames} cannot stay loaded next to the others and is swapped in on demand`
         : r.fit === 'unknown'
-          ? served.some((s) => s.kvOf == null)
+          ? kvMissing
             ? 'Cache size per session unknown for a model in the mix'
-            : 'Needs RAM offload, which is not modelled for a mix'
+            : needsRam
+              ? `Needs about ${Math.round(r.memoryQ)} GB, more than the ${Math.round(pool)} GB of GPU memory; system RAM not stated`
+              : 'Needs RAM offload, which is not modelled for a mix'
           : null;
   const notes = [...keys];
   return {
     fit: r.fit,
-    reasonCode: { yes: null, swap: 'swap', no: 'memory', unknown: 'unknown' }[r.fit],
+    reasonCode: needsRam
+      ? 'ram_unknown'
+      : { yes: null, swap: 'swap', no: 'memory', unknown: 'unknown' }[r.fit],
     reason,
+    ramUnknown,
     machine: {
       hwId,
       count: n,

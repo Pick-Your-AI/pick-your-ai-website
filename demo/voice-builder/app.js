@@ -31,6 +31,8 @@ import { createLivePrices } from './live-prices.js';
 import { createTour } from './tour.js';
 import { createLab, peakHtml } from './lab.js';
 import * as estimator from './estimator.js';
+import { gpuChoiceOf } from './providers.js';
+import { qualityLines } from './quality.js';
 
 const $ = (id) => document.getElementById(id);
 // Icon buttons draw their icons from icons.js; one tooltip serves all of them.
@@ -181,7 +183,11 @@ const rail = createRail($('rail'), {
     const [slotId, value] = tip.split(':');
     const slot = SLOT(slotId);
     if (!slot?.facts) return null;
-    return slot.facts(context(state), value).map(([k, v], i) => (i === 0 ? v : `${k}: ${v}`));
+    const lines = slot
+      .facts(context(state), value)
+      .map(([k, v], i) => (i === 0 ? v : `${k}: ${v}`));
+    // A model's measured quality (quality.js: benchmark scores with their sources, or none found).
+    return slotId === 'model' ? [...lines, ...qualityLines(value)] : lines;
   },
   // An option's own fields (speed, fit, measured run) for the rail's per-row badges: each step's
   // options listed once per state, as the rail asks for every row.
@@ -267,7 +273,10 @@ const routeView = (c) =>
         scenario: c.scenario ?? null,
         shortlist: livePrices.decorate(c.shortlist ?? []),
         notConfirmed: livePrices.decorate(c.notConfirmed ?? []),
-        excluded: c.excluded ?? [],
+        // A record without words of its own says why through its code (phrasebook excluded.*).
+        excluded: (c.excluded ?? []).map((e) =>
+          e.why || !e.whyCode ? e : { ...e, why: phrases.say(`excluded.${e.whyCode}`) },
+        ),
         candidate: c.candidate ?? null,
         device: c.values?.device ?? null,
         info: c.shortlistInfo ?? null,
@@ -294,6 +303,7 @@ function capacityBase(values) {
     engineId: values.engine ?? null,
     reserve: Boolean(values.reserve),
     kvCache: values.kv ?? null,
+    ...gpuChoiceOf(values),
   };
 }
 /**
@@ -389,6 +399,19 @@ function syncAvoid(force = false) {
   requestAnimationFrame(() => bench.avoid(panels.map((p) => p.getBoundingClientRect())));
 }
 addEventListener('resize', () => avoiding && syncAvoid(true), { passive: true });
+// Phones and tablets: the option rail keeps to the room between what stands above it and the
+// reply band pinned to the bottom, so its options scroll inside it (under their question, which
+// stays put) instead of passing under the band (QA 44). Wide screens size it in CSS.
+const band = document.querySelector('.bottom');
+function fitRail() {
+  const top = $('rail').getBoundingClientRect().top + scrollY;
+  const room = Math.round(innerHeight - band.offsetHeight - top - 8);
+  $('rail').style.setProperty('--rail-room', `${Math.max(180, room)}px`);
+}
+const railRoom = new ResizeObserver(fitRail);
+railRoom.observe(band);
+railRoom.observe($('bench'));
+addEventListener('resize', fitRail, { passive: true });
 function syncMapToggle() {
   const open = !$('capmap').hidden;
   const label = open ? 'Hide capacity map' : 'What can it handle?';
@@ -427,6 +450,9 @@ function whatifControls(s) {
       count: [1, c.hw?.countUnit === 'gpu' ? '1 GPU' : '1 machine'],
       recipe: [c.chosen?.key, c.chosen ? `${c.chosen.key} (now)` : 'not chosen'],
       kv: [stops.find((x) => /default/i.test(x.label))?.value],
+      // Several GPUs: the engine's default split and the host's first slot layout that seats them.
+      split: [c.gpuOptions?.splits.find((x) => x.isDefault)?.id],
+      link: [c.gpuOptions?.links.find((x) => x.current && x.available)?.id],
     })[slotId] ?? [];
   const control = (key, label, slotId, stops) => {
     if (!stops.length) return null;
@@ -499,9 +525,26 @@ function whatifControls(s) {
       'count',
       opts('count').map((o) => ({
         value: o.value,
-        label: plain(o),
+        // The count the count step suggests (QA 47), marked as it is there.
+        label: `${plain(o)}${o.recommended ? ' (suggested)' : ''}`,
         action: `set:count:${o.value}`,
       })),
+    ),
+    control(
+      'split',
+      'Multi-GPU split',
+      'split',
+      opts('split').map((o) => ({
+        value: o.value,
+        label: `${plain(o)}${o.item?.isDefault ? ' (default)' : ''}`,
+        action: `set:split:${o.value}`,
+      })),
+    ),
+    control(
+      'link',
+      'Link between the GPUs',
+      'link',
+      opts('link').map((o) => ({ value: o.value, label: plain(o), action: `set:link:${o.value}` })),
     ),
   ].filter(Boolean);
 }
@@ -566,7 +609,9 @@ function multiOf(g) {
           rows.push({
             label: `${sp.label} · ${ln.label}`,
             tps: null,
-            why: sp.supported ? ln.why : `${sp.label}: not offered by this engine`,
+            why: sp.supported
+              ? phrases.say(`link.why.${ln.why}`, { item: { ...ln, card: g.c.hw?.short } })
+              : `${sp.label}: not offered by this engine`,
             source: sp.source,
           });
           continue;
@@ -578,7 +623,10 @@ function multiOf(g) {
           why: x.fits
             ? `limited by ${x.bound ?? '?'}${x.terms?.linkSeconds ? `; links ${(x.terms.linkSeconds * 1000).toFixed(2)} ms per token` : ''}`
             : x.reason,
-          current: x.split === r.split && ln.current,
+          // The link the build runs on: the one chosen, else the host's first that seats them.
+          current:
+            x.split === r.split &&
+            ln.id === (g.base.link ?? opts.links.find((l) => l.current && l.available)?.id),
           source: sp.source,
         });
       }

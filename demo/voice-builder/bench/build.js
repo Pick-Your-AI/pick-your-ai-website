@@ -1195,6 +1195,169 @@ function unifiedBoard(c, { headers = true, unit = 0 } = {}) {
   return out.join('');
 }
 
+// ---------- phones and tablets ----------
+// Lying screen up with the top end to the left. The screen is cut away over the top end to show
+// the chip (SoC) and its memory (the cells); what is left of it carries the catalog's facts.
+// Phones are drawn at about one unit per millimetre; a tablet keeps its proportions (about
+// 1.4 : 1) at the depth the bay leaves around the bus.
+const PHONE_STYLE = {
+  phone: { w: 156, d: 74, r: 11, t: 7.6, cut: 66, pkg: 20 },
+  ipadprom5: { w: 136, d: 96, r: 8, t: 4.4, cut: 60, pkg: 22 },
+};
+/** The USB-C plug in a phone's port, where the bus and the engine's cable come in. */
+const phonePlug = ({ s, port }) =>
+  shell({ x: port[0], y: port[1] - 5, w: 10, d: 10, r: 1.2 }, s.t / 2 + 3);
+const PHONE_RIM = 3;
+/** The device's floor plan: its end with the port faces the bench's right edge, on the bus. */
+function phoneOf(hw) {
+  const s = PHONE_STYLE[hw.id] ?? PHONE_STYLE.phone;
+  const portY = HEADER_BUS.y + HEADER_BUS.d / 2;
+  const plan = { x: BOARD_ZONE.x + BOARD_ZONE.w - 12 - s.w, y: portY - s.d / 2, w: s.w, d: s.d };
+  return { s, plan: { ...plan, r: s.r }, port: [plan.x + plan.w, portY] };
+}
+/** The memory a phone has in words: its size from the catalog, never a made-up number. */
+function phoneMemoryText(hw) {
+  return hw.capacityGb > 0 ? `${Math.round(hw.capacityGb)} GB memory` : 'memory not published';
+}
+
+function phoneBody(c) {
+  const hw = c.hw;
+  const { s, plan, port } = phoneOf(hw);
+  const T = s.t;
+  const out = [`<path class="iso-halo" d="${k.haloOf(k.insetPlan(plan, -6), 0, T, P)}"/>`];
+  // The body: a rounded slab with the seam where its frame meets the back.
+  out.push(
+    S(slab(plan, 0, T, 8, 0.8), {
+      tone: 'hi',
+      crease: 'lo',
+      inner: L(k.sideSeam(plan, T * 0.45, P, 8), { tone: 'faint' }),
+    }),
+  );
+  // The USB-C port in the end face, under where the bus plugs in.
+  out.push(
+    `<g transform="${sidePlane(port[0])}">${L(rectPath(-(port[1] + 4.4), -(T / 2 + 1.3), 8.8, 2.6, 1.3), { tone: 'lo' })}</g>`,
+  );
+  // Inside the top end: the logic board with the SoC and the memory package beside it.
+  const cut = plan.x + s.cut;
+  const board = k.insetPlan({ ...plan, w: s.cut + 8 }, PHONE_RIM);
+  out.push(S(slab(board, T, 0.6, 8, 0.2), { tone: 'lo', crease: 'none' }));
+  const z0 = T + 0.6;
+  const known = hw.capacityGb > 0;
+  const cells = known ? cellsOf(hw.capacityGb, 2) : { gb: 0, count: 0 };
+  const cols = Math.min(3, Math.max(2, Math.ceil(cells.count / 2)));
+  const rows = Math.max(2, Math.ceil(cells.count / cols));
+  const cw = 6;
+  const cd = 4.6;
+  const g = 1.2;
+  const pk = s.pkg;
+  const soc = { x: board.x + 6, y: plan.y + (plan.d - pk) / 2 - 4, w: pk, d: pk, r: 1.2 };
+  const mem = {
+    x: soc.x + pk + 5,
+    y: 0,
+    w: cols * cw + (cols - 1) * g + 4,
+    d: rows * cd + (rows - 1) * g + 4,
+    r: 1,
+  };
+  mem.y = soc.y + (pk - mem.d) / 2;
+  // Small parts around the package (texture only, not counted).
+  for (const [x, y] of [
+    [soc.x + 2, soc.y - 5],
+    [soc.x + 8, soc.y - 5],
+    [soc.x + 14, soc.y - 5],
+  ])
+    out.push(S(slab({ x, y, w: 3.4, d: 1.8, r: 0.3 }, z0, 1, 1), { tone: 'mid', crease: 'lo' }));
+  out.push(S(slab(soc, z0, 0.8, 2, 0.3), { tone: 'mid' }));
+  const die = k.insetPlan(soc, 3.5);
+  out.push(
+    `<g data-accent-for="hw">${S(slab(die, z0 + 0.8, 1.4, 2, 0.4), { tone: 'hi', crease: 'lo' })}</g>`,
+  );
+  out.push(
+    k.faceTextSvg(`${topPlane(z0)} translate(${fx(soc.x)} ${fx(soc.y + pk + 5)})`, 'SoC', {
+      size: 3.6,
+      tone: 'hi',
+    }),
+  );
+  const mz = z0 + 1.6;
+  out.push(S(slab(mem, z0, 1.6, 2, 0.3), { tone: 'mid', crease: 'lo' }));
+  cellHulls.push({ unit: 0, pts: boxPoints(k.insetPlan(mem, -2), T, mz) });
+  if (known) {
+    const spans = bankSpans(c, cells);
+    const wells = [];
+    const fills = [];
+    for (let i = 0; i < cells.count; i++) {
+      const win = {
+        x: mem.x + 2 + (i % cols) * (cw + g),
+        y: mem.y + 2 + Math.floor(i / cols) * (cd + g),
+        w: cw,
+        h: cd,
+      };
+      wells.push(`<path class="bench-well" d="${rectPath(win.x, win.y, win.w, win.h)}"/>`);
+      fills.push(cellFill(win, spans[i], 'along', i));
+    }
+    out.push(
+      `<g transform="${topPlane(mz)}">${wells.join('')}<g class="bench-fills" data-axis="along">${fills.join('')}</g></g>`,
+    );
+  } else
+    out.push(
+      k.faceTextSvg(
+        `${topPlane(mz)} translate(${fx(mem.x + mem.w / 2)} ${fx(mem.y + mem.d / 2 + 1.4)})`,
+        '?',
+        {
+          size: 4,
+          tone: 'hi',
+          anchor: 'middle',
+        },
+      ),
+    );
+  out.push(
+    k.faceTextSvg(
+      `${topPlane(z0)} translate(${fx(mem.x)} ${fx(soc.y + pk + 5)})`,
+      known ? `${Math.round(hw.capacityGb)} GB` : 'MEMORY ?',
+      { size: 3.6, tone: 'hi' },
+    ),
+  );
+  // The display connector, running under the screen.
+  out.push(
+    S(slab({ x: cut - 9, y: soc.y + pk + 8, w: 12, d: 7, r: 0.6 }, z0, 0.8, 2, 0.2), {
+      tone: 'mid',
+      crease: 'lo',
+    }),
+  );
+  // The screen: the glass and its display, cut straight where the top end is opened up.
+  const clampRing = (p, x0) =>
+    k
+      .roundedPlan(p, 8)
+      .map(([x, y]) => [Math.max(x, x0), y])
+      .filter(([x, y], i, a) => i === 0 || x !== a[i - 1][0] || y !== a[i - 1][1]);
+  const glass = clampRing(k.insetPlan(plan, PHONE_RIM - 1), cut);
+  const gz = T + 0.9;
+  out.push(S(k.extrude(glass, T, 0.9, P), { tone: 'lo' }));
+  out.push(`<path class="bench-screen" d="${k.onTop(glass, gz, P, true)}"/>`);
+  out.push(
+    L(k.onTop(clampRing(k.insetPlan(plan, PHONE_RIM + 1.4), cut + 2.4), gz, P, true), {
+      tone: 'lo',
+    }),
+  );
+  // The catalog's facts on the screen: name, chip, memory, bandwidth.
+  const tx = cut + 7;
+  const room = plan.x + plan.w - PHONE_RIM - 6 - tx;
+  let ty = plan.y + PHONE_RIM + 10;
+  const write = (text, size, tone, gap = 0) => {
+    for (const line of wrapWords(text, Math.floor(room / (size * 0.64)), 4)) {
+      out.push(
+        k.faceTextSvg(`${topPlane(gz)} translate(${fx(tx)} ${fx(ty)})`, line, { size, tone }),
+      );
+      ty += size * 1.45;
+    }
+    ty += gap;
+  };
+  write(hw.label.split(' · ')[0], 6, 'hi', 2.4);
+  if (hw.cpu) write(`SoC: ${hw.cpu}`, 4, 'hi', 1.6);
+  write(phoneMemoryText(hw), 4, 'hi', 1.6);
+  if (hw.bandwidth) write(`bandwidth ${hw.bandwidth}`, 4, 'hi');
+  return `<g data-phone="${esc(hw.id)}">${out.join('')}</g>`;
+}
+
 /** Headers on a board's right edge: the engine cable lands on the back one, the bus on the front. */
 function boardHeaders() {
   return (
@@ -1502,8 +1665,11 @@ function holderPosts() {
   ).join('');
 }
 
-/** The ribbon bus from the dock to the board: present only when the model is loaded. */
-function bus() {
+/**
+ * The ribbon bus from the dock to the board (or into a phone's port): present only when the model
+ * is loaded.
+ */
+function bus(phone = null) {
   const y0 = 7;
   const y1 = 21;
   const ribbon = {
@@ -1518,12 +1684,20 @@ function bus() {
   for (let y = y0 + 1.4; y < y1 - 1; y += 1.4)
     ribs.push(k.lineOnTop([ribbon.x, y], [ribbon.x + ribbon.w, y], 0.8, P));
   out.push(L(ribs.join(''), { tone: 'faint' }));
-  // Plug on the board header (a shell rising to it) and the plug in the dock socket.
+  // Plug on the board header (a shell rising to it), or in a phone's port.
   out.push(
-    shell(
-      { x: HEADER_BUS.x + HEADER_BUS.w, y: HEADER_BUS.y + 1, w: 6, d: HEADER_BUS.d - 2, r: 0.8 },
-      MB_TOP + 3,
-    ),
+    phone
+      ? phonePlug(phone)
+      : shell(
+          {
+            x: HEADER_BUS.x + HEADER_BUS.w,
+            y: HEADER_BUS.y + 1,
+            w: 6,
+            d: HEADER_BUS.d - 2,
+            r: 0.8,
+          },
+          MB_TOP + 3,
+        ),
   );
   return out.join('');
 }
@@ -1776,19 +1950,27 @@ function engineBox(c) {
   return out.join('');
 }
 
-function engineCables() {
+function engineCables(phone = null) {
   const out = [];
-  // To the board's back header: leaves the engine's left port, runs behind the dock.
+  // To the board's back header (or a phone's plug): leaves the engine's left port, runs behind
+  // the dock.
   const back = [
     [ENG.x - 7, -71],
     [ENG.x - 22, -71],
     [ENG.x - 34, -62],
     [DOCK.x + 20, -62],
     [-8, -62],
-    [-14, -71],
   ];
-  out.push(cableOnBench(back));
-  out.push(shell({ x: -24, y: -76, w: 10, d: 10, r: 0.8 }, MB_TOP + 4));
+  if (phone) {
+    const [px, py] = phone.port;
+    back.push([-8, py - 14], [px + 6, py - 14], [px + 6, py - 5]);
+    out.push(cableOnBench(back));
+    out.push(phonePlug(phone));
+  } else {
+    back.push([-14, -71]);
+    out.push(cableOnBench(back));
+    out.push(shell({ x: -24, y: -76, w: 10, d: 10, r: 0.8 }, MB_TOP + 4));
+  }
   out.push(shell({ x: ENG.x - 9, y: -75.5, w: 6, d: 9, r: 0.8 }, 9));
   return out.join('');
 }
@@ -2828,6 +3010,8 @@ export function buildBench(
   const parts = [];
   const add = (key, order, svg) => parts.push({ key, order, svg });
   add('bench', 0, bench(c, decided));
+  // A phone or tablet: the bus and the engine's cable plug into its port.
+  const phone = hw?.drawing === 'phone' ? phoneOf(hw) : null;
   add(`purpose:${v.purpose ?? '-'}`, 1, purposePlate(c, purposeLabel));
   if (hw) {
     const server = (hw.gpusPerMachine ?? 1) > 1;
@@ -2843,7 +3027,8 @@ export function buildBench(
         add(`unit:${hw.id}:${u.i}`, 10 + rank * 0.01, `<g data-accent-for="count">${body}</g>`);
       });
       add('switch', 11, switchBox(lay.units.length));
-    } else if (hw.memory === 'unified') add(`board:${hw.id}`, 10, unifiedBoard(c));
+    } else if (phone) add(`board:${hw.id}`, 10, phoneBody(c));
+    else if (hw.memory === 'unified') add(`board:${hw.id}`, 10, unifiedBoard(c));
     else if (server) add(`board:${hw.id}`, 10, serverUnit(c));
     else {
       add(`board:${hw.id}`, 10, motherboard(c));
@@ -2853,7 +3038,7 @@ export function buildBench(
     }
   }
   if (c.engine) {
-    if (hw) add(`cable:${c.engine.id}:${hw.id}`, 12, engineCables());
+    if (hw) add(`cable:${c.engine.id}:${hw.id}`, 12, engineCables(phone));
     add(`engine:${c.engine.id}`, 40, engineBox(c));
     if (v.usage) add(`ocable:${v.usage}`, 41, outputCable());
   }
@@ -2867,7 +3052,7 @@ export function buildBench(
     const resident = mix.filter((d) => d.resident !== false);
     const parked = mix.filter((d) => d.resident === false);
     add('dock', 30, dockBase());
-    if (resident.length) add('bus', 29, bus());
+    if (resident.length) add('bus', 29, bus(phone));
     const places = stationsOf(resident.length);
     resident
       .map((d, i) => ({ d, st: places[i] }))
@@ -2913,7 +3098,7 @@ export function buildBench(
       const state = !ch ? 'ghost' : ch.fits ? 'docked' : 'out';
       add(`plates:${c.model.id}:${ch?.key ?? '-'}:${state}`, 32, plates(c));
       if (state === 'docked') {
-        add('bus', 29, bus());
+        add('bus', 29, bus(phone));
         const g = plateGeometry(c.model, ch.bits);
         shuttles.push({
           key: 'main',
@@ -2970,7 +3155,14 @@ function baysOf(c) {
     bays.push({ id, slots, d: shape.d, top: shape.top, unit, dep });
   if (!hw) add('hw', ['hw'], bayShape(BENCH, 0, 0));
   else {
-    const tall = hw.memory === 'unified' ? 24 : (hw.gpusPerMachine ?? 1) > 1 ? 34 : 50;
+    const tall =
+      hw.drawing === 'phone'
+        ? phoneOf(hw).s.t + 4
+        : hw.memory === 'unified'
+          ? 24
+          : (hw.gpusPerMachine ?? 1) > 1
+            ? 34
+            : 50;
     add('hw', ['hw'], bayShape(ZONE, 0, tall));
   }
   if (hw?.memory === 'dedicated' && hw.ramConfigurable)
@@ -3108,7 +3300,14 @@ export function describeBench(c, open, said = []) {
   if (scene) return describeScene(scene);
   const bits = [];
   const hw = c.hw;
-  if (hw)
+  if (hw?.drawing === 'phone')
+    // The drawing in words: what it shows and the catalog facts written on it.
+    bits.push(
+      `${hw.label}, drawn lying screen up with the screen cut away over its top end to show ` +
+        `the chip${hw.cpu ? ` (${hw.cpu})` : ''} and its memory ` +
+        `(${hw.capacityGb > 0 ? `${Math.round(hw.capacityGb)} GB` : 'size not published'})`,
+    );
+  else if (hw)
     bits.push(
       `${countText(hw) || hw.label}${hw.ramGb != null ? ` with ${hw.ramGb} GB system RAM` : ''}`,
     );

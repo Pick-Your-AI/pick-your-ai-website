@@ -141,7 +141,7 @@ Two layers, both driven by catalog facts and the evaluator, never by phrases:
 - **Per step:** `recommend` rules on a slot pick one option with a reason (engine: RAM offload → an engine that supports it; chat app wanted → an easy-setup app; MLX version → an Apple-silicon engine; API serving → a high-throughput server; else a general engine). The rule format is the contract's expression format over context and the option's catalog record.
 - **Whole builds:** `bundles` searches every (model, version) that fits and runs on the stated machine, filtered by what was said (family, purpose via model-card `goodFor`, context), and returns one build per objective: quality (largest model × precision with at least `minUsableTps`, an assumption), speed (highest estimated tokens per second) and lightest (least memory), each a different model when possible.
 
-In the product, objectives become evaluator rankings (DATA_SOURCES.md §4: AA index, then precision) and `minUsableTps` becomes a measured or user-set floor.
+In the product, objectives become evaluator rankings (DATA_SOURCES.md §4: precision first; per-task quality is shown, not ranked) and `minUsableTps` becomes a measured or user-set floor.
 
 ## 5c. Capacity model (`capacity.js`)
 

@@ -941,3 +941,117 @@ html.vb-cmp-moving .shell {
 .cmp-tco-l small {
   display: block;
 }
+
+/* ---------- quality (quality.js): per-task scores, never one blended number ---------- */
+/* Independent and vendor-reported side by side; they wrap under each other in a narrow column.
+   The vendor's number is set apart by its words ("vendor-reported"), a dashed rule and italics,
+   never by colour alone. */
+.q-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 14px;
+}
+.q-s {
+  min-width: 0;
+}
+.q-s .cmp-fig b {
+  font-size: 21px;
+}
+.q-vendor {
+  padding-left: 10px;
+  border-left: 2px dashed var(--border-strong);
+}
+.q-vendor .cmp-fig b {
+  font-style: italic;
+  font-weight: 600;
+}
+.q-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.q-tag-v {
+  border-style: dashed;
+  color: var(--ink);
+}
+.cmp-table td small .q-tag {
+  margin-right: 4px;
+}
+.cmp-table th[scope='row'] small.q-credit {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+/* The quantization ladder: every step of the study, this version's marked in words and weight. */
+.q-ladder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.q-ladder li {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.q-ladder li[aria-current='true'] {
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.cmp-table td small a {
+  color: var(--ink);
+}
+
+/* qualityHtml (quality.js) in a popover: the same labels, compact. */
+.q-box {
+  font-size: 13px;
+}
+.q-box p {
+  margin: 0 0 6px;
+}
+.q-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+}
+.q-dl dt {
+  color: var(--muted);
+}
+.q-dl dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.q-box .q-vendor b {
+  font-style: italic;
+}
+.q-box .q-u,
+.q-gap,
+.q-credit {
+  color: var(--muted);
+}
+.q-box a {
+  color: var(--ink);
+}
+.q-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

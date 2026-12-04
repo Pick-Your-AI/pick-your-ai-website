@@ -49,4 +49,4 @@ Status: **draft, not posted.** Website-side draft to hand to `pick-your-ai-resea
 ## Not proposed
 
 - No new outcome states or severities; `unknown` remains the result for anything below the confidence policy.
-- No change to how quality (Artificial Analysis) is used; it stays presentation-only and attributed.
+- No change to how quality scores (Epoch AI, LMArena, vendor claims) are used; they stay presentation-only and attributed.

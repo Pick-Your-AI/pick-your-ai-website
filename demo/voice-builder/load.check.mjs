@@ -81,6 +81,26 @@ check('two half-load deployments of one model ≈ one deployment at full load', 
   assert.ok(close(two.machine.memoryGb.pq, one.machine.memoryGb.pq, 1e-9));
 });
 
+check('no system RAM stated: estimates while the mix stays in GPU memory', () => {
+  const dep = { modelId: 'q36', recipe: 'UD-Q4_K_M', engineId: 'llamacpp', profile: 'chat' };
+  const fits = { ...dep, contextTokens: 32768, users: 4 };
+  const withRam = loadOf({ hwId: 'desktop5090', ram: 64, deployments: [fits] });
+  const noRam = loadOf({ hwId: 'desktop5090', deployments: [fits] });
+  assert.equal(noRam.fit, 'yes');
+  assert.equal(noRam.ramUnknown, true);
+  assert.ok(close(noRam.deployments[0].perStreamTps.pq, withRam.deployments[0].perStreamTps.pq));
+  // Two copies at a long context spill past 32 GB: whether RAM holds the spill is unknown.
+  const spill = loadOf({
+    hwId: 'desktop5090',
+    deployments: [
+      { ...dep, contextTokens: 262144, users: 4 },
+      { ...dep, recipe: 'Q8_0', contextTokens: 262144, users: 4 },
+    ],
+  });
+  assert.equal(spill.fit, 'unknown');
+  assert.equal(spill.reasonCode, 'ram_unknown');
+});
+
 check('memory overflow: swap (Ollama), no (vLLM), unknown (RAM offload)', () => {
   const pair = (engineId, recipes) =>
     loadOf({

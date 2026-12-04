@@ -1660,6 +1660,33 @@
       "sources": [{ "url": "AGENTS.md", "checked": "2026-12-03" }]
     },
     {
+      "id": "quality_scores",
+      "title": "How good is it? Quality scores",
+      "category": "demo",
+      "aliases": [
+        "how good is it",
+        "quality scores",
+        "quality",
+        "how smart is it",
+        "is it any good",
+        "benchmark scores",
+        "capabilities index"
+      ],
+      "short": "Quality is shown task by task, from independent tests first and the maker's own numbers beside them, never as one score of ours.",
+      "detail": "For conversation, following instructions, reasoning, coding and using tools, the comparison shows an independent result where one exists, and the vendor's own number next to it, marked vendor-reported, because the two often differ. Each score names its test, its source, the date it was checked and the reasoning setting, since the same model scores very differently with more or less thinking. The only single number is Epoch AI's Capabilities Index, shown with its range. A smaller version of a model, such as 4-bit, is described by a general study of other models, labelled as such.",
+      "technical": "Independent first: Epoch AI's own runs with public logs, then LMArena human-preference ratings (relative, with a 95% interval and vote count), then an independent leaderboard; vendor model-card numbers are kept with their caveats. Artificial Analysis data is not used (its terms bar this use), nor the non-commercial SWE-bench leaderboard. Quantization: llama.cpp KL divergence per GGUF type, mlx-lm MMLU-Pro per bit width, and Kurtic et al. 2024 for FP8, INT8 and INT4; quant publishers' own measurements are labelled publisher-measured.",
+      "related": ["measured", "estimate", "unknown", "quantization", "q4_vs_q8"],
+      "sources": [
+        { "url": "https://epoch.ai/benchmarks", "checked": "2026-12-03" },
+        { "url": "https://epoch.ai/eci", "checked": "2026-12-03" },
+        {
+          "url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
       "id": "suggested",
       "title": "Why something is suggested",
       "category": "demo",

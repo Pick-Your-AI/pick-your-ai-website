@@ -3473,13 +3473,24 @@
         "splits": [
           {
             "id": "layer",
+            "label": "Layer split",
             "setting": "--split-mode layer",
+            "note": "one copy: whole layers and their KV cache on each GPU; the GPUs take turns on every token",
             "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
           },
           {
             "id": "tensor",
+            "label": "Row split",
             "setting": "--split-mode row",
-            "note": "row split shares each weight matrix across the GPUs; modelled as a tensor split",
+            "kvOn": "main",
+            "note": "one copy: each weight matrix split by rows across the GPUs; the main GPU (--main-gpu) holds the KV cache and intermediate results",
+            "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
+          },
+          {
+            "id": "data",
+            "label": "One server per GPU",
+            "setting": "one llama-server per GPU (--split-mode none --main-gpu i, a port each) behind a load balancer",
+            "note": "a full copy on every GPU, each serving its own conversations",
             "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md"
           }
         ],
@@ -3963,13 +3974,26 @@
         "splits": [
           {
             "id": "tensor",
+            "label": "Tensor parallel",
             "setting": "--tensor-parallel-size N",
+            "note": "one copy: every layer's weights and KV heads split across the GPUs, two all-reduces per layer",
             "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html"
           },
           {
             "id": "layer",
+            "label": "Pipeline parallel",
             "setting": "--pipeline-parallel-size N",
+            "microBatches": true,
+            "note": "one copy: whole layers on each GPU; several batches in flight, one per stage",
             "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html"
+          },
+          {
+            "id": "data",
+            "label": "Data parallel",
+            "setting": "--data-parallel-size N",
+            "moeExperts": "tensor",
+            "note": "a full copy on every GPU, each with its own KV cache and batch (--max-num-seqs applies per copy); a mixture-of-experts model's expert layers are split across all the GPUs instead, which then synchronise every step",
+            "source": "https://docs.vllm.ai/en/latest/serving/data_parallel_deployment.html"
           }
         ],
         "source": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
@@ -4467,8 +4491,10 @@
     "nvlinkLatencyUsNote": "[assumption] latency floor of one all-reduce, or one copy between GPUs, over NVLink, in microseconds; anchored to one measurement (Spheron GPU benchmarks, CC BY 4.0, catalog.csv row 199: DeepSeek-V4.1-Flash on 4 × B300 with NVLink, vLLM tensor parallel 4, one stream, 3.66 ms per token)",
     "p2pNote": "[assumption] where the catalog does not say whether GPUs reach each other directly (peer-to-peer), they are assumed to, at the slower of their two links; copies staged through system memory cross PCIe twice and are charged twice. Multi-GPU speeds are upper bounds until that is known",
     "gpuLinkNote": "[assumption] where the board's slot wiring for this many GPUs is not in the catalog, every GPU is assumed to run at its own interface (generation × lanes)",
-    "layerSplitNote": "[assumption] a layer split runs the GPUs one after another for each token (no micro-batch pipelining), so one stream gets one GPU's speed plus the hand-over between GPUs",
-    "replicasNote": "[assumption] with tensor parallelism the estimate also tries fewer GPUs per copy and more copies (data parallel) where the copies fit, and keeps the plan with the best per-stream speed",
+    "layerSplitNote": "[assumption] a layer split (llama.cpp --split-mode layer) runs the GPUs one after another for each decode step, all of its sessions in one batch, so one stream gets one GPU's speed plus the hand-overs between GPUs and more sessions do not keep several GPUs busy at once",
+    "pipelineBatchesNote": "[assumption] vLLM pipeline parallelism keeps up to one batch per GPU in flight, so with at least as many sessions as GPUs each GPU works on a different batch; one stream still gets one GPU's speed plus the hand-overs. vLLM's docs say only that it gives higher throughput than tensor parallelism on GPUs without NVLink; no measurement on the catalog's GPUs backs it (low confidence)",
+    "rowSplitNote": "[assumption] llama.cpp's row split is charged like tensor parallelism: each GPU reads its rows of every weight matrix, the main GPU also reads the whole KV cache, and every layer ends in two exchanges of the hidden states over the link. Public llama-bench runs show it faster than a layer split for 70B models on older cards (2 × Tesla P40, Llama 70B Q4_K_M: 7.8–8.1 against 5.5 tok/s, llama.cpp issue #7314) but none on the catalog's GPUs (low confidence)",
+    "replicasNote": "[assumption] a copy per GPU (one llama-server per GPU, vLLM --data-parallel-size) needs each copy, with its sessions' cache, to fit one GPU, and a load balancer that spreads the sessions evenly over the copies. For a mixture-of-experts model vLLM splits the expert layers over all the GPUs (per its docs); that is charged as each GPU reading 1/N of the experts every GPU's tokens touch plus two all-reduces per layer of every GPU's tokens, with no measurement behind it (low confidence)",
     "prefillOffloadNote": "[assumption] for prompts, llama.cpp copies the weights kept in system RAM to the GPU once per micro-batch (--op-offload default on, -ub 512 tokens), so prompt reading pays that copy over PCIe",
     "attentionFlopsNote": "[assumption] prompt reading adds 4 × query heads × head size × (cached × new + new²/2) attention FLOPs on the full-attention layers; sliding-window and linear-attention layers count as linear work",
     "layerCostNote": "[assumption] a model without its layer count in the catalog gets no per-layer decode cost (engine calibration layerUs, moeLayerUs), so its speed is an upper bound",

@@ -10,7 +10,7 @@
 //   exportEvidence({ candidate, evidence, routes }) → the printable decision and evidence request
 import { capacityOf } from './capacity.js';
 import { makeContext, phrases } from './domain.js';
-import { CATALOG } from './providers.js';
+import { CATALOG, gpuChoiceOf } from './providers.js';
 import { staticSvg, HEIGHT as BENCH_H, WIDTH as BENCH_W } from './bench/build.js';
 import { measuredText } from './gauge.js';
 import {
@@ -137,6 +137,7 @@ export function sheetData(c) {
           concurrency,
           reserve: Boolean(v.reserve),
           kvCache: v.kv ?? null,
+          ...gpuChoiceOf(v),
         })
       : null;
   const memWord = hw?.memory === 'unified' ? say('unified') : say('vram');

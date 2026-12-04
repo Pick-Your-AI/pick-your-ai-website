@@ -8,6 +8,7 @@ import {
   backendsOf,
   bestOf,
   capacityGb,
+  copyWeightsGb,
   decodeRate,
   defaultContextOf,
   defaultSlotsOf,
@@ -354,6 +355,8 @@ function capacityCore(input) {
     gpus: hw.gpus,
     machines: hw.machines,
     split: hw.split,
+    // Copies of the model in one machine: one per GPU for a data-parallel split.
+    copies: hw.copies ?? 1,
     // mlx-lm serves one request at a time with a quantized KV cache.
     batching: batches(engine, format) && kv?.batching !== false,
     engineDefaultParallel: engine?.concurrency?.default ?? null,
@@ -388,13 +391,17 @@ function capacityCore(input) {
   const kvPer = kvCacheGb(model, contextTokens, kv);
   const one = placeArtifact(model, artifact, hw, { ...opts, sessions: 1, speed: false });
   if (one.ramGb > 0) used.push('osRamGb');
+  // A copy per GPU (data parallel) holds its own weights and overhead on every GPU (vLLM splits
+  // a mixture-of-experts model's experts over them instead: copyWeightsGb).
+  const copies = hw.copies ?? 1;
+  const copyWeights = copyWeightsGb(model, artifact, hw);
   const memoryOf = (p) => ({
     capacityGb: capacityGb(hw),
     poolGb: p.poolGb,
-    weightsGb: artifact.gb,
+    weightsGb: copyWeights * copies,
     kvPerSessionGb: kvPer,
     kvGb: kvKnown ? p.kvGb : null,
-    overheadGb: A.engineOverheadGb,
+    overheadGb: A.engineOverheadGb * copies,
     usedGb: p.gpuGb,
     freeGb: Math.max(0, p.poolGb - p.gpuGb),
     offloadedGb: p.ramGb,
@@ -406,7 +413,9 @@ function capacityCore(input) {
       inp,
       one.fit === 'none' ? 'too_big' : 'no_offload',
       one.fit === 'none'
-        ? `Needs about ${gb(one.totalGb)} GB; ${gb(one.poolGb + (offloadAllowed && hw.ramGb ? hw.ramGb - A.osRamGb : 0))} GB available`
+        ? copies > 1
+          ? `A copy per GPU needs about ${gb(one.copyGb)} GB on each GPU; each has ${gb(one.copyPoolGb)} GB`
+          : `Needs about ${gb(one.totalGb)} GB; ${gb(one.poolGb + (offloadAllowed && hw.ramGb ? hw.ramGb - A.osRamGb : 0))} GB available`
         : `Needs about ${gb(one.totalGb)} GB, more than the ${gb(one.poolGb)} GB of GPU memory, and ${engine.name} does not spill to system RAM`,
       { ...shared, ...money, memory: memoryOf(one), maxConcurrency: 0, assumptions: used },
     );
@@ -420,12 +429,14 @@ function capacityCore(input) {
     });
 
   // Sessions one machine holds: free memory over one session's cache, then the engine's limit.
-  const ramFree = offloadAllowed && hw.ramGb ? hw.ramGb - A.osRamGb : 0;
+  // A copy per GPU counts each GPU's free memory on its own (its copy never spills) and has the
+  // engine's limit on every copy (vLLM: --max-num-seqs applies per data-parallel rank).
+  const ramFree = offloadAllowed && hw.ramGb && copies === 1 ? hw.ramGb - A.osRamGb : 0;
   // Memory not published (phones whose fit a measured run shows): one session, as measured.
   const freeGb =
-    one.poolGb == null ? kvPer : one.poolGb + ramFree - artifact.gb - A.engineOverheadGb;
-  const memMax = Math.floor(freeGb / kvPer + 1e-9);
-  const engineMax = shared.batching ? (engine?.concurrency?.max ?? Infinity) : 1;
+    one.poolGb == null ? kvPer : one.poolGb / copies + ramFree - copyWeights - A.engineOverheadGb;
+  const memMax = copies * Math.floor(freeGb / kvPer + 1e-9);
+  const engineMax = (shared.batching ? (engine?.concurrency?.max ?? Infinity) : 1) * copies;
   const perMachine = Math.min(memMax, engineMax);
   const limitedBy = engineMax < memMax ? 'engine' : 'memory';
   const maxConcurrency = perMachine * hw.machines;
@@ -449,7 +460,7 @@ function capacityCore(input) {
   const rate = depth.short;
   const prefill = prefillSeconds(model, one, hw, { promptTokens });
   const perStreamTps = rate?.perStream ?? null;
-  const streams = shared.batching ? concurrency : Math.min(concurrency, hw.machines);
+  const streams = shared.batching ? concurrency : Math.min(concurrency, hw.machines * copies);
   const aggregateTps = perStreamTps == null ? null : perStreamTps * streams;
   const speed =
     rate == null

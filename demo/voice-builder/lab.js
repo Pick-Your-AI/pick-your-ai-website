@@ -331,23 +331,38 @@ export function launchCommands(r, values) {
       const notes = [];
       let code = '';
       if (e.id === 'llamacpp') {
+        // A copy per GPU: one llama-server per GPU, each serving its share of the sessions.
+        const perGpu = values.split === 'data' && (r.gpus ?? 1) > 1;
+        const copies = perGpu ? r.gpus : 1;
+        const each = Math.ceil(n / copies);
         const lines = [
           `llama-server -hf ${q(`${repo}:${artifact.q}`)}`,
-          `-c ${ctx * n}`,
-          `--parallel ${n}`,
+          `-c ${ctx * each}`,
+          `--parallel ${each}`,
           r.placement === 'experts' && ramLayers
             ? `-ngl 99 --n-cpu-moe ${ramLayers}`
             : r.placement === 'layers' && blocks
               ? `-ngl ${Math.max(0, blocks - ramLayers)}`
               : '-ngl 99',
-          (r.gpus ?? 1) > 1 ? '--split-mode layer' : '',
+          perGpu
+            ? '--split-mode none'
+            : (r.gpus ?? 1) > 1
+              ? (e.multiGpu?.splits?.find((s) => s.id === (values.split ?? e.multiGpu.split))
+                  ?.setting ?? '--split-mode layer')
+              : '',
           quantKv ? `-ctk ${kv.id} -ctv ${kv.id} -fa on` : '',
-          '--host 127.0.0.1 --port 8080',
+          perGpu ? '--host 127.0.0.1 --port $((8080 + i)) &' : '--host 127.0.0.1 --port 8080',
         ].filter(Boolean);
-        code = lines.join(' \\\n  ');
+        code = perGpu
+          ? `for i in ${Array.from({ length: copies }, (_, i) => i).join(' ')}; do\n  CUDA_VISIBLE_DEVICES=$i ${lines.join(' \\\n    ')}\ndone`
+          : lines.join(' \\\n  ');
         notes.push(
-          `-c is the total context: ${fmtTokens(ctx)} per session × ${n} session${n === 1 ? '' : 's'} (--parallel).`,
+          `-c is the total context: ${fmtTokens(ctx)} per session × ${each} session${each === 1 ? '' : 's'} (--parallel)${perGpu ? ' for each copy' : ''}.`,
         );
+        if (perGpu)
+          notes.push(
+            `${copies} copies on ports 8080–${8080 + copies - 1}; put a load balancer in front to spread the sessions.`,
+          );
         if (r.placement === 'experts')
           notes.push(
             `--n-cpu-moe keeps the experts of the first ${ramLayers} layers in system RAM.`,
@@ -375,19 +390,25 @@ export function launchCommands(r, values) {
           notes.push(
             `vLLM reads one local .gguf file: download the ${artifact.q} file from ${repo} first. Its GGUF support is marked experimental.`,
           );
+        const dataParallel = values.split === 'data' && (r.gpus ?? 1) > 1;
         code = [
           gguf
             ? `vllm serve ./${artifact.q}.gguf --tokenizer ${q(model.repo ?? repo)}`
             : `vllm serve ${q(repo)}`,
           `--max-model-len ${ctx}`,
           `--max-num-seqs ${n}`,
-          (plan.tensorParallel ?? 1) > 1 ? `--tensor-parallel-size ${plan.tensorParallel}` : '',
-          (plan.pipeline ?? 1) > 1 ? `--pipeline-parallel-size ${plan.pipeline}` : '',
+          dataParallel ? `--data-parallel-size ${r.gpus}` : '',
+          !dataParallel && (plan.tensorParallel ?? 1) > 1
+            ? `--tensor-parallel-size ${plan.tensorParallel}`
+            : '',
+          !dataParallel && (plan.pipeline ?? 1) > 1
+            ? `--pipeline-parallel-size ${plan.pipeline}`
+            : '',
           quantKv ? `--kv-cache-dtype ${kv.id}` : '',
         ]
           .filter(Boolean)
           .join(' \\\n  ');
-        if ((plan.replicas ?? 1) > 1)
+        if (!dataParallel && (plan.replicas ?? 1) > 1)
           notes.push(
             `The estimate runs ${plan.replicas} copies side by side: start one per GPU group (CUDA_VISIBLE_DEVICES) behind a load balancer.`,
           );

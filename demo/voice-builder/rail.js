@@ -315,6 +315,8 @@ const KIND_OF_SLOT = {
   concurrency: 'sessions',
   users: 'sessions',
   kv: 'kv',
+  split: 'split',
+  link: 'link',
   reserve: 'reserve',
 };
 const KIND_LABEL = {
@@ -331,6 +333,8 @@ const KIND_LABEL = {
   sessions: 'Sessions',
   reserve: 'Kept free',
   kv: 'KV cache',
+  split: 'GPU split',
+  link: 'GPU link',
 };
 const kindOf = (part) => part.glyph ?? KIND_OF_SLOT[part.slot] ?? part.icon ?? '';
 // Capacity rings in the overview share one fixed scale, so sizes compare across parts.
@@ -344,6 +348,8 @@ const PART_ICON = {
   sessions: 'chat',
   reserve: 'shield',
   kv: 'ram',
+  split: 'gpu',
+  link: 'rack',
 };
 
 /** An overview part's picture, drawn only from its numeric `value`; a missing number draws none. */
@@ -419,7 +425,32 @@ export function createRail(
   });
   const body = document.createElement('div');
   body.className = 'rail-body';
-  root.replaceChildren(keysHint, keysOnly, body);
+  // Options that run past the rail's foot: a pinned "More" button says so and scrolls on (the
+  // question above them stays pinned, rail.css). A pointer convenience: keys and screen readers
+  // reach every option without it.
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'rail-more';
+  more.tabIndex = -1;
+  more.setAttribute('aria-hidden', 'true');
+  more.innerHTML =
+    '<span>More</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
+  root.replaceChildren(keysHint, keysOnly, body, more);
+  function edges() {
+    const below = root.scrollHeight - root.clientHeight - root.scrollTop > 4;
+    more.classList.toggle('is-on', below);
+    root.classList.toggle('is-scrolled', root.scrollTop > 2);
+  }
+  more.addEventListener('click', () =>
+    root.scrollBy({
+      top: Math.max(80, root.clientHeight * 0.6),
+      behavior: reduceMotion.matches ? 'auto' : 'smooth',
+    }),
+  );
+  root.addEventListener('scroll', edges, { passive: true });
+  const edgeWatch = new ResizeObserver(edges);
+  edgeWatch.observe(root);
+  edgeWatch.observe(body);
   // What an export did (a print window, or a download when pop-ups are blocked), said in the page.
   const toastEl = Object.assign(document.createElement('p'), { className: 'rail-toast' });
   toastEl.setAttribute('role', 'status');
@@ -618,6 +649,9 @@ export function createRail(
         beside,
       };
     }
+    // Several GPUs: this build's speed with each split or link (est.), the fastest marked.
+    if (slot === 'split' || slot === 'link')
+      return raw.tps != null ? { tps: raw.tps, fastest: raw.fastest } : null;
     return null;
   }
 
@@ -1575,7 +1609,7 @@ export function createRail(
           out
             .map(
               (x) =>
-                `<li><span class="req-ic" aria-hidden="true">✗</span><span><b>${esc(x.title)}</b>: ${esc(x.why ?? (x.req ? `the vendor states it does not offer ${reqWord(x.req).toLowerCase()}` : 'does not meet a requirement you must have'))}</span></li>`,
+                `<li><span class="req-ic" aria-hidden="true">✗</span><span><b>${esc(x.title)}</b>: ${esc(x.why ?? (x.req ? `the vendor states it does not offer ${reqWord(x.req).toLowerCase()}` : 'reason not recorded'))}</span></li>`,
             )
             .join('') +
           `</ul>`
@@ -2263,19 +2297,42 @@ export function createRail(
     if (!pinned && e.target.closest('.rt')) hide();
   });
 
-  body.addEventListener('pointerover', (e) => {
-    if (e.pointerType !== 'mouse' || pinned) return;
-    const tile = e.target.closest('.rt');
-    if (!tile || anchor === tile) return;
+  // A click or tap puts hover details away. They come back only once the mouse really moves (a
+  // tile that slides in under a resting pointer does not count), and not on the clicked option
+  // until the pointer has left it.
+  let quiet = null;
+  let still = false;
+  const hoverTile = (tile) => {
+    if (!tile || pinned || anchor === tile || quiet?.contains(tile)) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => show(tile.dataset.detail, tile, false), 280);
+  };
+  body.addEventListener('pointerdown', (e) => {
+    quiet = e.target.closest('.rl');
+    still = true;
+    if (!pinned) hide();
   });
+  body.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'mouse' && !still) hoverTile(e.target.closest('.rt'));
+  });
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!still || e.pointerType !== 'mouse' || !(e.movementX || e.movementY)) return;
+      still = false;
+      if (body.contains(e.target)) hoverTile(e.target.closest('.rt'));
+    },
+    { passive: true },
+  );
   body.addEventListener('pointerout', (e) => {
     if (e.pointerType !== 'mouse' || pinned) return;
     const from = e.target.closest('.rl');
     if (!from || from.contains(e.relatedTarget)) return;
+    if (from === quiet) quiet = null;
     clearTimeout(hoverTimer);
-    if (anchor && from.contains(anchor) && document.activeElement !== anchor) hide();
+    // Details stay only for a tile reached from the keyboard; a clicked tile keeps no tooltip.
+    const keyed = document.activeElement === anchor && anchor?.matches(':focus-visible');
+    if (anchor && from.contains(anchor) && !keyed) hide();
   });
 
   // Long-press on touch opens the details instead of choosing.

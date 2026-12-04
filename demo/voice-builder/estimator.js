@@ -14,7 +14,8 @@ const A = catalog.assumptions;
 const HOSTS = new Map((catalog.hosts ?? []).map((h) => [h.id, h]));
 const ENGINES = catalog.engines ?? [];
 const HARDWARE_BY_ID = new Map(catalog.hardware.map((h) => [h.id, h]));
-const SPLIT_LABEL = { tensor: 'Tensor split', layer: 'Layer split' };
+const SPLIT_LABEL = { tensor: 'Tensor split', layer: 'Layer split', data: 'Copy per GPU' };
+const SPLIT_IDS = Object.keys(SPLIT_LABEL);
 const RANK = { gpu: 2, unified: 2, offload: 1, unknown: 0.5, none: 0 };
 /** Fits the estimator can state (as estimates); 'unknown' and 'none' are not fits. */
 export const FITS = new Set(['gpu', 'unified', 'offload']);
@@ -94,19 +95,28 @@ export function enginesFor(hw, artifact, p) {
 
 /**
  * How one engine spreads a model over several GPUs in one machine (catalog `multiGpu.split`):
- * 'tensor' splits every layer, so each GPU reads its share of the weights but the GPUs exchange
- * partial results twice per layer (decodeRate); 'layer' runs the layers one GPU after another, so
- * memory adds up but each step still runs at one GPU's speed plus the hand-overs; null means the
- * engine uses one GPU. Without an engine: the best split any engine for this machine's backends
+ * 'tensor' is one copy with every layer split across the GPUs, so each GPU reads its share of the
+ * weights but the GPUs exchange partial results twice per layer (decodeRate; llama.cpp's row
+ * split, vLLM tensor parallel); 'layer' is one copy with whole layers per GPU, run one GPU after
+ * another, so memory adds up but each step still runs at one GPU's speed plus the hand-overs
+ * (llama.cpp's layer split, vLLM pipeline parallel); 'data' is a whole copy per GPU, each serving
+ * its own sessions (one llama-server per GPU, vLLM data parallel); null means the engine uses one
+ * GPU. Without an engine: the best of 'tensor' and 'layer' any engine for this machine's backends
  * offers (the readout is an upper bound until one is chosen).
  */
 export function splitOf(base, engine) {
   if (engine) return engine.multiGpu?.split ?? null;
-  const splits = ENGINES.filter((e) =>
-    runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(base).includes(b))),
-  ).flatMap(splitsOf);
+  const splits = enginesForBackends(base).flatMap(splitsOf);
   return splits.includes('tensor') ? 'tensor' : splits.includes('layer') ? 'layer' : null;
 }
+
+const enginesForBackends = (base) =>
+  ENGINES.filter((e) =>
+    runtimesOf(e).some((r) => r.backends.some((b) => backendsOf(base).includes(b))),
+  );
+
+/** One split as an engine's docs describe it (catalog `multiGpu.splits`), or null. */
+const splitEntryOf = (engine, id) => engine?.multiGpu?.splits?.find((s) => s.id === id) ?? null;
 
 /**
  * Every split an engine's docs offer (catalog `multiGpu.splits`: llama.cpp --split-mode layer or
@@ -223,9 +233,10 @@ function gpuPathOf(base, gpus, links, link = null) {
  * many copies serve sessions side by side. A dedicated-GPU machine also carries its host: system
  * RAM bandwidth for the RAM size (`hostMemory`), each GPU's PCIe link (`links`; `slots` names one
  * of the host's slot configurations) and the path between GPUs (`gpuPath`). `split` ('tensor' |
- * 'layer') chooses how several GPUs share the model where the engine offers it (else its default);
- * `link` chooses the path between them: 'nvlink', 'pcie' (PCIe even where NVLink exists) or the id
- * of one of the host's slot configurations.
+ * 'layer' | 'data') chooses how several GPUs share the model where the engine offers it (else its
+ * default); 'data' puts a copy on every GPU (`copies`), whose weights and overhead then count once
+ * per GPU. `link` chooses the path between them: 'nvlink', 'pcie' (PCIe even where NVLink exists)
+ * or the id of one of the host's slot configurations.
  */
 export function machineOf(
   base,
@@ -234,7 +245,7 @@ export function machineOf(
   const unit = base.scaleOut?.unit ?? 'machine';
   const n = Math.max(1, Math.floor(Number(count) || 1));
   const gpus = base.gpusPerMachine ?? (unit === 'gpu' ? n : 1);
-  const splitChosen = gpus > 1 && (split === 'tensor' || split === 'layer') ? split : null;
+  const splitChosen = gpus > 1 && SPLIT_IDS.includes(split) ? split : null;
   const chosenOk = splitChosen && (!engine || splitsOf(engine).includes(splitChosen));
   const splitNow =
     gpus > 1 ? (chosenOk ? splitChosen : splitChosen ? null : splitOf(base, engine)) : null;
@@ -247,6 +258,8 @@ export function machineOf(
     ramGb,
     gpus,
     split: splitNow,
+    // Copies of the model in this machine: one per GPU for a data-parallel split, else one.
+    copies: splitNow === 'data' ? gpus : 1,
     splitChosen,
     linkChosen: gpus > 1 ? link : null,
     machines: unit === 'machine' ? n : 1,
@@ -277,13 +290,17 @@ export function multiGpuOptions(hwId, count, engineId = null) {
   const offered = engine
     ? (engine.multiGpu?.splits ?? (engine.multiGpu?.split ? [{ id: engine.multiGpu.split }] : []))
     : [];
-  const splits = ['tensor', 'layer'].map((id) => {
+  const offeredAnywhere = engine ? null : enginesForBackends(base).flatMap(splitsOf);
+  const splits = SPLIT_IDS.map((id) => {
     const s = offered.find((x) => x.id === id);
     return {
       id,
-      label: SPLIT_LABEL[id],
+      // The engine's own name for it (llama.cpp row split, vLLM pipeline parallel), else the kind.
+      label: s?.label ?? SPLIT_LABEL[id],
+      kind: SPLIT_LABEL[id],
+      note: s?.note ?? null,
       setting: s?.setting ?? null,
-      supported: engine ? Boolean(s) : splitOf(base, null) != null,
+      supported: engine ? Boolean(s) : offeredAnywhere.includes(id),
       source: s?.source ?? engine?.multiGpu?.source ?? null,
       current: hw.split === id,
     };
@@ -410,6 +427,22 @@ export function expertBytesOf(model, artifact) {
 }
 
 const ENGINE_BY_ID = new Map(ENGINES.map((e) => [e.id, e]));
+
+/**
+ * Weights one GPU holds with a copy per GPU (`hw.copies`, data parallel): the whole file, except
+ * where the engine shards a mixture-of-experts model's expert layers over all ranks (catalog
+ * split `moeExperts: "tensor"`; vLLM: "expert layers form a tensor parallel group of size DP ×
+ * TP"): then the shared weights plus 1/copies of the experts.
+ */
+export function copyWeightsGb(model, artifact, hw) {
+  const copies = hw.copies ?? 1;
+  const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
+  const ex =
+    copies > 1 && splitEntryOf(engine, 'data')?.moeExperts === 'tensor'
+      ? expertBytesOf(model, artifact)
+      : null;
+  return ex ? ex.sharedGb + ex.expertGb / copies : artifact.gb;
+}
 
 /**
  * Measured calibration of one engine on one class of machine (catalog hardware `speedClass`):
@@ -562,9 +595,60 @@ function rateFor(model, p, hw, engine, sessions, kvBytes) {
     if (!path.p2pKnown) keys.push('p2pNote');
     if (hw.linksAssumed) keys.push('gpuLinkNote');
   };
-  // A layer split hands one hidden state per stream from each GPU to the next.
-  const handOver = () =>
-    N > 1 ? (N - 1) * transfer(sessions * H * A.activationBytes, path.gbs, path.latencyUs) : 0;
+  // A layer split hands one hidden state per stream of the batch from each GPU to the next.
+  const handOver = (b = sessions) =>
+    N > 1 ? (N - 1) * transfer(b * H * A.activationBytes, path.gbs, path.latencyUs) : 0;
+
+  // A whole copy on every GPU (one llama-server per GPU, vLLM data parallel): each copy serves
+  // its share of the sessions at one GPU's speed and nothing crosses between GPUs. Each copy must
+  // fit its GPU (placeArtifact), so none spills to system RAM. Where the engine shards a
+  // mixture-of-experts model's expert layers over all ranks (catalog split `moeExperts`), each
+  // GPU reads its copy's shared weights plus 1/N of the experts every rank's tokens touch, and
+  // every block ends in two all-reduces of all ranks' hidden states (low confidence).
+  if (split === 'data') {
+    if (p.ramGb > 0) return null;
+    const b = Math.ceil(sessions / N);
+    const kv = kvGb * (b / sessions);
+    keys.push('replicasNote');
+    const ex =
+      splitEntryOf(engine, 'data')?.moeExperts === 'tensor'
+        ? expertBytesOf(model, p.artifact)
+        : null;
+    if (ex) {
+      if (!path || H == null) return null;
+      const all = weightsReadGb(model, p.artifact, sessions);
+      if (all == null) return null;
+      const W = ex.sharedGb + Math.max(0, all - ex.sharedGb) / N;
+      keys.push('tpActivationBytes');
+      pathKeys();
+      const peak = (W + kv) / bw;
+      return option({
+        placement: 'gpu',
+        plan: { tensorParallel: 1, replicas: N, pipeline: 1 },
+        peakSeconds: peak,
+        gpuSeconds: peak / c.efficiency,
+        computeSeconds: computeOf(b),
+        linkSeconds:
+          2 * model.shape.blocks * allReduceSeconds(path, N, sessions * H * A.tpActivationBytes),
+        weightsGb: W,
+        kvGb: kv,
+        linkGBs: path.gbs,
+        confidence: 'low',
+      });
+    }
+    const W = weightsReadGb(model, p.artifact, b);
+    if (W == null) return null;
+    const peak = (W + kv) / bw;
+    return option({
+      placement: 'gpu',
+      plan: { tensorParallel: 1, replicas: N, pipeline: 1 },
+      peakSeconds: peak,
+      gpuSeconds: peak / c.efficiency,
+      computeSeconds: computeOf(b),
+      weightsGb: W,
+      kvGb: kv,
+    });
+  }
 
   // Part of the model in system RAM: the CPU reads it from host DRAM, each layer the CPU runs
   // costs a measured fixed time (`hostStageMs`: thread hand-over and synchronisation), and the
@@ -615,65 +699,64 @@ function rateFor(model, p, hw, engine, sessions, kvBytes) {
       .reduce((a, b) => (b.step < a.step ? b : a));
   }
 
-  // All in GPU memory: one GPU, one unified pool, or a layer split (stages run in turn).
+  // All in GPU memory: one GPU, one unified pool, or a layer split (stages run in turn). An
+  // engine that keeps several batches in flight across the stages (catalog split `microBatches`:
+  // vLLM pipeline parallel) runs up to one batch per GPU at once: each stream's step still passes
+  // every stage, but over a batch of ⌈n ÷ batches⌉ streams; llama.cpp's layer split runs all its
+  // sessions as one batch. Without a measurement the micro-batched case is low confidence.
   if (N === 1 || split === 'layer') {
     if (N > 1 && (!path || H == null)) return null;
-    const W = weightsReadGb(model, p.artifact, sessions);
+    const batches =
+      N > 1 && splitEntryOf(engine, 'layer')?.microBatches ? Math.min(N, sessions) : 1;
+    const b = Math.ceil(sessions / batches);
+    const W = weightsReadGb(model, p.artifact, b);
     if (W == null) return null;
     if (N > 1) {
-      keys.push('layerSplitNote', 'activationBytes');
+      keys.push(batches > 1 ? 'pipelineBatchesNote' : 'layerSplitNote', 'activationBytes');
       pathKeys();
     }
-    const peak = (W + kvGb) / bw;
+    const kv = kvGb * (b / sessions);
+    const peak = (W + kv) / bw;
     return option({
       placement: N > 1 ? 'pipeline' : p.fit === 'unified' ? 'unified' : 'gpu',
-      plan: { tensorParallel: 1, replicas: 1, pipeline: N },
+      plan: { tensorParallel: 1, replicas: 1, pipeline: N, ...(batches > 1 ? { batches } : {}) },
       peakSeconds: peak,
       gpuSeconds: peak / c.efficiency,
-      computeSeconds: computeOf(sessions),
-      linkSeconds: handOver(),
+      computeSeconds: computeOf(b),
+      linkSeconds: handOver(b),
       weightsGb: W,
-      kvGb,
+      kvGb: kv,
       linkGBs: N > 1 ? path.gbs : null,
+      ...(N > 1 && splitEntryOf(engine, 'layer')?.microBatches ? { confidence: 'low' } : {}),
     });
   }
 
-  // Tensor parallel over k GPUs, r = N ÷ k copies serving the sessions side by side: each GPU
-  // reads 1/k of the weights and KV of its copy's streams, and every block ends in two
-  // all-reduces of one hidden state per stream. Copies (r > 1) must all fit in memory.
+  // Tensor parallel: one copy over all N GPUs. Each GPU reads 1/N of the weights and every block
+  // ends in two all-reduces of one hidden state per stream (vLLM: the KV heads are split too).
+  // llama.cpp's row split (catalog split `kvOn: "main"`) keeps the KV cache on the main GPU, which
+  // reads all of it besides its rows; its exchanges are charged as the all-reduces. No measurement
+  // on the catalog's GPUs backs either over PCIe: low confidence.
   if (!path || H == null) return null;
-  let best = null;
-  let triedCopies = false;
-  for (let k = N; k >= 1; k--) {
-    if (N % k) continue;
-    const r = N / k;
-    if (r > 1) {
-      if (p.poolGb == null) continue;
-      if (r * (p.artifact.gb + A.engineOverheadGb) + (p.kvGb ?? 0) > p.poolGb) continue;
-      triedCopies = true;
-    }
-    const b = Math.ceil(sessions / r);
-    const W = weightsReadGb(model, p.artifact, b);
-    if (W == null) return null;
-    const kv = kvGb * (b / sessions);
-    const peak = (W + kv) / k / bw;
-    const o = option({
-      placement: k > 1 ? 'tensor' : 'gpu',
-      plan: { tensorParallel: k, replicas: r, pipeline: 1 },
-      peakSeconds: peak,
-      gpuSeconds: peak / c.efficiency,
-      computeSeconds: computeOf(b, k),
-      linkSeconds: 2 * model.shape.blocks * allReduceSeconds(path, k, b * H * A.tpActivationBytes),
-      weightsGb: W,
-      kvGb: kv,
-      linkGBs: path.gbs,
-    });
-    if (!best || o.step < best.step) best = o;
-  }
+  const W = weightsReadGb(model, p.artifact, sessions);
+  if (W == null) return null;
+  const kvMain = splitEntryOf(engine, 'tensor')?.kvOn === 'main';
+  const peak = (W / N + (kvMain ? kvGb : kvGb / N)) / bw;
   keys.push('tpActivationBytes');
+  if (kvMain) keys.push('rowSplitNote');
   pathKeys();
-  if (triedCopies) keys.push('replicasNote');
-  return best;
+  return option({
+    placement: 'tensor',
+    plan: { tensorParallel: N, replicas: 1, pipeline: 1 },
+    peakSeconds: peak,
+    gpuSeconds: peak / c.efficiency,
+    computeSeconds: computeOf(sessions, N),
+    linkSeconds:
+      2 * model.shape.blocks * allReduceSeconds(path, N, sessions * H * A.tpActivationBytes),
+    weightsGb: W,
+    kvGb,
+    linkGBs: path.gbs,
+    confidence: 'low',
+  });
 }
 
 /**
@@ -681,9 +764,11 @@ function rateFor(model, p, hw, engine, sessions, kvBytes) {
  * where its bytes live (rateFor): all in one GPU or one unified pool (weights + KV at the
  * engine's measured share of peak bandwidth, `decodeEfficiency`); part in system RAM (layers or
  * MoE experts read by the CPU from host DRAM, populated channels × MT/s × 8 bytes, plus PCIe
- * hand-overs); a layer split over GPUs (stages in turn, no speed-up for one stream); or tensor
- * parallel (bandwidth and compute divide by the GPUs, plus two all-reduces per block over PCIe or
- * NVLink), with copies side by side where they fit. A step is also capped by compute: 2 × active
+ * hand-overs); a layer split over GPUs (stages in turn, no speed-up for one stream; vLLM's
+ * pipeline keeps one batch per GPU in flight); tensor parallel, one copy over all GPUs (bandwidth
+ * and compute divide by the GPUs, plus two all-reduces per block over PCIe or NVLink; llama.cpp's
+ * row split reads the KV cache on its main GPU); or a copy per GPU, each serving its share of the
+ * sessions at one GPU's speed. A step is also capped by compute: 2 × active
  * parameters FLOPs per token against the dense FP16/BF16 tensor rate × `computeUtilisation`
  * (only where the vendor states that rate). Each step also pays the engine's fixed per-layer
  * costs, measured per class of machine (calibrationOf: `layerUs`, and `moeLayerUs` for
@@ -703,7 +788,9 @@ function rateFor(model, p, hw, engine, sessions, kvBytes) {
 export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = {}) {
   if (!FITS.has(p.fit) || !model.paramsB || !hw.gpuBandwidthGBs) return null;
   const sessions = p.sessions ?? 1;
-  const served = p.slots > 0 ? Math.min(sessions, p.slots) : sessions;
+  // Slots are per server: a copy per GPU (data parallel) has the engine's slots on each.
+  const slots = p.slots > 0 ? p.slots * (hw.copies ?? 1) : 0;
+  const served = slots > 0 ? Math.min(sessions, slots) : sessions;
   const ctx = p.contextTokens ?? Infinity;
   const held = Math.min(kvTokens ?? Math.min(A.shortContextTokens, ctx / 2), ctx);
   const kvAll = kvReadGb ?? (model.kv ? kvCacheGb(model, held, p.kv) * sessions : null);
@@ -754,7 +841,9 @@ export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = 
       : null,
     bandwidthGBs: hw.gpuBandwidthGBs,
     speedClass: best.c.speedClass,
-    confidence: best.c.confidence,
+    // A placement no measurement backs (row split, tensor or micro-batched pipeline parallel) is
+    // low confidence whatever the single-GPU calibration says.
+    confidence: best.confidence ?? best.c.confidence,
     placement: best.placement,
     plan: best.plan,
     hostBandwidthGBs: best.hostGBs ?? null,
@@ -794,6 +883,8 @@ export function depthRates(model, p, hw) {
  * (kvGb null) the weights alone can only prove a miss: such a placement is 'none' when even the
  * weights do not fit, else 'unknown' (never a fit). `tps` is the speed at a conversation's start
  * and `tpsFull` when every conversation fills the window (decodeRate); `speed: false` skips them.
+ * A copy per GPU (`hw.copies` > 1, data parallel) counts weights and overhead once per copy, and
+ * fits only when the fullest copy (⌈sessions ÷ copies⌉ caches) fits its own GPU; it never spills.
  */
 export function placeArtifact(
   model,
@@ -804,7 +895,9 @@ export function placeArtifact(
   const reserveGb = reserve ? A.reserveGb : 0;
   const kvPer = kvCacheGb(model, contextTokens, kv);
   const kvGb = kvPer == null ? null : kvPer * sessions;
-  const totalGb = artifact.gb + (kvGb ?? 0) + A.engineOverheadGb;
+  const copies = hw.copies ?? 1;
+  const copyWeights = copyWeightsGb(model, artifact, hw);
+  const totalGb = copies * (copyWeights + A.engineOverheadGb) + (kvGb ?? 0);
   const fitOr = (fit) => (fit === 'none' || kvGb != null ? fit : 'unknown');
   const common = { artifact, sessions, kvGb, totalGb, contextTokens, kv };
   let p;
@@ -839,7 +932,21 @@ export function placeArtifact(
     };
   } else {
     const poolGb = hw.vramGb - reserveGb;
-    if (totalGb <= poolGb) p = { ...common, poolGb, gpuGb: totalGb, ramGb: 0, fit: fitOr('gpu') };
+    if (copies > 1) {
+      const copyGb = copyWeights + A.engineOverheadGb + (kvPer ?? 0) * Math.ceil(sessions / copies);
+      const copyPoolGb = poolGb / copies;
+      p = {
+        ...common,
+        copies,
+        copyGb,
+        copyPoolGb,
+        poolGb,
+        gpuGb: Math.min(totalGb, poolGb),
+        ramGb: 0,
+        fit: fitOr(copyGb <= copyPoolGb ? 'gpu' : 'none'),
+      };
+    } else if (totalGb <= poolGb)
+      p = { ...common, poolGb, gpuGb: totalGb, ramGb: 0, fit: fitOr('gpu') };
     else {
       const spillGb = totalGb - poolGb;
       const ramFreeGb = hw.ramGb ? hw.ramGb - A.osRamGb : 0;

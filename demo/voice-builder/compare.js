@@ -11,7 +11,9 @@
 // hands the actions back to app.js, which commits them as a normal click turn.
 // Every figure is an estimate from capacity.js (rows marked est.), a sourced catalog fact (list
 // price) or a sourced electricity price (electricity.js); unknown is shown as unknown, never 0.
-import { capacityOf } from './capacity.js';
+// Quality rows come from quality.js: per-task benchmark scores with their source, independent
+// first and the vendor's own number beside it, never one score of ours.
+import { artifactKey, capacityOf } from './capacity.js';
 import { CATALOG, COLLECTIONS } from './providers.js';
 import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
@@ -20,6 +22,16 @@ import { makeContext } from './domain.js';
 import { economicsFor } from './offers.js';
 import addOptions from './compare.json' with { type: 'json' };
 import { fmtMeasured, measuredHtml, measuredNear, mixGauge, ttftText } from './gauge.js';
+import {
+  ECI_CAPTION,
+  QUALITY_TASKS,
+  measuredWords,
+  qualityFor,
+  quantQualityFor,
+  quantWords,
+  scoreLine,
+  stepText,
+} from './quality.js';
 import {
   KIND_WORD,
   comparablePrice,
@@ -844,6 +856,7 @@ export function createCompare(
   }
 
   function renderTable(you, y, cols) {
+    srcs = new Map();
     const all = cols.map((col) => col.m);
     const scale = {
       perStream: maxOf(all.map((m) => (m.r.fits ? m.r.perStreamTps : null))),
@@ -884,6 +897,7 @@ export function createCompare(
             .join('') +
           `</tbody>`,
       ).join('') +
+      qualitySection(you, cols) +
       // The rest of the height: the columns run to the bottom of the view.
       `<tbody aria-hidden="true"><tr class="cmp-end"><td></td>${cols.map(({ index }) => `<td class="${index < 0 ? 'cmp-you' : ''}"></td>`).join('')}</tr></tbody>`;
     $('.cmp-sub').innerHTML = `${esc(you.model?.name ?? '')} · all at <b>${conditions}</b>`;
@@ -1581,6 +1595,270 @@ export function createCompare(
     return out.join('');
   }
 
+  // ----- quality (quality.js): what the model scores, task by task -----
+  // The index (Epoch's composite, the only single number), then 3–5 tasks: the independent score
+  // first and the vendor's own beside it, labelled; then what this version's quantization costs,
+  // from a general study (not this model) and from the publisher where it measured this model.
+  /** The catalog id or API id whose quality a column shows, or why none applies. */
+  function modelOf(you, col) {
+    const kind = col.cand?.kind;
+    if (col.c?.values?.model) return { id: col.c.values.model, own: true };
+    if (kind === 'api') return { id: String(col.cand.id) };
+    if (kind === 'plan') return { na: 'an app plan picks its own model' };
+    // Endpoints, rentals and servers run your chosen open model.
+    if (you.values?.model) return { id: you.values.model, own: true, yours: true };
+    return { unknown: 'model not chosen yet' };
+  }
+  const catalogName = (id) => {
+    const m = CATALOG.models.find((x) => x.id === id);
+    return m ? `${m.l1} ${m.l2}` : null;
+  };
+  /** The version a column runs: a catalog artifact, an endpoint's stated precision, or null. */
+  function versionOf(col) {
+    if (col.c?.model && col.m?.r?.recipe)
+      return (
+        col.c.model.artifacts.find((a) => artifactKey(col.c.model, a) === col.m.r.recipe) ?? null
+      );
+    if (col.cand?.kind === 'endpoint') {
+      const f = (col.cand.facts ?? []).find((x) => x.key === 'quantization');
+      const v = f ? factValue(f) : null;
+      return v ? String(v) : null;
+    }
+    return null;
+  }
+  const qSources = (s) =>
+    [
+      {
+        label: s.sourceName,
+        url: s.url,
+        checked: s.checked,
+        status: s.vendor ? 'vendor_states' : 'sourced',
+        note: [
+          s.label,
+          s.setting !== s.effortWords ? `Setting: ${s.setting}` : null,
+          s.votes != null
+            ? `${s.votes.toLocaleString('en-US')} votes, published ${s.published}`
+            : null,
+          s.caveat,
+          `Licence: ${s.licence}. Credit: ${s.credit}.`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      },
+      s.log
+        ? {
+            label: 'Run log',
+            url: s.log,
+            checked: s.checked,
+            status: 'sourced',
+            note: 'Epoch AI evaluation log',
+          }
+        : null,
+      s.data ? { label: 'Data', url: s.data, checked: s.checked, status: 'sourced' } : null,
+    ].filter(Boolean);
+  const KIND_TAG = { preference: 'human preference', composite: 'index' };
+  function qScore(s, key, title) {
+    const tag = s.vendor
+      ? '<span class="q-tag q-tag-v">vendor-reported</span>'
+      : `<span class="q-tag">${esc(KIND_TAG[s.kind] ?? 'independent')}</span>`;
+    const how = s.by === 'lmarena' ? s.ciText : (s.effortWords ?? (s.vendor ? s.setting : null));
+    const value = [
+      scoreLine(s),
+      s.others.length
+        ? `Also run at: ${s.others.map((o) => `${o.setting} ${o.text}`).join(', ')}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      `<div class="q-s${s.vendor ? ' q-vendor' : ''}">` +
+      `<span class="cmp-line">${fig(esc(s.text), esc(s.unitWord))}` +
+      srcBtn(key, title, value, qSources(s)) +
+      `</span>` +
+      small(`${tag} ${esc([s.name, how].filter(Boolean).join(' · '))}`) +
+      `</div>`
+    );
+  }
+  function quantCell(x, key, title) {
+    const sources = [];
+    if (x.study)
+      sources.push({
+        label: x.study.name,
+        url: x.study.url,
+        checked: x.checked,
+        status: 'sourced',
+        note: `${x.study.label}. Measured on ${x.study.model ?? 'other models'}, not this model. ${x.study.setting}. Licence: ${x.study.licence}.`,
+      });
+    if (x.url)
+      sources.push({ label: 'Model card', url: x.url, checked: x.checked, status: 'sourced' });
+    for (const g of x.measured?.groups ?? [])
+      sources.push({
+        label: `${g.publisher}: ${g.repo}`,
+        url: g.url,
+        checked: x.checked,
+        status: 'vendor_states',
+        note: `Publisher-measured${g.sameFile ? ', this file' : ', another build of this model'}: ${g.rows.map((r) => `${r.bench} ${r.points > 0 ? '+' : ''}${r.points}`).join('; ')}`,
+      });
+    if (x.link)
+      sources.push({
+        label: x.link.name,
+        url: x.link.url,
+        checked: x.checked,
+        status: 'reference',
+        note: x.link.words,
+      });
+    const words = [quantWords(x), measuredWords(x.measured)].filter(Boolean).join(' ');
+    const btn = srcBtn(
+      key,
+      title,
+      words,
+      sources,
+      x.kind === 'reference'
+        ? 'Full precision is the baseline every study compares against.'
+        : null,
+    );
+    const ladder =
+      x.kind === 'ladder'
+        ? `<ol class="q-ladder" aria-label="${esc(`${x.study.name}: ${x.study.words}`)}">` +
+          x.steps
+            // The importance-matrix steps only where this version is one of them.
+            .filter((s) => s.current || x.family !== 'gguf' || s.imatrix == null)
+            .map(
+              (s) =>
+                `<li${s.current ? ' aria-current="true"' : ''}>${esc(stepText(x.family, s))}${s.current ? '<span class="sr-only"> (this version)</span>' : ''}</li>`,
+            )
+            .join('') +
+          `</ol>`
+        : '';
+    return (
+      `<span class="cmp-line">${fig(esc(x.q))}` +
+      (x.kind === 'unknown'
+        ? unknown('not measured')
+        : x.kind === 'ladder'
+          ? `<span class="q-tag">general study</span>${estTag}`
+          : '') +
+      `${btn}</span>` +
+      ladder +
+      small(esc(quantWords(x))) +
+      (x.measured
+        ? small(`<span class="q-tag">publisher-measured</span> ${esc(measuredWords(x.measured))}`)
+        : '') +
+      (x.link
+        ? small(
+            `<a href="${esc(x.link.url)}" target="_blank" rel="noopener noreferrer">${esc(x.link.name)}<span class="sr-only"> (opens in a new tab)</span></a>: ${esc(x.link.words)}`,
+          )
+        : '')
+    );
+  }
+  function qualitySection(you, cols) {
+    const keyOf = (col) => `q${col.index}`;
+    const titleOf = (col) => col.cand?.title ?? (col.m ? title(col.c, col.m).hw : 'Build');
+    const models = cols.map((col) => modelOf(you, col));
+    const quality = models.map((x) => (x.id ? qualityFor(x.id) : null));
+    if (!quality.some(Boolean)) return '';
+    const taskIds = QUALITY_TASKS.map((t) => t.id).filter((id) =>
+      quality.some((q) => q?.tasks.some((t) => t.id === id)),
+    );
+    const tr = (key, label, unit, cells, first = false) =>
+      `<tr data-row="q-${esc(key)}"${first ? ' class="cmp-first"' : ''}><th scope="row">` +
+      (first ? '<span class="cmp-sec-name">Quality</span>' : '') +
+      `<span class="cmp-label">${esc(label)}</span>${unit ? `<small>${esc(unit)}</small>` : ''}` +
+      (first
+        ? '<small class="q-credit">Data: Epoch AI, LMArena (CC-BY-4.0); vendors’ own cards</small>'
+        : '') +
+      `</th>` +
+      cols
+        .map((col, i) => `<td class="${col.index < 0 ? 'cmp-you' : ''}">${cells(col, i)}</td>`)
+        .join('') +
+      `</tr>`;
+    const none = (i) => (models[i].na ? na(models[i].na) : unknown(models[i].unknown ?? 'unknown'));
+    const eciRow = tr(
+      'eci',
+      'Capabilities index',
+      ECI_CAPTION,
+      (col, i) => {
+        const q = quality[i];
+        if (!q) return none(i);
+        const name = models[i].own ? catalogName(q.modelId) : null;
+        const who = name ? small(esc(`${models[i].yours ? 'Your model: ' : ''}${name}`)) : '';
+        if (!q.eci)
+          return (
+            `<span class="cmp-line">${unknown(q.known ? 'not in the index' : 'no benchmark found')}</span>` +
+            who +
+            small(esc(q.gap ?? 'Epoch AI has not scored this model.'))
+          );
+        return (
+          `<span class="cmp-line">${fig(esc(q.eci.text), 'ECI')}` +
+          srcBtn(
+            `${keyOf(col)}-eci`,
+            `${titleOf(col)}: ${ECI_CAPTION}`,
+            `${q.eci.text} ECI (${q.eci.ciText}); relative scale, higher is more capable`,
+            qSources(q.eci),
+          ) +
+          `</span>` +
+          small(`<span class="q-tag">index</span> ${esc(`${q.eci.ciText} · relative scale`)}`) +
+          who +
+          (q.gap ? small(esc(q.gap)) : '')
+        );
+      },
+      true,
+    );
+    const taskRows = taskIds.map((id) => {
+      const def = QUALITY_TASKS.find((t) => t.id === id);
+      return tr(id, def.label, def.ask, (col, i) => {
+        const q = quality[i];
+        if (!q) return none(i);
+        const t = q.all[id];
+        const head = `${titleOf(col)}: ${def.label}`;
+        if (!t.known)
+          return (
+            unknown('no benchmark found') +
+            small(
+              esc(
+                def.independent.length
+                  ? 'None in the independent or vendor sources checked'
+                  : 'Only vendors publish this task; none found for this model',
+              ),
+            )
+          );
+        const ind = t.independent
+          ? qScore(t.independent, `${keyOf(col)}-${id}-i`, head)
+          : `<div class="q-s">${unknown(def.independent.length ? 'no independent benchmark' : 'vendor figures only')}</div>`;
+        const ven = t.vendor
+          ? qScore(t.vendor, `${keyOf(col)}-${id}-v`, `${head} (vendor-reported)`)
+          : '';
+        const also = t.also.length
+          ? small(
+              esc(
+                `Also: ${t.also.map((s) => `${s.text}${s.unitWord ? ` ${s.unitWord}` : ''} ${s.name}`).join(', ')}`,
+              ),
+            )
+          : '';
+        return `<div class="q-pair">${ind}${ven}</div>${also}`;
+      });
+    });
+    const quantRow = tr(
+      'quant',
+      'This version',
+      'what its quantization costs in quality',
+      (col, i) => {
+        const v = versionOf(col);
+        const x = v ? quantQualityFor(v, { modelId: models[i].id ?? null }) : null;
+        if (x) return quantCell(x, `${keyOf(col)}-quant`, `${titleOf(col)}: quality of ${x.q}`);
+        if (col.cand?.kind === 'plan') return na('an app plan picks its own model');
+        if (col.cand?.kind === 'api')
+          return (
+            unknown('not published') +
+            small('The vendor does not say at what precision it serves the model')
+          );
+        if (col.cand?.kind === 'endpoint')
+          return unknown('not stated') + small('The provider does not state its precision');
+        return unknown('version not chosen');
+      },
+    );
+    return `<tbody aria-label="Quality">${eciRow}${taskRows.join('')}${quantRow}</tbody>`;
+  }
+
   function renderCandidates(you, cols) {
     srcs = new Map();
     const n = cols.length;
@@ -1743,6 +2021,7 @@ export function createCompare(
       `<thead><tr><td class="cmp-corner"></td>${cols.map((col) => candHead(you, col)).join('')}</tr></thead>` +
       `<tbody aria-label="At your use">${common.join('')}</tbody>` +
       economicsSection(you, cols, row, keyOf) +
+      qualitySection(you, cols) +
       phase3Sections(you, cols, row, keyOf) +
       sections +
       `<tbody aria-hidden="true"><tr class="cmp-end"><td></td>${cols.map(({ index }) => `<td class="${index < 0 ? 'cmp-you' : ''}"></td>`).join('')}</tr></tbody>`;

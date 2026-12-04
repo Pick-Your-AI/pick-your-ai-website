@@ -48,6 +48,13 @@ export function createPhrasebook(book, { seed = 'seed' } = {}) {
     usd: (v) => `$${Number(v) < 10 ? Number(v).toFixed(2) : Math.round(v).toLocaleString('en')}`,
     int: (v) => Math.round(v).toLocaleString('en'),
     pct: (v) => `${Math.round(v * 100)}%`,
+    // 0.95 → "95th", 0.5 → "50th", 0.99 → "99th" (an ordinal percentile)
+    pctile: (v) => {
+      const n = Math.round(v * 100);
+      const suffix =
+        n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
+      return `${n}${suffix}`;
+    },
     month: (v) => date(v, 'long'),
     shortMonth: (v) => date(v, 'short'),
     lower: (v) => String(v).toLowerCase(),

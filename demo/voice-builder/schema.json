@@ -3000,10 +3000,6 @@
           "value": "{item.licence}"
         },
         {
-          "label": "Intelligence Index",
-          "value": "{@fact.aa_pending}"
-        },
-        {
           "when": {
             "op": "exists",
             "value": {
@@ -3713,7 +3709,165 @@
             "w": 100,
             "tag": "{option.recommended|phrase:tag.suggested}"
           }
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/gpuOptions/splits/1" } }
+          },
+          "type": "embed",
+          "slot": "split"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/gpuOptions/links/1" } }
+          },
+          "type": "embed",
+          "slot": "link"
         }
+      ]
+    },
+    {
+      "id": "split",
+      "routes": ["own_device", "own_server"],
+      "label": "multi-GPU split",
+      "topic": "how the GPUs share the model",
+      "plural": "Multi-GPU splits (how several GPUs in one machine share one model)",
+      "icon": "gpu",
+      "kind": "choice",
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "context", "pointer": "/gpuOptions/splits/1" } }
+      },
+      "required": false,
+      "jev": "With several GPUs in one machine, does the speaker say how the engine should split the model across them: by layers (llama.cpp --split-mode layer, vLLM pipeline parallel), by tensors (llama.cpp --split-mode row, vLLM tensor parallel), or a full copy on each GPU (one llama-server per GPU, vLLM data parallel)?",
+      "options": {
+        "from": "gpuSplits",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.label|lower}",
+          "describe": "{item.id|phrase:split.describe}",
+          "sub": "{item.setting}"
+        }
+      },
+      "pill": { "label": "Split: {option.label}", "icon": "gpu" },
+      "facts": [
+        { "label": "Setting", "value": "{item.setting}" },
+        { "label": "How", "value": "{item.id|phrase:split.how}" },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/tps" } } },
+          "label": "Speed here",
+          "value": "{@split.speed}"
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/note" } } },
+          "label": "Note",
+          "value": "{item.note}"
+        }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.split}" },
+        {
+          "type": "cards",
+          "w": 196,
+          "from": "options",
+          "item": {
+            "icon": "gpu",
+            "l1": "{item.label}",
+            "l2": "{item.setting}",
+            "tag": "{item.isDefault|phrase:tag.engine_default}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "link",
+      "routes": ["own_device", "own_server"],
+      "label": "link between the GPUs",
+      "topic": "the link between the GPUs",
+      "plural": "Links between GPUs (PCIe slot layouts or NVLink)",
+      "icon": "rack",
+      "kind": "choice",
+      "relevant": {
+        "op": "exists",
+        "value": { "ref": { "scope": "context", "pointer": "/gpuOptions/links/1" } }
+      },
+      "required": false,
+      "jev": "With several GPUs in one machine, does the speaker say how the GPUs are connected: NVLink, or PCIe slots of a given generation and lane width (for example PCIe 5.0 x8 each, or one card through the chipset)?",
+      "options": {
+        "from": "gpuLinks",
+        "item": {
+          "value": "{item.id}",
+          "label": "{item.label}",
+          "spoken": "{item.label}",
+          "describe": "{item.kind|phrase:link.describe}",
+          "disabled": [
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/available" } },
+                "right": { "literal": false }
+              },
+              "text": "{item.why|phrase:link.why}"
+            }
+          ]
+        }
+      },
+      "pill": { "label": "Link: {option.label}", "icon": "rack" },
+      "facts": [
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/gbs" } } },
+          "label": "Between GPUs",
+          "value": "{@link.rate}"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "item", "pointer": "/lanes/0" } }
+          },
+          "label": "Lanes per GPU",
+          "value": "{item.lanes|list}"
+        },
+        {
+          "when": { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/tps" } } },
+          "label": "Speed here",
+          "value": "{@split.speed}"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/available" } },
+            "right": { "literal": false }
+          },
+          "label": "Not here",
+          "value": "{item.why|phrase:link.why}"
+        }
+      ],
+      "render": [
+        { "type": "heading", "text": "{@heading.link}" },
+        {
+          "type": "cards",
+          "w": 196,
+          "from": "options",
+          "item": {
+            "icon": "rack",
+            "l1": "{item.label}",
+            "l2": [
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/available" } },
+                  "right": { "literal": false }
+                },
+                "text": "{item.why|phrase:link.why}"
+              },
+              { "text": "{item.kind|phrase:link.sub}" }
+            ]
+          }
+        },
+        { "type": "text", "text": "{@link.note}" }
       ]
     },
     {
@@ -5851,6 +6005,22 @@
           },
           "type": "embed",
           "slot": "kv"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/gpuOptions/splits/1" } }
+          },
+          "type": "embed",
+          "slot": "split"
+        },
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/gpuOptions/links/1" } }
+          },
+          "type": "embed",
+          "slot": "link"
         },
         {
           "type": "datasheet",

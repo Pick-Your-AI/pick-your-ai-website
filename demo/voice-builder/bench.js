@@ -415,6 +415,8 @@ const PART_SLOTS = [
   'recipe',
   'hw',
   'count',
+  'split',
+  'link',
   'ram',
   'engine',
   'ctx',
@@ -916,17 +918,38 @@ export function createBench(root, { onAction = () => {} } = {}) {
     tipBay = null;
   }
   const bayOf = (e) => e.target.closest?.('.bench-bay');
-  svg.addEventListener('pointerover', (e) => {
-    const g = bayOf(e);
-    if (g) showTip(g);
+  // A clicked or tapped bay puts its card away. It comes back only once the mouse really moves (a
+  // bay that lands under a resting pointer does not count), and not on the clicked bay until the
+  // pointer has left it; a bay reached from the keyboard shows it.
+  let quiet = null;
+  let resting = false;
+  const hoverBay = (g) => g && g !== tipBay && g !== quiet && showTip(g);
+  svg.addEventListener('pointerdown', (e) => {
+    quiet = bayOf(e) ?? null;
+    resting = true;
+    hideTip();
   });
+  svg.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'mouse' && !resting) hoverBay(bayOf(e));
+  });
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!resting || e.pointerType !== 'mouse' || !(e.movementX || e.movementY)) return;
+      resting = false;
+      if (svg.contains(e.target)) hoverBay(bayOf(e));
+    },
+    { passive: true },
+  );
   svg.addEventListener('pointerout', (e) => {
     const g = bayOf(e);
-    if (g && !g.contains(e.relatedTarget)) hideTip(g);
+    if (!g || g.contains(e.relatedTarget)) return;
+    if (g === quiet) quiet = null;
+    hideTip(g);
   });
   svg.addEventListener('focusin', (e) => {
     const g = bayOf(e);
-    if (g) showTip(g);
+    if (g?.matches(':focus-visible')) showTip(g);
   });
   svg.addEventListener('focusout', (e) => hideTip(bayOf(e)));
   const activate = (e) => {

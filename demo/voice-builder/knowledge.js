@@ -3,7 +3,7 @@
 // are phrasebook.json `explain.*`, composed by domain.js (explainView, explainSay).
 import knowledge from './knowledge.json' with { type: 'json' };
 import { capacityOf } from './capacity.js';
-import { CATALOG } from './providers.js';
+import { CATALOG, gpuChoiceOf } from './providers.js';
 
 export const ENTRIES = knowledge.entries;
 export const CATEGORIES = knowledge.categories;
@@ -41,6 +41,7 @@ function capacity(c) {
     engineId: c.engine?.id ?? null,
     reserve: Boolean(v.reserve),
     kvCache: v.kv ?? null,
+    ...gpuChoiceOf(v),
     contextTokens: c.opts.contextTokens,
     concurrency: c.concurrency ?? 1,
   };
