@@ -8,6 +8,7 @@ import {
   bestOf,
   capacityGb,
   decodeRate,
+  defaultSlotsOf,
   depthRates,
   formatOf,
   kvCacheGb,
@@ -18,6 +19,7 @@ import {
   prefillSeconds,
   runs,
 } from './estimator.js';
+import { measuredFor } from './measured.js';
 
 const A = catalog.assumptions;
 const MODELS = new Map(catalog.models.map((m) => [m.id, m]));
@@ -407,6 +409,26 @@ function capacityCore(input) {
     bound: rate?.bound ?? null,
     speed,
     aggregateTpsFull: speed?.full != null ? speed.full * streams : null,
+    // Calibration behind the speed: class of machine and its held-out confidence (estimator.js).
+    speedClass: rate?.speedClass ?? null,
+    confidence: rate?.confidence ?? null,
+    // Sessions the engine serves at once out of the box, and the setting that raises it; the
+    // speeds above assume it is set to serve every asked session.
+    defaultSlots: engine ? defaultSlotsOf(engine, format, hw) : null,
+    slotsSetting: engine?.concurrency?.setting ?? null,
+    // A public measurement of this build (same sessions, cache depth at the start), if any.
+    measured:
+      rate == null
+        ? null
+        : measuredFor({
+            hwId: base.id,
+            gpus: base.gpusPerMachine ? 1 : (hw.gpus ?? 1),
+            modelId: model.id,
+            artifact,
+            engineId: engine?.id ?? null,
+            kvTokens: depth.shortTokens,
+            sessions,
+          }),
     computeKnown: rate?.computeKnown ?? null,
     usdPerMillionTokens:
       money.electricityUsdPerHour != null && aggregateTps

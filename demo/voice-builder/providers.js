@@ -5,6 +5,7 @@ import * as OFFERS from './offers.js';
 import { artifactKey, capacityOf, maxCountOf, solve } from './capacity.js';
 import { GROUP, MAX_MEMBERS, memberKey, membersOf, project } from './group.js';
 import { loadOf } from './load.js';
+import { measuredFor } from './measured.js';
 import {
   capacityGb,
   enginesFor,
@@ -81,7 +82,23 @@ function placed(model, p, hw) {
     // `paceKey` adds the RAM offload, so words about speed agree with "part of it is in RAM".
     pace: paceOf(p.tps),
     paceKey: `${paceOf(p.tps)}${offloaded ? '_offload' : ''}`,
+    // A public measurement of this build at a conversation's start (measured.js), if any.
+    ...measuredOf(model, p, hw),
   };
+}
+
+function measuredOf(model, p, hw) {
+  const measured = FITS.has(p.fit)
+    ? measuredFor({
+        hwId: hw.id,
+        gpus: hw.gpusPerMachine ? 1 : (hw.gpus ?? 1),
+        modelId: model.id,
+        artifact: p.artifact,
+        engineId: hw.engineId ?? null,
+        kvTokens: Math.min(A.shortContextTokens, (p.contextTokens ?? Infinity) / 2),
+      })
+    : null;
+  return { measured, measuredKey: measured?.match ?? 'none' };
 }
 
 /** One solve() result as a flat option: the build's values plus its capacity numbers. */

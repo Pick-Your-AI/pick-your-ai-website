@@ -280,16 +280,66 @@ export function expertBytesOf(model, artifact) {
 const ENGINE_BY_ID = new Map(ENGINES.map((e) => [e.id, e]));
 
 /**
- * Decode calibration of one engine: its measured share of peak bandwidth (`decodeEfficiency`,
- * else the generic assumption) and, for mixture-of-experts models (an `experts` record, even
- * with unknown counts), its fixed cost per decode step (`moeStepMs`).
+ * Measured calibration of one engine on one class of machine (catalog hardware `speedClass`):
+ * the engine's own `calibration.classes` entry, else that of the engine whose kernels it runs
+ * (`calibration.classesFrom`: Ollama and LM Studio run llama.cpp's GGML kernels), else null.
  */
-function calibrationOf(engine, model) {
+export function classCalibrationOf(engine, speedClass) {
+  if (!engine || !speedClass) return null;
+  const own = engine.calibration?.classes?.[speedClass];
+  if (own) return own;
+  const from = ENGINE_BY_ID.get(engine.calibration?.classesFrom);
+  return from?.calibration?.classes?.[speedClass] ?? null;
+}
+
+/**
+ * Decode calibration of one engine on one machine (LOAD_MODEL.md §7): its measured share of peak
+ * bandwidth (`decodeEfficiency`), a fixed cost per layer and decode step (`layerUs`: kernel
+ * dispatch and the small per-layer kernels a byte count does not see) and, for mixture-of-experts
+ * models (an `experts` record), a further cost per MoE layer (`moeLayerUs`: routing, top-k and the
+ * gathered expert kernels), each fitted per class of machine (classCalibrationOf), else the
+ * engine's all-class fit, else the generic assumption. KV-cache bytes are read `kvReadFactor`
+ * times slower than weights where measured. Layer costs need the model's block count (`shape`);
+ * without it they are left out and the speed is an upper bound (`layerCostNote`). `confidence`
+ * is the class entry's (from its held-out error), 'low' without one.
+ */
+function calibrationOf(engine, model, hw) {
+  const k = classCalibrationOf(engine, hw?.speedClass);
+  const moe = model.experts !== undefined;
+  const layerUs = k?.layerUs ?? engine?.layerUs ?? 0;
+  const moeLayerUs = moe ? (k?.moeLayerUs ?? engine?.moeLayerUs ?? 0) : 0;
+  const blocks = model.shape?.blocks ?? null;
   return {
     engineId: engine?.id ?? null,
-    efficiency: engine?.decodeEfficiency ?? A.decodeEfficiency,
-    stepSeconds: model.experts !== undefined ? (engine?.moeStepMs ?? 0) / 1000 : 0,
+    speedClass: k ? hw.speedClass : null,
+    efficiency: k?.decodeEfficiency ?? engine?.decodeEfficiency ?? A.decodeEfficiency,
+    kvFactor: k?.kvReadFactor ?? 1,
+    stepSeconds: blocks == null ? 0 : (blocks * (layerUs + moeLayerUs)) / 1e6,
+    stepKnown: blocks != null || layerUs + moeLayerUs === 0,
+    confidence: k?.confidence ?? 'low',
   };
+}
+
+/**
+ * Sessions an engine serves at once out of the box (catalog `concurrency.default`: llama-server
+ * `--parallel`, `OLLAMA_NUM_PARALLEL`, LM Studio's Max Concurrent Predictions, mlx_lm
+ * `--decode-concurrency`, vLLM `--max-num-seqs`, which is larger on GPUs of 70 GiB or more); 1
+ * for a format it does not batch; null when its docs give no fixed default.
+ */
+export function defaultSlotsOf(engine, format, hw = null) {
+  if (!engine) return null;
+  if (sessionLimit(engine, format) === 1) return 1;
+  const c = engine.concurrency ?? {};
+  const perGpuGb = hw
+    ? hw.memory === 'unified'
+      ? hw.unifiedGb
+      : hw.vramGb / (hw.split ? (hw.gpus ?? 1) : 1)
+    : 0;
+  if (c.defaultLargeGpu && perGpuGb >= 70 * 1.073741824) return c.defaultLargeGpu;
+  // A default the docs tie to the free memory of a backend (Ollama's MLX runner on Metal).
+  if (c.defaultVaries?.some((v) => v.format === format && backendsOf(hw ?? {}).includes(v.backend)))
+    return null;
+  return c.default ?? null;
 }
 
 /** One copy of `bytes` over a link: its latency floor plus bytes at its one-way rate. */
@@ -331,10 +381,12 @@ function offloadPlansOf(model, p, hw, engine) {
  * One decode step of `sessions` streams with one engine, by placement (BUILD_MODEL §3). Each
  * option gives seconds on GPU memory (bytes ÷ per-GPU bandwidth × the engine's efficiency), GPU
  * compute, system RAM and links; the step is max(GPU memory, compute) + RAM + links + the
- * engine's fixed MoE cost, because these stages run one after another for one token.
+ * engine's fixed per-layer costs (calibrationOf), because these stages run one after another for
+ * one token. `kvBytes` is the KV cache read per step; its time counts the class's KV-read factor.
  */
-function rateFor(model, p, hw, engine, sessions, kvGb) {
-  const c = calibrationOf(engine, model);
+function rateFor(model, p, hw, engine, sessions, kvBytes) {
+  const c = calibrationOf(engine, model, hw);
+  const kvGb = kvBytes * c.kvFactor;
   const N = hw.gpus ?? 1;
   const split = N > 1 ? (engine ? (engine.multiGpu?.split ?? null) : hw.split) : null;
   if (N > 1 && !split) return null;
@@ -345,6 +397,7 @@ function rateFor(model, p, hw, engine, sessions, kvGb) {
   const path = hw.gpuPath;
   const keys = [];
   const notes = [];
+  if (!c.stepKnown) keys.push('layerCostNote');
   const computeOf = (b, ranks = 1) =>
     hw.tflopsFp16
       ? (2 * (model.activeParamsB ?? model.paramsB) * 1e9 * b) /
@@ -489,24 +542,30 @@ function rateFor(model, p, hw, engine, sessions, kvGb) {
  * parallel (bandwidth and compute divide by the GPUs, plus two all-reduces per block over PCIe or
  * NVLink), with copies side by side where they fit. A step is also capped by compute: 2 × active
  * parameters FLOPs per token against the dense FP16/BF16 tensor rate × `computeUtilisation`
- * (only where the vendor states that rate). Mixture-of-experts models add the engine's fixed cost
- * per step (`moeStepMs`). The engine is the machine's (`hw.engineId`, set by machineOf); without
- * one, the engine that runs this file fastest here (an upper bound until an engine is chosen).
- * Each step reads the KV cache every session holds: `kvTokens` per session (default: a
+ * (only where the vendor states that rate). Each step also pays the engine's fixed per-layer
+ * costs, measured per class of machine (calibrationOf: `layerUs`, and `moeLayerUs` for
+ * mixture-of-experts models). The engine is the machine's (`hw.engineId`, set by machineOf);
+ * without one, the engine that runs this file fastest here (an upper bound until one is chosen).
+ * Each step reads the KV cache every served session holds: `kvTokens` per session (default: a
  * conversation's start, `shortContextTokens`, at most half the placement's context), at the
- * placement's KV precision (`p.kv`). Returns per-stream tokens/s (steps per second), aggregate
- * (× sessions), the binding limit (`bound`: bandwidth, compute, host, link), the seconds per
- * part, the placement and plan, and the assumption keys and host notes used; null when a needed
- * input is unknown. `kvReadGb` replaces the KV bytes read per step (the load model passes the
- * tokens its sessions actually hold).
+ * placement's KV precision (`p.kv`). `p.slots` caps the sessions served at once (an engine at its
+ * default settings, defaultSlotsOf); the rest wait their turn, so the aggregate stops growing at
+ * the slots. Unset: every session is served (the engine is set for them). Returns per-stream
+ * tokens/s while served (steps per second), aggregate (× served sessions), `served` and
+ * `waiting`, the binding limit (`bound`: bandwidth, compute, host, link), the seconds per part,
+ * the placement and plan, the calibration used (`speedClass`, `confidence`), and the assumption
+ * keys and host notes; null when a needed input is unknown. `kvReadGb` replaces the KV bytes
+ * read per step for all `p.sessions` (the load model passes the tokens its sessions hold).
  */
 export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = {}) {
   if (!FITS.has(p.fit) || !model.paramsB || !hw.gpuBandwidthGBs) return null;
   const sessions = p.sessions ?? 1;
+  const served = p.slots > 0 ? Math.min(sessions, p.slots) : sessions;
   const ctx = p.contextTokens ?? Infinity;
   const held = Math.min(kvTokens ?? Math.min(A.shortContextTokens, ctx / 2), ctx);
-  const kvGb = kvReadGb ?? (model.kv ? kvCacheGb(model, held, p.kv) * sessions : null);
-  if (kvGb == null) return null;
+  const kvAll = kvReadGb ?? (model.kv ? kvCacheGb(model, held, p.kv) * sessions : null);
+  if (kvAll == null) return null;
+  const kvGb = (kvAll * served) / sessions;
   const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
   const candidates = engine
     ? [engine]
@@ -514,7 +573,7 @@ export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = 
       ? enginesFor(hw, p.artifact, p.ramGb > 0 ? p : null)
       : [];
   const options = (candidates.length ? candidates : [null])
-    .map((e) => rateFor(model, p, hw, e, sessions, kvGb))
+    .map((e) => rateFor(model, p, hw, e, served, kvGb))
     .filter(Boolean);
   if (!options.length) return null;
   const best = options.reduce((a, b) => (b.step < a.step ? b : a));
@@ -528,7 +587,9 @@ export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = 
   const offloaded = best.placement === 'layers' || best.placement === 'experts';
   return {
     perStream,
-    aggregate: perStream * sessions,
+    aggregate: perStream * served,
+    served,
+    waiting: sessions - served,
     bound: Object.entries(parts).reduce((a, b) => (b[1] > a[1] ? b : a))[0],
     computeKnown: best.computeSeconds != null,
     hostComputeKnown: offloaded ? false : null,
@@ -540,12 +601,14 @@ export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = 
     peakSeconds: best.peakSeconds,
     efficiency: best.c.efficiency,
     calibratedBy: best.c.engineId,
+    speedClass: best.c.speedClass,
+    confidence: best.c.confidence,
     placement: best.placement,
     plan: best.plan,
     hostBandwidthGBs: best.hostGBs ?? null,
     linkGBs: best.linkGBs ?? null,
     weightsReadGb: best.weightsGb,
-    kvReadGb: best.kvGb,
+    kvReadGb: best.kvGb / best.c.kvFactor,
     kvTokens: kvReadGb == null ? held : null,
     assumptions: [...new Set(best.keys)],
     notes: [...new Set(best.notes)],
@@ -631,7 +694,10 @@ export function placeArtifact(
  * Seconds to read a prompt of `promptTokens`, `cachedTokens` of them already in the prefix cache
  * (BUILD_MODEL §4). Compute: 2 × active parameters per new token plus causal attention, 4 × query
  * heads × head size × (cached × new + new(new + 1)/2) on the full-attention layers, against the
- * dense FP16/BF16 tensor rate × `prefillUtilisation`. By placement: tensor parallel divides the
+ * dense FP16/BF16 tensor rate × the engine's measured prompt utilisation on that class of machine
+ * (engine `calibration.classes`: `prefillUtilisation`, and `prefillMoeUtilisation` for the linear
+ * work of mixture-of-experts models, whose grouped expert kernels reach less), else
+ * `prefillUtilisation`. By placement: tensor parallel divides the
  * compute by the GPUs and adds two all-reduces of the prompt's hidden states per block; a layer
  * split adds one hand-over of them per GPU boundary; weights kept in system RAM cross PCIe once
  * per micro-batch (`prefillChunkTokens`) to be multiplied on the GPU. null where the vendor states
@@ -640,19 +706,22 @@ export function placeArtifact(
 export function prefillSeconds(model, p, hw, { promptTokens, cachedTokens = 0 }) {
   if (!FITS.has(p.fit) || !hw.tflopsFp16) return null;
   const U = Math.max(0, promptTokens - cachedTokens);
-  const keys = ['prefillUtilisation'];
+  const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
+  const k = classCalibrationOf(engine, hw.speedClass);
+  const keys = k?.prefillUtilisation ? [] : ['prefillUtilisation'];
+  const uDense = k?.prefillUtilisation ?? A.prefillUtilisation;
+  const uLinear = model.experts !== undefined ? (k?.prefillMoeUtilisation ?? uDense) : uDense;
   const linear = 2 * (model.activeParamsB ?? model.paramsB) * 1e9 * U;
   const s = model.shape;
   const attention =
-    s && model.kv
+    s?.qHeads && s?.headDim && model.kv
       ? 4 * s.qHeads * s.headDim * (U * cachedTokens + (U * (U + 1)) / 2) * model.kv.layers
       : 0;
   if (attention) keys.push('attentionFlopsNote');
-  const engine = hw.engineId ? ENGINE_BY_ID.get(hw.engineId) : null;
   const N = hw.gpus ?? 1;
   const split = N > 1 ? (engine ? (engine.multiGpu?.split ?? null) : hw.split) : null;
-  const rate = hw.tflopsFp16 * 1e12 * A.prefillUtilisation;
-  let computeSeconds = (linear + attention) / rate;
+  const rate = hw.tflopsFp16 * 1e12;
+  let computeSeconds = linear / (rate * uLinear) + attention / (rate * uDense);
   let linkSeconds = 0;
   const H = s?.hidden ?? null;
   if (U > 0 && p.ramGb > 0) {

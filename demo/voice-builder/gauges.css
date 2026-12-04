@@ -296,6 +296,64 @@
 .spd-foot:empty {
   display: none;
 }
+/* Measured speed of the same build (measured.js): a diamond on the dial and a line with its
+   source link under the speedometer. Diamond and "◆ measured" word, not colour alone. */
+.spd-meas-mark {
+  fill: var(--g-accent);
+  stroke: var(--g-panel);
+  stroke-width: 1;
+}
+.spd[data-state='unknown'] .spd-meas-mark,
+.spd[data-state='none'] .spd-meas-mark {
+  display: none;
+}
+.spd-meas {
+  width: var(--spd-w, clamp(176px, 15vw, 232px));
+  margin: 2px 0 0;
+  color: var(--muted);
+  font:
+    10.5px/1.35 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+.spd-meas[hidden] {
+  display: none;
+}
+.meas-k {
+  color: var(--accent);
+  font-weight: 600;
+}
+.cmp-meas {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font:
+    11px/1.35 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.spd-meas b,
+.cmp-meas b {
+  color: var(--text);
+}
+.spd-meas a,
+.cmp-meas a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.spd-meas a:focus-visible,
+.cmp-meas a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media not ((min-width: 1200px) and (orientation: landscape)) {
+  .spd-meas {
+    --spd-w: clamp(220px, calc(100vw - 72px), 320px);
+    font-size: clamp(11px, calc(var(--spd-w) * 0.038), 12.5px);
+  }
+}
 
 /* ---------- capacity map ---------- */
 .cmap {

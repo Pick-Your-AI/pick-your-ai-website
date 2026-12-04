@@ -28,6 +28,7 @@ import { createOrb } from './orb.js';
 import { installTips, paintIcons, setIcon } from './icons.js';
 import { createMic, createPushToTalk, postJson } from './lifecycle.js';
 import { createLivePrices } from './live-prices.js';
+import { createTour } from './tour.js';
 
 const $ = (id) => document.getElementById(id);
 // Icon buttons draw their icons from icons.js; one tooltip serves all of them.
@@ -72,6 +73,8 @@ let config = { stt: false, tts: false, jev: false };
 let dictionary = { keyterms: [], replacements: [] };
 // A reply (or the rest of one) not spoken because the assistant was told to be quiet; "go on" says it.
 let unheard = '';
+// While the guided tour plays, its replies are shown but not spoken unless the visitor opted in.
+let tourQuiet = false;
 
 // ---------- timings ----------
 // Per spoken turn, in performance.now() ms: when speech was heard (first and last partial
@@ -438,7 +441,7 @@ function syncVoiceButton() {
 function reply(text, { quietTurn = false } = {}) {
   orb.setReply(text);
   syncVoiceButton();
-  if (!config.tts || !text) return;
+  if (!config.tts || !text || tourQuiet) return;
   if (state.muted) {
     if (!quietTurn) unheard = text; // "Okay, I'll be quiet" itself is not worth saying later
     return;
@@ -483,11 +486,7 @@ function commit(input, actions, jev, before = state) {
   if (replayOnly) text = lastReply;
   else if (!events.length && input.kind === 'click')
     text = ''; // e.g. "Close": nothing to say
-  else
-    text = narrate(before, state, events, {
-      seed: `${session}:${turnNo + 1}`,
-      glossary: dictionary.glossary ?? [],
-    });
+  else text = narrate(before, state, events, { seed: `${session}:${turnNo + 1}` });
   // "Go on": what was missed (it already ends with the open question). Anything else said in the
   // same breath gets its own, fresh reply instead.
   if (voiceEvent?.on) {
@@ -599,10 +598,7 @@ async function runPartial(text) {
       text,
       vm,
       decide,
-      {
-        partial: true,
-        glossary: dictionary.glossary ?? [],
-      },
+      { partial: true },
     );
     if (current !== utterance || rev !== revision) return;
     showJev(data, text, true, request, routed);
@@ -713,9 +709,6 @@ function onFinal(raw, kind) {
         heard.text,
         vm,
         timedDecide,
-        {
-          glossary: dictionary.glossary ?? [],
-        },
       );
       mode.jev = false;
       syncMode();
@@ -981,3 +974,14 @@ showSession();
 $('coverage').textContent = phrases.say('ui.coverage', coverage());
 render();
 pushFrame('', '');
+// Guided tour (tour.js, "Take the tour" or ?tour=1): its steps click the real controls, or commit
+// the same click action where a step has no control on screen.
+createTour({
+  act: (action) => onClick(action),
+  quiet: (on) => {
+    tourQuiet = on;
+    if (on) voice.stop();
+  },
+  voice: () => Boolean(config.tts),
+  values: () => buildContext(state).values,
+});

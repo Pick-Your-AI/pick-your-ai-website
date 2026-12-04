@@ -102,7 +102,7 @@ check('engine that cannot run the version: fits false, no throw', () => {
   assert.equal(capacityOf({ modelId: 'nope', hwId: 'm5max' }).reasonCode, 'unknown_model');
 });
 
-check('each engine decodes at its measured efficiency; MoE models add its step cost', () => {
+check('each engine decodes at its measured class efficiency; MoE layers add their cost', () => {
   const engine = (id) => catalog.engines.find((e) => e.id === id);
   const model = (id) => catalog.models.find((m) => m.id === id);
   const hw = (id, e) =>
@@ -117,17 +117,28 @@ check('each engine decodes at its measured efficiency; MoE models add its step c
     return decodeRate(mm, placeArtifact(mm, a, w, { contextTokens: 4096 }), w);
   };
   const dense = rate('q27', 'FP8', 'pro6000', 'vllm');
-  assert.equal(dense.efficiency, 0.8);
+  const cls = engine('vllm').calibration.classes['nvidia-workstation'];
+  assert.equal(dense.efficiency, cls.decodeEfficiency);
+  assert.equal(dense.speedClass, 'nvidia-workstation');
   assert.equal(dense.stepSeconds, 0);
-  assert.ok(close(1 / dense.perStream, Math.max(dense.peakSeconds / 0.8, dense.computeSeconds)));
-  const moe = rate('q36', 'FP8', 'pro6000', 'vllm');
-  assert.equal(moe.stepSeconds, engine('vllm').moeStepMs / 1000);
   assert.ok(
-    close(1 / moe.perStream, Math.max(moe.peakSeconds / 0.8, moe.computeSeconds) + moe.stepSeconds),
+    close(
+      1 / dense.perStream,
+      Math.max(dense.peakSeconds / cls.decodeEfficiency, dense.computeSeconds),
+    ),
+  );
+  const moe = rate('q36', 'FP8', 'pro6000', 'vllm');
+  // Every block of the MoE model pays the class's per-MoE-layer cost.
+  assert.ok(close(moe.stepSeconds, (model('q36').shape.blocks * cls.moeLayerUs) / 1e6));
+  assert.ok(
+    close(
+      1 / moe.perStream,
+      Math.max(moe.peakSeconds / cls.decodeEfficiency, moe.computeSeconds) + moe.stepSeconds,
+    ),
   );
   // No engine chosen yet: the fastest engine that runs the file on that machine.
   const open = rate('q36', 'UD-Q4_K_M', 'desktop5090', null);
-  const each = ['llamacpp', 'ollama', 'lmstudio'].map(
+  const each = ['llamacpp', 'ollama', 'lmstudio', 'vllm'].map(
     (e) => rate('q36', 'UD-Q4_K_M', 'desktop5090', e).perStream,
   );
   assert.ok(close(open.perStream, Math.max(...each)));

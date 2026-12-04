@@ -936,6 +936,17 @@ export function createRail(
         }),
       );
     }
+    // The concept behind this step (knowledge.json), one tap away from its question.
+    const topic = vm.topics?.[slot];
+    if (topic)
+      tools = [
+        toolHtml(
+          `data-key="kx-${esc(slot)}" data-action="explain:${esc(topic.id)}"`,
+          'help',
+          `Explain: ${topic.title}`,
+        ),
+        ...tools,
+      ];
     if (lead.length) tools = [...tools, ...(tools.length ? [SEP] : []), ...lead];
     const bar = words.length
       ? `<div class="rg-acts" data-key="acts-${esc(key)}">${words.join('')}</div>`
@@ -988,17 +999,21 @@ export function createRail(
     const note = vm.note
       ? `<p class="rail-note is-warn" role="status" data-key="note-${esc(vm.note)}"><span aria-hidden="true">⚠ </span>${esc(vm.note)}</p>`
       : '';
-    // The way into the overview, once something is decided: beside the first question.
-    const open = vm.left.length
-      ? toolHtml(
-          'data-key="ov-open" data-ov="open"',
-          'overview',
-          'Overview of your build',
-          'Overview',
-        )
-      : '';
-    const first = open ? groups.findIndex((g) => g.sections.some((s) => s.type === 'heading')) : -1;
-    const top = open && first < 0 ? `<div class="rail-top" data-key="ov-top">${open}</div>` : '';
+    // The way into the overview, once something is decided, and into the Explain index: beside
+    // the first question.
+    const open = [
+      toolHtml('data-key="kx-open" data-action="explain:index"', 'help', vm.explainOpen ?? ''),
+      vm.left.length
+        ? toolHtml(
+            'data-key="ov-open" data-ov="open"',
+            'overview',
+            'Overview of your build',
+            'Overview',
+          )
+        : '',
+    ].join('');
+    const first = groups.findIndex((g) => g.sections.some((s) => s.type === 'heading'));
+    const top = first < 0 ? `<div class="rail-top" data-key="ov-top">${open}</div>` : '';
     // A shortlist whose step has no question on screen gets its own group, first.
     const r = vm.routes;
     const own =
@@ -1010,7 +1025,57 @@ export function createRail(
     const html = groups.map((g, i) => groupHtml(g, vm, i === first ? [open] : []));
     const at = own ? -1 : groups.findIndex((g) => hasCards(r) && g.slot === shortlistSlot(r));
     if (at >= 0) html.splice(at + 1, 0, panels);
-    return top + note + own + (at < 0 ? panels : '') + html.join('');
+    return explainHtml(vm.explain) + top + note + own + (at < 0 ? panels : '') + html.join('');
+  }
+
+  // ----- Explain panel: a concept at the speaker's detail level, what it means for this build,
+  // related concepts and dated sources; or the index of every concept by category -----
+  function explainHtml(x) {
+    if (!x) return '';
+    const L = x.labels;
+    const chip = (it) =>
+      `<button type="button" class="ra kx-chip" data-key="kx-c-${esc(it.id)}" data-action="explain:${esc(it.id)}">${esc(it.title)}</button>`;
+    const tools = [
+      ...(x.id
+        ? [
+            toolHtml('data-key="kx-less" data-action="detail:-1"', 'simpler', L.simpler),
+            toolHtml('data-key="kx-more" data-action="detail:1"', 'more', L.more),
+          ]
+        : []),
+      toolHtml('data-key="kx-close" data-action="close"', 'close', L.close),
+    ];
+    let s = headHtml('kx', L.heading, tools, `${uid}-kx-h`);
+    if (!x.id) {
+      s += `<p class="rg-note" data-key="kx-n">${esc(L.index)}</p>`;
+      for (const cat of x.index)
+        s +=
+          `<h3 class="kx-h" data-key="kx-h-${esc(cat.key)}">${esc(cat.label)}</h3>` +
+          `<div class="kx-chips" data-key="kx-l-${esc(cat.key)}">${cat.items.map(chip).join('')}</div>`;
+    } else {
+      s +=
+        `<p class="kx-cat" data-key="kx-cat">${esc(x.category)} · <span>${esc(L.level)}</span></p>` +
+        x.texts.map((t, i) => `<p class="kx-p" data-key="kx-p${i}">${esc(t)}</p>`).join('');
+      if (x.build.length)
+        s +=
+          `<h3 class="kx-h" data-key="kx-hb">${esc(L.yourBuild)}</h3>` +
+          `<ul class="kx-build" data-key="kx-b">${x.build.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+      if (x.related.length)
+        s +=
+          `<h3 class="kx-h" data-key="kx-hr">${esc(L.related)}</h3>` +
+          `<div class="kx-chips" data-key="kx-r">${x.related.map(chip).join('')}</div>`;
+      const src = x.sources
+        .map((v) => {
+          const web = /^https:\/\//.test(v.url);
+          const name = web ? v.url.replace(/^https:\/\/(www\.)?/, '') : v.url;
+          const link = web
+            ? `<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`
+            : `<code>${esc(name)}</code>`;
+          return `<li>${link} <span class="kx-when">${esc(v.checkedText)}</span></li>`;
+        })
+        .join('');
+      s += `<details class="kx-src" data-key="kx-s"><summary>${esc(L.sources)} (${x.sources.length})</summary><ul>${src}</ul></details>`;
+    }
+    return `<section class="rg rg-kx" data-key="g-kx-${esc(x.id ?? 'index')}" aria-labelledby="${uid}-kx-h">${s}</section>`;
   }
 
   // ----- shortlist: 2–3 candidates of a route that is not your own machine -----

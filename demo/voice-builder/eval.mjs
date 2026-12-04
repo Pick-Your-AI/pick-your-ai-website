@@ -232,15 +232,7 @@ async function run(c) {
       actions: [],
       diffs: diff(state, c.expected),
     };
-  const { actions, addressed, request } = await interpret(
-    state,
-    heard.text,
-    viewModel(state),
-    ask,
-    {
-      glossary: dictionary.glossary ?? [],
-    },
-  );
+  const { actions, addressed, request } = await interpret(state, heard.text, viewModel(state), ask);
   const tokens = request.tokens;
   if (!addressed)
     return {
@@ -256,7 +248,7 @@ async function run(c) {
       ],
     };
   const { state: next, events } = applyTurn(state, actions);
-  const reply = narrate(state, next, events, { seed: c.id, glossary: dictionary.glossary ?? [] });
+  const reply = narrate(state, next, events, { seed: c.id });
   return {
     ...c,
     heard: heard.text,

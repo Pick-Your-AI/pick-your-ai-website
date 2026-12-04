@@ -94,6 +94,45 @@ export function fmtTps(v) {
   if (v < 1e6) return `${(v / 1000).toFixed(v < 1e4 ? 1 : 0)}K`;
   return `${(v / 1e6).toFixed(1)}M`;
 }
+/** A measured row as one plain line: "measured 54.7 tok/s with Q4_K_M (source, date)". */
+export function measuredText(mz) {
+  const near = measuredNear(mz);
+  return `measured ${fmtMeasured(mz.tps)} tok/s${near ? ` ${near}` : ''} (${mz.sourceName}${mz.by ? ` ${mz.by}` : ''}${mz.date ? `, ${mz.date}` : ''})`;
+}
+
+const escHtml = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  );
+/** A measured speed as printed: one decimal below 100 ("54.7"), whole numbers above. */
+export const fmtMeasured = (v) => (v < 100 ? (Math.round(v * 10) / 10).toString() : fmtTps(v));
+/** What differs between a near measured row and the build (measured.js `differs`). */
+export function measuredNear(mz) {
+  const d = new Set(mz.differs ?? []);
+  const parts = [
+    d.has('version') ? mz.quant : null,
+    d.has('engine') && mz.engineName ? `on ${mz.engineName}` : null,
+    d.has('depth') ? `at ${fmtTokens(mz.kvTokens)} cached` : null,
+  ].filter(Boolean);
+  return parts.length ? `with ${parts.join(' ')}` : '';
+}
+/** One-line HTML for a measured row: value, what differs, and the source as a link with date. */
+export function measuredHtml(mz) {
+  const near = measuredNear(mz);
+  const who = `${mz.sourceName}${mz.by ? ` ${mz.by}` : ''}`;
+  return (
+    `<span class="meas-k">◆ measured</span> <b>${fmtMeasured(mz.tps)}</b> tok/s` +
+    (near ? ` <span class="meas-near">${escHtml(near)}</span>` : '') +
+    ` · <a href="${escHtml(mz.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(`${who}, measured run${mz.date ? ` of ${mz.date}` : ''}, opens in a new tab`)}">${escHtml(who)}</a>` +
+    (mz.date ? `, ${escHtml(mz.date)}` : '')
+  );
+}
+/** The same as words, for screen readers and narration-free summaries. */
+export function measuredWords(mz) {
+  const near = measuredNear(mz);
+  return `measured ${fmtMeasured(mz.tps)} tokens per second${near ? ` ${near}` : ''} (${mz.sourceName}${mz.date ? `, ${mz.date}` : ''})`;
+}
 
 export function fmtGb(v) {
   if (v == null || !Number.isFinite(v)) return '?';
@@ -137,6 +176,12 @@ const angleOf = (f) => START + SWEEP * f;
 const rad = (deg) => (deg * Math.PI) / 180;
 const pt = (deg, r) => [CX + r * Math.cos(rad(deg)), CY + r * Math.sin(rad(deg))];
 const n2 = (x) => Math.round(x * 100) / 100;
+/** A small diamond just outside the tick arc at dial fraction `f` (the measured speed). */
+function diamondAt(f) {
+  const [x, y] = pt(angleOf(f), R + 7);
+  const s = 3.6;
+  return `M${n2(x)} ${n2(y - s)}L${n2(x + s)} ${n2(y)}L${n2(x)} ${n2(y + s)}L${n2(x - s)} ${n2(y)}Z`;
+}
 
 function arc(f0, f1, r) {
   const a0 = angleOf(f0);
@@ -272,6 +317,12 @@ export function createSpeedometer(host) {
     `<span class="spd-mem-text"></span></div>` +
     `<div class="spd-foot" aria-hidden="true"></div>`;
   host.append(root);
+  // The measured speed of the same build, with its source link, outside the meter (a meter's
+  // children are presentational, and the link must stay reachable).
+  const meas = document.createElement('p');
+  meas.className = 'spd-meas';
+  meas.hidden = true;
+  root.after(meas);
 
   const svg = el('svg', {
     viewBox: '0 0 220 142',
@@ -299,6 +350,8 @@ export function createSpeedometer(host) {
   const glowUrl = `url(#${glow.id})`;
 
   drawFace(svg);
+  // Measured speed on the dial: a diamond outside the track (shape, not colour alone).
+  const measMark = el('path', { class: 'spd-meas-mark', d: '' }, svg);
   const range = el('path', { class: 'spd-range' }, svg);
   const ring = el('path', { class: 'spd-ring', filter: glowUrl }, svg);
   const value = el('path', { class: 'spd-value', filter: glowUrl }, svg);
@@ -394,6 +447,7 @@ export function createSpeedometer(host) {
 
     const bits = [];
     if (state === 'ok' && r.bound) bits.push(`${r.bound}-bound`);
+    if (state === 'ok' && r.confidence === 'low') bits.push('low-confidence estimate');
     const kvTip = r?.kvSuggestion;
     if (kvTip?.fullTps?.[1] != null)
       bits.push(`${kvTip.bits}-bit KV cache: ${fmtTps(kvTip.fullTps[1])} when full`);
@@ -403,6 +457,12 @@ export function createSpeedometer(host) {
     if (usd) bits.push(`${usd}/h`);
     foot.textContent = bits.join(' · ');
     foot.title = foot.textContent;
+
+    // Measured: the public run closest to this build (measured.js), beside the estimate.
+    const mz = state === 'ok' ? (r.measured ?? null) : null;
+    meas.hidden = !mz;
+    measMark.setAttribute('d', mz ? diamondAt(fracOf(mz.tps, DECADES)) : '');
+    if (mz) meas.innerHTML = measuredHtml(mz);
 
     // Text alternative: one sentence with everything the dial shows.
     const say = [];
@@ -415,6 +475,8 @@ export function createSpeedometer(host) {
       if (agg != null && many)
         say.push(`${fmtTps(agg)} tokens per second in total for ${concurrency} sessions`);
       if (r.bound) say.push(`limited by ${BOUND_LABEL[r.bound] ?? r.bound}`);
+      if (r.confidence === 'low') say.push('a low-confidence estimate for this class of machine');
+      if (mz) say.push(measuredWords(mz));
     } else if (state === 'none') say.push(`Does not fit${r?.reason ? `: ${r.reason}` : ''}`);
     else say.push(`Speed unknown${r?.reason ? `: ${r.reason}` : ''}`);
     if (m?.usedGb != null && cap > 0) say.push(`memory ${memText.textContent} (estimate)`);

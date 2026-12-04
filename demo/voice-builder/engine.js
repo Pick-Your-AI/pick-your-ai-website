@@ -19,6 +19,8 @@ import {
   membersView,
   onceDue,
   onceSay,
+  explainSay,
+  explainView,
   phrases,
   prompt,
   activeRoutes,
@@ -35,6 +37,7 @@ import {
   splitKey,
 } from './group.js';
 import { RIGHT_BOTTOM, RIGHT_TOP, sectionHeight } from './metrics.js';
+import { STEP_TOPICS, entryOf, explainCriteria } from './knowledge.js';
 
 // take: apply a slot answer; asked: same, for the step whose question is on screen (the speaker is
 // most likely answering it, e.g. a bare "Best quality."); hint: highlight only; yes: yes/no intents.
@@ -73,6 +76,7 @@ export const initialState = () => ({
   past: [], // earlier values, for undo
   focus: null, // slot the user asked to revisit
   inspect: null, // { slot, value } for "tell me more"
+  explain: null, // { id } of the concept in the Explain panel; { id: null } is the index of concepts
   compare: null, // { slot, values } for side-by-side
   hints: {}, // tentative highlights: slot id → value
   literacy: 1, // smoothed Jev score 0..4
@@ -282,8 +286,17 @@ export function viewModel(state) {
     sections,
     displayed,
     complete: !open.length,
+    // The Explain panel (rail.js): a concept at the speaker's detail level with what it means for
+    // this build, or the index of concepts; and which steps have a concept behind their ⓘ.
+    explain: state.explain ? explainView(state.explain.id, c, { step: open[0]?.id }) : null,
+    topics: STEP_TOPIC_VIEW,
+    explainOpen: phrases.say('ui.explain.open'),
   };
 }
+
+const STEP_TOPIC_VIEW = Object.fromEntries(
+  Object.entries(STEP_TOPICS).map(([slot, id]) => [slot, { id, title: entryOf(id).title }]),
+);
 
 /**
  * Options the speaker can refer to right now: those of the displayed slots, every option of a
@@ -372,7 +385,7 @@ function candidates(slot, options, text, state) {
 }
 
 /** One Jev request for an utterance. `only` limits slot questions (second pass of routing). */
-export function jevRequest(state, text, vm, { glossary = [], only = null } = {}) {
+export function jevRequest(state, text, vm, { only = null } = {}) {
   state = lens(state);
   const c = context(state);
   const visible = visibleOptions(state, vm, text);
@@ -539,12 +552,10 @@ export function jevRequest(state, text, vm, { glossary = [], only = null } = {})
   });
   // Typed questions about the turn itself (conversation.guards): actual records being shared.
   for (const g of CONVERSATION.guards ?? []) questions[`guard_${g.id}`] = noul(g.instructions);
-  if (glossary.length) {
-    questions.intent_explain = choice(P.explain, {
-      ...Object.fromEntries(glossary.map((g) => [g.term, g.describe])),
-      none: P.noneShort,
-    });
-  }
+  // "What's a KV cache?", "Why llama.cpp?": which concept (knowledge.json), by its aliases only, and
+  // whether the speaker asks why it is in (or suggested for) this build.
+  questions.intent_explain = choice(P.explain, { ...explainCriteria(), none: P.noneShort });
+  questions.intent_explain_why = noul(P.explainWhy);
   questions.intent_uncaptured = noul(
     prompt(P.uncaptured, { topics: SLOTS.map((s) => s.label).join(', ') }),
   );
@@ -722,6 +733,36 @@ function statedNumber(range, picked, words) {
     .filter((n) => n / picked <= factor && picked / n <= factor)
     .sort((a, b) => Math.abs(Math.log(a / picked)) - Math.abs(Math.log(b / picked)));
   return near[0] ?? picked;
+}
+
+/**
+ * What a concept (knowledge.json) shows besides its explanation: its own option's card ("Why
+ * llama.cpp?" → the llama.cpp card) or its options side by side ("M5 Max or M5 Ultra?"), where
+ * the build has them.
+ */
+function conceptView(concept, state, request) {
+  const c = context(state);
+  const optionOf = (slotId, value) => {
+    const slot = SLOT(slotId);
+    if (!slot?.facts || !(slot.relevant(c) || slot.isStatic(c))) return null;
+    const seen = request.visible.find(
+      (o) => o.slot === slotId && String(o.value) === String(value),
+    );
+    if (seen) return seen;
+    const o = findOption(slot, c, value);
+    return o ? { slot: slotId, value: o.value, label: o.label, key: keyOf(slotId, o.value) } : null;
+  };
+  const option = concept.option ? optionOf(concept.option.slot, concept.option.value) : null;
+  const values = concept.compare
+    ? concept.compare.values
+        .map((v) => optionOf(concept.compare.slot, v)?.value)
+        .filter((v) => v != null)
+        .slice(0, BUDGET.maxCompared)
+    : [];
+  return {
+    option,
+    compare: values.length >= 2 ? { slot: concept.compare.slot, values } : null,
+  };
 }
 
 export function resolveAnswers(state, answers, request, partial) {
@@ -966,16 +1007,21 @@ export function resolveAnswers(state, answers, request, partial) {
       p(answers[name]) >= T.take ? { value: answers[name].choice, p: p(answers[name]) } : null;
     const act = top('intent_act')?.value ?? 'decide';
     let focus = act === 'navigate' ? top('intent_focus') : null;
-    // A glossary term the question fits better ("Why llama.cpp?") wins over inspecting an option.
-    const glossaryAnswer = top('intent_explain');
+    // A concept the question fits better ("What's quantization?") wins over inspecting an option;
+    // a concept that is an option ("Why llama.cpp?") opens that option's card as well, unless the
+    // speaker is deciding.
+    const explainAnswer = top('intent_explain');
+    const concept = explainAnswer ? entryOf(explainAnswer.value) : null;
+    const shows =
+      concept && act !== 'decide' ? conceptView(concept, state, request) : { option: null };
     const inspectCandidate = act === 'ask' ? top('intent_inspect') : null;
     const inspectAnswer =
-      inspectCandidate && !(glossaryAnswer && glossaryAnswer.p > inspectCandidate.p)
+      inspectCandidate && !(explainAnswer && explainAnswer.p > inspectCandidate.p)
         ? inspectCandidate
         : null;
     let inspected = inspectAnswer
       ? request.visible.find((o) => o.key === inspectAnswer.value)
-      : null;
+      : (shows.option ?? null);
     let compare = null;
     if (act === 'compare') {
       const named = ['compare_first', 'compare_last']
@@ -1021,12 +1067,14 @@ export function resolveAnswers(state, answers, request, partial) {
     // A route (or other step with a stance) said to be compared, without naming two options in a
     // way the generic compare questions caught ("an app or my own computer?").
     if (!compare && typedCompare) compare = typedCompare;
+    // A concept that compares options ("Q4_K_M vs Q8?") shows them side by side.
+    if (!compare && shows.compare && !inspectAnswer) compare = shows.compare;
     // 0. Navigation only counts when the speech act is navigation (see intent_act above).
     // 1. Comparing names two or more options, so it outranks inspecting one or revisiting a step.
     if (compare) inspected = focus = null;
     // 2. Inspecting and revisiting the same step: keep the more probable reading.
     if (focus && inspected && inspected.slot === focus.value) {
-      if (inspectAnswer.p >= focus.p) focus = null;
+      if ((inspectAnswer ?? explainAnswer).p >= focus.p) focus = null;
       else inspected = null;
     }
     // 3. Asking about an option, or comparing it, is not choosing it.
@@ -1085,9 +1133,8 @@ export function resolveAnswers(state, answers, request, partial) {
       }
     }
     // A question about one fact of the build is answered from that fact (rules 6 and 7 yield to
-    // it); a glossary term that fits the question better ("Why llama.cpp?") wins over the fact.
+    // it); a concept that fits the question better ("Why llama.cpp?") wins over the fact.
     const factAnswer = act === 'ask' ? top('intent_fact') : null;
-    const explainAnswer = top('intent_explain');
     const fact =
       factAnswer && !(explainAnswer && explainAnswer.p > factAnswer.p)
         ? request.facts[factAnswer.value]
@@ -1101,7 +1148,7 @@ export function resolveAnswers(state, answers, request, partial) {
     // 6. A general detail request yields to a question about one specific option, fact or term,
     //    and to "go on" after being quiet (carry on talking, not "tell me more").
     const resumed = actions.some((a) => a.type === 'voice' && a.on);
-    if (!inspected && !compare && !fact && !resumed && !top('intent_explain')) {
+    if (!inspected && !compare && !fact && !resumed && !concept) {
       if (yes('intent_more_detail')) actions.push({ type: 'detail', delta: 1 });
       else if (yes('intent_less_detail')) actions.push({ type: 'detail', delta: -1 });
     }
@@ -1126,7 +1173,9 @@ export function resolveAnswers(state, answers, request, partial) {
       (answers.literacy?.score ?? 0) >= CONVERSATION.onTopic.literacyFrom &&
       (act === 'decide' || act === 'ask');
     const chatty = addressedP >= CONVERSATION.confidentlyAddressed || aimedAtAssistant || onTopic;
-    const explain = top('intent_explain');
+    // The concept is explained beside the card or comparison it opened, never beside another one.
+    const ownView =
+      (!inspected || inspected === shows.option) && (!compare || compare === shows.compare);
     const building = actions.some((a) =>
       [
         'set',
@@ -1142,8 +1191,8 @@ export function resolveAnswers(state, answers, request, partial) {
         'dropMember',
       ].includes(a.type),
     );
-    if (explain && !inspected && !compare && !fact)
-      actions.push({ type: 'explain', term: explain.value });
+    if (concept && ownView && !fact)
+      actions.push({ type: 'explain', term: concept.id, why: yes('intent_explain_why') });
     // Recognised small talk is answered whether the act reads as social, a question or "other"
     // ("Can you help me with that?"); the off-topic reply is for remarks nothing recognises.
     else if (chatty && social && !building && ['social', 'ask', 'other'].includes(act))
@@ -1235,8 +1284,8 @@ export function resolveAnswers(state, answers, request, partial) {
  * full request would exceed the token budget, a first pass asks which slots the utterance touches
  * and the second pass only asks those (plus the step on screen).
  */
-export async function interpret(state, text, vm, ask, { partial = false, glossary = [] } = {}) {
-  let request = jevRequest(state, text, vm, { glossary });
+export async function interpret(state, text, vm, ask, { partial = false } = {}) {
+  let request = jevRequest(state, text, vm);
   let routed = null;
   if (request.tokens > BUDGET.requestTokens) {
     const first = await ask(routeRequest(state, text));
@@ -1246,7 +1295,7 @@ export async function interpret(state, text, vm, ask, { partial = false, glossar
       ).map((s) => s.id),
     );
     if (request.asked) routed.add(request.asked);
-    request = jevRequest(state, text, vm, { glossary, only: routed });
+    request = jevRequest(state, text, vm, { only: routed });
   }
   const data = await ask(request.body);
   const resolved = resolveAnswers(state, data.answers ?? {}, request, partial);
@@ -1274,6 +1323,9 @@ export function parseAction(state, action) {
   if (verb === 'clear') return [...into, { type: 'clear', slot: slotId }];
   if (verb === 'focus') return [...into, { type: 'focus', slot: slotId }];
   if (verb === 'detail') return [{ type: 'detail', delta: Number(slotId) }];
+  // "explain:kv_cache" opens a concept in the Explain panel; "explain:index" lists them all.
+  if (verb === 'explain')
+    return [{ type: 'explain', term: target && target !== 'index' ? target : null, via: 'click' }];
   if (verb === 'dep') return [{ type: 'member', member: memberIndex(target) }];
   if (verb === 'add') return [{ type: 'addMember' }];
   if (verb === 'drop') return [{ type: 'dropMember', member: memberIndex(target) }];
@@ -1493,7 +1545,12 @@ export function applyTurn(state, actions) {
         events.push(a);
         navigated = true;
       } else if (a.type === 'close') {
-        next.inspect = next.compare = next.focus = null;
+        next.inspect = next.compare = next.focus = next.explain = null;
+        navigated = true;
+      } else if (a.type === 'explain') {
+        // The Explain panel shows the concept (or the index of concepts) until closed.
+        next.explain = { id: a.term ?? null };
+        events.push(a);
         navigated = true;
       } else if (a.type === 'guard') {
         events.push({
@@ -1649,7 +1706,7 @@ export function applyTurn(state, actions) {
   if (changed && !events.some((e) => e.type === 'undo' || e.type === 'reset'))
     next.past = [...state.past, JSON.parse(before)].slice(-20);
   // Revisit / inspect / compare views are transient: any decision that changes the build closes them.
-  if (changed && !navigated) next.focus = next.inspect = next.compare = null;
+  if (changed && !navigated) next.focus = next.inspect = next.compare = next.explain = null;
   // Loop breaker: turns in a row that changed nothing (no decision, no view, no answer to a
   // question) count up, so the next question can be asked differently (conversation.stall).
   // "Say that again" neither helps nor stalls.
@@ -1676,7 +1733,7 @@ function speakify(s) {
  * The spoken reply for a turn, composed from phrase templates. `seed` makes the wording
  * reproducible (the app passes session id + turn number).
  */
-export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
+export function narrate(prev, next, events, { seed } = {}) {
   if (seed != null) phrases.reseed(String(seed));
   const pc = context(prev);
   const c = context(next);
@@ -1725,8 +1782,12 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (e.type === 'undo') parts.push(say('reply.undo'));
     if (e.type === 'reset') parts.push(say('reply.reset'));
     if (e.type === 'clear') parts.push(say('reply.clear', { label: SLOT(e.slot).label }));
-    if (e.type === 'detail')
+    if (e.type === 'detail') {
       parts.push(say(e.delta > 0 ? 'reply.detail.more' : 'reply.detail.less'));
+      // The concept in the Explain panel, said again at the new level.
+      if (next.explain?.id && !events.some((x) => x.type === 'explain'))
+        parts.push(explainSay(next.explain.id, c, { step: frontier(c)[0]?.id }));
+    }
     if (e.type === 'goal')
       parts.push(
         phrases.render(CONVERSATION.goals.find((g) => g.id === e.kind).say, c, {
@@ -1744,10 +1805,12 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     if (e.type === 'voice') parts.push(say(e.on ? 'reply.voice.on' : 'reply.voice.off'));
     if (e.type === 'fact')
       parts.push(say('reply.fact', { label: e.label, value: e.value, of: e.of }));
-    if (e.type === 'explain') {
-      const g = glossary.find((x) => x.term === e.term);
-      if (g) parts.push(say('reply.explain', { text: c.detail >= 3 ? g.technical : g.simple }));
-    }
+    if (e.type === 'explain')
+      parts.push(
+        e.term
+          ? explainSay(e.term, c, { why: e.why, step: frontier(c)[0]?.id })
+          : say('explain.index'),
+      );
   }
   say1('derived', (e) => {
     const spoken = findOption(SLOT(e.slot), c, e.value)?.spoken;
@@ -1788,17 +1851,21 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
   const clarify = events.find((e) => e.type === 'clarify');
   const open = frontier(c);
   const question = open.length ? open[0].question(c) : '';
+  // A card a concept opened ("Why llama.cpp?") is said by the explanation, not read out again.
+  const explained = events.find((e) => e.type === 'explain' && e.term);
+  const cardSaid = explained && entryOf(explained.term)?.option?.slot === inspect?.slot;
   if (inspect) {
     const slot = SLOT(inspect.slot);
-    parts.push(
-      slot.say
-        ? slot.say(c, inspect.value)
-        : slot
-            .facts(c, inspect.value)
-            .slice(0, 4)
-            .map(([k, v]) => `${k}: ${v}.`)
-            .join(' '),
-    );
+    if (!cardSaid)
+      parts.push(
+        slot.say
+          ? slot.say(c, inspect.value)
+          : slot
+              .facts(c, inspect.value)
+              .slice(0, 4)
+              .map(([k, v]) => `${k}: ${v}.`)
+              .join(' '),
+      );
   } else if (compare) {
     const slot = SLOT(compare.slot);
     const table = factsTable(c, slot, compare.values);
@@ -1840,7 +1907,9 @@ export function narrate(prev, next, events, { seed, glossary = [] } = {}) {
     const goalAsks = events.some(
       (e) => e.type === 'goal' && CONVERSATION.goals.find((g) => g.id === e.kind)?.replacesQuestion,
     );
-    if (question && !goalAsks) parts.push(question);
+    // A concept opened by a click on the Explain panel is read without the open question again.
+    const panelOnly = events.some((e) => e.type === 'explain' && e.via === 'click');
+    if (question && !goalAsks && !panelOnly) parts.push(question);
     // The finished build is summarised when it changed, not after every remark, and not for a
     // figure that only tunes the load (a number of users).
     else if (completeSay(c) && [...changedSlots].some((id) => SLOT(id)?.summarize !== false))

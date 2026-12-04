@@ -6,6 +6,7 @@ import rawSchema from './schema.json' with { type: 'json' };
 import { holds } from './expressions.js';
 import { splitKey } from './group.js';
 import { COLLECTIONS, activeRoutes, deriveContext } from './providers.js';
+import { CATEGORIES, ENTRIES, buildFacts, entryOf } from './knowledge.js';
 import { createPhrasebook, get } from './template.js';
 
 // Named conditions: "@needsPath" wherever a condition goes stands for schema.conditions.needsPath.
@@ -756,6 +757,226 @@ export function consequences(c, changed, changedAny = changed) {
     .filter((x) => holds(x.when, env))
     .map((x) => resolve(x.say, c, env))
     .filter(Boolean);
+}
+
+// ---------- explanations (knowledge.json, numbers from knowledge.js) ----------
+// A concept is said at the speaker's detail level and followed by what it means for the build in
+// view: the entry's `context` kinds pick phrasebook `explain.ctx.*` lines over the build's own
+// numbers (knowledge.js buildFacts) and its options (chosen, suggested, ruled out). Kinds that need
+// a build say so once when there is none yet; nothing is guessed.
+const BUILD_KINDS = new Set(['speed', 'depth', 'faster', 'memory', 'estimate', 'kvcache']);
+const sayIn = (c, key, scope = {}) => phrases.say(key, { ...c, ...scope }, { detail: c.detail });
+const optionIn = (slot, c, value) =>
+  value == null ? null : (slot.options(c).find((o) => String(o.value) === String(value)) ?? null);
+const nameOf = (o) => o.spoken ?? o.label;
+
+/** The option a concept names, in this build: chosen, suggested, ruled out, or beside another. */
+function optionLines(slot, c, value) {
+  if (!slot || !slot.inRoute(c) || !slot.relevant(c) || slot.kind !== 'choice') return [];
+  const o = optionIn(slot, c, value);
+  if (!o) return [];
+  const current = optionIn(slot, c, c.values[slot.id]);
+  const suggested = slot.options(c).find((x) => x.recommended && !x.disabled) ?? null;
+  const s = { name: nameOf(o), label: slot.label, because: o.because };
+  const same = (x) => x && String(x.value) === String(o.value);
+  if (same(current))
+    return [
+      sayIn(
+        c,
+        same(suggested) ? 'explain.ctx.option.chosen_suggested' : 'explain.ctx.option.chosen',
+        s,
+      ),
+    ];
+  if (o.disabled) return [sayIn(c, 'explain.ctx.option.ruled_out', { ...s, reason: o.disabled })];
+  if (current) return [sayIn(c, 'explain.ctx.option.instead', { ...s, current: nameOf(current) })];
+  if (same(suggested)) return [sayIn(c, 'explain.ctx.option.suggested', s)];
+  if (suggested)
+    return [
+      sayIn(c, 'explain.ctx.option.other', {
+        ...s,
+        suggested: nameOf(suggested),
+        because: suggested.because,
+      }),
+    ];
+  return [sayIn(c, 'explain.ctx.option.available', s)];
+}
+
+/** The step a concept explains: what the build has there, or what is suggested for it. */
+function stepLines(slot, c) {
+  if (!slot || !slot.inRoute(c) || !slot.relevant(c) || slot.kind !== 'choice') return [];
+  const current = optionIn(slot, c, c.values[slot.id]);
+  if (current)
+    return [sayIn(c, 'explain.ctx.step.chosen', { label: slot.label, name: nameOf(current) })];
+  const suggested = slot.options(c).find((x) => x.recommended && !x.disabled);
+  return suggested
+    ? [
+        sayIn(c, 'explain.ctx.step.suggested', {
+          label: slot.label,
+          name: nameOf(suggested),
+          because: suggested.because,
+        }),
+      ]
+    : [];
+}
+
+/**
+ * What would make the build faster (an entry's `levers`): a fact that holds (`fact`, optionally
+ * `below` another times `factor`), or the first / fastest option of a step whose `field` beats
+ * the current speed by `gain`.
+ */
+function leverItems(levers, c, scope) {
+  const tps = scope.f?.tps;
+  const items = [];
+  for (const l of levers ?? []) {
+    if (l.fact) {
+      const v = get(scope, l.fact);
+      if (!v) continue;
+      if (l.below && !(v < (l.factor ?? 1) * (get(scope, l.below) ?? -Infinity))) continue;
+      items.push(sayIn(c, l.say, scope));
+    } else if (l.slot && tps) {
+      const slot = SLOT(l.slot);
+      if (!slot?.relevant(c) && !slot?.isStatic(c)) continue;
+      const better = slot
+        .options(c)
+        .filter((o) => !o.disabled && String(o.value) !== String(c.values[slot.id]))
+        .map((o) => ({ o, v: get(o.item ?? {}, l.field) }))
+        .filter((x) => typeof x.v === 'number' && x.v >= l.gain * tps);
+      const pick = l.pick === 'max' ? better.sort((a, b) => b.v - a.v)[0] : better[0];
+      if (pick) items.push(sayIn(c, l.say, { ...scope, name: nameOf(pick.o), tps: pick.v }));
+    }
+  }
+  return items;
+}
+
+function contextLines(entry, c, { step } = {}) {
+  const f = buildFacts(c);
+  const scope = {
+    f,
+    item: c.chosen,
+    ctxK: Math.round(c.opts.contextTokens / 1024),
+    maxK: c.model?.contextMax ? Math.round(c.model.contextMax / 1024) : null,
+  };
+  const say = (key, extra = {}) => sayIn(c, key, { ...scope, ...extra });
+  const out = [];
+  for (const kind of entry.context ?? []) {
+    const n = out.length;
+    if (kind === 'option' && entry.option)
+      out.push(...optionLines(SLOT(entry.option.slot), c, entry.option.value));
+    else if (kind === 'step') out.push(...stepLines(SLOT(entry.step ?? step), c));
+    else if (kind === 'speed' && f?.tps) {
+      out.push(say('explain.ctx.speed'));
+      if (f.bound && phrases.has(`explain.ctx.bound.${f.bound}`))
+        out.push(say(`explain.ctx.bound.${f.bound}`));
+    } else if (kind === 'depth' && f?.tps && f.tpsFull) {
+      out.push(say('explain.ctx.depth'));
+      if (f.kvTip?.full) out.push(say('explain.ctx.depth_kv'));
+    } else if (kind === 'faster' && f?.tps) {
+      const items = leverItems(entry.levers, c, { ...c, ...scope });
+      out.push(
+        items.length ? say('explain.ctx.faster', { items }) : say('explain.ctx.faster_none'),
+      );
+    } else if (kind === 'memory' && f?.usedGb) {
+      out.push(say('explain.ctx.memory'));
+      if (c.chosen?.offloaded) out.push(say('explain.ctx.memory_ram'));
+    } else if (kind === 'moe' && c.model) {
+      const m = c.model;
+      if (m.experts !== undefined && m.activeParamsB)
+        out.push(
+          say(
+            m.experts?.total && m.experts?.active
+              ? 'explain.ctx.moe'
+              : 'explain.ctx.moe_counts_unknown',
+          ),
+        );
+      else if (m.paramsSpoken) out.push(say('explain.ctx.dense'));
+    } else if (kind === 'context' && c.model && scope.maxK) {
+      out.push(say('explain.ctx.context'));
+      if (f?.kvPerSessionGb) out.push(say('explain.ctx.context_kv'));
+    } else if (kind === 'kvcache' && f) {
+      if (f.kvTip?.gb) out.push(say('explain.ctx.kvcache.tip'));
+      else if (f.kvGb) out.push(say('explain.ctx.kvcache.size'));
+    } else if (kind === 'quant' && c.chosen) out.push(say('explain.ctx.quant'));
+    else if (kind === 'offload' && c.chosen)
+      out.push(say(c.chosen.offloaded ? 'explain.ctx.offload' : 'explain.ctx.offload_none'));
+    else if (kind === 'estimate' && f?.tps && f.efficiencyPct != null)
+      out.push(say('explain.ctx.estimate'));
+    else if (kind === 'speculative' && f?.speculative) {
+      const s = f.speculative;
+      if (s.speedup != null) out.push(say('explain.ctx.spec.measured'));
+      else if (s.supported) out.push(say('explain.ctx.spec.supported'));
+      else if (s.mtpLayers || s.drafts) out.push(say('explain.ctx.spec.model'));
+    }
+    if (
+      out.length === n &&
+      BUILD_KINDS.has(kind) &&
+      !f &&
+      !out.includes(say('explain.ctx.needs_build'))
+    )
+      out.push(say('explain.ctx.needs_build'));
+  }
+  return out.filter(Boolean);
+}
+
+/** Text of a concept at a detail level: plain first, then more, then the specifics. */
+const levelTexts = (e, detail) =>
+  detail <= 1 ? [e.short] : detail === 2 ? [e.short, e.detail] : [e.detail, e.technical];
+
+/**
+ * The Explain panel for a concept (null id: the index of every concept by category), with the
+ * build's own lines, related concepts and sources. `step` is the step on screen ("why this one?").
+ */
+export function explainView(id, c, { step = null } = {}) {
+  const detail = c.detail;
+  const e = id ? entryOf(id) : null;
+  const ui = (key, scope = {}) => phrases.say(`ui.explain.${key}`, scope);
+  const labels = {
+    heading: e ? ui('term', { title: e.title }) : ui('heading'),
+    simpler: ui('simpler'),
+    more: ui('more'),
+    close: phrases.say('ui.close'),
+    level: ui('level', { level: detail }),
+    yourBuild: ui('your_build'),
+    related: ui('related'),
+    sources: ui('sources'),
+    index: ui('index'),
+  };
+  if (!e)
+    return {
+      id: null,
+      detail,
+      labels,
+      index: Object.entries(CATEGORIES).map(([key, label]) => ({
+        key,
+        label,
+        items: ENTRIES.filter((x) => x.category === key).map((x) => ({ id: x.id, title: x.title })),
+      })),
+    };
+  return {
+    id: e.id,
+    title: e.title,
+    category: CATEGORIES[e.category] ?? '',
+    detail,
+    labels,
+    texts: levelTexts(e, detail),
+    build: contextLines(e, c, { step }),
+    related: (e.related ?? [])
+      .map(entryOf)
+      .filter(Boolean)
+      .map((x) => ({ id: x.id, title: x.title })),
+    sources: e.sources.map((s) => ({ ...s, checkedText: ui('checked', s) })),
+  };
+}
+
+/**
+ * A concept said aloud: plain at detail 1–2, more at 3, the specifics from 4, then what it means
+ * for this build. Asked as "why …?" the build's own reason comes first.
+ */
+export function explainSay(id, c, { why = false, step = null } = {}) {
+  const e = entryOf(id);
+  if (!e) return '';
+  const text = c.detail <= 2 ? e.short : c.detail === 3 ? e.detail : e.technical;
+  const lines = contextLines(e, c, { step });
+  return (why && lines.length ? [...lines, text] : [text, ...lines]).join(' ');
 }
 
 /** A prompt template from schema.json, filled in. */

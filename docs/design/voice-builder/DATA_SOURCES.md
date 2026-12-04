@@ -95,6 +95,10 @@ As implemented in the demo (`estimator.js`): active bytes = artifact file size Ã
 
 A reservation of GPU/unified memory, RAM and CPU threads; default values are product assumptions, shown and adjustable.
 
+### 5b. Measured overlay (`measured.json`)
+
+`measured-import.mjs --from <benchmark store>` keeps measured decode rows that may be shown, matched to catalog hardware, model, version (exact quant name, else the nearest bits: shown as "near"), engine, cache-depth bucket and parallel sessions, one best row per combination (exact quant first, then controlled runs, then the newest), with the source's credit and the row's own link. 237 rows, 102 KB (store of 2026-12-03). Shown: llm-speed CSV release v2026-11-06 (CC BY 4.0), Spheron GPU benchmarks (CC BY 4.0), RigBase (CC BY 4.0, credited with the original link), tristanbes/m5-ultra-llm-bench (CC BY 4.0), MIT / Apache-2.0 / CC BY repositories (credited), and llama.cpp and MLX GitHub posts as facts with their link. Not shown: LocalScore (terms for its DB export not confirmed), repositories without a licence, llama.cpp thread #23313 (its posts forbid commercial use), RigBase rows that only relay a Reddit post, and llm-speed runs published after the CC BY release (API terms not confirmed). The rule is `publicRecord` in `measured.js`; `measured.check.mjs` checks it and every row's link and credit.
+
 ## 6. Worked example `[estimate]`
 
 Model `Qwen/Qwen-AgentWorld-35B-A3B` (HF, created 2026-06-22, Apache-2.0, 34.66 B parameters, MoE 256 experts / 8 active, 40 layers of which 10 full attention, 2 KV heads, head dim 256, max context 262,144). 74 quantized derivatives on HF; `unsloth/â€¦-GGUF` file sizes: Q3_K_XL 16.8 GB, Q4_K_M 22.13 GB, Q6_K 29.3 GB, Q8_0 36.9 GB, BF16 69.37 GB.

@@ -12,6 +12,7 @@ import { capacityOf } from './capacity.js';
 import { makeContext, phrases } from './domain.js';
 import { CATALOG } from './providers.js';
 import { staticSvg, HEIGHT as BENCH_H, WIDTH as BENCH_W } from './bench/build.js';
+import { measuredText } from './gauge.js';
 import {
   KIND_WORD,
   ROUTE_WORD,
@@ -206,17 +207,22 @@ export function sheetData(c) {
     cap?.maxConcurrency != null ? 'est' : '',
   );
   const full = cap?.speed?.full;
+  // A public measurement of the same build (measured.js) follows the estimate, with its source.
+  const measured = cap?.measured ? ` · ${measuredText(cap.measured)}` : '';
+  const low = cap?.confidence === 'low' ? ' · low-confidence estimate' : '';
   row(
     'gauge',
     'per_stream',
     cap?.perStreamTps != null &&
-      (full != null && full < cap.perStreamTps * 0.99
-        ? say('per_stream_value', {
-            start: num(cap.perStreamTps),
-            full: num(full),
-            ctx: `${num(contextTokens / 1024)}K`,
-          })
-        : `~${num(cap.perStreamTps)} tok/s`),
+      `${
+        full != null && full < cap.perStreamTps * 0.99
+          ? say('per_stream_value', {
+              start: num(cap.perStreamTps),
+              full: num(full),
+              ctx: `${num(contextTokens / 1024)}K`,
+            })
+          : `~${num(cap.perStreamTps)} tok/s`
+      }${low}${measured}`,
   );
   row('gauge', 'aggregate', cap?.aggregateTps != null && `~${num(cap.aggregateTps)} tok/s`);
   if (engine) row('engine', 'kv_cache', cap?.kvSetting ?? say('kv_default'), 'src');
@@ -318,6 +324,8 @@ export function sheetData(c) {
     cap?.kvSuggestion?.source,
     cap?.speculative?.measured?.runs?.[0],
     cap?.speculative?.measured ? 'https://llm-speed.com/data' : null,
+    cap?.measured?.url,
+    engine?.calibration?.source,
   ].filter((s, i, all) => s && all.indexOf(s) === i);
   const A = CATALOG.assumptions;
   const assumptions = [

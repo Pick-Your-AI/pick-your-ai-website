@@ -12,12 +12,13 @@
 // Every figure is an estimate from capacity.js (rows marked est.), a sourced catalog fact (list
 // price) or a sourced electricity price (electricity.js); unknown is shown as unknown, never 0.
 import { capacityOf } from './capacity.js';
-import { CATALOG } from './providers.js';
+import { CATALOG, COLLECTIONS } from './providers.js';
 import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
 import { CURRENCIES, formatMoney, formatRate, regionGroups, resolvePrice } from './electricity.js';
 import { makeContext } from './domain.js';
-import { mixGauge } from './gauge.js';
+import addOptions from './compare.json' with { type: 'json' };
+import { fmtMeasured, measuredHtml, measuredNear, mixGauge } from './gauge.js';
 import {
   KIND_WORD,
   costSources,
@@ -73,6 +74,38 @@ const tps = (x) => num(x, x < 10 ? 1 : 0);
 const gbText = (x) => num(x, x < 100 ? 1 : 0);
 const ctxText = (tokens) => `${Math.round(tokens / 1024)}K`;
 const sessionsText = (n) => (n === 1 ? '1 session' : `${num(n)} sessions`);
+
+/**
+ * The options of every other way of getting the AI, one group per route (compare.json): up front
+ * the plans you already have, the group's `first` ids, the route's shortlist (on its own route) or
+ * its first pick, then one per vendor until `show`; the rest behind "More". Options left out by a
+ * requirement are not offered; `shown` keys (columns already there) are skipped.
+ */
+export function routeGroups(you, shown = new Set()) {
+  return addOptions.groups.map((g) => {
+    const all = (COLLECTIONS[g.collection]?.(you) ?? []).filter(
+      (x) => x && x.eligibility !== 'excluded',
+    );
+    const picked = new Map();
+    const take = (x) => x && !picked.has(x.key) && picked.set(x.key, x);
+    all.filter((x) => x.have).forEach(take);
+    for (const id of g.first) take(all.find((x) => String(x.id) === id));
+    if (you.route === g.route)
+      (you.shortlist ?? []).forEach((s) => take(all.find((x) => x.key === s.key) ?? s));
+    else take(you.routeTops?.[g.route]);
+    const vendors = new Set([...picked.values()].map((x) => x.vendor ?? x.title));
+    for (const x of all) {
+      if (picked.size >= g.show) break;
+      const v = x.vendor ?? x.title;
+      if (vendors.has(v)) continue;
+      vendors.add(v);
+      take(x);
+    }
+    const up = [...picked.values()].filter((x) => !shown.has(x.key));
+    const rest = all.filter((x) => !picked.has(x.key) && !shown.has(x.key));
+    return { ...g, up, rest };
+  });
+}
 
 /**
  * Everything one column shows, from a build's context: capacity at the build's own context and
@@ -198,7 +231,8 @@ const SECTIONS = [
         cell: (m, y, s) =>
           m.r.fits && m.r.perStreamTps != null
             ? `<span class="cmp-line">${fig(tps(m.r.perStreamTps), 'tok/s')}${y === m ? '' : delta(m.r.perStreamTps, y.r.perStreamTps, DIFF.speed)}</span>` +
-              bar(m.r.perStreamTps, s.perStream, y.r.perStreamTps)
+              bar(m.r.perStreamTps, s.perStream, y.r.perStreamTps) +
+              (m.r.measured ? `<span class="cmp-meas">${measuredHtml(m.r.measured)}</span>` : '')
             : null,
       },
       {
@@ -452,6 +486,22 @@ export function localCandidate(c, m, price, scenario = null, given = null) {
     r.fits && r.perStreamTps != null
       ? est('tps', 'Per session', tps(r.perStreamTps), 'tok/s', 'speed')
       : est('tps', 'Per session', null, 'tok/s', 'speed'),
+    // The measured speed of the same build (or a near one), cited: measured.js.
+    ...(r.fits && r.measured
+      ? [
+          {
+            key: 'measured',
+            label: 'Measured',
+            value: `${fmtMeasured(r.measured.tps)}${measuredNear(r.measured) ? ` ${measuredNear(r.measured)}` : ''}`,
+            unit: 'tok/s',
+            row: 'speed',
+            status: 'sourced',
+            source: r.measured.url,
+            checked: r.measured.date,
+            note: `${r.measured.sourceName}${r.measured.licence ? ` (${r.measured.licence})` : ''}`,
+          },
+        ]
+      : []),
     est(
       'sessions',
       'Sessions at once',
@@ -790,19 +840,46 @@ export function createCompare(
     $('.cmp-sub').innerHTML = `${esc(you.model?.name ?? '')} · all at <b>${conditions}</b>`;
   }
 
-  /** Buttons that add other options (data-addc) to the comparison. */
-  const optionList = (list) =>
+  /** Buttons that add other options (data-addc) to the comparison; `kind`: say each one's kind. */
+  const optionList = (list, kind = true) =>
     `<ul class="cmp-add-list">${list
       .map(
         (x) =>
-          `<li><button type="button" data-addc="${esc(x.key)}">${esc(x.title)}<small>${esc([KIND_WORD[x.kind], subtitleOf(x)].filter(Boolean).join(' · '))}</small></button></li>`,
+          `<li><button type="button" data-addc="${esc(x.key)}">${esc(x.title)}<small>${esc([kind && KIND_WORD[x.kind], subtitleOf(x)].filter(Boolean).join(' · '))}</small></button></li>`,
       )
       .join('')}</ul>`;
 
+  /**
+   * The other ways, grouped by route: tops of routes without a group (your own machine or
+   * server) first, then each group's options up front and the rest behind a "More" disclosure.
+   */
+  function waysHtml(you, shown, { local = true } = {}) {
+    const grouped = new Set(addOptions.groups.map((g) => g.route));
+    const own = Object.entries(you.routeTops ?? {})
+      .filter(([route, x]) => x && !grouped.has(route) && !shown.has(x.key))
+      .filter(([, x]) => local || x.kind !== 'local')
+      .map(([, x]) => x);
+    const groups = routeGroups(you, shown).filter((g) => g.up.length || g.rest.length);
+    return (
+      (own.length ? optionList(own) : '') +
+      groups
+        .map(
+          (g, i) =>
+            `<h4 class="cmp-add-h" id="cmp-add-${uid}-${i}">${esc(g.title)}</h4>` +
+            `<div role="group" aria-labelledby="cmp-add-${uid}-${i}">` +
+            (g.up.length ? optionList(g.up, false) : '') +
+            (g.rest.length
+              ? `<details class="cmp-add-more"><summary>${esc(g.more)} <span class="cmp-add-n">(${g.rest.length})</span></summary>${optionList(g.rest, false)}</details>`
+              : '') +
+            `</div>`,
+        )
+        .join('')
+    );
+  }
+
   function renderAdd(you, shownHw) {
     const free = HARDWARE.filter((h) => !shownHw.has(h.id));
-    // Not a machine at all: the best option of each other route, at the same task.
-    const ways = Object.values(you.routeTops ?? {}).filter((x) => x && x.kind !== 'local');
+    const ways = waysHtml(you, new Set(), { local: false });
     addBox.innerHTML =
       `<span class="cmp-plus" aria-hidden="true">+</span>` +
       `<h3 id="cmp-add-${uid}">Add a machine</h3>` +
@@ -815,10 +892,10 @@ export function createCompare(
             )
             .join('')}</ul>`
         : '<p class="cmp-spec">Every machine in the catalog is in the comparison.</p>') +
-      (ways.length
+      (ways
         ? `<h3 class="cmp-add-h">Or not on your own machine</h3>` +
-          `<p class="cmp-spec">The first option of each other way, at your use.</p>` +
-          optionList(ways)
+          `<p class="cmp-spec">Other ways to get the AI, at your use.</p>` +
+          ways
         : '');
   }
 
@@ -835,10 +912,12 @@ export function createCompare(
   let sheetModule = null;
   const loadSheet = () => import('./datasheet.js').then((m) => (sheetModule = m)).catch(() => null);
   const candidateMode = () => entries.some((e) => e.cand);
-  /** Options that can be added: the shortlist, then the first option of every route. */
+  /** Options that can be added: the shortlist, the first option of every route, then every
+   *  option of the grouped routes (routeGroups). */
   const offered = (you) => {
     const out = [];
-    for (const x of [...(you.shortlist ?? []), ...Object.values(you.routeTops ?? {})])
+    const groups = routeGroups(you).flatMap((g) => [...g.up, ...g.rest]);
+    for (const x of [...(you.shortlist ?? []), ...Object.values(you.routeTops ?? {}), ...groups])
       if (x && !out.some((o) => o.key === x.key)) out.push(x);
     return out;
   };
@@ -1402,14 +1481,12 @@ export function createCompare(
   function renderAddCandidates(you, cols, y) {
     const shown = new Set(cols.map((col) => col.cand.key));
     // Your own build is already your column: its route's option is not offered again.
-    const free = offered(you).filter((x) => !shown.has(x.key) && !(y && x.kind === 'local'));
+    const ways = waysHtml(you, shown, { local: !y });
     addBox.innerHTML =
       `<span class="cmp-plus" aria-hidden="true">+</span>` +
       `<h3 id="cmp-add-${uid}">Add an option</h3>` +
-      `<p class="cmp-spec">From your shortlist and the other ways, at the same use.</p>` +
-      (free.length
-        ? optionList(free)
-        : '<p class="cmp-spec">Every option offered is in the comparison.</p>');
+      `<p class="cmp-spec">Every way to get the AI, at the same use.</p>` +
+      (ways || '<p class="cmp-spec">Every option offered is in the comparison.</p>');
   }
 
   function update() {
@@ -1565,7 +1642,7 @@ export function createCompare(
     'wheel',
     (e) => {
       if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-      if (e.target.closest('select, .cmp-add-list')) return;
+      if (e.target.closest('select, .cmp-add-list, .cmp-add-more')) return;
       if (scroller.scrollWidth <= scroller.clientWidth) return;
       e.preventDefault();
       const notch = e.deltaMode !== 0 || (Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);

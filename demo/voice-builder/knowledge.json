@@ -1,0 +1,1682 @@
+{
+  "about": "Concepts the assistant can explain by voice or click: what a term means at three levels (short, detail, technical), which concepts are related, and where each fact comes from (sources checked on the date given). `option` ties a concept to an option of a step (\"Why llama.cpp?\" also opens its card), `compare` to options shown side by side, `step` to the step it explains (the ⓘ on that step's heading), and `context` names the build facts said with it (phrasebook explain.ctx.<kind>), computed from the current build by knowledge.js. Numbers about a build are never written here: they come from the catalog and the estimator at the time of asking.",
+  "categories": {
+    "engines": "Engines and apps",
+    "formats": "Files and versions",
+    "memory": "Memory",
+    "context": "Context and tokens",
+    "speed": "Speed",
+    "moe": "Model design",
+    "multi": "Several GPUs or machines",
+    "hardware": "Hardware",
+    "hosting": "Hosting, APIs and prices",
+    "privacy": "Privacy and compliance",
+    "demo": "About these numbers"
+  },
+  "entries": [
+    {
+      "id": "inference_engine",
+      "title": "Inference engine",
+      "category": "engines",
+      "aliases": ["inference engine", "engine", "runtime", "what software runs the model"],
+      "short": "An inference engine is the program that loads a model's file and generates its answers.",
+      "detail": "The model is just a file of numbers; the engine reads it into memory, turns your words into tokens and produces the reply one token at a time. Engines differ in which file formats and hardware they run, whether they come with a chat app or an API, and how well they serve many people at once.",
+      "technical": "Engines implement the forward pass, the KV cache, sampling and scheduling. llama.cpp runs GGUF on CPU, CUDA, Metal, HIP, Vulkan and more; MLX targets Apple silicon; vLLM is built for high-throughput serving with PagedAttention and continuous batching.",
+      "related": ["llama_cpp", "ollama", "lm_studio", "mlx", "vllm", "engines_compared"],
+      "step": "engine",
+      "context": ["step"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "llama_cpp",
+      "title": "llama.cpp",
+      "category": "engines",
+      "aliases": ["llama.cpp", "llama c p p", "llama-server", "llama server", "why llama.cpp"],
+      "short": "llama.cpp is free, open-source software that runs AI models on your own computer, on almost any graphics card or processor.",
+      "detail": "It runs GGUF files, the format most downloadable quantized models come in. Its server comes with a built-in chat app and an OpenAI-compatible API, and it can keep part of a model in system RAM when the graphics memory runs out.",
+      "technical": "C/C++ on the ggml library, MIT licence. llama-server: -ngl sets the layers kept in VRAM, --n-cpu-moe keeps the MoE expert weights of the first N layers on the CPU, -np sets parallel slots (continuous batching is on by default), -ctk/-ctv set the KV-cache type (default f16), -sm layer or tensor splits a model across GPUs, and --spec-type draft-mtp or draft-eagle3 turns on speculative decoding.",
+      "related": [
+        "gguf",
+        "system_ram_offload",
+        "moe_expert_offload",
+        "openai_compatible_api",
+        "engines_compared"
+      ],
+      "option": { "slot": "engine", "value": "llamacpp" },
+      "context": ["option", "speed"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "ollama",
+      "title": "Ollama",
+      "category": "engines",
+      "aliases": ["Ollama", "oh llama", "why Ollama"],
+      "short": "Ollama is an app that downloads and runs open models on your computer with very little setup.",
+      "detail": "You pick a model by name and it fetches and runs it, with a local API that other apps can call, including an OpenAI-compatible one. It runs GGUF models and can import Safetensors models.",
+      "technical": "Ollama serves a REST API and OpenAI-compatible endpoints on the local machine. Flash Attention is used automatically where the backend supports it; OLLAMA_KV_CACHE_TYPE sets the K/V cache type (f16 default, q8_0 at about half the memory, q4_0 at about a quarter), which needs Flash Attention.",
+      "related": ["llama_cpp", "lm_studio", "kv_cache_quantization", "openai_compatible_api"],
+      "option": { "slot": "engine", "value": "ollama" },
+      "context": ["option", "speed"],
+      "sources": [
+        { "url": "https://github.com/ollama/ollama/blob/main/README.md", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ollama/ollama/blob/main/docs/import.mdx",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ollama/ollama/blob/main/docs/faq.mdx",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "lm_studio",
+      "title": "LM Studio",
+      "category": "engines",
+      "aliases": ["LM Studio", "L M studio", "why LM Studio"],
+      "short": "LM Studio is a desktop app for Mac, Windows and Linux that downloads and runs models with a chat window.",
+      "detail": "It runs GGUF models through llama.cpp on all three systems, and on Apple silicon Macs it can also run MLX models. It can also serve an OpenAI-compatible API for other programs.",
+      "technical": "LM Studio bundles llama.cpp (GGUF) and, on Apple silicon, MLX runtimes; its local server exposes OpenAI-compatible endpoints. Requirements: Apple silicon Macs, x64/ARM64 Windows and x64 Linux.",
+      "related": ["llama_cpp", "mlx", "ollama", "openai_compatible_api"],
+      "option": { "slot": "engine", "value": "lmstudio" },
+      "context": ["option", "speed"],
+      "sources": [
+        { "url": "https://lmstudio.ai/docs/app", "checked": "2026-12-03" },
+        { "url": "https://lmstudio.ai/docs/developer/openai-compat", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "mlx",
+      "title": "MLX",
+      "category": "engines",
+      "aliases": ["MLX", "mlx-lm", "M L X", "Apple MLX", "why MLX"],
+      "short": "MLX is Apple's machine-learning framework for Apple silicon; mlx-lm runs language models with it.",
+      "detail": "MLX arrays live in the Mac's unified memory, so the processor and the graphics chip share them without copies. mlx-lm loads models from Hugging Face, can quantize them (for example to 4-bit) and has its own server.",
+      "technical": "MLX: NumPy-like API, lazy computation, unified memory model. mlx-lm: mlx_lm.convert -q quantizes, mlx_lm.server serves an HTTP API; MLX-format models are published by the mlx-community organisation on Hugging Face. It runs MLX-format weights, not GGUF.",
+      "related": ["mlx_format", "unified_memory", "engines_compared", "llama_cpp"],
+      "option": { "slot": "engine", "value": "mlx" },
+      "context": ["option", "speed"],
+      "sources": [
+        { "url": "https://github.com/ml-explore/mlx/blob/main/README.md", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ml-explore/mlx-lm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "vllm",
+      "title": "vLLM",
+      "category": "engines",
+      "aliases": ["vLLM", "v L L M", "why vLLM"],
+      "short": "vLLM is an open-source server built to answer many requests at once with high total throughput.",
+      "detail": "It manages the conversation memory (KV cache) in pages so little is wasted, and keeps adding new requests to the running batch. That makes it the usual choice for serving many users or an API, rather than a single person's laptop.",
+      "technical": "PagedAttention, continuous batching, chunked prefill and prefix caching; quantization incl. FP8, NVFP4, INT4/INT8, GPTQ/AWQ and GGUF; tensor, pipeline, data, expert and context parallelism; speculative decoding (n-gram, EAGLE and others); an OpenAI-compatible API server.",
+      "related": [
+        "paged_attention",
+        "continuous_batching",
+        "tensor_parallel",
+        "safetensors",
+        "engines_compared"
+      ],
+      "option": { "slot": "engine", "value": "vllm" },
+      "context": ["option", "speed"],
+      "sources": [
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://arxiv.org/abs/2309.06180", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "engines_compared",
+      "title": "MLX vs llama.cpp vs vLLM",
+      "category": "engines",
+      "aliases": [
+        "MLX vs llama.cpp vs vLLM",
+        "difference between the engines",
+        "llama.cpp or vLLM",
+        "MLX or llama.cpp",
+        "which engine is better"
+      ],
+      "short": "llama.cpp runs on almost anything, MLX is made for Macs, and vLLM is made for serving many people on big GPUs.",
+      "detail": "llama.cpp runs GGUF files on Nvidia, AMD, Apple and plain processors and can spill into system RAM. MLX runs MLX-format files on Apple silicon only. vLLM runs the original weights and many quantized formats on server GPUs, and shines when many requests arrive at once.",
+      "technical": "Formats: llama.cpp GGUF; MLX the MLX format (safetensors with MLX quantization); vLLM safetensors plus FP8, NVFP4, GPTQ/AWQ and GGUF. Scheduling: llama-server uses parallel slots with continuous batching; vLLM adds PagedAttention, chunked prefill and prefix caching. Multi-GPU: llama.cpp layer or experimental tensor split; vLLM tensor, pipeline and data parallelism.",
+      "related": ["llama_cpp", "mlx", "vllm", "inference_engine"],
+      "compare": { "slot": "engine", "values": ["mlx", "llamacpp", "vllm"] },
+      "context": ["step"],
+      "step": "engine",
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://github.com/ml-explore/mlx/blob/main/README.md", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "openai_compatible_api",
+      "title": "OpenAI-compatible API",
+      "category": "engines",
+      "aliases": [
+        "OpenAI-compatible API",
+        "OpenAI compatible",
+        "local API",
+        "chat completions endpoint"
+      ],
+      "short": "An OpenAI-compatible API means programs written for OpenAI's API can talk to your own engine instead.",
+      "detail": "You point the program at your own machine's address instead of OpenAI's, and the same requests work. llama.cpp's server, Ollama, LM Studio and vLLM all offer one.",
+      "technical": "The engine serves routes such as /v1/chat/completions with OpenAI's request and response shapes; llama-server also serves responses and embeddings routes. Client libraries only change their base URL.",
+      "related": ["llama_cpp", "ollama", "lm_studio", "vllm", "model_api"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://lmstudio.ai/docs/developer/openai-compat", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "continuous_batching",
+      "title": "Continuous batching and sessions at once",
+      "category": "speed",
+      "aliases": [
+        "continuous batching",
+        "dynamic batching",
+        "parallel slots",
+        "sessions at once",
+        "concurrent sessions",
+        "how many users at once"
+      ],
+      "short": "Continuous batching lets one engine answer several conversations together, which raises the total speed but slows each one a little.",
+      "detail": "Each step the engine produces one token for every active conversation, reading the model's weights once for all of them. So the total tokens per second grows with more conversations, while each person's speed falls, mostly because every conversation's memory (its KV cache) must also be read.",
+      "technical": "llama-server: -np sets the number of slots, -cb continuous batching is on by default, and the context size is shared by the slots. Per step: weights read once + Σ KV cache of all sessions; total throughput = per-session tok/s × sessions until compute or memory runs out.",
+      "related": ["paged_attention", "kv_cache", "tokens_per_second", "vllm"],
+      "step": "concurrency",
+      "context": ["speed"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "paged_attention",
+      "title": "PagedAttention",
+      "category": "engines",
+      "aliases": ["PagedAttention", "paged attention", "KV cache paging"],
+      "short": "PagedAttention stores each conversation's memory in small pages, so a server wastes almost no memory and fits more conversations.",
+      "detail": "Without it, memory is often reserved for the longest possible conversation and much of it sits empty. vLLM's authors report near-zero waste and 2 to 4 times the throughput of earlier systems at the same latency.",
+      "technical": "KV cache blocks are allocated on demand like virtual-memory pages and can be shared within and across requests (e.g. common prefixes). Paper: Kwon et al., SOSP 2023.",
+      "related": ["vllm", "kv_cache", "continuous_batching"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/2309.06180", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "gguf",
+      "title": "GGUF",
+      "category": "formats",
+      "aliases": ["GGUF", "G G U F", "gguf file"],
+      "short": "GGUF is a single-file model format for llama.cpp and the apps built on it, usually holding a quantized version.",
+      "detail": "One file carries the weights and everything needed to load them, like the tokenizer and settings. The quantization type is usually in the name, for example Q4_K_M or Q8_0.",
+      "technical": "Binary format for GGML-based executors: typed key-value metadata plus tensors, mmap-friendly, successor to GGML/GGMF/GGJT. Naming: <BaseName>-<SizeLabel>-<Version>-<Encoding>.gguf; an mtp- sidecar holds multi-token-prediction heads, mmproj- a multimodal projector.",
+      "related": ["llama_cpp", "quantization", "k_quants", "safetensors"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "safetensors",
+      "title": "Safetensors",
+      "category": "formats",
+      "aliases": ["safetensors", "safe tensors", "original weights", "Hugging Face weights"],
+      "short": "Safetensors is the format most models are first published in on Hugging Face, usually at full 16-bit precision.",
+      "detail": "It stores the weights safely (unlike Python's pickle format) and loads fast. vLLM runs it directly; llama.cpp needs it converted to GGUF first.",
+      "technical": "Simple tensor container with a JSON header and zero-copy loading. Quantized checkpoints (FP8, NVFP4, GPTQ/AWQ) are also shipped as safetensors with their quantization config.",
+      "related": ["gguf", "vllm", "full_precision", "fp8"],
+      "sources": [
+        { "url": "https://huggingface.co/docs/safetensors/index", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "mlx_format",
+      "title": "MLX models",
+      "category": "formats",
+      "aliases": ["MLX version", "MLX format", "mlx-community", "4bit MLX"],
+      "short": "An MLX version is a model converted for Apple's MLX, often quantized to 4 or 8 bits, and runs only on Apple silicon.",
+      "detail": "The mlx-community organisation on Hugging Face publishes many of them. They run in MLX (mlx-lm) and in LM Studio on Apple silicon Macs, not in llama.cpp or Ollama.",
+      "technical": "mlx_lm.convert --model <repo> -q writes MLX weights with group-wise quantization; mlx-lm loads them from the Hub by name (e.g. mlx-community/…-4bit).",
+      "related": ["mlx", "quantization", "lm_studio"],
+      "sources": [
+        {
+          "url": "https://github.com/ml-explore/mlx-lm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://lmstudio.ai/docs/app", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "quantization",
+      "title": "Quantization",
+      "category": "formats",
+      "aliases": [
+        "quantization",
+        "quantized",
+        "quant",
+        "4-bit",
+        "8-bit",
+        "what does 4-bit mean",
+        "version"
+      ],
+      "short": "Quantization stores a model's numbers with fewer bits, so the file gets smaller and faster, with some loss of quality.",
+      "detail": "A 16-bit model stores each number in 2 bytes; a 4-bit version needs about a quarter of that. Since generating each word means reading the whole model from memory, a smaller version also answers faster. The loss is small at 8 bits and grows as bits drop.",
+      "technical": "Weights are stored as low-bit integers with per-block scales. Size ≈ parameters × bits per weight ÷ 8. llama.cpp's table for Llama 3.1 8B: F16 16.0 bpw (14.96 GiB), Q8_0 8.50 bpw (7.95 GiB), Q4_K_M 4.89 bpw (4.58 GiB); loss is measured as perplexity or KL divergence and can be reduced with an importance matrix.",
+      "related": ["k_quants", "q8_0", "q4_vs_q8", "i_quants", "full_precision", "imatrix"],
+      "step": "recipe",
+      "context": ["quant"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "k_quants",
+      "title": "K-quants (Q4_K_M, Q6_K…)",
+      "category": "formats",
+      "aliases": ["Q4_K_M", "Q4 K M", "K-quant", "Q5_K_M", "Q6_K", "Q3_K", "what does K_M mean"],
+      "short": "Q4_K_M and its relatives are llama.cpp's K-quants: roughly 4-bit (or 3, 5, 6-bit) versions that keep quality well for their size.",
+      "detail": "The number is the bit width and K means the K-quant scheme; S, M and L are mixes of growing size (Q3_K_S 3.64, Q3_K_M 4.00, Q3_K_L 4.30 bits per number in llama.cpp's table). Q4_K_M is a popular balance of size, speed and quality.",
+      "technical": "Super-blocks of 256 weights (QK_K = 256) with quantized sub-block scales; Q4_K is effectively 4.5 bits per weight, Q5_K 5.5, Q6_K 6.5625. The _S/_M/_L variants mix quant types per tensor (llama-quantize --pure disables the mix): Q4_K_M measured 4.89 bpw on Llama 3.1 8B.",
+      "related": ["quantization", "q8_0", "q4_vs_q8", "i_quants", "gguf"],
+      "context": ["quant"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "q8_0",
+      "title": "Q8_0",
+      "category": "formats",
+      "aliases": ["Q8_0", "Q8", "Q 8", "8-bit GGUF"],
+      "short": "Q8_0 is llama.cpp's 8-bit version: about half the size of 16-bit with very little quality loss.",
+      "detail": "Each group of 32 numbers is stored as 8-bit values with one shared scale. It is the closest GGUF to the original short of 16-bit, and needs about twice the memory and reading time of a 4-bit version.",
+      "technical": "block_q8_0: 32 int8 values + one f16 scale = 34 bytes per 32 weights = 8.5 bits per weight (llama.cpp's table: 8.5008 bpw, 7.95 GiB for Llama 3.1 8B vs 14.96 GiB at F16).",
+      "related": ["quantization", "k_quants", "q4_vs_q8", "full_precision"],
+      "context": ["quant"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "q4_vs_q8",
+      "title": "Q4_K_M vs Q8_0",
+      "category": "formats",
+      "aliases": [
+        "Q4_K_M vs Q8",
+        "4-bit or 8-bit",
+        "Q4 versus Q8",
+        "difference between 4-bit and 8-bit"
+      ],
+      "short": "Q8_0 is closer to the original model; Q4_K_M is a bit over half its size and answers faster, with a little more loss.",
+      "detail": "Generation speed mostly follows file size, so the 4-bit version is usually much faster on the same machine and fits in less memory. Pick 8-bit when it fits and is fast enough; pick 4-bit for speed, longer contexts or a smaller machine.",
+      "technical": "llama.cpp's own table (Llama 3.1 8B, their test machine): Q4_K_M 4.89 bpw, 4.58 GiB, 71.9 tokens/s generation; Q8_0 8.50 bpw, 7.95 GiB, 50.9 tokens/s. Quality loss is measured in perplexity or KL divergence and depends on the model.",
+      "related": ["k_quants", "q8_0", "quantization"],
+      "compare": { "slot": "recipe", "values": ["Q4_K_M", "Q8_0"] },
+      "context": ["quant"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "i_quants",
+      "title": "I-quants (IQ4_XS, IQ2_XXS…)",
+      "category": "formats",
+      "aliases": ["IQ4_XS", "IQ2_XXS", "IQ3", "I-quant", "IQ quant"],
+      "short": "I-quants are llama.cpp's smallest versions, down to about 2 bits per number, for squeezing big models into little memory.",
+      "detail": "They reach smaller sizes than the K-quants, down to about 2.4 bits per number for IQ2_XXS, and are best made with an importance matrix, which reduces the quality loss.",
+      "technical": "llama.cpp's table (Llama 3.1 8B): IQ2_XXS 2.38 bpw, IQ3_M 3.76, IQ4_XS 4.46, IQ4_NL 4.68 bits per weight; an imatrix file reduces the accuracy loss.",
+      "related": ["k_quants", "imatrix", "unsloth_dynamic", "quantization"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "imatrix",
+      "title": "Importance matrix",
+      "category": "formats",
+      "aliases": ["imatrix", "importance matrix", "calibration data"],
+      "short": "An importance matrix records which numbers in a model matter most, so quantization can keep those more precise.",
+      "detail": "It is measured by running the model on sample text. Quantizing with it improves the quality of the result; Unsloth's dynamic quants, for example, are made with one.",
+      "technical": "llama-imatrix computes per-tensor activation statistics on a text dataset; llama-quantize --imatrix uses them (optionally only for chosen tensors) to minimize perplexity and KL-divergence loss.",
+      "related": ["i_quants", "unsloth_dynamic", "quantization"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/imatrix/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "unsloth_dynamic",
+      "title": "Unsloth Dynamic (UD) quants",
+      "category": "formats",
+      "aliases": ["UD", "Unsloth dynamic", "UD-Q4_K_XL", "UD-Q2_K_XL", "Unsloth quant"],
+      "short": "Files named UD-… are Unsloth's Dynamic quants: each layer gets its own quantization type instead of one type for the whole model.",
+      "detail": "Unsloth chooses the type per layer, differently for each model, using a calibration dataset, to keep quality at small sizes. They are GGUF files and run in llama.cpp and the apps built on it.",
+      "technical": "Unsloth Dynamic 2.0 adjusts the quantization type of every possible layer per model, with a hand-curated calibration set of over 1.5M tokens (imatrix); applies to all their current GGUF uploads.",
+      "related": ["imatrix", "i_quants", "k_quants", "gguf"],
+      "sources": [
+        {
+          "url": "https://docs.unsloth.ai/basics/unsloth-dynamic-2.0-ggufs",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "full_precision",
+      "title": "Full precision (BF16, F16)",
+      "category": "formats",
+      "aliases": ["full precision", "BF16", "bfloat16", "F16", "FP16", "16-bit", "unquantized"],
+      "short": "Full precision is the model as it was released, with 16 bits (2 bytes) per number: the most faithful and the biggest version.",
+      "detail": "BF16 keeps the same range of values as 32-bit numbers in half the memory, which is why models are trained and published in it. Running it needs three to four times the memory of a 4-bit version and is correspondingly slower to generate.",
+      "technical": "bfloat16: same dynamic range as float32 with fewer mantissa bits, half the memory. Weights ≈ 2 bytes × parameters before the KV cache and runtime overhead (llama.cpp's table: F16 16.0 bpw).",
+      "related": ["quantization", "q8_0", "fp8", "safetensors"],
+      "context": ["quant"],
+      "sources": [
+        { "url": "https://cloud.google.com/tpu/docs/bfloat16", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "fp8",
+      "title": "FP8",
+      "category": "formats",
+      "aliases": ["FP8", "F P 8", "8-bit floating point", "E4M3"],
+      "short": "FP8 stores each number as an 8-bit floating-point value, halving memory compared with 16-bit; recent server GPUs compute with it directly.",
+      "detail": "Model makers often publish an FP8 version alongside the 16-bit one. vLLM runs FP8 models; llama.cpp also accepts an f8_e4m3 type for its KV cache.",
+      "technical": "E4M3 (4 exponent, 3 mantissa bits) is the common inference variant; 1 byte per weight plus scales. vLLM lists FP8 among its quantization methods; llama-server -ctk allows f8_e4m3.",
+      "related": ["nvfp4", "full_precision", "vllm", "quantization"],
+      "context": ["quant"],
+      "sources": [
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "nvfp4",
+      "title": "NVFP4",
+      "category": "formats",
+      "aliases": ["NVFP4", "N V F P 4", "FP4", "4-bit floating point"],
+      "short": "NVFP4 is NVIDIA's 4-bit floating-point format for Blackwell GPUs, a quarter of 16-bit's size.",
+      "detail": "Every 16 numbers share a fine-grained FP8 scale, plus one scale per tensor, which keeps accuracy close to FP8. NVIDIA reports 1% or less accuracy loss versus FP8 on DeepSeek-R1-0528.",
+      "technical": "4-bit E2M1 values in 16-value micro-blocks with an E4M3 FP8 scale each and a second-level FP32 per-tensor scale; native on Blackwell tensor cores; served by vLLM.",
+      "related": ["fp8", "quantization", "vllm"],
+      "context": ["quant"],
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "vram",
+      "title": "VRAM (graphics memory)",
+      "category": "memory",
+      "aliases": ["VRAM", "video memory", "GPU memory", "graphics memory"],
+      "short": "VRAM is the graphics card's own memory; a model runs fastest when it fits there entirely.",
+      "detail": "Graphics memory is very fast, so the card can read the whole model for every word it writes. Whatever does not fit has to sit in the computer's normal memory, which is much slower to reach.",
+      "technical": "Weights, KV cache and activations resident in VRAM avoid PCIe transfers. Example: the RTX 5090 has 32 GB of GDDR7 on a 512-bit interface and a 575 W total graphics power.",
+      "related": ["memory_bandwidth", "system_ram_offload", "memory_needed", "unified_memory"],
+      "context": ["memory"],
+      "sources": [
+        {
+          "url": "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "unified_memory",
+      "title": "Unified memory",
+      "category": "memory",
+      "aliases": ["unified memory", "shared memory on a Mac", "Apple memory"],
+      "short": "Unified memory is one pool shared by a chip's processor and graphics, so a Mac or a DGX Spark can use most of its memory for a model.",
+      "detail": "There is no separate graphics memory to fill and no copying between the two. That is why a Mac with a lot of memory can hold models no single gaming graphics card can, though its bandwidth is usually lower than a top graphics card's.",
+      "technical": "CPU and GPU address the same physical memory (MLX arrays live in shared memory). This demo assumes the GPU may use 75% of it, an assumption, not a vendor figure. Apple lists 614 GB/s for M5 Max and 1.2 TB/s for M5 Ultra; NVIDIA lists up to 128 GB unified memory for DGX Spark.",
+      "related": ["memory_bandwidth", "mlx", "m5max_vs_m5ultra", "vram"],
+      "context": ["memory"],
+      "sources": [
+        { "url": "https://github.com/ml-explore/mlx/blob/main/README.md", "checked": "2026-12-03" },
+        { "url": "https://www.apple.com/mac-studio/specs/", "checked": "2026-12-03" },
+        {
+          "url": "https://www.nvidia.com/en-us/products/workstations/dgx-spark/",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "memory_bandwidth",
+      "title": "Memory bandwidth",
+      "category": "memory",
+      "aliases": [
+        "memory bandwidth",
+        "bandwidth",
+        "GB/s",
+        "gigabytes per second",
+        "why is bandwidth important"
+      ],
+      "short": "Memory bandwidth is how many gigabytes per second the chip can read from its memory, and it sets how fast a model can write.",
+      "detail": "To write each new word, the chip reads the model's weights (and the conversation memory) from memory once. So speed is roughly bandwidth divided by the bytes read per word: twice the bandwidth, about twice the speed, for the same version.",
+      "technical": "Decode is memory-bound: the time to move weights, keys and values to the compute units dominates, not the arithmetic (NVIDIA). tokens/s per stream ≈ efficiency × bandwidth ÷ (weight bytes read per token + KV bytes read per token). Apple lists 614 GB/s (M5 Max) and 1.2 TB/s (M5 Ultra).",
+      "related": ["tokens_per_second", "speed_limit", "prefill", "vram"],
+      "context": ["speed"],
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://www.apple.com/mac-studio/specs/", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "system_ram_offload",
+      "title": "RAM offload",
+      "category": "memory",
+      "aliases": [
+        "offload",
+        "RAM offload",
+        "spill into RAM",
+        "system RAM",
+        "part of the model in RAM",
+        "n-gpu-layers"
+      ],
+      "short": "Offloading keeps part of a model in the computer's normal memory when the graphics card's memory is full; it works, but slower.",
+      "detail": "The parts in system RAM are read by the processor over much slower memory, so they usually set the speed. llama.cpp and the apps built on it can do this, and this tool offers it with them.",
+      "technical": "llama-server -ngl N keeps N layers in VRAM, the rest run on the CPU from DRAM; host DRAM bandwidth (channels × MT/s × 8 bytes) and PCIe hand-overs then dominate a token's time. This demo assumes dual-channel DDR5-5600 where a machine's memory is not in the catalog (an assumption).",
+      "related": ["moe_expert_offload", "vram", "pcie", "llama_cpp"],
+      "context": ["offload"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "moe_expert_offload",
+      "title": "MoE expert offload",
+      "category": "memory",
+      "aliases": ["expert offload", "n-cpu-moe", "experts in RAM", "CPU MoE"],
+      "short": "For mixture-of-experts models, llama.cpp can keep only the experts in system RAM and the rest on the graphics card, which loses much less speed than offloading whole layers.",
+      "detail": "Each token uses only a few experts, so the processor reads just those from RAM while the graphics card handles attention and the shared parts. Big MoE models then run on machines with a modest graphics card and lots of RAM.",
+      "technical": "llama-server --n-cpu-moe N keeps the MoE expert weights of the first N layers on the CPU (-ot overrides tensors by name); dense FFNs have --n-cpu-ffn. Per token the host reads only the active experts' bytes.",
+      "related": ["system_ram_offload", "mixture_of_experts", "active_parameters"],
+      "context": ["offload", "moe"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "memory_needed",
+      "title": "How much memory a model needs",
+      "category": "memory",
+      "aliases": [
+        "does it fit",
+        "how much memory",
+        "memory needed",
+        "why doesn't it fit",
+        "how much RAM do I need"
+      ],
+      "short": "A model needs memory for its file, for each conversation's memory (the KV cache), and a little for the engine.",
+      "detail": "The file size is set by the version (bits per number). The cache grows with the context length and with every conversation at once. If the total is more than the graphics memory, it spills into system RAM or does not run.",
+      "technical": "used ≈ weights + KV per token × context × sessions + engine overhead; KV per token = 2 × attention layers × KV heads × head size × bytes per element. This demo adds an assumed 1 GB engine overhead and, on unified memory, an assumed 75% GPU share.",
+      "related": ["kv_cache", "quantization", "vram", "unified_memory"],
+      "context": ["memory"],
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" },
+        { "url": "demo/voice-builder/catalog.json", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "pcie",
+      "title": "PCIe",
+      "category": "hardware",
+      "aliases": ["PCIe", "PCI Express", "P C I E", "PCIe slot"],
+      "short": "PCIe is the connection between a graphics card and the rest of the computer; it is far slower than the card's own memory.",
+      "detail": "It matters when part of a model sits in system RAM, or when several graphics cards have to pass results to each other without a faster link.",
+      "technical": "PCIe 5.0 runs at 32.0 GT/s per lane; PCIe 6.0 at 64.0 GT/s, up to 256 GB/s over x16 (PCI-SIG). For comparison, Apple lists 1.2 TB/s for the M5 Ultra's memory.",
+      "related": ["nvlink", "system_ram_offload", "tensor_parallel"],
+      "sources": [
+        { "url": "https://pcisig.com/pci-express-6.0-specification", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "nvlink",
+      "title": "NVLink",
+      "category": "hardware",
+      "aliases": ["NVLink", "N V link", "GPU interconnect"],
+      "short": "NVLink is NVIDIA's fast direct link between GPUs, used in servers so many GPUs can work on one model together.",
+      "detail": "Splitting a model across GPUs means they exchange results for every token; NVLink makes that exchange much faster than going through PCIe.",
+      "technical": "NVIDIA states sixth-generation NVLink gives 3 TB/s per GPU on Vera Rubin, 12× PCIe Gen6, and connects 72 GPUs all-to-all in an NVL72 rack.",
+      "related": ["pcie", "tensor_parallel", "multi_gpu"],
+      "sources": [
+        { "url": "https://www.nvidia.com/en-us/data-center/nvlink/", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "tokens",
+      "title": "Tokens",
+      "category": "context",
+      "aliases": ["token", "tokens", "what is a token"],
+      "short": "A token is a piece of text the model reads or writes, on average about three quarters of an English word.",
+      "detail": "Models count everything in tokens: how much they can keep in mind (the context), how fast they write (tokens per second), and what APIs charge. 100 tokens are roughly 75 English words.",
+      "technical": "Tokenizers split text into sub-word units; for English, 1 token ≈ 4 characters ≈ ¾ word (OpenAI's rule of thumb). Other languages and code often use more tokens per word.",
+      "related": ["context_window", "tokens_per_second", "model_api"],
+      "sources": [
+        {
+          "url": "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "context_window",
+      "title": "Context window",
+      "category": "context",
+      "aliases": [
+        "context",
+        "context length",
+        "context window",
+        "128K",
+        "256K",
+        "how long a conversation can be"
+      ],
+      "short": "The context window is how much text the model can keep in mind at once, counted in tokens.",
+      "detail": "Everything in the conversation, plus any documents you paste, must fit in it. A longer window needs more memory for the conversation's KV cache and makes each word slower to write once it fills up.",
+      "technical": "Each model has a native maximum (Qwen3-Next: 262,144 tokens natively, extensible to about 1,010,000 with YaRN). The engine's context setting (llama-server -c) sizes the KV cache it allocates.",
+      "related": ["kv_cache", "long_context_speed", "tokens", "yarn"],
+      "step": "ctx",
+      "context": ["context"],
+      "sources": [
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "kv_cache",
+      "title": "KV cache",
+      "category": "context",
+      "aliases": ["KV cache", "K V cache", "key value cache", "conversation memory", "cache"],
+      "short": "The KV cache is the model's short-term memory of the conversation, kept so it does not reread everything for each new word.",
+      "detail": "For every token so far, it stores two small tables (keys and values) per attention layer. It grows with every token and with every conversation at once, so long contexts and many users need a lot of memory.",
+      "technical": "KV bytes per token = 2 × attention layers × KV heads × head size × bytes per element (NVIDIA's formula). Hybrid models cache only their full-attention layers: Qwen3-Next has gated attention on 12 of 48 layers with 2 KV heads of size 256.",
+      "related": [
+        "kv_cache_quantization",
+        "context_window",
+        "long_context_speed",
+        "paged_attention",
+        "hybrid_attention"
+      ],
+      "step": "kv",
+      "context": ["kvcache"],
+      "sources": [
+        {
+          "url": "https://huggingface.co/docs/transformers/main/en/cache_explanation",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "kv_cache_quantization",
+      "title": "KV-cache quantization",
+      "category": "context",
+      "aliases": ["KV cache quantization", "8-bit cache", "q8_0 cache", "cache type", "ctk"],
+      "short": "The conversation memory can also be stored with fewer bits, usually 8 instead of 16, which halves it with very little quality loss.",
+      "detail": "That lets longer conversations or more users fit, and makes long conversations faster because less has to be read for each word. 4-bit caches save more but lose more, especially at long contexts.",
+      "technical": "llama-server -ctk/-ctv: f16 default, q8_0 (34 bytes per 32 values), q4_0 and others. Ollama: OLLAMA_KV_CACHE_TYPE q8_0 uses about half the memory of f16 with a very small loss, q4_0 about a quarter with a small-medium loss more noticeable at long contexts; needs Flash Attention.",
+      "related": ["kv_cache", "flash_attention", "long_context_speed"],
+      "step": "kv",
+      "context": ["kvcache"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ollama/ollama/blob/main/docs/faq.mdx",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "long_context_speed",
+      "title": "Why long conversations are slower",
+      "category": "speed",
+      "aliases": [
+        "why is it slower at 256K",
+        "slower at long context",
+        "speed drops as the conversation grows",
+        "full context speed",
+        "why slower when the context is full"
+      ],
+      "short": "As a conversation grows, the model has more conversation memory to read for every new word, so it writes more slowly.",
+      "detail": "At the start the model mostly reads its own weights for each word. With a long context it must also read the whole KV cache each time, and attention work grows with it, so the speed at a full window can be a fraction of the speed at the start.",
+      "technical": "Per token: time ≈ (weight bytes + KV bytes held) ÷ effective bandwidth; KV bytes grow linearly with tokens held, and attention compute per token is linear in sequence length with a cache. An 8-bit cache roughly halves the KV term.",
+      "related": [
+        "kv_cache",
+        "kv_cache_quantization",
+        "context_window",
+        "flash_attention",
+        "make_faster"
+      ],
+      "context": ["depth"],
+      "sources": [
+        {
+          "url": "https://huggingface.co/docs/transformers/main/en/cache_explanation",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "flash_attention",
+      "title": "Flash Attention",
+      "category": "context",
+      "aliases": ["Flash Attention", "flash attn", "FA"],
+      "short": "Flash Attention computes the model's attention step in a way that uses much less memory and time at long contexts, with the same results.",
+      "detail": "It avoids writing large temporary tables to slow memory. llama.cpp and Ollama turn it on automatically where the hardware supports it, and Ollama needs it for a quantized KV cache.",
+      "technical": "IO-aware exact attention: tiles Q/K/V through on-chip SRAM to cut reads and writes of the attention matrix (Dao et al., 2022). llama-server -fa on|off|auto (default auto).",
+      "related": ["kv_cache_quantization", "long_context_speed", "kv_cache"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/2205.14135", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ollama/ollama/blob/main/docs/faq.mdx",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "yarn",
+      "title": "YaRN (context extension)",
+      "category": "context",
+      "aliases": ["YaRN", "RoPE scaling", "rope", "context extension", "extend the context"],
+      "short": "YaRN is a method that lets a model read beyond the context length it was trained on.",
+      "detail": "Models with rotary position embeddings do not work well past their trained length; YaRN rescales the positions so they do, with little extra training. Model makers say when and how to turn it on.",
+      "technical": "RoPE frequency interpolation with attention temperature (Peng et al., 2023), needing far fewer tokens and training steps than earlier methods. Qwen3-Next: 262,144 tokens native, about 1,010,000 with YaRN.",
+      "related": ["context_window", "kv_cache"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/2309.00071", "checked": "2026-12-03" },
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "hybrid_attention",
+      "title": "Hybrid attention",
+      "category": "moe",
+      "aliases": [
+        "hybrid attention",
+        "Gated DeltaNet",
+        "linear attention",
+        "why is the cache so small"
+      ],
+      "short": "Hybrid attention mixes a few full-attention layers with cheaper linear-attention layers, so long conversations need much less memory.",
+      "detail": "Only the full-attention layers keep a cache that grows with the conversation. Qwen3-Next uses full (gated) attention on one layer in four, so its cache is about a quarter of a same-shaped model's.",
+      "technical": "Qwen3-Next-80B-A3B: 48 layers laid out as 12 × (3 × Gated DeltaNet → MoE, 1 × Gated Attention → MoE); gated attention 16 query and 2 KV heads of size 256.",
+      "related": ["kv_cache", "context_window", "mixture_of_experts"],
+      "sources": [
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "prefill",
+      "title": "Prefill and decode",
+      "category": "speed",
+      "aliases": ["prefill", "prompt processing", "decode", "decoding", "reading the prompt"],
+      "short": "First the model reads your whole message at once (prefill), then it writes the reply one token at a time (decode).",
+      "detail": "Reading the prompt happens in parallel and is limited by computing power; writing is one token after another and limited by memory bandwidth. A long document makes the wait before the first word longer; a big model makes every word slower.",
+      "technical": "Prefill: tokens processed in parallel, compute-bound (matrix-matrix). Decode: autoregressive, matrix-vector, memory-bound: the speed of moving weights, keys and values dominates (NVIDIA).",
+      "related": ["ttft", "tokens_per_second", "memory_bandwidth", "speed_limit"],
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "ttft",
+      "title": "Time to first token",
+      "category": "speed",
+      "aliases": ["time to first token", "TTFT", "latency", "how long before it starts answering"],
+      "short": "Time to first token is how long you wait before the answer starts appearing.",
+      "detail": "It includes waiting in line, reading your prompt and the network. Longer prompts make it longer, because the whole prompt must be read before the first word.",
+      "technical": "TTFT generally includes queuing, prefill and network latency; inter-token latency (time per output token) = (end-to-end latency − TTFT) ÷ (output tokens − 1) (NVIDIA NIM benchmarking).",
+      "related": ["prefill", "tokens_per_second"],
+      "sources": [
+        {
+          "url": "https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "tokens_per_second",
+      "title": "Tokens per second",
+      "category": "speed",
+      "aliases": [
+        "tokens per second",
+        "tok/s",
+        "t/s",
+        "what is tokens per second",
+        "how fast is fast"
+      ],
+      "short": "Tokens per second is how fast the model writes; this tool calls 10 the slowest usable speed and 30 or more fast.",
+      "detail": "Per person, it is how quickly one answer appears; in total, it is all answers together when several people use it at once. A token is about three quarters of a word.",
+      "technical": "Per stream = 1 ÷ time per decode step; total (system) TPS = total output tokens ÷ time across all simultaneous requests and rises with concurrency until compute saturates (NVIDIA). This demo calls 10 tok/s the slowest usable and 30 fast (assumptions).",
+      "related": ["memory_bandwidth", "speed_limit", "continuous_batching", "estimate"],
+      "context": ["speed"],
+      "sources": [
+        {
+          "url": "https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "speed_limit",
+      "title": "What limits the speed",
+      "category": "speed",
+      "aliases": [
+        "what limits the speed",
+        "bandwidth bound",
+        "compute bound",
+        "bottleneck",
+        "why is it this fast"
+      ],
+      "short": "Writing speed is limited by whichever is slowest: reading memory, computing, system RAM, or links between chips.",
+      "detail": "For one person on one machine it is almost always memory bandwidth. With many people at once, computing can become the limit; with part of the model in system RAM, the RAM is.",
+      "technical": "This demo's step time = max(memory read time, compute time) + system-RAM time + link time (+ an engine's fixed MoE cost); the largest part is the binding limit. Compute uses 2 × active parameters FLOPs per token against the vendor's dense FP16/BF16 rate.",
+      "related": ["memory_bandwidth", "make_faster", "tokens_per_second", "system_ram_offload"],
+      "context": ["speed"],
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "make_faster",
+      "title": "What would make it faster",
+      "category": "speed",
+      "aliases": [
+        "what would make it faster",
+        "how do I make it faster",
+        "speed it up",
+        "faster",
+        "how can I get more tokens per second"
+      ],
+      "short": "To write faster, read fewer bytes per word or read them faster: a smaller version, a shorter context, a smaller cache, or a machine with more bandwidth.",
+      "detail": "A 4-bit version reads half the bytes of an 8-bit one. Keeping everything in graphics memory avoids slow RAM. An 8-bit cache helps long conversations. Speculative decoding can write several tokens per step when the model supports it.",
+      "technical": "tok/s ≈ efficiency × bandwidth ÷ bytes per token, so the levers are bytes (bits per weight, KV precision and tokens held, active parameters) and bandwidth (machine, all-in-VRAM placement); speculative decoding amortises one step over several accepted tokens.",
+      "related": [
+        "speed_limit",
+        "quantization",
+        "kv_cache_quantization",
+        "speculative_decoding",
+        "long_context_speed"
+      ],
+      "context": ["faster"],
+      "levers": [
+        { "fact": "item.offloaded", "say": "explain.lever.offload" },
+        {
+          "slot": "recipe",
+          "field": "tps",
+          "gain": 1.15,
+          "pick": "first",
+          "say": "explain.lever.version"
+        },
+        { "fact": "f.kvTip", "say": "explain.lever.kv" },
+        { "fact": "f.speculative.supported", "say": "explain.lever.spec" },
+        { "fact": "f.tpsFull", "below": "f.tps", "factor": 0.7, "say": "explain.lever.context" },
+        { "slot": "hw", "field": "modelTps", "gain": 1.3, "pick": "max", "say": "explain.lever.hw" }
+      ],
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "mixture_of_experts",
+      "title": "Mixture of experts (MoE)",
+      "category": "moe",
+      "aliases": ["mixture of experts", "MoE", "M O E", "experts", "dense model"],
+      "short": "A mixture-of-experts model has many specialist parts and uses only a few of them for each word, so it runs faster than its size suggests.",
+      "detail": "All of it must still be in memory, but each word reads only the experts chosen for it. A dense model, by contrast, uses every part for every word.",
+      "technical": "A gating network picks a sparse set of feed-forward experts per token (Shazeer et al., 2017). Compute and bytes read per token scale with active parameters; memory with total. Qwen3-Next: 512 experts, 10 routed + 1 shared active.",
+      "related": ["active_parameters", "moe_expert_offload", "parameters"],
+      "context": ["moe"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/1701.06538", "checked": "2026-12-03" },
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "active_parameters",
+      "title": "Active parameters (A3B)",
+      "category": "moe",
+      "aliases": ["active parameters", "A3B", "A10B", "what does A3B mean", "activated parameters"],
+      "short": "Active parameters are the part of a mixture-of-experts model used for each word; A3B means about 3 billion active.",
+      "detail": "Qwen3-Next 80B-A3B has 80 billion parameters in total but reads only about 3 billion per word, so it writes about as fast as a small model while needing memory for a big one.",
+      "technical": "Name pattern <total>B-A<active>B. Examples: Qwen3-Next 80B total, 3B activated; DeepSeek-V3 671B total, 37B activated per token. Bytes read per token ≈ active parameters × bits ÷ 8 (+ cache).",
+      "related": ["mixture_of_experts", "parameters"],
+      "context": ["moe"],
+      "sources": [
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://arxiv.org/abs/2412.19437", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "parameters",
+      "title": "Parameters (80B, 27B…)",
+      "category": "moe",
+      "aliases": ["parameters", "what does 80B mean", "model size", "billion parameters", "27B"],
+      "short": "Parameters are the numbers a model learned; 27B means 27 billion of them. More usually means more capable, and bigger.",
+      "detail": "The memory a model needs is its parameter count times the bytes per number: 27 billion at 16 bits is about 54 GB, at 4 bits about 14 GB, before the conversation memory.",
+      "technical": "weight bytes ≈ parameters × bits per weight ÷ 8. For MoE models, total parameters set memory and active parameters set the work per token.",
+      "related": ["quantization", "active_parameters", "memory_needed"],
+      "context": ["moe"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "speculative_decoding",
+      "title": "Speculative decoding",
+      "category": "moe",
+      "aliases": ["speculative decoding", "draft model", "speculation", "draft tokens"],
+      "short": "Speculative decoding lets a fast helper guess the next few words and the big model check them all at once, so it writes faster with exactly the same answers.",
+      "detail": "Checking several guessed tokens in one batch costs much less than writing them one by one, because reading the weights dominates. When the guesses are often right, several words come out per step.",
+      "technical": "Leviathan et al. (2022): exact sampling from the target model, accelerated by a draft model, without changing the output distribution. llama-server: -md <draft.gguf> with --spec-type draft-simple, draft-eagle3, draft-mtp, or n-gram methods without a draft model.",
+      "related": ["mtp", "eagle3", "make_faster"],
+      "context": ["speculative"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/2211.17192", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "mtp",
+      "title": "Multi-token prediction (MTP)",
+      "category": "moe",
+      "aliases": ["MTP", "multi-token prediction", "M T P", "MTP heads", "MTP layers"],
+      "short": "Multi-token prediction layers let a model guess more than one next token itself, which engines can use to write faster.",
+      "detail": "Some models (DeepSeek-V3, Qwen3-Next and others) are trained with extra prediction layers. An engine can use them as a built-in draft for speculative decoding, without a separate helper model.",
+      "technical": "DeepSeek-V3 introduced an MTP training objective; Qwen says MTP accelerates inference for Qwen3-Next. llama.cpp: --spec-type draft-mtp uses the model's MTP heads; GGUF may ship them in an mtp- sidecar file.",
+      "related": ["speculative_decoding", "eagle3"],
+      "context": ["speculative"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/2412.19437", "checked": "2026-12-03" },
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "eagle3",
+      "title": "EAGLE-3",
+      "category": "moe",
+      "aliases": ["EAGLE", "EAGLE-3", "eagle three"],
+      "short": "EAGLE-3 is a small, model-specific draft that reads the big model's internal state to guess its next tokens well.",
+      "detail": "Because it sees what the big model is 'thinking', its guesses are accepted more often than a standalone small model's, so speculative decoding gains more.",
+      "technical": "One-layer transformer trained per target model on its hidden states, sharing its tokenizer (Li et al., 2025). llama.cpp: --spec-type draft-eagle3 with a converted EAGLE-3 checkpoint.",
+      "related": ["speculative_decoding", "mtp"],
+      "sources": [
+        { "url": "https://arxiv.org/abs/2503.01840", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "multi_gpu",
+      "title": "Several GPUs",
+      "category": "multi",
+      "aliases": ["several GPUs", "multiple GPUs", "two graphics cards", "multi-GPU", "more GPUs"],
+      "short": "With several GPUs, a model too big for one can be split across them, or each GPU can run its own copy for more users.",
+      "detail": "Splitting by layers adds memory but not speed for one person; splitting each layer (tensor parallel) can add speed but needs fast links; separate copies multiply how many people you can serve.",
+      "technical": "llama.cpp -sm layer (default, pipeline) or tensor (experimental, weights and KV split); vLLM tensor_parallel_size within a node and pipeline_parallel_size across nodes, plus data parallelism for copies.",
+      "related": ["tensor_parallel", "pipeline_parallel", "data_parallel", "nvlink"],
+      "step": "count",
+      "context": ["step"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "tensor_parallel",
+      "title": "Tensor parallelism",
+      "category": "multi",
+      "aliases": ["tensor parallel", "tensor parallelism", "TP", "split-mode tensor"],
+      "short": "Tensor parallelism splits every layer across several GPUs so they work on each token together, which can make one answer faster.",
+      "detail": "Each GPU reads only its share of the weights, but they must exchange results twice per layer for every token, so the link between them matters. vLLM uses it within a server; llama.cpp has it as an experimental mode.",
+      "technical": "Weights and KV are sharded; two all-reduces per transformer block per token, ring cost 2(k − 1)/k × bytes plus a latency floor. llama.cpp -sm tensor (EXPERIMENTAL, prioritises token generation); vLLM tensor_parallel_size = GPUs per node.",
+      "related": ["pipeline_parallel", "nvlink", "pcie", "multi_gpu"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "pipeline_parallel",
+      "title": "Layer split (pipeline parallelism)",
+      "category": "multi",
+      "aliases": ["pipeline parallel", "layer split", "split by layers", "split-mode layer"],
+      "short": "A layer split gives each GPU a slice of the model's layers; the model fits in more memory, but one answer is not faster.",
+      "detail": "The token passes through the GPUs one after another, so they take turns. It needs little traffic between GPUs and is llama.cpp's default for several cards.",
+      "technical": "llama.cpp -sm layer (default): each GPU holds a contiguous slice of layers and its KV; tokens flow sequentially, minimal transfers, needs many tokens (batches) to scale. vLLM pipeline_parallel_size across nodes.",
+      "related": ["tensor_parallel", "multi_gpu"],
+      "sources": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "data_parallel",
+      "title": "Copies side by side (data parallelism)",
+      "category": "multi",
+      "aliases": [
+        "data parallel",
+        "replicas",
+        "copies of the model",
+        "several machines",
+        "scale out"
+      ],
+      "short": "Running a full copy of the model on each GPU or machine serves more people at once without slowing anyone down.",
+      "detail": "Each copy answers its own share of the conversations. It does not make one answer faster and needs the model to fit on each GPU or machine.",
+      "technical": "Throughput ≈ copies × one copy's throughput; vLLM lists data parallelism. This demo spreads sessions evenly over identical machines, each with its own copy.",
+      "related": ["multi_gpu", "continuous_batching"],
+      "sources": [
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/README.md",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "m5max_vs_m5ultra",
+      "title": "M5 Max vs M5 Ultra",
+      "category": "hardware",
+      "aliases": [
+        "difference between M5 Max and M5 Ultra",
+        "M5 Max or M5 Ultra",
+        "Max vs Ultra",
+        "MacBook Pro or Mac Studio"
+      ],
+      "short": "The M5 Ultra has about twice the memory bandwidth of the M5 Max and up to four times the memory, so it runs bigger models faster; it comes only in the Mac Studio.",
+      "detail": "Apple lists 614 GB/s for the M5 Max (up to 128 GB) and 1.2 TB/s for the M5 Ultra (up to 512 GB, 80-core GPU). Because writing speed follows bandwidth, the same model writes roughly twice as fast on the Ultra.",
+      "technical": "Mac Studio specs: M5 Max 18-core CPU, 40-core GPU, 614 GB/s; M5 Ultra 36-core CPU, 80-core GPU, 32-core Neural Engine, 1.2 TB/s, 256 or 512 GB. The MacBook Pro offers the M5 Max, not the Ultra.",
+      "related": ["memory_bandwidth", "unified_memory", "mlx"],
+      "compare": { "slot": "hw", "values": ["m5max", "studiom5u"] },
+      "sources": [
+        { "url": "https://www.apple.com/mac-studio/specs/", "checked": "2026-12-03" },
+        { "url": "https://www.apple.com/macbook-pro/specs/", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "cuda",
+      "title": "CUDA",
+      "category": "hardware",
+      "aliases": ["CUDA", "Nvidia CUDA", "cuda cores"],
+      "short": "CUDA is NVIDIA's software platform for running programs on its graphics cards; most AI engines use it on NVIDIA GPUs.",
+      "detail": "Engines like llama.cpp and vLLM have CUDA backends, which is why NVIDIA cards are the most widely supported for AI.",
+      "technical": "The CUDA Toolkit provides the compiler, libraries and runtime for GPU-accelerated applications; llama.cpp builds with -DGGML_CUDA=ON.",
+      "related": ["metal", "rocm", "vulkan", "vram"],
+      "sources": [
+        { "url": "https://developer.nvidia.com/cuda-toolkit", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "metal",
+      "title": "Metal",
+      "category": "hardware",
+      "aliases": ["Metal", "Apple Metal", "Metal backend"],
+      "short": "Metal is Apple's way for programs to use the graphics chip in Macs, iPhones and iPads; llama.cpp and MLX use it on Macs.",
+      "detail": "It is how an AI engine reaches the Apple-silicon GPU and its unified memory.",
+      "technical": "Low-level GPU graphics and compute API for Apple silicon; llama.cpp's Metal build is on by default on macOS.",
+      "related": ["cuda", "unified_memory", "mlx"],
+      "sources": [
+        { "url": "https://developer.apple.com/metal/", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "rocm",
+      "title": "ROCm",
+      "category": "hardware",
+      "aliases": ["ROCm", "rock m", "HIP", "AMD GPU software"],
+      "short": "ROCm is AMD's open software stack for computing on its graphics chips, AMD's counterpart to CUDA.",
+      "detail": "llama.cpp can build for AMD GPUs through ROCm's HIP, and also through Vulkan.",
+      "technical": "ROCm: runtimes, compilers, math libraries and tools for AMD GPUs; llama.cpp has a HIP build and a Vulkan build.",
+      "related": ["cuda", "vulkan"],
+      "sources": [
+        { "url": "https://rocm.docs.amd.com/en/latest/what-is-rocm.html", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "vulkan",
+      "title": "Vulkan",
+      "category": "hardware",
+      "aliases": ["Vulkan", "Vulkan backend"],
+      "short": "Vulkan is an open, cross-vendor way to use graphics chips, so llama.cpp can run on GPUs from NVIDIA, AMD, Intel and others with one build.",
+      "detail": "It is often the easiest route on graphics chips without a vendor-specific AI stack.",
+      "technical": "Khronos Group's cross-platform graphics and compute API; llama.cpp has a Vulkan backend.",
+      "related": ["cuda", "rocm"],
+      "sources": [
+        { "url": "https://www.vulkan.org/", "checked": "2026-12-03" },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "gpu_power",
+      "title": "Power and electricity",
+      "category": "hardware",
+      "aliases": ["power", "watts", "how much power", "electricity cost", "TGP", "running cost"],
+      "short": "A machine's power in watts times the hours it runs gives the electricity it uses; your local price per kilowatt-hour gives the cost.",
+      "detail": "Graphics cards list a maximum power, for example 575 W for the RTX 5090. This demo counts that maximum while generating, an upper bound, and uses your region's household price where it has a sourced one.",
+      "technical": "cost = kW × hours × price per kWh; prices from EIA (US), Eurostat (EU) and Ofgem (GB). Rated power is an upper bound for decoding; idle power applies between requests where the vendor states it.",
+      "related": ["pue", "tokens_per_second"],
+      "sources": [
+        {
+          "url": "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=table_5_03",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "pue",
+      "title": "PUE",
+      "category": "hosting",
+      "aliases": ["PUE", "power usage effectiveness", "cooling overhead"],
+      "short": "PUE says how much extra power a data centre spends on cooling and the rest, on top of the computers themselves.",
+      "detail": "A PUE of 1.5 means every kilowatt of servers costs one and a half kilowatts at the meter. Uptime Institute's 2026 survey puts the industry average at 1.52.",
+      "technical": "PUE = total facility energy ÷ IT equipment energy; this demo bills itKw × PUE × hours × tariff and labels the PUE as an assumption unless you give your own.",
+      "related": ["gpu_power", "colocation"],
+      "sources": [
+        {
+          "url": "https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/UptimeInstitute.GlobalDataCenterSurvey.2026.pdf",
+          "checked": "2026-12-03"
+        },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "colocation",
+      "title": "Colocation",
+      "category": "hosting",
+      "aliases": ["colocation", "colo", "rack space", "data centre space"],
+      "short": "Colocation means renting space, power and cooling in a data centre for servers you own.",
+      "detail": "It is usually priced per kilowatt per month and needs a quote; this demo shows published ranges per US state as a reference, never as your price.",
+      "technical": "Retail rate cards (Watt & Rack) and a wholesale benchmark (Coloprice), USD per kW-month per state; the colocation fee itself stays 'quote required'.",
+      "related": ["pue", "gpu_power", "gpu_rental"],
+      "sources": [{ "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }]
+    },
+    {
+      "id": "model_api",
+      "title": "Model API",
+      "category": "hosting",
+      "aliases": [
+        "API",
+        "model API",
+        "pay per token",
+        "per million tokens",
+        "input and output tokens"
+      ],
+      "short": "A model API lets your own program send text to a company's model and get answers back, paying for the tokens that go in and out.",
+      "detail": "Prices are per million tokens, with separate rates for input, output and cached input; in OpenAI's price list output costs several times more than input.",
+      "technical": "Billing per 1M input, output and cached-input tokens (some models price long contexts separately); limits in requests and tokens per minute and per day.",
+      "related": [
+        "prompt_caching",
+        "rate_limits",
+        "tokens",
+        "inference_provider",
+        "openai_compatible_api"
+      ],
+      "sources": [
+        { "url": "https://developers.openai.com/api/docs/pricing", "checked": "2026-12-03" },
+        {
+          "url": "https://developers.openai.com/api/docs/guides/rate-limits",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "prompt_caching",
+      "title": "Prompt caching",
+      "category": "hosting",
+      "aliases": ["prompt caching", "cached input", "cache discount"],
+      "short": "Prompt caching re-uses the start of a prompt that was sent before, billed at a lower 'cached input' price and answered sooner.",
+      "detail": "It pays off when many requests start with the same long instructions or documents. The provider decides how long the cache lasts and the minimum length.",
+      "technical": "OpenAI: a prefix must reach the model's minimum cacheable length (1,024 tokens for GPT-5.6 and later); cached tokens are billed at the cached-input rate, and some models charge cache writes.",
+      "related": ["model_api", "tokens"],
+      "sources": [
+        {
+          "url": "https://developers.openai.com/api/docs/guides/prompt-caching",
+          "checked": "2026-12-03"
+        },
+        { "url": "https://developers.openai.com/api/docs/pricing", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "rate_limits",
+      "title": "Rate limits",
+      "category": "hosting",
+      "aliases": ["rate limit", "rate limits", "RPM", "TPM", "requests per minute"],
+      "short": "Rate limits cap how many requests and tokens an API account may use per minute or per day.",
+      "detail": "They usually rise with how much an account has spent. A batch job or a team can hit them before the bill matters.",
+      "technical": "OpenAI measures RPM, RPD, TPM, TPD (and IPM for images); some model families share one limit.",
+      "related": ["model_api"],
+      "sources": [
+        {
+          "url": "https://developers.openai.com/api/docs/guides/rate-limits",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "inference_provider",
+      "title": "Inference provider",
+      "category": "hosting",
+      "aliases": ["inference provider", "hosted open model", "hosted model", "open model API"],
+      "short": "An inference provider runs open models on its own servers and lets you call them like an API, without owning a GPU.",
+      "detail": "The price, the version it runs (sometimes quantized) and what happens to your data are the provider's terms, not the model maker's.",
+      "technical": "Hugging Face Inference Providers route requests to partner providers at the provider's price, with one Hugging Face token.",
+      "related": ["model_api", "gpu_rental", "open_weights"],
+      "sources": [
+        { "url": "https://huggingface.co/docs/inference-providers/index", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "gpu_rental",
+      "title": "Renting a GPU",
+      "category": "hosting",
+      "aliases": ["rent a GPU", "GPU rental", "cloud GPU", "per hour GPU"],
+      "short": "Renting a GPU means paying by the hour (or second) for a cloud machine you run your own engine and model on.",
+      "detail": "You control the model and the engine, and pay while it runs, plus storage and data transfer. It suits bursts of work or trying a big model before buying.",
+      "technical": "Billed per hour or per second by GPU type and memory (e.g. Runpod); the demo sizes it as the 8-bit version plus cache at the busiest moment and prices a partial total.",
+      "related": ["inference_provider", "model_api", "colocation"],
+      "sources": [
+        { "url": "https://www.runpod.io/pricing", "checked": "2026-12-03" },
+        { "url": "docs/design/voice-builder/INTERACTION_MODEL.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "seat",
+      "title": "Seats",
+      "category": "hosting",
+      "aliases": ["seat", "seats", "per user per month", "licence per user"],
+      "short": "A seat is one person's account on a paid plan; five people need five seats, even if only two use it at once.",
+      "detail": "Team plans are billed per user per month. How many people use it at the same moment only matters for capacity you run yourself.",
+      "technical": "Per-seat billing, often cheaper billed annually (e.g. ChatGPT Business seat types per user per month); peak concurrency sizes self-hosted machines only.",
+      "related": ["model_api", "continuous_batching"],
+      "sources": [
+        {
+          "url": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-team",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "open_weights",
+      "title": "Open weights",
+      "category": "hosting",
+      "aliases": [
+        "open weights",
+        "open model",
+        "open source model",
+        "can I download it",
+        "licence"
+      ],
+      "short": "An open-weights model can be downloaded and run on your own hardware; its licence says what you may do with it.",
+      "detail": "Many open models use permissive licences (Qwen3-Next is Apache-2.0), others have their own terms. Running it yourself keeps the processing on your own machine.",
+      "technical": "The licence is on the model card (the Hugging Face 'license' tag, apache-2.0 for Qwen3-Next); check it for each version you download.",
+      "related": ["inference_provider", "gguf"],
+      "sources": [
+        {
+          "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "baa",
+      "title": "BAA (business associate agreement)",
+      "category": "privacy",
+      "aliases": ["BAA", "B A A", "business associate agreement", "what's a BAA", "HIPAA contract"],
+      "short": "A BAA is the contract US health-care organisations must sign with a vendor that handles their patients' health information.",
+      "detail": "Under HIPAA, a company that stores or processes protected health information for a covered entity is a 'business associate' and must agree to safeguard it. A cloud or AI provider that receives such data needs one, even if the data is encrypted.",
+      "technical": "The contract must set permitted uses and disclosures, require safeguards (incl. the Security Rule for ePHI) and breach reporting, and bind subcontractors (HHS sample provisions). HHS: a CSP storing only encrypted ePHI without the key is still a business associate.",
+      "related": ["hipaa_cloud", "gdpr_processor", "soc2"],
+      "sources": [
+        {
+          "url": "https://www.hhs.gov/hipaa/for-professionals/covered-entities/sample-business-associate-agreement-provisions/index.html",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "hipaa_cloud",
+      "title": "HIPAA and cloud AI",
+      "category": "privacy",
+      "aliases": ["HIPAA", "health data", "patient data", "PHI"],
+      "short": "HIPAA is the US law protecting health information; using a cloud AI for patient data needs a provider that will sign a BAA.",
+      "detail": "The rules apply to covered entities (providers, plans) and their business associates. Running the model on your own hardware keeps the data in your hands, though your own safeguards still apply.",
+      "technical": "When a covered entity engages a cloud service provider to create, receive, maintain or transmit ePHI, the CSP is a business associate (HHS cloud guidance); this demo words certifications as 'vendor states', never as approval.",
+      "related": ["baa", "zero_data_retention", "data_residency"],
+      "sources": [
+        {
+          "url": "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "gdpr_processor",
+      "title": "GDPR and processors (DPA)",
+      "category": "privacy",
+      "aliases": [
+        "GDPR",
+        "DPA",
+        "data processing agreement",
+        "processor",
+        "European data protection"
+      ],
+      "short": "Under the EU's GDPR, a company that processes personal data for you is a 'processor' and must be bound by a contract, often called a DPA.",
+      "detail": "The contract sets what data, why, for how long, and the processor's duties. Sending people's data to a cloud AI usually makes the provider your processor.",
+      "technical": "GDPR Art. 4(8): a processor processes personal data on behalf of the controller. Art. 28(3): processing by a processor shall be governed by a binding contract setting subject-matter, duration, nature, purpose, data types and obligations.",
+      "related": ["baa", "data_residency", "zero_data_retention"],
+      "sources": [
+        { "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "soc2",
+      "title": "SOC 2",
+      "category": "privacy",
+      "aliases": ["SOC 2", "SOC two", "SOC report", "audit report"],
+      "short": "A SOC 2 report is an independent accountant's examination of a service company's controls for security and related areas.",
+      "detail": "It covers controls relevant to security, availability, processing integrity, confidentiality or privacy. It is evidence to ask a vendor for, not a certificate of approval.",
+      "technical": "AICPA SOC suite: SOC 2 reports on an examination of controls at a service organization relevant to the Trust Services Criteria; reports are usually shared under NDA.",
+      "related": ["baa", "gdpr_processor"],
+      "sources": [
+        {
+          "url": "https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "zero_data_retention",
+      "title": "Zero data retention",
+      "category": "privacy",
+      "aliases": ["zero data retention", "ZDR", "data retention", "how long do they keep my data"],
+      "short": "Zero data retention is an arrangement where an API provider does not keep your prompts and answers after replying.",
+      "detail": "By default some providers keep them for a while for abuse monitoring; eligible customers can ask to be excluded. It is a contract term to check, not a default.",
+      "technical": "OpenAI: abuse-monitoring logs may contain prompts and responses and are kept up to 30 days by default; eligible customers may be approved for Zero Data Retention or Modified Abuse Monitoring.",
+      "related": ["training_on_your_data", "data_residency", "gdpr_processor"],
+      "sources": [
+        {
+          "url": "https://developers.openai.com/api/docs/guides/your-data",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "training_on_your_data",
+      "title": "Training on your data",
+      "category": "privacy",
+      "aliases": [
+        "do they train on my data",
+        "training on my chats",
+        "opt out of training",
+        "no training"
+      ],
+      "short": "Some services may use your conversations to improve their models unless you turn it off; others do not by default.",
+      "detail": "Whether a service trains on your words is a stated default that differs by product and plan. This tool shows each plan's stated default and marks the ones it could not confirm.",
+      "technical": "OpenAI: API data has not been used to train its models since 1 March 2023 unless you opt in; ChatGPT's data controls let you choose whether conversations help train models.",
+      "related": ["zero_data_retention", "data_residency"],
+      "sources": [
+        {
+          "url": "https://developers.openai.com/api/docs/guides/your-data",
+          "checked": "2026-12-03"
+        },
+        {
+          "url": "https://help.openai.com/en/articles/7730893-data-controls-faq",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "data_residency",
+      "title": "Data residency",
+      "category": "privacy",
+      "aliases": ["data residency", "where is my data stored", "EU data", "inference residency"],
+      "short": "Data residency means your stored data stays in a chosen region, such as Europe; inference residency also keeps the processing there.",
+      "detail": "Providers offer it on some business plans and in some regions only. Running the model yourself puts both on your own hardware.",
+      "technical": "OpenAI: data residency keeps customer content at rest in a region (e.g. Europe, EEA + Switzerland); inference residency additionally keeps model inference (GPU execution) in-region for eligible customers.",
+      "related": ["gdpr_processor", "zero_data_retention"],
+      "sources": [
+        {
+          "url": "https://help.openai.com/en/articles/9903489-data-residency-and-inference-residency-for-chatgpt",
+          "checked": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "estimate",
+      "title": "What 'est.' means",
+      "category": "demo",
+      "aliases": [
+        "what does est. mean",
+        "estimate",
+        "is this measured",
+        "how accurate is this",
+        "est"
+      ],
+      "short": "'est.' marks a number this tool calculated from published specs and stated assumptions, not one measured on that machine.",
+      "detail": "Speed comes from the machine's memory bandwidth and the bytes read per word; memory from the file size and the conversation memory. The assumptions are listed with each estimate, and real speeds vary with engine versions and settings.",
+      "technical": "Fit = weights + KV(context × sessions) + overhead against the GPU pool; decode = placement-aware step time (bandwidth × engine efficiency, compute, host RAM, links). Assumption keys are shown per result; a number with a measured source says so instead.",
+      "related": ["measured", "unknown", "speed_limit"],
+      "context": ["estimate"],
+      "sources": [
+        { "url": "docs/design/voice-builder/LOAD_MODEL.md", "checked": "2026-12-03" },
+        { "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }
+      ]
+    },
+    {
+      "id": "measured",
+      "title": "Measured numbers",
+      "category": "demo",
+      "aliases": ["measured", "benchmark", "real numbers", "has anyone tested this"],
+      "short": "A measured number comes from an actual run, and is shown with its source or run.",
+      "detail": "Where a permitted source measured a model on an engine and machine, that number is used and labelled measured; everywhere else the number is an estimate.",
+      "technical": "Measured values carry their source, hardware, date and run details; they are never mixed silently with estimates.",
+      "related": ["estimate", "unknown"],
+      "sources": [{ "url": "docs/design/voice-builder/DATA_SOURCES.md", "checked": "2026-12-03" }]
+    },
+    {
+      "id": "unknown",
+      "title": "Unknown values",
+      "category": "demo",
+      "aliases": ["unknown", "why is it unknown", "not known", "no price"],
+      "short": "'Unknown' means the tool has no sourced number, so it says so instead of guessing.",
+      "detail": "A missing price, power figure or cache size is never treated as zero or as 'fits'. You can often fill it in, for example by typing your electricity price.",
+      "technical": "Outcome states are pass, fail, unknown or skipped; unknown is never pass.",
+      "related": ["estimate", "measured"],
+      "sources": [{ "url": "AGENTS.md", "checked": "2026-12-03" }]
+    },
+    {
+      "id": "suggested",
+      "title": "Why something is suggested",
+      "category": "demo",
+      "aliases": [
+        "why do you suggest that",
+        "why suggested",
+        "what does suggested mean",
+        "why this one"
+      ],
+      "short": "A SUGGESTED tag is the first option that meets a stated rule, and the reason is said with it.",
+      "detail": "Rules use facts from the catalog, such as an engine's strengths or a model card's purpose. You can always pick something else.",
+      "technical": "Each step's recommend rules in schema.json are conditions over catalog facts; the first rule an enabled option satisfies wins, with its spoken reason.",
+      "related": ["estimate", "inference_engine"],
+      "context": ["step"],
+      "sources": [
+        { "url": "docs/design/voice-builder/INTERACTION_MODEL.md", "checked": "2026-12-03" }
+      ]
+    }
+  ]
+}

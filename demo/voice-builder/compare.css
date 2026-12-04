@@ -628,6 +628,54 @@ html.vb-cmp-moving .shell {
   color: var(--muted);
   font-size: 12px;
 }
+/* Other ways, one group per route: a few up front, the rest behind "More" (a native disclosure,
+   so Enter / Space open it and screen readers say expanded or collapsed). */
+.cmp-add h4.cmp-add-h {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.cmp-add-more {
+  margin-top: 6px;
+}
+.cmp-add-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.cmp-add-more > summary::-webkit-details-marker {
+  display: none;
+}
+.cmp-add-more > summary::before {
+  content: '+';
+  width: 1em;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+}
+.cmp-add-more[open] > summary::before {
+  content: '−';
+}
+.cmp-add-more > summary:hover {
+  background: rgb(var(--ink-rgb) / 0.08);
+}
+.cmp-add-more > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cmp-add-n {
+  color: var(--muted);
+}
 
 /* Shorter screens: tighter rows so the whole table fits without scrolling up and down. */
 @media (max-height: 960px) {

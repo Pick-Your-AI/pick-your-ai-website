@@ -1,0 +1,52 @@
+{
+  "about": "The comparison's 'Add an option' column (compare.js): one group per way of getting the AI. Each group lists, up front, the plans you already have, then the ids in `first` (an editorial order of names people often ask about; not a ranking or a popularity measurement), then the route's own shortlist or first pick, then one per vendor until `show` items are up front. The rest sit behind 'More'. `collection` names the providers.js collection that lists the route's candidates.",
+  "groups": [
+    {
+      "route": "assistant_app",
+      "collection": "plans",
+      "title": "App plans",
+      "more": "More app plans",
+      "first": [
+        "chatgpt-free",
+        "chatgpt-plus",
+        "claude-free",
+        "claude-pro",
+        "gemini-free",
+        "google-ai-pro"
+      ],
+      "show": 7
+    },
+    {
+      "route": "model_api",
+      "collection": "apiModels",
+      "title": "Model APIs",
+      "more": "More model APIs",
+      "first": [],
+      "show": 4
+    },
+    {
+      "route": "hosted_weights",
+      "collection": "endpoints",
+      "title": "Provider endpoints",
+      "more": "More provider endpoints",
+      "first": [],
+      "show": 3
+    },
+    {
+      "route": "rented_gpu",
+      "collection": "rentals",
+      "title": "Rented GPUs",
+      "more": "More rented GPUs",
+      "first": [],
+      "show": 4
+    },
+    {
+      "route": "buy_or_colo",
+      "collection": "systems",
+      "title": "Servers to buy",
+      "more": "More servers to buy",
+      "first": [],
+      "show": 3
+    }
+  ]
+}

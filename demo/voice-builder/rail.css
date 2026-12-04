@@ -2008,3 +2008,62 @@
     margin-inline: 0;
   }
 }
+
+/* ---------- Explain panel (knowledge.json): concept, its meaning for this build, sources ---------- */
+.rg-kx {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--r-line);
+  margin-bottom: 14px;
+}
+.kx-cat {
+  margin: -6px 0 8px;
+  color: var(--r-muted);
+  font-size: 12px;
+}
+.kx-p,
+.kx-build {
+  margin: 0 0 8px;
+  color: var(--r-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.kx-build {
+  padding-left: 18px;
+}
+.kx-h {
+  margin: 10px 0 6px;
+  color: var(--r-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.kx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kx-src {
+  margin-top: 10px;
+  color: var(--r-muted);
+  font-size: 12px;
+}
+.kx-src summary {
+  cursor: pointer;
+  color: var(--r-fg);
+}
+.kx-src ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.kx-src a {
+  color: var(--r-fg);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.kx-src a:focus-visible,
+.kx-src summary:focus-visible {
+  outline: 2px solid var(--r-accent);
+  outline-offset: 2px;
+}
+.kx-src code {
+  overflow-wrap: anywhere;
+}

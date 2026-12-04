@@ -1,0 +1,347 @@
+{
+  "about": "The guided tour (tour.js): each step's `do` ops click the real controls in order (or, where the step has no control on screen, commit the same click action), so the engine, rail, figure, gauges, compare, overview and capacity map react exactly as for a visitor. Captions never state figures: every number on screen comes from the catalog, the offers or capacity.js and is marked there (est. for estimates, a source button for sourced facts). `say` is what a presenter would say aloud in a live demo; the tour clicks the same choice. `hold` is the reading time in seconds after the ops. Ops: action (a click action: its on-screen control if there is one, else committed as a click), click (a selector, or a list tried in order; `action` is the fallback), bay (a part of the figure), wait (ms), undo (count, `every` ms apart), sheet (the data-sheet preview), close: \"sheet\", scroll (a selector; `block`: start, center or nearest). `optional`: skip quietly when missing; a missing required control is skipped with a note on the bar. `spot`: selectors, the first one found is ringed and scrolled into view.",
+  "steps": [
+    {
+      "id": "intro",
+      "title": "A tour without a microphone",
+      "caption": "The voice builder turns talk or taps into a build. This tour taps: every step clicks the same controls a visitor would, so each reply below is the assistant's real templated answer. No speech, no paid services.",
+      "notice": [
+        "The figure in the middle is the build; the options float on the right (below the figure on a phone).",
+        "Space pauses, → skips ahead, ← goes back, Esc ends the tour."
+      ],
+      "do": [{ "click": "#reset" }],
+      "hold": 8
+    },
+    {
+      "id": "newcomer",
+      "title": "A newcomer asks for help",
+      "say": "What's the best AI for my mom?",
+      "caption": "Spoken, this is read as a request for a suggestion from someone new to AI. The newcomer path asks about her life before any machine or model name.",
+      "notice": [
+        "Six tiles in plain words: writing, everyday questions, documents, homework, coding, private notes.",
+        "No model names and no jargon in the question."
+      ],
+      "do": [{ "action": "set:advice:true" }],
+      "spot": ["#rail"],
+      "hold": 9
+    },
+    {
+      "id": "needs",
+      "title": "Her needs, then her device",
+      "say": "Mostly everyday questions. Recipes, plans, that kind of thing.",
+      "caption": "A need sets a purpose and the model traits that matter. The next question is the device, not the hardware spec.",
+      "notice": [
+        "The reply acknowledges the need once and offers an honest way out: just use an app.",
+        "Device tiles: phone, Windows laptop, Mac, gaming PC, not sure."
+      ],
+      "do": [{ "action": "set:needs:everyday" }],
+      "spot": ["#rail"],
+      "hold": 9
+    },
+    {
+      "id": "phone",
+      "title": "On a phone: a short list of free apps",
+      "say": "She only has her phone.",
+      "caption": "A phone means an assistant app. The shortlist is 2 to 3 plans, sorted by cost and confirmation, never by brand. Each fact has a source button with the page and the date it was checked.",
+      "notice": [
+        "Cost in words, where her words go, and the official start link per app.",
+        "The source popover: the vendor page behind the fact and its check date."
+      ],
+      "do": [
+        { "action": "set:device:phone" },
+        { "wait": 900 },
+        { "click": "#rail .src-b", "optional": true }
+      ],
+      "spot": ["#rail"],
+      "hold": 11
+    },
+    {
+      "id": "own",
+      "title": "Switch: run it on her own computer",
+      "say": "Actually, can it run on her Mac instead?",
+      "caption": "The app list carries the honest switch. The answers so far are kept; the device question comes back for a computer, and a Mac gets one pick that fits its memory.",
+      "notice": [
+        "One suggested build, tagged SUGGESTED, with the reason taken from the model card.",
+        "Memory is an estimate and says so."
+      ],
+      "do": [
+        { "click": ".src-pop:not([hidden]) .src-x", "optional": true },
+        { "action": "set:route:own_device" },
+        { "wait": 700 },
+        { "action": "set:device:mac" }
+      ],
+      "spot": ["#rail"],
+      "hold": 9
+    },
+    {
+      "id": "m5max",
+      "title": "Qwen on a MacBook Pro with the M5 Max",
+      "say": "Use it, and make that the M5 Max MacBook Pro.",
+      "caption": "Taking the pick fills the model and its version. Tapping the machine in the figure opens the hardware step; the figure, memory and speed follow the new machine.",
+      "notice": [
+        "The speedometer appears once a model and a machine are known: tokens per second per conversation on the needle.",
+        "Memory in use under the dial, against the machine's memory."
+      ],
+      "do": [
+        { "action": "set:bundle:quality" },
+        { "wait": 900 },
+        { "bay": "hw", "action": "focus:hw" },
+        { "wait": 900 },
+        { "action": "set:hw:m5max" }
+      ],
+      "spot": ["#speedo", "#bench"],
+      "hold": 10
+    },
+    {
+      "id": "depth",
+      "title": "Speed by conversation depth, and a KV-cache tip",
+      "say": "llama.cpp, with long conversations: 128K.",
+      "caption": "Speed drops as a conversation fills its context. The dial shows the start and, under it, the speed when a long conversation is full. With 128K the reply suggests an 8-bit KV cache, quoting the engine's own docs on quality.",
+      "notice": [
+        "The line under the dial: at the start, and ↓ when the conversation is full.",
+        "The tip names the exact llama.cpp flags and the estimated gain."
+      ],
+      "do": [{ "action": "set:engine:llamacpp" }, { "wait": 900 }, { "action": "set:ctx:131072" }],
+      "spot": ["#speedo"],
+      "hold": 13
+    },
+    {
+      "id": "kv",
+      "title": "Take the tip: an 8-bit KV cache",
+      "say": "Chat app. And yes, the 8-bit cache.",
+      "caption": "The build is complete. Choosing the 8-bit cache moves the needle and shrinks the memory bar, live, from the same formulas.",
+      "notice": [
+        "The KV-cache choice sits with the finished build, with its trade-off in words.",
+        "Compare buttons and Add model appear with the finished build."
+      ],
+      "do": [{ "action": "set:usage:chat" }, { "wait": 900 }, { "action": "set:kv:q8_0" }],
+      "spot": ["#speedo"],
+      "hold": 9
+    },
+    {
+      "id": "capmap",
+      "title": "What can it handle? The capacity map",
+      "say": "What can it handle?",
+      "caption": "Context across, sessions at once up. Each cell is banded by speed per session (fast, usable, slow, doesn't fit) by pattern and number, not colour alone, with the memory limit drawn. Picking a cell sets the context and sessions.",
+      "notice": [
+        "The figure moves aside to make room for the map.",
+        "Engine chips compare engines in place; every cell is an estimate."
+      ],
+      "do": [
+        { "click": "#capmap-toggle" },
+        { "wait": 1800 },
+        {
+          "click": ["#capmap .cmap-cell[data-ri='1'][data-ci='1']", "#capmap .cmap-cell"],
+          "optional": true
+        }
+      ],
+      "spot": ["#capmap"],
+      "hold": 11
+    },
+    {
+      "id": "overview",
+      "title": "Overview: one tile per part",
+      "caption": "Each part of the build has a tile. Selecting one glides the figure to that part and shows the same facts as its hover caption, estimates marked.",
+      "notice": ["The rest of the figure stays in view, dimmed."],
+      "do": [
+        { "click": "#capmap-toggle:not([hidden])[aria-expanded='true']", "optional": true },
+        { "wait": 800 },
+        { "click": "#rail [data-ov='open']", "optional": true },
+        { "wait": 1000 },
+        { "click": ["#rail [data-part='hw']", "#rail [data-part]"], "optional": true }
+      ],
+      "spot": ["#rail", "#bench"],
+      "hold": 8
+    },
+    {
+      "id": "compare",
+      "title": "Side by side: RTX 5090, a rented GPU, ChatGPT Plus",
+      "say": "Compare it with an RTX 5090, renting a GPU, and ChatGPT Plus.",
+      "caption": "Comparing never changes the build: the same choices are applied to a copy. Other ways to get the AI join the same table, at the same use. A difference is worded only between two complete, sourced figures in the same currency.",
+      "notice": [
+        "est. marks estimates; sourced figures carry a source button.",
+        "n/a marks a row that does not apply to that kind of option; unknown stays unknown, never 0."
+      ],
+      "do": [
+        { "action": "compare:hw:desktop5090" },
+        { "wait": 1500 },
+        {
+          "click": "#compare button[data-ram='64']:not([data-entry='-1'])",
+          "optional": true
+        },
+        { "wait": 1300 },
+        {
+          "click": "#compare .cmp-add-more:has([data-addc*='rtx-4090']) > summary",
+          "optional": true
+        },
+        { "wait": 700 },
+        {
+          "click": [
+            "#compare [data-addc^='rental:'][data-addc*='rtx-4090']",
+            "#compare [data-addc^='rental:']"
+          ],
+          "optional": true
+        },
+        { "wait": 1300 },
+        {
+          "click": ["#compare [data-addc='plan:chatgpt-plus']", "#compare [data-addc^='plan:']"],
+          "optional": true
+        }
+      ],
+      "spot": ["#compare"],
+      "hold": 16
+    },
+    {
+      "id": "mix",
+      "title": "Several models on one machine",
+      "say": "Also run a second model for the family, the fastest one.",
+      "caption": "Add model puts a second model on the same machine. Its own steps open while the machine stays shared, and the reply says whether both fit and how fast each answers when both are busy.",
+      "notice": [
+        "Models on this machine: one row per model, with users and speed per user.",
+        "If a mix cannot be estimated, it says why instead of guessing."
+      ],
+      "do": [
+        { "click": "#compare button[aria-label^='Close comparison']", "optional": true },
+        { "wait": 900 },
+        { "action": "add" },
+        { "wait": 900 },
+        { "action": "set:bundle:speed" },
+        { "wait": 900 },
+        {
+          "click": [
+            "#rail [data-action='set:engine:mlx']",
+            "#rail [data-action^='set:engine:']:not([aria-current='true'])"
+          ],
+          "optional": true
+        },
+        { "wait": 900 },
+        { "action": "set:ctx:32768" }
+      ],
+      "spot": ["#rail", "#speedo"],
+      "hold": 11
+    },
+    {
+      "id": "team",
+      "title": "A team of 40 with health data",
+      "say": "Start over. It's for our clinic: 40 people, 10 at the same time, patient data.",
+      "caption": "An organisation skips the personal questions. Seats are billed; people at the same moment size a server. Naming health data gets a one-time reminder never to share records here.",
+      "notice": [
+        "Seats and people at once are separate answers.",
+        "The data step asks for the kind of data, never the data."
+      ],
+      "do": [
+        { "click": "#reset" },
+        { "wait": 700 },
+        { "action": "focus:org" },
+        { "wait": 700 },
+        { "action": "set:org:team" },
+        { "wait": 700 },
+        { "action": "set:route:assistant_app" },
+        { "wait": 700 },
+        { "action": "set:seats:40" },
+        { "wait": 700 },
+        { "action": "set:peakConcurrency:10" },
+        { "wait": 700 },
+        { "action": "set:dataClass:health" }
+      ],
+      "spot": ["#rail"],
+      "hold": 9
+    },
+    {
+      "id": "baa",
+      "title": "A signed BAA, and the evidence panel",
+      "say": "We need a signed BAA.",
+      "caption": "A requirement filters team plans by the vendors' own statements. The evidence panel lists what is met with its source, what is missing, and the questions to ask. It is a checklist, never a compliance verdict.",
+      "notice": [
+        "Plans without a confirmed BAA are left out or listed apart, each with the reason.",
+        "A printable decision and evidence request comes from the same data."
+      ],
+      "do": [
+        { "action": "set:requirements:baa" },
+        { "wait": 1200 },
+        { "scroll": "#rail .rg-ev", "block": "start", "optional": true }
+      ],
+      "spot": ["#rail .rg-ev", "#rail"],
+      "hold": 13
+    },
+    {
+      "id": "rack",
+      "title": "Our own rack: a spare node and colocation cost",
+      "say": "What if we buy servers instead? Qwen 3.5 122B, 16 at once, with a spare node.",
+      "caption": "Servers to buy are sized by the busiest moment. The load panel gives the capacity at the target and with one node down, so a spare node is a sized decision. Facility lines price the energy and name what needs a quote.",
+      "notice": [
+        "Load at target and with one node down, both estimates.",
+        "Colocation: a sourced market reference per kW-month, labelled not a quote; the fee itself stays a named unknown."
+      ],
+      "do": [
+        { "action": "set:route:buy_or_colo" },
+        { "wait": 800 },
+        { "action": "set:family:qwen" },
+        { "wait": 800 },
+        { "action": "set:model:q122" },
+        { "wait": 800 },
+        { "action": "set:concurrency:16" },
+        { "wait": 800 },
+        { "action": "set:nodesSpare:1" },
+        { "wait": 1200 },
+        { "scroll": "#rail .rg-cap", "block": "start", "optional": true }
+      ],
+      "spot": ["#rail .rg-cap", "#rail"],
+      "hold": 13
+    },
+    {
+      "id": "hybrid",
+      "title": "A hybrid split",
+      "say": "Keep patient data in-house and send the rest to an app. About 30/70.",
+      "caption": "A split maps to legs: restricted data on your own server, public text on an app. The shares add up to 100% and each leg's cost follows its share. No leg falls back to the other.",
+      "notice": [
+        "The own-server leg lists setups that meet the load, cheapest first.",
+        "Each setup has its own data sheet."
+      ],
+      "do": [
+        { "action": "set:route:hybrid" },
+        { "wait": 900 },
+        { "action": "set:legs:own_server.restricted.+assistant_app.public." },
+        { "wait": 900 },
+        { "action": "set:legs:own_server.restricted.30+assistant_app.public.70" },
+        { "wait": 1100 },
+        { "scroll": "#rail .rg-lg", "block": "start", "optional": true }
+      ],
+      "spot": ["#rail .rg-lg", "#rail"],
+      "hold": 11
+    },
+    {
+      "id": "sheet",
+      "title": "The data sheet",
+      "say": "Take the first setup and give me its data sheet.",
+      "caption": "Picking the first setup on the list fills the own-server leg. Any finished build exports a one-page data sheet: isometric and plan views, a specifications table where every row is marked estimate or sourced, a block diagram with memory to scale, sources and assumptions.",
+      "notice": [
+        "This preview is the exported sheet itself (A4).",
+        "Open it to print or save as PDF; Letter and square sizes are there too."
+      ],
+      "do": [
+        { "click": "#rail [data-action^='set:solutions:']", "optional": true },
+        { "wait": 1200 },
+        { "sheet": true }
+      ],
+      "hold": 12
+    },
+    {
+      "id": "history",
+      "title": "Undo through history",
+      "say": "Go back.",
+      "caption": "Every turn, spoken or tapped, leaves a frame. Undo puts the build, the screen and that turn's reply back exactly, without asking the model or the voice again.",
+      "notice": [
+        "The counter beside the arrows shows where you are in the history.",
+        "← and → do the same when the tour is not running."
+      ],
+      "do": [{ "close": "sheet" }, { "undo": 6, "every": 900 }],
+      "spot": [".dock .history"],
+      "hold": 6
+    }
+  ],
+  "end": {
+    "title": "That's the tour",
+    "caption": "Everything you saw came from the catalog, the offers and the formulas, with estimates marked and sources one tap away. Talk to it, or tap your own way through."
+  }
+}
