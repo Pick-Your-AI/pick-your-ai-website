@@ -150,14 +150,15 @@ export function returnTime(x: number, y: number, z: number): number {
  * breakTime and returnTime over the block, baked into an RG8 grid (one voxel every `cell` metres,
  * sampled at voxel centres, x fastest) for the shaders to look up.
  */
-export function bakeErosion(cell = 0.04): { size: [number, number, number]; data: Uint8Array } {
+export function bakeErosion(cell = 0.04): { size: [number, number, number]; data: Float32Array } {
   const [hx, hy, hz] = BLOCK_HALF;
   const size: [number, number, number] = [
     Math.round((2 * hx) / cell),
     Math.round((2 * hy) / cell),
     Math.round((2 * hz) / cell),
   ];
-  const data = new Uint8Array(size[0] * size[1] * size[2] * 2);
+  // Floats (stored as half floats on the GPU): 8-bit times put 1-2 px steps in the moving edge.
+  const data = new Float32Array(size[0] * size[1] * size[2] * 2);
   let o = 0;
   for (let k = 0; k < size[2]; k++)
     for (let j = 0; j < size[1]; j++)
@@ -165,8 +166,8 @@ export function bakeErosion(cell = 0.04): { size: [number, number, number]; data
         const x = ((i + 0.5) / size[0]) * 2 * hx - hx;
         const y = ((j + 0.5) / size[1]) * 2 * hy;
         const z = ((k + 0.5) / size[2]) * 2 * hz - hz;
-        data[o++] = Math.round(breakTime(x, y, z) * 255);
-        data[o++] = Math.round(returnTime(x, y, z) * 255);
+        data[o++] = breakTime(x, y, z);
+        data[o++] = returnTime(x, y, z);
       }
   return { size, data };
 }

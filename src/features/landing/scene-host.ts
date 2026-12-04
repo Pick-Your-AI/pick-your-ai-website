@@ -15,6 +15,10 @@ export interface SceneHost {
   strikeSomewhere(): Promise<boolean>;
   /** Is there stone under this pixel (for the cursor)? */
   hover(x: number, y: number): Promise<boolean>;
+  /** The pointer over the stage (CSS px), or gone (on = false): the cloud parts round it. */
+  pointer(x: number, y: number, on: boolean): void;
+  /** Reduced motion switched on or off. */
+  setReduced(reduced: boolean): void;
   dispose(): void;
 }
 
@@ -64,6 +68,14 @@ export class SceneLoop {
   hover(x: number, y: number): boolean {
     return !!this.scene.pick(x, y, this.w, this.h);
   }
+  pointer(x: number, y: number, on: boolean) {
+    this.scene.pointer(x, y, on, this.w, this.h);
+    this.wake();
+  }
+  setReduced(reduced: boolean) {
+    this.scene.setReduced(reduced);
+    this.wake();
+  }
   wake() {
     if (this.raf) return;
     this.last = 0;
@@ -71,9 +83,10 @@ export class SceneLoop {
   }
   private frame = (now: number) => {
     this.raf = 0;
-    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+    // Real elapsed time (capped for a tab that was hidden): rest comes on time even at low fps.
+    const dt = this.last ? Math.min(1, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
-    const flying = this.scene.step(dt);
+    const moving = this.scene.step(dt);
     const t0 = performance.now();
     this.scene.render();
     // Back off resolution on a device that cannot keep up; never below 1.
@@ -84,7 +97,7 @@ export class SceneLoop {
       this.dpr = Math.max(1, this.dpr - 0.25);
       this.scene.resize(this.w, this.h, this.dpr);
     }
-    if (flying) this.raf = this.schedule(this.frame);
+    if (moving) this.raf = this.schedule(this.frame);
   };
   dispose() {
     this.cancel(this.raf);
@@ -105,7 +118,9 @@ export type HostMessage =
   | { type: 'resize'; size: [number, number, number] }
   | { type: 'strikeAt'; id: number; x: number; y: number }
   | { type: 'strikeSomewhere'; id: number }
-  | { type: 'hover'; id: number; x: number; y: number };
+  | { type: 'hover'; id: number; x: number; y: number }
+  | { type: 'pointer'; x: number; y: number; on: boolean }
+  | { type: 'reduced'; reduced: boolean };
 
 export type WorkerMessage =
   | { type: 'ready' }
@@ -166,6 +181,12 @@ class WorkerHost implements SceneHost {
   hover(x: number, y: number) {
     return this.ask({ type: 'hover', x, y });
   }
+  pointer(x: number, y: number, on: boolean) {
+    this.worker.postMessage({ type: 'pointer', x, y, on } satisfies HostMessage);
+  }
+  setReduced(reduced: boolean) {
+    this.worker.postMessage({ type: 'reduced', reduced } satisfies HostMessage);
+  }
   dispose() {
     this.worker.terminate();
     for (const resolve of this.pending.values()) resolve(false);
@@ -189,6 +210,12 @@ class LocalHost implements SceneHost {
   }
   hover(x: number, y: number) {
     return Promise.resolve(this.loop.hover(x, y));
+  }
+  pointer(x: number, y: number, on: boolean) {
+    this.loop.pointer(x, y, on);
+  }
+  setReduced(reduced: boolean) {
+    this.loop.setReduced(reduced);
   }
   dispose() {
     this.loop.dispose();

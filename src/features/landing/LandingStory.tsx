@@ -166,7 +166,8 @@ export default function LandingStory() {
     const arriving = (s: SceneState): SceneState => {
       if (intro >= 1 || s.dissolve > 0) return s;
       const e = 1 - Math.pow(1 - intro, 3);
-      return { ...s, dissolve: 1.05, orbit: 0, reform: 1.05 * e };
+      // Held close to the block, so the assembling cloud stays clear of the header.
+      return { ...s, dissolve: 1.05, orbit: 0, reform: 1.05 * e, spread: 0.25 };
     };
     const apply = (f: StoryFrame) => {
       frame = { ...f, scene: arriving(f.scene) };
@@ -261,6 +262,7 @@ export default function LandingStory() {
     const onMove = (e: PointerEvent) => {
       if (!scene) return;
       const [x, y] = local(e);
+      scene.pointer(x, y, true);
       if (e.pointerType === 'mouse' && !hovering) {
         hovering = true;
         void scene.hover(x, y).then((over) => {
@@ -278,6 +280,9 @@ export default function LandingStory() {
     const onUp = () => {
       drag = null;
     };
+    const onLeave = () => {
+      scene?.pointer(0, 0, false);
+    };
     strikeRef.current = () => {
       void scene?.strikeSomewhere().then(carved);
     };
@@ -288,6 +293,7 @@ export default function LandingStory() {
     };
     const onReduced = () => {
       reduced = reducedQuery.matches;
+      scene?.setReduced(reduced);
       wake();
     };
     // The pull follows the banner and header (they reflow with fonts, zoom and width).
@@ -348,6 +354,7 @@ export default function LandingStory() {
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('pointerleave', onLeave);
     reducedQuery.addEventListener('change', onReduced);
     visibility.observe(story);
     void document.fonts?.ready.then(() => {
@@ -369,6 +376,7 @@ export default function LandingStory() {
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('pointerleave', onLeave);
       reducedQuery.removeEventListener('change', onReduced);
       visibility.disconnect();
       chromeSize.disconnect();

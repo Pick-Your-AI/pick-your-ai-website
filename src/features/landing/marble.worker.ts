@@ -37,6 +37,12 @@ function handle(m: HostMessage) {
     case 'hover':
       post({ type: 'reply', id: m.id, value: loop.hover(m.x, m.y) });
       break;
+    case 'pointer':
+      loop.pointer(m.x, m.y, m.on);
+      break;
+    case 'reduced':
+      loop.setReduced(m.reduced);
+      break;
   }
 }
 

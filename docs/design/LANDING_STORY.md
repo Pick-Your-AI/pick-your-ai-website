@@ -11,7 +11,7 @@ Code lives in `src/features/landing/`:
 | File               | Role                                                                     |
 | ------------------ | ------------------------------------------------------------------------ |
 | `timeline.ts`      | Choreography: scroll position to scene state, copy and camera            |
-| `marble.ts`        | The WebGL2 scene: ray-marched block, glossy floor, splats, chisel chips  |
+| `marble.ts`        | The WebGL2 scene: ray-marched block, glossy floor, splats, struck light  |
 | `splat-gen.ts`     | The block as Gaussian splats, and the erosion fields shared with shaders |
 | `scene-host.ts`    | Runs the scene in a worker (OffscreenCanvas) where possible, else inline |
 | `marble.worker.ts` | The worker                                                               |
@@ -30,9 +30,9 @@ Code lives in `src/features/landing/`:
 | Scroll (viewports) | On screen                                                                     | Copy                                |
 | ------------------ | ----------------------------------------------------------------------------- | ----------------------------------- |
 | 0 – 0.9            | The polished block, three-quarter view, reflected in the floor                | Hero: _Find AI that fits you._      |
-| 0.9 – 2.3          | The block breaks away from the top; its skin lifts off as sheets of points    | 1 _There's a lot of AI._            |
-| 2.0 – 3.5          | The points twist slowly round the block's axis, keeping the stone's pattern   | 2 _We take it apart._               |
-| 3.35 – 4.7         | The points fly home and the block re-forms from the bottom up                 | 3 _You put it back together._       |
+| 0.9 – 2.3          | The block breaks open from the top: light from inside, its skin lifting off   | 1 _There's a lot of AI._            |
+| 2.0 – 3.5          | The points, lit gold and rose, move like a murmuration round the block's axis | 2 _We take it apart._               |
+| 3.35 – 4.7         | The points fly home, the block re-forms from the bottom up, its veins cooling | 3 _You put it back together._       |
 | 4.7 – 6            | The whole block again, from its next corner (the camera walks a quarter turn) | 4 _Start with what you need._ CTAs. |
 
 ## Reference: axel-labs.com (December 2026)
@@ -48,25 +48,50 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
 - **The solid** is ray-marched: a bevelled 3 × 4 × 2.6 m box, minus the chiselled volume (a
   60 × 80 × 52 voxel distance field updated on the CPU around each strike, so the per-pixel cost
   does not grow with strikes), minus the eroded volume. Polished faces carry the marble textures
-  and reflect a studio of one large softbox and two strip lights; broken and cut faces are matte,
+  and reflect a studio of one large softbox and two strip lights; broken and cut faces are satin,
   with cellular chisel scallops and ambient occlusion.
-- **The floor** is dark and polished: it mirrors the block, fading with height, and darkens under
-  it.
+- **The floor** is dark and polished: it mirrors the block, the points and the chips, fading with
+  height, darkens under the block, and catches the cloud's light in a warm pool.
+- **Light from within.** The stone is white outside and alive inside, in a dusk-to-sunrise
+  palette (crimson, rose, ember, amber gold, white-hot, and a few sparks of the brand mint). Faces the story is breaking
+  open glow, brighter deeper into the block and along fissures; the cloud lights what is left of
+  the stone from above and hazes the air round its heart; stone that has just come back keeps an
+  amber glow in its veins while the block is closing, and cools to white 1.6 s after it stops.
 - **The splats** (91,322, sampled on the block's faces every 2.4 cm) are drawn as Gaussian point sprites.
   Each works out in the vertex shader when it breaks away and when it returns, from the same fields
-  that erode and rebuild the solid (`breakTime`, `returnTime`, baked at start-up into a small 3D texture both read), so stone and points always agree. Their
-  colour is the marble texture at their rest position. Motion is coherent (low-frequency flow and a
-  twist round the block's axis), so the cloud keeps the stone's bands.
-- **The chisel** throws chips and sparks from a small CPU particle system.
-- **On demand.** A frame is drawn on scroll, on a strike, and while chips are in the air; nothing
-  animates on its own.
+  that erode and rebuild the solid (`breakTime`, `returnTime`, baked at start-up into a small 3D texture both read), so stone and points always agree. A
+  point leaves white-hot and takes the colour of the light inside, keyed to the marble at its rest
+  position and to the flock's waves: crests and white stone are opaque specks of amber gold,
+  troughs and veins thin veils of rose and crimson, so the cloud keeps the stone's bands. Motion is
+  a murmuration, computed per point with no simulation state: the cloud is one body that rounds
+  off, stretches along a turning axis, folds, and carries travelling waves of density (which also
+  ripple its brightness), each point wandering a little on its own. Its phase is keyed to scroll,
+  so a scroll position always comes to rest on the same cloud, forwards or backwards; a live swing
+  on top exists only while someone scrolls or reaches in. A sparse second pass draws soft halos for
+  the glow; a mirrored pass draws the reflection. On arrival the cloud is held close to the block
+  (clear of the header) while it assembles.
+- **A hand in the flock.** Where the pointer (or a finger) is over the cloud, the points along its
+  line of sight swirl round it, each with its own reach, and brighten.
+- **The chisel.** A strike sends light through the stone: a glow at the blow and two soft rings
+  spreading from it over 1.6 s, strongest where the marble is white. The chunk it takes out comes
+  away as living light like the cloud: about 340 points from the struck volume (a small CPU particle
+  system), white-hot at first, then crimson, rose, ember and gold, drifting out on a slow swirl and
+  rising a little as they fade, with a few gold sparks that fall. Both are reflected in the floor.
+- **On demand.** A frame is drawn on scroll, on a strike, while chips are in the air, while the
+  re-formed stone cools, and while the cloud coasts: scrolling or reaching in drives the flock's
+  swing, which decays (0.6 s time constant, in real time, so slow frames do not stretch it) and
+  stops: measured, the last visible change comes about 2.6 s after the last scroll and 1.7 s after
+  the pointer stops, and within 3.5 s at 6x CPU throttling.
 
 ## Accessibility
 
 - **Reading order.** All copy stays in the document in reading order. The canvas and the still
   are `aria-hidden`.
-- **Nothing moves on its own.** The scene moves only with scroll and strikes; the block's
-  assembly on arrival (1.6 s) and the two-pass scroll cue finish in under five seconds.
+- **Nothing moves on its own for long.** The scene moves with scroll, strikes and the pointer;
+  after each, the flock coasts to rest and the stone cools in under four seconds (measured
+  1.7 – 2.6 s). The block's assembly on arrival (1.6 s, then 1.6 s of cooling) and the two-pass
+  scroll cue finish in under five seconds. Under reduced motion, including when it is switched on
+  mid-visit, the flock has no swing and does not follow the pointer.
 - **Reduced motion.** The story cuts between three still states (whole, apart, whole again) at the
   same scroll positions, with no blur; strikes carve without chips or sparks.
 - **Keyboard.** The Strike button carves the block, as a drag does. Focus on a call to action

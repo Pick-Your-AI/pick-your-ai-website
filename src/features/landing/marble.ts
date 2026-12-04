@@ -7,12 +7,16 @@
  *   distance field updated on the CPU around each strike), minus the eroded volume (a field the
  *   splats share, so stone and points always agree on what has broken away). Polished faces carry
  *   the marble textures and reflect a studio of softboxes; cut and broken faces are matte.
- * - The floor is dark and glossy: it reflects the block and darkens under it.
+ * - The floor is dark and glossy: it reflects the block, the points and the chips, darkens under
+ *   the block, and catches the cloud's light.
+ * - Inside, the stone is light: breaking faces glow, the cloud burns gold and rose, and re-formed
+ *   stone cools from glowing veins to white (GLSL_LIGHT).
  * - The splats (splat-gen.ts) are drawn as Gaussian point sprites. Each one works out in the
- *   vertex shader when it breaks away, where the cloud takes it, and when it returns.
+ *   vertex shader when it breaks away, where the flock takes it, and when it returns.
  * - Chisel strikes throw chips and sparks (a small CPU particle system).
  *
- * Frames are drawn on demand: on scroll, on a strike, while chips are still flying.
+ * Frames are drawn on demand: on scroll, on a strike, while chips are still flying, while stone
+ * cools, and while the flock coasts to rest after the last scroll or touch (COAST).
  */
 import {
   BLOCK_HALF,
@@ -34,7 +38,48 @@ const RES = [
   Math.round((2 * B[2]) / CELL),
 ] as const;
 const FIELD_RANGE = 0.3; // the field stores distances from -FIELD_RANGE to +FIELD_RANGE m
-const MAX_CHIPS = 2400;
+const MAX_CHIPS = 6000;
+// The chunk's light, in display colours: the cloud's dusk-to-sunrise ramp, and white-hot.
+const CHIP_HOT: Vec3 = [1.0, 0.93, 0.78];
+const CHIP_GOLD: Vec3 = [1.0, 0.74, 0.32];
+const CHIP_RAMP: Vec3[] = [
+  [0.55, 0.08, 0.24],
+  [0.93, 0.3, 0.48],
+  [0.98, 0.45, 0.2],
+  [1.0, 0.7, 0.28],
+];
+function chipColour(g: number): Vec3 {
+  const x = g * (CHIP_RAMP.length - 1);
+  const i = Math.min(CHIP_RAMP.length - 2, Math.floor(x));
+  const f = x - i;
+  const a = CHIP_RAMP[i]!;
+  const b = CHIP_RAMP[i + 1]!;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+/** How long a strike's light pulses through the stone (s), and how many pulses can overlap. */
+const PULSE_LIFE = 1.6;
+const PULSES = 4;
+/**
+ * After the last scroll or touch the flock coasts to rest (WCAG 2.2.2): its drive decays with this
+ * time constant, and the scene stops drawing when drive and energy are both below REST (~3 s).
+ */
+const COAST = 0.6;
+const REST = 0.05;
+const COOL = 1.6; // seconds for stone that has come back to cool from glowing veins to white
+
+const smooth01 = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** The flock's heart, as flockCentre in the shaders (for the light it casts and the pointer). */
+function flockCentre(orbit: number, live: number, e: number): Vec3 {
+  const T = orbit * 2.4 + e * 0.6 + live;
+  return [
+    0.35 * Math.sin(T * 0.47) * e,
+    B[1] + (0.25 + 0.25 * Math.sin(T * 0.61 + 0.8)) * e,
+    0.3 * Math.sin(T * 0.39 + 2.0) * e,
+  ];
+}
 
 /** What the story asks the scene to show; all 0 – 1 except where noted. */
 export interface SceneState {
@@ -44,6 +89,8 @@ export interface SceneState {
   orbit: number;
   /** How far the block has re-formed (0 not at all, 1.05 whole again). */
   reform: number;
+  /** How far the cloud spreads from the block: 1 in the story, less while it assembles on arrival. */
+  spread: number;
   /** Camera: angle round the block (radians), distance (m), eye and target heights (m). */
   yaw: number;
   distance: number;
@@ -91,6 +138,23 @@ vec3 stone(vec3 p, vec3 n) {
 }
 `;
 
+// The light inside the stone, shared by the solid and the splats: a sunrise palette (linear RGB)
+// and the flock's clock and heart (flockCentre in TypeScript mirrors flockCentre here).
+const GLSL_LIGHT = `
+const vec3 HOT = vec3(1.0, 0.84, 0.6);
+const vec3 FIRE = vec3(1.0, 0.44, 0.08);
+const vec3 EMBER = vec3(0.95, 0.3, 0.08);
+const vec3 ROSE = vec3(0.85, 0.18, 0.3);
+const vec3 MINT = vec3(0.14, 0.78, 0.52);
+const vec3 DUSK = vec3(0.5, 0.05, 0.2);
+// The flock's phase: scroll is its clock (so a scroll position always shows the same cloud at
+// rest), plus a live swing that only exists while someone is scrolling or reaching in.
+float flockTime(float orbit, float live, float e) { return orbit * 2.4 + e * 0.6 + live; }
+vec3 flockCentre(float T, float e) {
+  return vec3(0.0, B.y, 0.0) + vec3(0.35 * sin(T * 0.47), 0.25 + 0.25 * sin(T * 0.61 + 0.8), 0.3 * sin(T * 0.39 + 2.0)) * e;
+}
+`;
+
 const VERT = `#version 300 es
 in vec2 aPos;
 out vec2 vNdc;
@@ -106,23 +170,32 @@ uniform vec2 uTan, uShift;
 uniform mat4 uViewProj;
 uniform sampler3D uCarve;
 uniform float uDissolve, uReform, uErode, uSolid;
+// The light inside: how much of the cloud is out (0 – 1), where its heart is, and how warm the
+// re-formed stone still is (1 as it closes, cooling to 0).
+uniform float uGlow, uWarm;
+uniform vec3 uGlowPos;
+// Strikes: where (xyz) and how long ago (w, s); w >= PULSE_LIFE is spent.
+uniform vec4 uPulse[${PULSES}];
 uniform int uBounces; // 2; a uniform so the shader compiler keeps one copy of the loop body
 const float FR = ${FIELD_RANGE.toFixed(3)};
 ${GLSL_NOISE}
 ${GLSL_MARBLE}
+${GLSL_LIGHT}
 
 float sdBox(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
 float carveField(vec3 p) {
   vec3 uv = (p - vec3(0.0, B.y, 0.0) + B) / (2.0 * B);
   // textureLod: no gradients, so the D3D compiler can keep the march a loop instead of unrolling it.
-  return (textureLod(uCarve, uv, 0.0).r * 2.0 - 1.0) * FR;
+  return textureLod(uCarve, uv, 0.0).r; // metres, clamped to +-FR
 }
 // x: distance; y: 0 polished face, 1 broken or cut stone
 vec2 map(vec3 p) {
   float box = sdBox(p - vec3(0.0, B.y, 0.0), B - 0.012) - 0.012;
   float c = carveField(p);
   // Near a cut, chisel scallops: ridged noise, sharp-edged hollows like conchoidal fracture.
-  float cut = c < 0.15 ? c + 0.03 * (abs(noise(p * 6.5) * 2.0 - 1.0) - 0.5) + 0.005 * (noise(p * 24.0) - 0.5) : c;
+  // Faded in, not switched on at a threshold: a hard switch left a contour ring on cut surfaces.
+  float near = 1.0 - smoothstep(0.1, 0.16, c);
+  float cut = c + near * (0.03 * (abs(noise(p * 6.5) * 2.0 - 1.0) - 0.5) + 0.005 * (noise(p * 24.0) - 0.5));
   float d = max(box, -cut);
   float broken = -cut;
   if (uErode > 0.5) {
@@ -171,6 +244,49 @@ float occlusion(vec3 p, vec3 n) {
 vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
   vec3 alb = stone(p, n);
   alb = pow(alb, vec3(2.2)); // textures are sRGB-encoded bytes in a linear sampler
+  // Light from within. Where the story is breaking the stone open or closing it, the fresh faces
+  // glow (they are the edge of the light inside); stone that has just come back keeps the glow
+  // in its veins and cools; and the cloud lights what is left of the block from above.
+  vec3 emit = vec3(0.0);
+  vec2 er = erosion(p);
+  if (uErode > 0.5) {
+    float gone = min(uDissolve - er.x, er.y + 0.22 - uReform * 1.22);
+    float edge = broken > 0.5 ? 1.0 - smoothstep(0.0, 0.03, abs(gone)) : 0.0;
+    // The deeper into the block a broken face lies, the brighter: light from its heart, seeping
+    // out along fissures.
+    float inside = clamp(-sdBox(p - vec3(0.0, B.y, 0.0), B) / 0.55, 0.0, 1.0);
+    float fissure = pow(1.0 - abs(noise(p * 7.0) * 2.0 - 1.0), 6.0);
+    vec3 glowIn = mix(EMBER * 0.35, FIRE * 0.9, inside) + HOT * fissure * (0.8 + 1.2 * inside);
+    emit += edge * glowIn * 1.5;
+    alb *= 1.0 - 0.8 * edge; // the light, not the stone's white, is what a fresh break shows
+  }
+  // Stone that has just come back glows in its veins (the most recently landed most), as long as
+  // the block is still closing; uWarm cools it to white once it stops.
+  float landed = max(uReform * 1.22 - er.y - 0.22, 0.0);
+  float warm = uWarm * exp(-landed * 2.5);
+  if (broken < 0.5 && warm > 0.002) {
+    float vein = pow(1.0 - clamp(dot(alb, vec3(0.3333)) * 1.6, 0.0, 1.0), 1.5);
+    emit += warm * vein * mix(FIRE, HOT, 0.35) * 1.5;
+  }
+  // A strike sends light through the stone: a glow at the blow and two soft rings spreading from
+  // it, strongest where the marble is white (thin, translucent), fading as they go.
+  for (int i = 0; i < ${PULSES}; i++) {
+    float a = uPulse[i].w;
+    if (a >= ${PULSE_LIFE.toFixed(1)}) continue;
+    float d = length(p - uPulse[i].xyz);
+    float r1 = 0.08 + a * 1.1;
+    float r2 = 0.08 + max(a - 0.3, 0.0) * 1.1;
+    float w = 0.12 + a * 0.12;
+    float rings = exp(-pow((d - r1) / w, 2.0)) + 0.55 * exp(-pow((d - r2) / w, 2.0)) * step(0.3, a);
+    float core = exp(-d * d / 0.05) * exp(-a * 3.0);
+    float fade = (1.0 - smoothstep(0.5, ${PULSE_LIFE.toFixed(1)}, a)) * smoothstep(0.0, 0.04, a);
+    // Only the white stone (thin, translucent) lets it through; the black veins keep their colour.
+    float through = broken > 0.5 ? 1.0 : smoothstep(0.35, 0.75, dot(alb, vec3(0.3333)));
+    emit += mix(FIRE, HOT, 0.3) * through * (rings * 0.7 + core * 1.4) * fade;
+  }
+  vec3 toGlow = uGlowPos - p;
+  float gl2 = dot(toGlow, toGlow);
+  vec3 glowLight = FIRE * uGlow * 2.2 * max(dot(n, toGlow * inversesqrt(gl2 + 1e-4)), 0.0) / (1.0 + gl2 * 0.35);
   if (broken > 0.5) alb = mix(alb, vec3(0.8, 0.8, 0.79), 0.12); // fresh-broken stone is a touch paler
   vec3 L = normalize(KEY);
   float diff = max(dot(n, L), 0.0);
@@ -185,7 +301,7 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
   float F = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   if (broken > 0.5) col += F * 0.25 * vec3(0.12);
   else col += F * env(reflect(rd, n)) * 0.9;
-  return col;
+  return col + alb * glowLight + emit;
 }
 
 bool hitBox(vec3 ro, vec3 rd, out float tn, out float tf) {
@@ -247,6 +363,9 @@ void main() {
     float d2 = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
     float occ = 1.0 - 0.9 * exp(-max(d2, 0.0) * 2.6) * uSolid;
     floorCol = vec3(0.016, 0.017, 0.019) * occ;
+    // The cloud's light pools on the floor beneath it.
+    vec2 g = fp.xz - uGlowPos.xz;
+    floorCol += FIRE * uGlow * 0.16 * exp(-dot(g, g) * 0.22) / (1.0 + uGlowPos.y * 0.25);
     float F = 0.04 + 0.96 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0);
     weight = 0.1 + 0.5 * F;
     far = smoothstep(9.0, 26.0, tf);
@@ -254,59 +373,143 @@ void main() {
     rd = reflect(rd, vec3(0.0, 1.0, 0.0));
   }
   if (far < 1.0) col = mix(floorCol, bg, far);
+  // The air round the cloud's heart glows a little (less in front of stone).
+  vec3 rd0 = normalize(uFwd + ndc.x * uTan.x * uRight + ndc.y * uTan.y * uUp);
+  vec3 toG = uGlowPos - uEye;
+  float along = max(dot(toG, rd0), 0.0);
+  vec3 miss = toG - rd0 * along;
+  col += mix(ROSE, FIRE, 0.6) * uGlow * (depth < 1.0 ? 0.02 : 0.05) * exp(-dot(miss, miss) * 0.45);
   col = aces(col * 1.05);
   outColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
   gl_FragDepth = depth;
 }`;
 
-// Splats: every one knows its rest position; the story decides where it is now.
+// Splats: every one knows its rest position; the story decides where it is now. One program draws
+// them three ways: in the floor's mirror (uMirror), as soft halos of light (uHalo), and as points.
 const SVERT = `#version 300 es
 precision highp float;
 in vec3 aRest;
 in vec3 aNormal;
 in float aSeed;
 uniform mat4 uViewProj;
-uniform float uPixel, uDissolve, uOrbit, uReform;
+uniform vec3 uEye, uFwd;
+uniform float uPixel, uDissolve, uOrbit, uReform, uSpread;
+// Life: the flock's live swing, how alive it is now (0 at rest), and a clock for sparks' twinkle.
+uniform float uLive, uLife, uPhase;
+uniform vec3 uPointer;
+uniform float uPointerOn, uMirror, uHalo;
 out vec3 vCol;
 out float vAlpha;
+out float vCover;
 ${GLSL_NOISE}
 ${GLSL_MARBLE}
+${GLSL_LIGHT}
 vec3 rotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }
+void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vCol = vec3(0.0); vAlpha = 0.0; vCover = 0.0; }
 void main() {
+  if (uHalo > 0.5 && fract(aSeed * 7.13) > 0.12) { hide(); return; }
   vec2 er = erosion(aRest);
   float bt = er.x;
   float rt = er.y;
   float back = smoothstep(rt, rt + 0.22, uReform * 1.22);
-  if (uDissolve <= bt || back > 0.999) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+  if (uDissolve <= bt || back > 0.999) { hide(); return; }
   float age = uDissolve - bt;
-  float e = smoothstep(0.0, 0.45, age);
+  float e0 = smoothstep(0.0, 0.45, age);
+  float e = e0 * uSpread; // how far out it is: everything spatial follows this
   vec3 c = vec3(0.0, B.y, 0.0);
   vec3 local = aRest - c;
   vec3 out1 = normalize(local + aNormal * 0.8 + 1e-3);
   vec3 curl = vec3(noise(aRest * 1.3 + aSeed * 7.0), noise(aRest * 1.3 + 17.0), noise(aRest * 1.3 + 31.0)) - 0.5;
-  // Coherent motion keeps the stone's pattern legible in the cloud: the skin peels off in sheets,
-  // lifts on a slow curl, and twists round the block's axis, faster higher up.
+  // The skin peels off in sheets and lifts on a slow curl, so the stone's pattern stays legible...
   vec3 flow = vec3(noise(aRest * 0.6), noise(aRest * 0.6 + 17.0), noise(aRest * 0.6 + 31.0)) - 0.5;
-  vec3 spread = local * (1.0 + 0.1 * e) + out1 * (0.15 + 0.35 * noise(aRest * 0.8 + 5.0)) * e
+  vec3 q = local * (1.0 + 0.1 * e) + out1 * (0.15 + 0.35 * noise(aRest * 0.8 + 5.0)) * e
     + vec3(0.0, 0.2, 0.0) * e + flow * 0.38 * e + curl * 0.03 * e;
+  // ...then moves like a murmuration: one body that stretches along a turning axis, folds, and
+  // carries waves of density through itself, every point wandering a little on its own.
+  float T = flockTime(uOrbit, uLive, e);
+  vec3 ax = normalize(vec3(cos(T * 0.53), 0.35 * sin(T * 0.71), sin(T * 0.53)));
+  // Round the box off into a body first: a flock has no corners.
+  q = mix(q, normalize(q + 1e-4) * (0.55 + 0.55 * length(q)), 0.45 * e);
+  // Near the floor the flock gathers in rather than fanning out into flat wings.
+  float base = mix(0.35, 1.0, smoothstep(0.0, 1.6, aRest.y));
+  q += ax * dot(q, ax) * (0.42 * sin(T * 0.9) + 0.15) * e * base;
+  q = rotY(q, q.y * 0.85 * sin(T * 0.62 + 1.3) * e * base);
+  vec3 wd = normalize(vec3(sin(T * 0.31 + 0.4), 0.45, cos(T * 0.31 + 0.4)));
+  float ph = dot(q, wd) * 2.4 - T * 2.4;
+  q += wd * 0.28 * sin(ph) * e;
+  q += (vec3(noise(aRest * 2.1 + T * 0.8), noise(aRest * 2.1 + 17.0 + T * 0.8), noise(aRest * 2.1 + 31.0 + T * 0.8)) - 0.5) * 0.2 * e;
   float swirl = (1.1 * e + 1.6 * uOrbit) * (0.55 + 0.45 * aRest.y / (2.0 * B.y));
-  vec3 cloud = c + rotY(spread, swirl);
+  vec3 cloud = flockCentre(T, e) + rotY(q, swirl);
+  // The skirt's edge frays, and nothing sinks through the floor.
+  cloud.xz += (vec2(noise(aRest * 5.0 + 11.0), noise(aRest * 5.0 + 23.0)) - 0.5) * 0.3 * e * (1.0 - base);
+  cloud.y = max(cloud.y, 0.015 + 0.03 * fract(aSeed * 3.7));
+  // A hand in the flock: along the pointer's line of sight the points part round it and curl
+  // past it (measured across the view, so the near and far sides of the cloud both open), and
+  // brighten.
+  vec3 dp = cloud - uPointer;
+  dp -= uFwd * dot(dp, uFwd);
+  // A flock parts unevenly: each point has its own reach and its own push.
+  float reach = 0.12 + 0.3 * noise(aRest * 4.0 + 3.0);
+  float touch = uPointerOn * exp(-dot(dp, dp) / reach) * (1.0 - back);
+  float ragged = 0.5 + noise(aRest * 3.0 + T * 0.5);
+  cloud += (dp * 0.6 * ragged + cross(uFwd, dp) * 1.6 + uFwd * 0.25 * (ragged - 1.0)) * touch;
   vec3 pos = mix(cloud, aRest, back);
-  vec4 clip = uViewProj * vec4(pos, 1.0);
-  gl_Position = clip;
-  float size = mix(0.024, 0.05, fract(aSeed * 13.7));
-  gl_PointSize = clamp(size * uPixel / clip.w, 1.0, 48.0);
+
   vec3 n = length(aNormal) > 0.5 ? aNormal : normalize(local / B);
   vec3 alb = pow(stone(aRest, n), vec3(3.0)) * 1.25; // more contrast: the bands must read
-  // A few splats burn bright as they break: the stone giving up its light.
-  float spark = step(0.9, aSeed) * (1.0 - back);
-  vCol = mix(alb * 1.15, vec3(0.75, 0.92, 1.0) * 2.2, spark);
-  vAlpha = mix(0.95, 0.55, e) * (0.35 + 0.65 * smoothstep(0.0, 0.06, age));
+  float lum = clamp(dot(alb, vec3(0.3333)), 0.0, 1.0);
+  // Colour: the stone's own pattern, lit from inside. White stone burns gold, the veins glow ember
+  // and rose; a point is white-hot as it breaks free and as light ripples through the flock.
+  float open = e0 * (1.0 - back);
+  float kindled = smoothstep(0.0, 0.12, age) * (1.0 - back); // colour catches fast; shape takes longer
+  // Dusk to sunrise: the flock's troughs and the stone's veins deep crimson and rose, its crests
+  // and the white stone amber turning white-gold, so light ripples through it with the waves.
+  float shimmer = 0.5 + 0.5 * cos(ph);
+  float g = clamp(0.5 * smoothstep(0.05, 0.6, lum) + 0.7 * shimmer * e0 - 0.1, 0.0, 1.0);
+  vec3 lit = mix(DUSK, ROSE, smoothstep(0.0, 0.4, g));
+  lit = mix(lit, EMBER, smoothstep(0.35, 0.7, g));
+  // Gold varies a little from point to point, amber to honey, like light through glass.
+  lit = mix(lit, FIRE * vec3(1.0, 0.82 + 0.3 * fract(aSeed * 5.1), 1.0), smoothstep(0.65, 1.0, g));
+  // Kept below the tone curve's shoulder: pushed harder, orange clips towards yellow and, thinly
+  // spread over the dark, reads as olive.
+  lit *= 0.6 + 0.35 * g;
+  float heat = exp(-age * 6.0) * (1.0 - back) + touch * 0.5;
+  vec3 col = mix(alb * 1.15, lit, kindled) + mix(FIRE, HOT, 0.5) * heat * 1.6;
+  // A few points are sparks: gold, and some of our mint, each twinkling at its own pace.
+  float tw = 0.8 + 0.2 * uLife * sin(uPhase * (2.0 + 3.0 * fract(aSeed * 31.0)) + aSeed * 40.0);
+  if (aSeed > 0.94) col = (fract(aSeed * 57.0) < 0.35 ? MINT * 2.4 : HOT * 3.0) * tw * (0.4 + 0.6 * open);
+  // Bright points are opaque specks of gold; the dim ones thin veils of crimson (gold thinly spread
+  // over the dark would read as olive).
+  float alpha = mix(0.95, mix(0.3, 0.95, g), e0 * kindled) * (0.35 + 0.65 * smoothstep(0.0, 0.06, age));
+  float cover = mix(1.0, 0.75, open); // mostly over, a little added: dense parts stay saturated // glowing points add light more than they hide what is behind
+
+  float size = mix(0.024, 0.05, fract(aSeed * 13.7));
+  if (uHalo > 0.5) {
+    size *= 6.0;
+    col = lit * (0.6 + heat);
+    alpha = 0.025 * open;
+    cover = 0.0;
+  }
+  if (uMirror > 0.5) {
+    // In the floor's mirror: below it, dimmer the higher the point, fading with distance.
+    float y = pos.y;
+    pos.y = -pos.y;
+    float far = smoothstep(9.0, 26.0, length(pos - uEye));
+    alpha *= 0.36 * exp(-y * 0.55) * (1.0 - far);
+    cover *= 0.5;
+  }
+  vec4 clip = uViewProj * vec4(pos, 1.0);
+  gl_Position = clip;
+  gl_PointSize = clamp(size * uPixel / clip.w, 1.0, uHalo > 0.5 ? 160.0 : 48.0);
+  vCol = col;
+  vAlpha = alpha;
+  vCover = cover;
 }`;
 const SFRAG = `#version 300 es
 precision mediump float;
 in vec3 vCol;
 in float vAlpha;
+in float vCover;
 out vec4 outColor;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
@@ -314,7 +517,7 @@ void main() {
   float r = dot(d, d);
   if (r > 1.0) discard;
   float a = vAlpha * exp(-r * 3.0);
-  outColor = vec4(pow(aces(vCol), vec3(1.0 / 2.2)) * a, a);
+  outColor = vec4(pow(aces(vCol), vec3(1.0 / 2.2)) * a, a * vCover);
 }`;
 
 // Chips and sparks from the chisel.
@@ -322,13 +525,18 @@ const CVERT = `#version 300 es
 in vec4 aP;
 in vec4 aC;
 uniform mat4 uViewProj;
-uniform float uPixel;
+uniform float uPixel, uMirror;
 out vec4 vC;
 void main() {
-  vec4 c = uViewProj * vec4(aP.xyz, 1.0);
+  vec3 p = aP.xyz;
+  vC = aC;
+  if (uMirror > 0.5) {
+    vC.a *= 0.36 * exp(-p.y * 0.55);
+    p.y = -p.y;
+  }
+  vec4 c = uViewProj * vec4(p, 1.0);
   gl_Position = c;
   gl_PointSize = clamp(aP.w * uPixel / c.w, 1.0, 64.0);
-  vC = aC;
 }`;
 const CFRAG = `#version 300 es
 precision mediump float;
@@ -339,7 +547,7 @@ void main() {
   float r = dot(d, d);
   if (r > 1.0) discard;
   float a = vC.a * exp(-r * 2.5);
-  outColor = vec4(vC.rgb * a, a);
+  outColor = vec4(vC.rgb * a, a * 0.6); // light: adds more than it hides
 }`;
 
 /** Starts compiling and linking; check the result with `linked` once the driver is done. */
@@ -418,8 +626,10 @@ export class MarbleScene {
   private erosionTex: WebGLTexture;
   private faces: WebGLTexture[];
   private splats: number;
-  private field: Uint8Array;
-  private fieldDirty = true;
+  private field: Float32Array;
+  private fieldDirty = false;
+  private dirtyLo = [Infinity, Infinity, Infinity];
+  private dirtyHi = [-Infinity, -Infinity, -Infinity];
   private eye: Vec3 = [0, 0, 0];
   private right: Vec3 = [1, 0, 0];
   private up: Vec3 = [0, 1, 0];
@@ -434,6 +644,7 @@ export class MarbleScene {
     dissolve: 0,
     orbit: 0,
     reform: 0,
+    spread: 1,
     yaw: 0.62,
     distance: 11.5,
     eyeY: 1.4,
@@ -441,8 +652,22 @@ export class MarbleScene {
   };
   private chips = new Float32Array(MAX_CHIPS * 8); // x y z size r g b a
   private vel = new Float32Array(MAX_CHIPS * 4); // vx vy vz life
+  private meta = new Float32Array(MAX_CHIPS * 5); // base r g b, full life, spark
+  // Strikes' pulses of light through the stone: x y z, age (s); age >= PULSE_LIFE is spent.
+  private pulses = new Float32Array(PULSES * 4).fill(PULSE_LIFE);
+  private nextPulse = 0;
   private live = 0;
   strikes = 0;
+  // Life. Scrolling or reaching into the cloud drives it; the drive decays (COAST) and the flock's
+  // energy follows it smoothly, swinging the flock round its scroll-keyed shape and back to rest.
+  private drive = 0;
+  private energy = 0;
+  private phase = 0;
+  private warm = 0;
+  private pointerTarget: Vec3 = [0, 0, 0];
+  private pointerAt: Vec3 = [0, 0, 0];
+  private pointerOn = false;
+  private pointerAmount = 0;
 
   /** Builds the scene; the shaders compile in the background where the driver allows. */
   static async create(
@@ -527,7 +752,8 @@ export class MarbleScene {
     gl.bindVertexArray(null);
 
     // The chiselled volume.
-    this.field = new Uint8Array(RES[0] * RES[1] * RES[2]).fill(255);
+    // Distances in metres (half floats on the GPU): 8-bit steps stair-stepped the crater rims.
+    this.field = new Float32Array(RES[0] * RES[1] * RES[2]).fill(FIELD_RANGE);
     this.carveTex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_3D, this.carveTex);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -538,13 +764,13 @@ export class MarbleScene {
     gl.texImage3D(
       gl.TEXTURE_3D,
       0,
-      gl.R8,
+      gl.R16F,
       RES[0],
       RES[1],
       RES[2],
       0,
       gl.RED,
-      gl.UNSIGNED_BYTE,
+      gl.FLOAT,
       this.field,
     );
 
@@ -559,13 +785,13 @@ export class MarbleScene {
     gl.texImage3D(
       gl.TEXTURE_3D,
       0,
-      gl.RG8,
+      gl.RG16F,
       er.size[0],
       er.size[1],
       er.size[2],
       0,
       gl.RG,
-      gl.UNSIGNED_BYTE,
+      gl.FLOAT,
       er.data,
     );
 
@@ -592,6 +818,16 @@ export class MarbleScene {
     const changed = (Object.keys(next) as (keyof SceneState)[]).some(
       (k) => Math.abs(next[k] - s[k]) > 1e-5,
     );
+    if (changed && !this.reduced) {
+      // The block closing (the story's re-forming, or its arrival) keeps its veins glowing.
+      if (next.reform > s.reform + 1e-4 && next.reform > 0.02) this.warm = 1;
+      // Real movement drives the flock; the scroll's last tiny catch-up steps do not.
+      const moved =
+        Math.abs(next.dissolve - s.dissolve) +
+        Math.abs(next.orbit - s.orbit) +
+        Math.abs(next.reform - s.reform);
+      if (moved > 1e-3 && this.cloudOut(next) > 0) this.drive = 1;
+    }
     if (changed) {
       this.state = { ...next };
       this.updateCamera();
@@ -650,6 +886,48 @@ export class MarbleScene {
     m[15] = w;
   }
 
+  /** How much of the block is out as the cloud (0 – 1). */
+  private cloudOut(s: SceneState = this.state): number {
+    return smooth01(0, 0.6, s.dissolve) * (1 - smooth01(0.55, 1.05, s.reform));
+  }
+  /** The flock's live swing round its scroll-keyed shape: 0 at rest. */
+  private liveSwing(): number {
+    // Squared: the swing fades smoothly to nothing well before the loop stops at REST.
+    return this.energy * this.energy * 0.8 * Math.sin(this.phase);
+  }
+  private heart(): Vec3 {
+    const e = smooth01(0.1, 0.8, this.state.dissolve) * this.state.spread;
+    return flockCentre(this.state.orbit, this.liveSwing(), e);
+  }
+
+  /** Reduced motion switched on or off mid-visit: on, everything alive stops at once. */
+  setReduced(reduced: boolean) {
+    this.reduced = reduced;
+    if (!reduced) return;
+    this.drive = this.energy = this.warm = this.pointerAmount = 0;
+    this.pointerOn = false;
+    for (let i = 0; i < PULSES; i++) this.pulses[i * 4 + 3] = PULSE_LIFE;
+  }
+
+  /**
+   * The pointer over the stage (CSS px), or gone: the flock parts round it. Its point is where the
+   * pointer's ray meets the plane through the flock's heart, facing the camera.
+   */
+  pointer(x: number, y: number, on: boolean, cssW: number, cssH: number) {
+    if (this.reduced) return;
+    this.pointerOn = on;
+    if (!on) return;
+    const nx = (x / cssW) * 2 - 1 - this.shift[0];
+    const ny = 1 - (y / cssH) * 2 - this.shift[1];
+    const rd = norm(
+      add(add(this.fwd, this.right, nx * this.tanY * this.aspect), this.up, ny * this.tanY),
+    );
+    const t = dot(sub(this.heart(), this.eye), this.fwd) / Math.max(1e-3, dot(rd, this.fwd));
+    this.pointerTarget = add(this.eye, rd, t);
+    if (this.pointerAmount < 0.01) this.pointerAt = this.pointerTarget;
+    if (this.cloudOut() > 0) this.drive = 1;
+  }
+
   /** CSS px position of a world point. */
   project(p: Vec3, cssW: number, cssH: number): [number, number] {
     const m = this.vp;
@@ -672,7 +950,7 @@ export class MarbleScene {
           v +=
             w * this.field[i0[0]! + dx + (i0[1]! + dy) * RES[0] + (i0[2]! + dz) * RES[0] * RES[1]]!;
         }
-    return (v / 255) * 2 * FIELD_RANGE - FIELD_RANGE;
+    return v;
   }
 
   /** Is the stone at p still there (not chiselled, not broken away by the story)? */
@@ -744,68 +1022,116 @@ export class MarbleScene {
           ];
           const d =
             Math.hypot((c[0] - p[0]) * s[0], (c[1] - p[1]) * s[1], (c[2] - p[2]) * s[2]) - radius;
-          const v = Math.round(
-            ((Math.max(-FIELD_RANGE, Math.min(FIELD_RANGE, d)) + FIELD_RANGE) / (2 * FIELD_RANGE)) *
-              255,
-          );
+          const v = Math.max(-FIELD_RANGE, Math.min(FIELD_RANGE, d));
           const k = x + y * RES[0] + z * RES[0] * RES[1];
           if (v < this.field[k]!) {
-            if (this.field[k]! >= 128 && v < 128) carved++;
+            if (this.field[k]! >= 0 && v < 0) carved++;
             this.field[k] = v;
           }
         }
     if (!carved) return false;
+    // Only the struck box goes up to the GPU (the union, if several strikes land in one frame).
+    for (let i = 0; i < 3; i++) {
+      this.dirtyLo[i] = Math.min(this.dirtyLo[i]!, lo[i]!);
+      this.dirtyHi[i] = Math.max(this.dirtyHi[i]!, hi[i]!);
+    }
     this.fieldDirty = true;
     this.strikes++;
-    if (!this.reduced) this.spray(p, radius);
+    if (!this.reduced) {
+      this.spray(p, radius);
+      this.pulses.set([p[0], p[1], p[2], 0], this.nextPulse * 4);
+      this.nextPulse = (this.nextPulse + 1) % PULSES;
+    }
     return true;
   }
 
+  /**
+   * The chunk a strike takes out comes away as the same living light as the cloud: points from the
+   * struck volume, white-hot at first and settling into the cloud's colours, drifting out on a slow
+   * swirl and rising a little as they fade; a few gold sparks fall.
+   */
   private spray(p: Vec3, radius: number) {
     const out = norm(add(norm(sub(p, CENTER)), norm(sub(this.eye, p)), 0.8));
-    for (let i = 0; i < 110; i++) {
+    const side = norm(cross(out, [0, 1, 0]));
+    for (let i = 0; i < 360; i++) {
       const k = this.live < MAX_CHIPS ? this.live++ : Math.floor(Math.random() * MAX_CHIPS);
-      const spark = Math.random() < 0.5;
+      const spark = i < 24;
+      // A point in the struck ball (the removed stone), towards its open face.
+      let b: Vec3;
+      do b = [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1];
+      while (dot(b, b) > 1);
+      const at = add(add(p, b, radius * 0.8), out, -radius * 0.25);
       const dir = norm([
-        out[0] + (Math.random() - 0.5) * 1.6,
-        out[1] + Math.random() * 0.9,
-        out[2] + (Math.random() - 0.5) * 1.6,
+        out[0] + (Math.random() - 0.5) * (spark ? 1.6 : 1.1),
+        out[1] + (spark ? Math.random() * 0.9 : (Math.random() - 0.3) * 0.8),
+        out[2] + (Math.random() - 0.5) * (spark ? 1.6 : 1.1),
       ]);
-      const speed = (spark ? 1.6 : 1.0) + Math.random() * 2;
-      const o = k * 8;
-      const r = Math.random() * radius * 0.6;
-      this.chips.set(
-        [
-          p[0] + dir[0] * r,
-          p[1] + dir[1] * r,
-          p[2] + dir[2] * r,
-          spark ? 0.026 : 0.02 + Math.random() * 0.035,
-        ],
-        o,
-      );
-      if (spark) this.chips.set([0.85, 0.95, 1.0, 1], o + 4);
-      else {
-        const g = Math.random() < 0.4 ? 0.06 : 0.82;
-        this.chips.set([g, g, g * 0.98, 0.95], o + 4);
-      }
+      const speed = spark ? 1.6 + Math.random() * 2 : 0.4 + Math.random() * 1.2;
+      // A swirl round the way out, so the chunk unravels instead of bursting.
+      const swirl = spark ? 0 : (Math.random() - 0.3) * 0.9;
+      this.chips.set([...at, spark ? 0.026 : 0.022 + Math.random() * 0.025], k * 8);
+      const v = k * 4;
       this.vel.set(
         [
-          dir[0] * speed,
-          dir[1] * speed,
-          dir[2] * speed,
-          spark ? 0.6 + Math.random() * 0.7 : 1.6 + Math.random(),
+          dir[0] * speed + side[0] * swirl,
+          dir[1] * speed + side[1] * swirl,
+          dir[2] * speed + side[2] * swirl,
+          spark ? 0.6 + Math.random() * 0.7 : 1.4 + Math.random(),
         ],
-        k * 4,
+        v,
       );
+      const base = spark ? CHIP_GOLD : chipColour(Math.random());
+      this.meta.set([base[0], base[1], base[2], this.vel[v + 3]!, spark ? 1 : 0], k * 5);
     }
   }
 
-  /** Advance chips and sparks; true while any are still in the air or on the floor. */
+  /**
+   * Advance the flock, the pointer, the cooling stone, and the chips and sparks by `dt` seconds of
+   * real time (so everything comes to rest on time however slow the frames); true while anything
+   * is still moving (then another frame is needed).
+   */
   step(dt: number): boolean {
+    let busy = false;
+    if (!this.reduced) {
+      if (this.drive > REST || this.energy > REST) {
+        if (this.energy <= REST) this.phase = 0; // starting from rest: the swing starts at 0
+        this.drive *= Math.exp(-dt / COAST);
+        this.energy += (this.drive - this.energy) * (1 - Math.exp(-dt * 5));
+        this.phase += dt * 0.8;
+        busy = true;
+      } else this.drive = this.energy = 0;
+      const want = this.pointerOn && this.cloudOut() > 0 ? 1 : 0;
+      const k = 1 - Math.exp(-dt * 6);
+      this.pointerAmount += (want - this.pointerAmount) * k;
+      if (Math.abs(want - this.pointerAmount) < 0.005) this.pointerAmount = want;
+      else busy = true;
+      for (let a = 0; a < 3; a++) {
+        const d = this.pointerTarget[a]! - this.pointerAt[a]!;
+        this.pointerAt[a] = this.pointerAt[a]! + d * k;
+        if (Math.abs(d) > 0.002 && this.pointerAmount > 0) busy = true;
+      }
+      if (this.warm > 0) {
+        this.warm = Math.max(0, this.warm - dt / COOL);
+        busy = true;
+      }
+    }
+    for (let i = 0; i < PULSES; i++) {
+      const a = this.pulses[i * 4 + 3]!;
+      if (a < PULSE_LIFE) {
+        this.pulses[i * 4 + 3] = Math.min(PULSE_LIFE, a + dt);
+        busy = true;
+      }
+    }
+    return this.stepChips(Math.min(dt, 0.05)) || busy;
+  }
+
+  private stepChips(dt: number): boolean {
     let alive = 0;
+    const drag = Math.exp(-dt * 1.2);
     for (let i = 0; i < this.live; i++) {
       const v = i * 4;
       const o = i * 8;
+      const m = i * 5;
       const life = this.vel[v + 3]! - dt;
       this.vel[v + 3] = life;
       if (life <= 0) {
@@ -813,11 +1139,11 @@ export class MarbleScene {
         continue;
       }
       alive++;
-      const spark = this.chips[o + 4]! > 0.84 && this.chips[o + 6]! > 0.99;
-      this.vel[v + 1] = this.vel[v + 1]! - (spark ? 2.5 : 9.8) * dt;
-      const drag = spark ? 0.97 : 0.995;
+      const spark = this.meta[m + 4]! > 0.5;
+      // Sparks fall; the light drifts, slowing, and rises a little.
+      this.vel[v + 1] = this.vel[v + 1]! + (spark ? -2.5 : 0.35) * dt;
       for (let a = 0; a < 3; a++) {
-        this.vel[v + a] = this.vel[v + a]! * drag;
+        if (!spark) this.vel[v + a] = this.vel[v + a]! * drag;
         this.chips[o + a] = this.chips[o + a]! + this.vel[v + a]! * dt;
       }
       const floor = this.chips[o + 3]! * 0.5;
@@ -827,7 +1153,11 @@ export class MarbleScene {
         this.vel[v + 1] = 0;
         this.vel[v + 2] = this.vel[v + 2]! * 0.4;
       }
-      this.chips[o + 7] = Math.min(1, life * (spark ? 1.6 : 1.2));
+      // White-hot as it leaves, then its own colour; fading out at the end of its life.
+      const cool = Math.min(1, (this.meta[m + 3]! - life) / 0.35);
+      for (let c = 0; c < 3; c++)
+        this.chips[o + 4 + c] = CHIP_HOT[c]! + (this.meta[m + c]! - CHIP_HOT[c]!) * cool;
+      this.chips[o + 7] = Math.min(1, life * (spark ? 1.6 : 1.4)) * (spark ? 1 : 0.85);
     }
     if (!alive) this.live = 0;
     return alive > 0;
@@ -838,20 +1168,36 @@ export class MarbleScene {
     const s = this.state;
     gl.viewport(0, 0, this.width, this.height);
     if (this.fieldDirty) {
+      const [lo, hi] = [this.dirtyLo, this.dirtyHi];
       gl.bindTexture(gl.TEXTURE_3D, this.carveTex);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, RES[0]);
+      gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, RES[1]);
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, lo[0]!);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, lo[1]!);
+      gl.pixelStorei(gl.UNPACK_SKIP_IMAGES, lo[2]!);
       gl.texSubImage3D(
         gl.TEXTURE_3D,
         0,
-        0,
-        0,
-        0,
-        RES[0],
-        RES[1],
-        RES[2],
+        lo[0]!,
+        lo[1]!,
+        lo[2]!,
+        hi[0]! - lo[0]! + 1,
+        hi[1]! - lo[1]! + 1,
+        hi[2]! - lo[2]! + 1,
         gl.RED,
-        gl.UNSIGNED_BYTE,
+        gl.FLOAT,
         this.field,
       );
+      for (const k of [
+        gl.UNPACK_ROW_LENGTH,
+        gl.UNPACK_IMAGE_HEIGHT,
+        gl.UNPACK_SKIP_PIXELS,
+        gl.UNPACK_SKIP_ROWS,
+        gl.UNPACK_SKIP_IMAGES,
+      ])
+        gl.pixelStorei(k, 0);
+      this.dirtyLo.fill(Infinity);
+      this.dirtyHi.fill(-Infinity);
       this.fieldDirty = false;
     }
     const solid = s.dissolve < 1.04 || s.reform > 0.0;
@@ -884,6 +1230,13 @@ export class MarbleScene {
     gl.uniform1f(this.u.uErode!, s.dissolve > 0 && s.reform < 1.05 ? 1 : 0);
     gl.uniform1f(this.u.uSolid!, solid ? 1 : 0);
     gl.uniform1i(this.u.uBounces!, 2);
+    const out = this.cloudOut();
+    const heart = this.heart();
+    gl.uniform1f(this.u.uGlow!, this.reduced ? out * 0.6 : out);
+    gl.uniform3fv(this.u.uGlowPos!, heart);
+    // Cooling eases out: the glow lingers, then lets go.
+    gl.uniform1f(this.u.uWarm!, this.warm * this.warm * (3 - 2 * this.warm));
+    gl.uniform4fv(this.u['uPulse[0]']!, this.pulses);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_3D, this.carveTex);
     gl.uniform1i(this.u.uCarve!, 0);
@@ -894,27 +1247,47 @@ export class MarbleScene {
     gl.depthFunc(gl.LESS);
     gl.depthMask(false);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (s.dissolve > 0 && s.reform < 1.05) {
+    const cloud = s.dissolve > 0 && s.reform < 1.05;
+    const splats = (mirror: number, halo: number) => {
       gl.useProgram(this.sprog);
       gl.uniformMatrix4fv(this.su.uViewProj!, false, this.vp);
+      gl.uniform3fv(this.su.uEye!, this.eye);
+      gl.uniform3fv(this.su.uFwd!, this.fwd);
       gl.uniform1f(this.su.uPixel!, pixel);
       gl.uniform1f(this.su.uDissolve!, s.dissolve);
       gl.uniform1f(this.su.uOrbit!, s.orbit);
       gl.uniform1f(this.su.uReform!, s.reform);
+      gl.uniform1f(this.su.uSpread!, s.spread);
+      gl.uniform1f(this.su.uLive!, this.liveSwing());
+      gl.uniform1f(this.su.uLife!, this.energy * this.energy);
+      gl.uniform1f(this.su.uPhase!, this.phase);
+      gl.uniform3fv(this.su.uPointer!, this.pointerAt);
+      gl.uniform1f(this.su.uPointerOn!, this.pointerAmount);
+      gl.uniform1f(this.su.uMirror!, mirror);
+      gl.uniform1f(this.su.uHalo!, halo);
       bindFaces(this.su);
       gl.bindVertexArray(this.svao);
       gl.drawArrays(gl.POINTS, 0, this.splats);
-    }
-    if (this.live) {
+    };
+    const chips = (mirror: number) => {
       gl.useProgram(this.cprog);
       gl.uniformMatrix4fv(this.cu.uViewProj!, false, this.vp);
       gl.uniform1f(this.cu.uPixel!, pixel);
+      gl.uniform1f(this.cu.uMirror!, mirror);
       gl.bindVertexArray(this.cvao);
+      gl.drawArrays(gl.POINTS, 0, this.live);
+    };
+    if (this.live) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.chips, 0, this.live * 8);
-      gl.drawArrays(gl.POINTS, 0, this.live);
     }
+    // The floor's mirror first (the block, drawn above, hides what is behind it), then the light.
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (cloud) splats(1, 0);
+    if (this.live) chips(1);
+    if (cloud) splats(0, 1);
+    if (cloud) splats(0, 0);
+    if (this.live) chips(0);
     gl.depthMask(true);
     gl.bindVertexArray(null);
   }

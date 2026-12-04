@@ -75,6 +75,7 @@ export function sceneAt(u: number): SceneState {
     dissolve: 1.05 * ease(DISSOLVE[0], DISSOLVE[1], u),
     orbit: ease(ORBIT[0], ORBIT[1], u),
     reform: 1.05 * ease(REFORM[0], REFORM[1], u),
+    spread: 1,
     // A quarter turn: the story ends on the block's next corner, as it began on this one.
     yaw: 0.62 + (Math.PI / 2) * walk,
     // Stepping back while it is apart, and looking a little higher, so the cloud stays in frame.
