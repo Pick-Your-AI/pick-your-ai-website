@@ -169,7 +169,7 @@ function Footer() {
               <a href="https://discord.gg/pick-your-ai">Discord</a>
               <a href="https://bsky.app/profile/did:plc:q7yjj25tgcuvdktsqi6ectpo">Bluesky</a>
               <a href="https://huggingface.co/Pick-Your-AI">Hugging Face</a>
-              <a href="https://www.reddit.com/user/Pick-Your-AI/">Reddit</a>
+              <a href="https://www.reddit.com/r/PickYourAI/">Reddit</a>
             </nav>
           </div>
           <div className="footer-column">
