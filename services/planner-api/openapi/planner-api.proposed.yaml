@@ -1,0 +1,317 @@
+openapi: 3.1.0
+info:
+  title: Planner API — proposed catalog and evidence operations
+  version: 0.1.0-proposal
+  description: |
+    UNADOPTED PROPOSAL for review through research #40. It is separate from, and does not
+    modify, the frozen v1 contract (`contracts/v1/api/openapi.yaml`, 1.0.0). Payload schemas
+    are the unchanged v1 JSON Schemas, referenced by relative path.
+
+    It fills the gaps recorded in `docs/DATA_INTEGRATION.md` §7 for website #54:
+      1. discovery of the currently activated immutable catalog snapshot (a pointer record,
+         never a mutable alias that serves snapshot content);
+      2. a revision-scoped read of ResourceEstimate evidence (research
+         `service-operation-proposal.md` SO-1);
+      3. gated operator ingestion of immutable CatalogSnapshot and ResourceEstimate records,
+         with activation as a separate compare-and-swap step.
+
+    Open decisions (not settled here): the version encoding (the `/proposed` root is a
+    placeholder), page-size bounds, error disclosure for unauthorized resources, credential
+    issuance, and whether operator ingestion of resource estimates should replace or wrap v1
+    `publishResourceEstimate`. Operations return evidence or pointers, never compatibility
+    verdicts; missing evidence stays missing.
+  x-pya-status: proposal-not-adopted
+  x-pya-frozen-contract: 1.0.0
+servers:
+  - url: /proposed
+    description: Placeholder root. Version encoding is a research #40 decision.
+security:
+  - bearerAuth: []
+paths:
+  /catalog/activation:
+    get:
+      operationId: readCurrentCatalogActivation
+      summary: Discover which immutable catalog snapshot is currently activated
+      description: |
+        Returns a pointer, not snapshot content. Clients fetch the snapshot with v1
+        `readCatalogSnapshot` (`snapshot_path`) and verify its SHA-256 against `sha256`.
+        Existing builds keep their own locks; a new activation does not retarget them.
+      responses:
+        '200':
+          description: Current activation record
+          headers:
+            ETag:
+              description: Quoted activation_id
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogActivation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: No snapshot has been activated (`no_active_snapshot`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    post:
+      operationId: activateCatalogSnapshot
+      summary: Promote an already-ingested snapshot (compare-and-swap)
+      description: |
+        Requires the ingestion credential and an enabled ingestion gate. The caller names the
+        activation it expects to replace (null for the first) and the digest it reviewed.
+        Rollback is activating an earlier retained snapshot; history is never rewritten.
+        Publication eligibility and source-rights review happen before this call and are not
+        established by it.
+      security:
+        - ingestBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivationRequest' }
+      responses:
+        '201':
+          description: New activation record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogActivation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/IngestionForbidden' }
+        '409':
+          description: The current activation is not the expected one (`stale_activation`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /builds/{build_id}/resource-estimates:
+    get:
+      operationId: listResourceEstimatesForRevision
+      summary: Read ResourceEstimate evidence for one exact build revision
+      description: |
+        Research SO-1 candidate. No implicit head revision. Items are unchanged v1
+        ResourceEstimate records in publication order; order carries no validity, recency or
+        confidence meaning, and no record is selected or merged. An existing revision with no
+        evidence returns an empty `items` array: capacity stays Unknown, never zero or a fit.
+        Records published while a client pages are appended after earlier pages, so a
+        traversal neither omits nor duplicates records.
+      parameters:
+        - { name: build_id, in: path, required: true, schema: { type: string } }
+        - name: build_revision
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque; valid only for the same build_id and build_revision.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Revision-scoped evidence page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResourceEstimatePage' }
+        '400':
+          description: Missing or invalid build_revision, or invalid / out-of-scope cursor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: |
+            Unknown build or revision. Whether an unauthorized resource is concealed the same
+            way is an open owner decision.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /ingest/catalog-snapshots:
+    post:
+      operationId: ingestCatalogSnapshot
+      summary: Store an immutable CatalogSnapshot without activating it
+      description: |
+        Gated: disabled unless the deployment enables ingestion, and accepted only with the
+        separate ingestion credential. The payload must pass the v1 CatalogSnapshot schema and
+        contain unique item ids. The exact received bytes are stored and served unchanged.
+        Re-sending identical bytes is an idempotent replay; different bytes under an existing
+        id are rejected. Schema validity is not verification, source rights or publication
+        eligibility.
+      security:
+        - ingestBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../../../contracts/v1/schemas/catalog-snapshot.schema.json' }
+      responses:
+        '201':
+          description: Stored (not activated)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotReceipt' }
+        '200':
+          description: Identical bytes were already stored (replay)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotReceipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/IngestionForbidden' }
+        '409': { $ref: '#/components/responses/ImmutableConflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /ingest/resource-estimates:
+    post:
+      operationId: ingestResourceEstimate
+      summary: Store an immutable ResourceEstimate for an existing build revision
+      description: |
+        Gated like snapshot ingestion. The record must pass the v1 ResourceEstimate schema,
+        reference an existing build revision, and reference only selections in that revision.
+        Its confidence label is stored as given and is never upgraded; a `calibrated` label or
+        `source_uri` does not establish reviewed calibration.
+      security:
+        - ingestBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../../../contracts/v1/schemas/resource-estimate.schema.json' }
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '../../../contracts/v1/schemas/resource-estimate.schema.json' }
+        '200':
+          description: Identical bytes were already stored (replay)
+          content:
+            application/json:
+              schema: { $ref: '../../../contracts/v1/schemas/resource-estimate.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/IngestionForbidden' }
+        '409': { $ref: '#/components/responses/ImmutableConflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/Invalid' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Read credential. Issuance and principal model are not defined here.
+    ingestBearer:
+      type: http
+      scheme: bearer
+      description: Separate operator ingestion credential; never the read credential.
+  parameters:
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 200 }
+  schemas:
+    Error:
+      description: Same shape as the v1 Error schema.
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        correlation_id: { type: string }
+        field_path: { type: string }
+    CatalogActivation:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          activation_id,
+          snapshot_id,
+          snapshot_revision,
+          sha256,
+          activated_at,
+          previous_activation_id,
+          snapshot_path,
+        ]
+      properties:
+        activation_id: { type: string }
+        snapshot_id: { type: string }
+        snapshot_revision: { type: integer, minimum: 1 }
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 of the exact snapshot bytes served by v1 readCatalogSnapshot
+        activated_at: { type: string, format: date-time }
+        previous_activation_id: { type: [string, 'null'] }
+        snapshot_path:
+          type: string
+          description: Relative v1 path of the immutable snapshot (not a deployed URL)
+    ActivationRequest:
+      type: object
+      additionalProperties: false
+      required: [snapshot_id, sha256, expected_activation_id]
+      properties:
+        snapshot_id: { type: string }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        expected_activation_id: { type: [string, 'null'] }
+    SnapshotReceipt:
+      type: object
+      additionalProperties: false
+      required: [snapshot_id, revision, sha256, replayed, activated]
+      properties:
+        snapshot_id: { type: string }
+        revision: { type: integer, minimum: 1 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        replayed: { type: boolean }
+        activated: { const: false }
+    ResourceEstimatePage:
+      type: object
+      additionalProperties: false
+      required: [build_id, build_revision, items, next_cursor]
+      properties:
+        build_id: { type: string }
+        build_revision: { type: integer, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '../../../contracts/v1/schemas/resource-estimate.schema.json' }
+        next_cursor: { type: [string, 'null'] }
+  responses:
+    BadRequest:
+      description: Missing Idempotency-Key or invalid JSON
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthenticated:
+      description: Missing or invalid bearer credential
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    IngestionForbidden:
+      description: Ingestion disabled (`ingestion_disabled`) or wrong credential (`insufficient_scope`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ImmutableConflict:
+      description: The id already holds different bytes
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: Payload exceeds the deployment limit
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UnsupportedMediaType:
+      description: Payload is not application/json
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Invalid:
+      description: Invalid JSON Schema payload or failed semantic invariant
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
