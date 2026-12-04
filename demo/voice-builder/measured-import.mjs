@@ -105,6 +105,11 @@ const dropped = {};
 const drop = (why) => (dropped[why] = (dropped[why] ?? 0) + 1);
 // Quant names a link may carry ("Qwen3.8-27B-NVFP4-GGUF"), to catch a record filed under another.
 const QUANT_TOKEN = /\b(?:NVFP4|MXFP4|FP8|AWQ|GPTQ|EXL2|IQ\d_[A-Z]+|Q\d_K_[SML]|Q\d_\d)\b/gi;
+// Source machines filed under a catalog machine they only resemble (same chip, other GPU cores or
+// memory): mac-llm-bench names its rig in the result path (QA 60: a 10-core-GPU 32 GB M5 run is
+// not the 8-core-GPU 16 GB Air).
+const RIGS = { 'm5_10c-10g_32gb': 'M5, 10-core GPU, 32 GB' };
+const rigOf = (r) => RIGS[String(r.source_url ?? '').match(/\/raw\/([^/]+)\//)?.[1]] ?? null;
 for (const r of records) {
   if (!(r.tg_tps_per_stream > 0)) continue;
   if (!r.catalog_hardware_id || !r.model_id) continue;
@@ -198,6 +203,8 @@ for (const r of records) {
     src: r.source,
     by,
     u: r.source_url,
+    // The source's own machine where it is a sibling of the catalog's (measured.js `rig`).
+    rig: rigOf(r) ?? undefined,
     method: r.method,
   };
   const key = [row.h, row.g, row.m, row.q, row.f, row.e, row.b, row.s, row.kv].join('|');

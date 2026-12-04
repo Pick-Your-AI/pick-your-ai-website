@@ -357,6 +357,7 @@ spread(
   asked.map((r) => r.tokens),
   ' tokens',
 );
+spread('Jev billed input', asked.map((r) => r.jev.inputTokens).filter(Boolean), ' tokens');
 spread(
   'Jev round trip',
   asked.map((r) => r.jev.ms),

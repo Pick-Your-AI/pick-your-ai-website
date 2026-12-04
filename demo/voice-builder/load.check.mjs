@@ -77,7 +77,8 @@ check('two half-load deployments of one model ≈ one deployment at full load', 
   assert.equal(a.streams.p95, full.streams.p95);
   assert.ok(close(a.streams.mean, full.streams.mean, 1e-9));
   assert.ok(close(a.perStreamTps.pq, full.perStreamTps.pq, 1e-9));
-  assert.ok(close(a.aggregateTps + b.aggregateTps, full.aggregateTps, 1e-9));
+  assert.ok(close(a.meanTps + b.meanTps, full.meanTps, 1e-9));
+  assert.ok(close(a.aggregateTps, full.aggregateTps, 1e-9));
   assert.ok(close(two.machine.memoryGb.pq, one.machine.memoryGb.pq, 1e-9));
 });
 
@@ -153,6 +154,7 @@ check('zero users: weights stay loaded, nothing generated', () => {
   assert.equal(r.fit, 'yes');
   assert.equal(d.streams.p99, 0);
   assert.equal(d.aggregateTps, 0);
+  assert.equal(d.meanTps, 0);
   assert.equal(r.machine.busyShare, 0);
   assert.ok(d.perStreamTps.p50 > 0); // what a first user would get
   assert.ok(r.machine.memoryGb.pq >= d.memory.weightsGb);
@@ -233,10 +235,35 @@ check('two machines as replicas: twice the users at the same speed', () => {
     const b = two.deployments[k];
     assert.equal(b.streams.p95, a.streams.p95); // per machine
     assert.ok(close(b.perStreamTps.pq, a.perStreamTps.pq));
-    assert.ok(close(b.aggregateTps, 2 * a.aggregateTps));
+    assert.ok(close(b.aggregateTps, a.aggregateTps)); // per machine
+    assert.ok(close(b.meanTps, 2 * a.meanTps));
     assert.equal(b.maxUsers, 2 * a.maxUsers);
   }
   assert.ok(close(two.machine.powerW, 2 * one.machine.powerW));
+});
+
+check('all streams together at busy times are never below one stream (QA 55)', () => {
+  for (const [hwId, count, modelId, recipe, ram] of [
+    ['rtxproserver', 1, 'q122', 'Q8_0', null],
+    ['desktop5090', 1, 'q36', 'UD-Q4_K_M', 64],
+  ]) {
+    const r = loadOf({
+      hwId,
+      count,
+      ram,
+      deployments: [{ modelId, recipe, engineId: 'llamacpp', users: 10, profile: 'chat' }],
+    });
+    const d = r.deployments[0];
+    if (d.aggregateTps == null) continue;
+    assert.ok(d.aggregateTps >= d.perStreamTps.pq - 1e-9, `${hwId} ${modelId}`);
+    assert.ok(
+      close(
+        d.aggregateTps,
+        Math.max(1, Math.min(d.streams.pq, d.slots ?? Infinity)) * d.perStreamTps.pq,
+        1e-9,
+      ),
+    );
+  }
 });
 
 check('unknowns stay unknown', () => {

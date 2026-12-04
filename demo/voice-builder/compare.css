@@ -377,9 +377,19 @@ html.vb-cmp-moving .shell {
     inset -2px 0 0 var(--lit),
     inset 0 -2px 0 var(--lit);
 }
+/* Your build's figure under each compared one, where your column scrolls away with the others. */
+.cmp-base {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
 /* Wide screens: your build stays beside the labels while the others page past, so the
    differences ("$700 dearer") always have their baseline in view. */
 @media (min-width: 900px) {
+  .cmp-table td .cmp-base {
+    display: none;
+  }
   .cmp-table .cmp-you {
     position: sticky;
     left: calc(var(--cmp-label) + 2 * var(--cmp-gap));

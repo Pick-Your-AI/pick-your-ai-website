@@ -522,7 +522,8 @@ function capacityCore(input) {
         ? money.electricityUsdPerHour / ((aggregateTps * 3600) / 1e6)
         : null,
     assumptions: [
-      ...used,
+      // The generic decode efficiency only when no fitted one applies (QA 59: "0.6" beside 0.77).
+      ...used.filter((k) => k !== 'decodeEfficiency' || rate?.stratum === 'assumption'),
       ...(rate?.assumptions ?? []),
       ...(prefill?.assumptions ?? []),
       ...(p.ramGb > 0 ? ['osRamGb'] : []),

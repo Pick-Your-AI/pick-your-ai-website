@@ -483,8 +483,11 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
  *   machine: object|null, deployments: object[], percentile: number, minPerStreamTps: number,
  *   estimate: true, assumptions: string[], assumptionNotes: string[]}}
  *   Per deployment: streams {mean, p50, p95, p99, pq} (per machine), busyShare,
- *   requestsPerUserHour, slots, pQueued, perStreamTps {p50, pq}, pBelowFloor, aggregateTps,
- *   ttftSeconds, loaded, swap {reloadSeconds, pOthersIdle}, memory, maxUsers, binding
+ *   requestsPerUserHour, slots, pQueued, perStreamTps {p50, pq}, pBelowFloor, aggregateTps (all
+ *   its streams together on one machine at busy times: the streams at the percentile, up to the
+ *   slots, each at the percentile speed), meanTps (output tokens per second averaged over time,
+ *   every machine, idle spells included), ttftSeconds, loaded, swap {reloadSeconds, pOthersIdle},
+ *   memory, maxUsers, binding
  *   ('memory'|'bandwidth'|'compute'|'swap'|null). Machine: memoryGb {p50, pq, fixed},
  *   pMemoryExceeded, prefillShare, bandwidthShare {p50, pq}, busyShare, powerW, powerBasis,
  *   electricityUsdPerHour. Unknown inputs give null.
@@ -682,7 +685,14 @@ export function loadOf(input) {
         pQueued: Number.isFinite(m.cap) ? pAbove(m.dist, m.cap) : 0,
         perStreamTps: r.speedKnown ? { p50: 1 / m.r50, pq: 1 / m.rQ } : null,
         pBelowFloor: r.speedKnown ? m.pBelowFloor : null,
-        aggregateTps: r.speedKnown
+        // Nobody on the model: nothing generated; else at least one stream (compare and gauge
+        // count one busy at once).
+        aggregateTps: !r.speedKnown
+          ? null
+          : m.groups.some((o) => Number(o.g.deployment.users) > 0)
+            ? Math.max(1, Math.min(quantileOf(m.dist, percentile), m.cap)) / m.rQ
+            : 0,
+        meanTps: r.speedKnown
           ? overFleet((res) => {
               const y = modelIn(res, m).groups.find((g) => g.g === x.g);
               return y.rate * y.g.O;
@@ -731,10 +741,14 @@ export function loadOf(input) {
         ? `${swappedNames} cannot stay loaded next to the others and is swapped in on demand`
         : r.fit === 'unknown'
           ? kvMissing
-            ? 'Cache size per session unknown for a model in the mix'
+            ? served.length > 1
+              ? 'Cache size per session unknown for a model in the mix'
+              : 'Cache size per session unknown for this model'
             : needsRam
               ? `Needs about ${Math.round(r.memoryQ)} GB, more than the ${Math.round(pool)} GB of GPU memory; system RAM not stated`
-              : 'Needs RAM offload, which is not modelled for a mix'
+              : served.length > 1
+                ? 'Part would run from system RAM; speed for several models together is then not estimated'
+                : 'Part would run from system RAM; speed for several users at once is then not estimated'
           : null;
   const notes = [...keys];
   return {

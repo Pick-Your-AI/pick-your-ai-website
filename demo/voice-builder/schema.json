@@ -1701,7 +1701,14 @@
       "icon": "code",
       "kind": "choice",
       "static": "@codeRoutes",
-      "routes": ["model_api", "hosted_weights"],
+      "routes": [
+        "model_api",
+        "hosted_weights",
+        "rented_gpu",
+        "own_device",
+        "own_server",
+        "buy_or_colo"
+      ],
       "relevant": "@tokenRoute",
       "required": "@tokenRoute",
       "range": { "min": 1, "max": 100000000, "units": true, "tolerance": 3.2 },
@@ -1739,7 +1746,14 @@
       "icon": "code",
       "kind": "choice",
       "static": "@codeRoutes",
-      "routes": ["model_api", "hosted_weights"],
+      "routes": [
+        "model_api",
+        "hosted_weights",
+        "rented_gpu",
+        "own_device",
+        "own_server",
+        "buy_or_colo"
+      ],
       "relevant": "@tokenRoute",
       "required": "@tokenRoute",
       "range": { "min": 1, "max": 2000000, "units": true, "tolerance": 3.2 },
@@ -1778,7 +1792,14 @@
       "icon": "code",
       "kind": "choice",
       "static": "@codeRoutes",
-      "routes": ["model_api", "hosted_weights"],
+      "routes": [
+        "model_api",
+        "hosted_weights",
+        "rented_gpu",
+        "own_device",
+        "own_server",
+        "buy_or_colo"
+      ],
       "relevant": "@tokenRoute",
       "required": "@tokenRoute",
       "range": { "min": 1, "max": 200000, "units": true, "tolerance": 3.2 },
@@ -1814,7 +1835,14 @@
       "icon": "code",
       "kind": "choice",
       "static": "@codeRoutes",
-      "routes": ["model_api", "hosted_weights"],
+      "routes": [
+        "model_api",
+        "hosted_weights",
+        "rented_gpu",
+        "own_device",
+        "own_server",
+        "buy_or_colo"
+      ],
       "relevant": {
         "op": "exists",
         "value": { "ref": { "scope": "answer", "slot": "cachedShare" } }
@@ -2497,7 +2525,7 @@
           "type": "recipes",
           "from": "options",
           "item": {
-            "tag": "{item.id|phrase:bundle.tag}",
+            "tag": "{item.tagKey|phrase:bundle.tag}",
             "title": "{item.name}",
             "sub": "{@recipe.name} · {item.fit|phrase:placement}",
             "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB",
@@ -2551,7 +2579,7 @@
           "limit": 1,
           "item": {
             "title": "{item.name}",
-            "sub": "{item.id|phrase:bundle.tag_plain}",
+            "sub": "{item.tagKey|phrase:bundle.tag_plain}",
             "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB · est.",
             "memFrac": "{item.memFrac}",
             "speed": [
@@ -5970,7 +5998,16 @@
             },
             {
               "cls": "t",
-              "text": "{values.usage|phrase:summary.run}"
+              "text": [
+                {
+                  "when": {
+                    "op": "exists",
+                    "value": { "ref": { "scope": "context", "pointer": "/engine/server" } }
+                  },
+                  "text": "{values.usage|phrase:summary.run}"
+                },
+                { "text": "{@summary.run.app}" }
+              ]
             },
             {
               "when": {
@@ -5984,7 +6021,25 @@
             {
               "cls": "m",
               "size": 11,
-              "text": "{@summary.verified_when}"
+              "text": [
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "context", "pointer": "/chosen/measured/match" } },
+                    "right": { "literal": "exact" }
+                  },
+                  "text": "{@summary.verified_exact}"
+                },
+                {
+                  "when": {
+                    "op": "eq",
+                    "left": { "ref": { "scope": "context", "pointer": "/chosen/measured/match" } },
+                    "right": { "literal": "near" }
+                  },
+                  "text": "{@summary.verified_near}"
+                },
+                { "text": "{@summary.verified_when}" }
+              ]
             },
             {
               "when": "@serverRoute",

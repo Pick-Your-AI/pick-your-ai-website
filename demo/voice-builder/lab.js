@@ -88,16 +88,22 @@ const link = (url, checked = null, label = null) =>
     ? `<a class="lab-src" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label ?? hostOfUrl(url))}<span class="rail-sr"> (opens in a new tab)</span></a>${checked ? ` <span class="lab-when">checked ${esc(checked)}</span>` : ''}`
     : '<span class="lab-when">no source: assumption</span>';
 const configUrl = (m) => m?.sources?.find((u) => /config\.json/.test(u)) ?? m?.sources?.[0] ?? null;
-/** An assumption key in words ("engineOverheadGb" → "engine overhead (GB)"). */
-const keyWords = (k) =>
-  k
-    .replace(/Gb$/, ' (GB)')
-    .replace(/GBs$/, ' (GB/s)')
-    .replace(/Us$/, ' (µs)')
-    .replace(/Ms$/, ' (ms)')
-    .replace(/Tps$/, ' (tok/s)')
+/** An assumption key in words ("engineOverheadGb" → "engine overhead (GB)"); units keep their case. */
+const UNITS = [
+  [/GBs$/, 'GB/s'],
+  [/Gb$/, 'GB'],
+  [/Us$/, 'µs'],
+  [/Ms$/, 'ms'],
+  [/Tps$/, 'tok/s'],
+];
+const keyWords = (k) => {
+  const unit = UNITS.find(([re]) => re.test(k));
+  const stem = (unit ? k.replace(unit[0], '') : k)
     .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/\b(kv|gpu|cpu|ram|os|pue|ttft)\b/g, (w) => w.toUpperCase());
+  return unit ? `${stem} (${unit[1]})` : stem;
+};
 
 // ---------- physics ----------
 
@@ -276,8 +282,14 @@ function assumptionsHtml(r) {
   const items = keys
     .map((k) => {
       const v = A[k];
-      const text = typeof v === 'object' ? JSON.stringify(v) : String(v);
-      return `<li><span class="lab-k">${esc(keyWords(k))}</span> ${esc(text.length > 220 ? `${text.slice(0, 217)}…` : text)}</li>`;
+      // Each in full: a cut note reads as a claim that stops mid-sentence (QA 59).
+      const text =
+        v && typeof v === 'object'
+          ? Object.entries(v)
+              .map(([a, b]) => `${keyWords(a)} ${b}`)
+              .join(' · ')
+          : String(v);
+      return `<li><span class="lab-k">${esc(keyWords(k))}</span> ${esc(text)}</li>`;
     })
     .join('');
   return `<details class="lab-more"><summary>Assumptions used (${keys.length})</summary><ul class="lab-list">${items}</ul></details>`;

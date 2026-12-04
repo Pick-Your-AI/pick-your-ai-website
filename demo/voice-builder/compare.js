@@ -14,7 +14,7 @@
 // Quality rows come from quality.js: per-task benchmark scores with their source, independent
 // first and the vendor's own number beside it, never one score of ours.
 import { artifactKey, capacityOf } from './capacity.js';
-import { CATALOG, COLLECTIONS } from './providers.js';
+import { CATALOG, COLLECTIONS, gpuChoiceOf } from './providers.js';
 import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
 import { CURRENCIES, formatMoney, formatRate, regionGroups, resolvePrice } from './electricity.js';
@@ -140,14 +140,20 @@ export function measure(c) {
     count: v.count != null ? Number(v.count) : 1,
     engineId: v.engine ?? null,
     reserve: Boolean(v.reserve),
+    // The cache precision and GPU split the build chose, as the gauge and the map use (QA 58).
+    kvCache: v.kv ?? null,
+    ...gpuChoiceOf(v),
   };
   const contextTokens = Number(v.ctx ?? c.opts?.contextTokens ?? A.defaultContextTokens);
   // Several models on the machine, or users stated: the load model's figures, as the speedometer
   // shows them (gauge.js mixGauge): the headline speed, each user's at busy times and the whole
   // machine's memory. One model with its users keeps its capacity at the busy streams (QA 12);
   // with other models beside it, which other context lengths would fit is not estimated (unknown).
+  // A load model that cannot place the model (its status unknown) takes no single-model figures:
+  // a session count or a fitting context under an unknown status would contradict it.
   const mix = mixGauge(c)?.result ?? null;
   const alone = (c.deployments?.length ?? 1) <= 1;
+  const own = alone && (!mix || mix.fits);
   const concurrency =
     mix?.busyStreams != null ? Math.max(1, mix.busyStreams) : Number(v.concurrency ?? 1);
   const single = capacityOf({ ...base, contextTokens, concurrency });
@@ -155,24 +161,25 @@ export function measure(c) {
     ? {
         ...single,
         ...mix,
-        aggregateTps: mix.aggregateTps ?? (alone ? single.aggregateTps : null),
+        aggregateTps: mix.aggregateTps ?? (own ? single.aggregateTps : null),
         memory: { ...single.memory, ...mix.memory },
-        maxConcurrency: alone ? single.maxConcurrency : null,
-        usableConcurrency: alone ? single.usableConcurrency : null,
+        maxConcurrency: own ? single.maxConcurrency : null,
+        usableConcurrency: own ? single.usableConcurrency : null,
         usdPerMillionTokens: null,
       }
     : single;
   const verdict = (q) => (q.fits ? true : NO_FIT.has(q.reasonCode) ? false : null);
+  const other = (tokens) => {
+    if (mix && !alone) return null;
+    const fits = verdict(capacityOf({ ...base, contextTokens: tokens, concurrency }));
+    // Under an unknown load-model status only a sure miss is said.
+    return own ? fits : fits === false ? false : null;
+  };
   const contexts = CATALOG.contexts
     .filter((x) => !c.model?.contextMax || x.tokens <= c.model.contextMax)
     .map((x) => ({
       tokens: x.tokens,
-      fits:
-        x.tokens === contextTokens
-          ? verdict(r)
-          : mix && !alone
-            ? null
-            : verdict(capacityOf({ ...base, contextTokens: x.tokens, concurrency })),
+      fits: x.tokens === contextTokens ? verdict(r) : other(x.tokens),
     }));
   const largest = contexts.filter((x) => x.fits).at(-1)?.tokens ?? null;
   return {
@@ -290,7 +297,7 @@ const SECTIONS = [
           return t
             ? `<span class="cmp-line">${fig(esc(t.short.replace(/^first token /, '')))}</span>` +
                 small(esc(t.long.replace(/^./, (ch) => ch.toUpperCase())))
-            : unknown(m.r.fits ? 'unknown (no tensor rate in the catalog)' : 'unknown');
+            : unknown();
         },
       },
     ],
@@ -868,15 +875,23 @@ export function createCompare(
     };
     const n = cols.length;
     const conditions = `${ctxText(y.contextTokens)} context, ${sessionsText(y.concurrency)}`;
-    const cells = (row) =>
-      cols
+    // Where your column is not pinned beside the others (narrow screens), each figure says yours
+    // too, so a paged-to column never loses the baseline its differences are measured against.
+    const mine = cols.find((col) => col.index < 0);
+    const FIG = /<span class="cmp-fig"><b>(.*?)<\/b>(?:<span class="cmp-unit">(.*?)<\/span>)?/;
+    const cells = (row) => {
+      const own = mine ? FIG.exec(row.cell(mine.m, y, scale, price) ?? '') : null;
+      const base = own
+        ? `<small class="cmp-base" aria-hidden="true">Your build: ${own[1]}${own[2] ? ` ${own[2]}` : ''}</small>`
+        : '';
+      return cols
         .map(({ m, index }) => {
           const html = row.cell(m, y, scale, price);
           const missing = NO_FIT.has(m.r.reasonCode) ? "doesn't run" : 'unknown';
-          return `<td class="${index < 0 ? 'cmp-you' : ''}">${html ?? unknown(missing)}</td>`;
+          return `<td class="${index < 0 ? 'cmp-you' : ''}">${html ?? unknown(missing)}${index < 0 ? '' : base}</td>`;
         })
         .join('');
-    table.style.setProperty('--cmp-n', String(n));
+    };
     table.innerHTML =
       `<caption class="sr-only">Builds compared side by side: ${esc(you.model?.name ?? '')}, all at ${conditions}. ` +
       `Each column is a build, each row a figure.</caption>` +
@@ -2094,6 +2109,8 @@ export function createCompare(
   // and the wheel can move sideways; phones scroll up and down by touch instead.
   const grid = $('.cmp-grid');
   const phone = matchMedia('(max-width: 600px)');
+  // Matches compare.css: from this width your column stays pinned beside the labels.
+  const pinnedYou = matchMedia('(min-width: 900px)');
   function fit() {
     grid.style.zoom = '';
     scroller.style.scrollPaddingLeft = '';
@@ -2105,7 +2122,10 @@ export function createCompare(
     if (z === 1) return;
     grid.style.zoom = String(z);
     // Builds snap just right of the labels, which are scaled too.
-    scroller.style.scrollPaddingLeft = `calc((var(--cmp-label) + 2 * var(--cmp-gap)) * ${z})`;
+    // Wide screens pin your column beside them too (compare.css), so builds snap right of it: a
+    // build snapped under it would show half-clipped (QA 27).
+    const pinned = pinnedYou.matches ? ' + var(--cmp-col) + var(--cmp-gap)' : '';
+    scroller.style.scrollPaddingLeft = `calc((var(--cmp-label) + 2 * var(--cmp-gap)${pinned}) * ${z})`;
   }
 
   // ----- sideways scrolling: stops, position, wheel, keys -----
@@ -2132,6 +2152,7 @@ export function createCompare(
       .map(([, i]) => i);
     return { first: seen[0] ?? 0, last: seen.at(-1) ?? seen[0] ?? 0, n: columns().length };
   }
+  const underStyle = host.appendChild(document.createElement('style'));
   function syncPosition() {
     const { first, last, n } = visibleRange();
     $('.cmp-pos').textContent =
@@ -2140,6 +2161,18 @@ export function createCompare(
     host.dataset.moreRight = String(scroller.scrollLeft < max - 2);
     host.querySelector('[data-nav="-1"]').disabled = scroller.scrollLeft <= 2;
     host.querySelector('[data-nav="1"]').disabled = scroller.scrollLeft >= max - 2;
+    // A build partly under the pinned labels (and your pinned column) is faded out, never shown
+    // half-clipped beside them (QA 27).
+    const view = scroller.getBoundingClientRect().left + padLeft() - 2;
+    const under = [...table.querySelectorAll('thead th.cmp-col')]
+      .map((th, i) => [th, i + 2])
+      .filter(
+        ([th]) => getComputedStyle(th).left === 'auto' && th.getBoundingClientRect().left < view,
+      )
+      .map(([, k]) => `.cmp-table tr > :nth-child(${k})`);
+    underStyle.textContent = under.length
+      ? `${under.join(',')}{clip-path:inset(0 100% 0 0);pointer-events:none}`
+      : '';
   }
   let ticking = false;
   scroller.addEventListener(

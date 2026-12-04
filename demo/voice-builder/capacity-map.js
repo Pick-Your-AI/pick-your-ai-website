@@ -374,7 +374,17 @@ export function createCapacityMap(host, { onPick } = {}) {
       showView();
       return;
     }
-    const b = { ...base, engineId };
+    // Another engine's tab: the build's KV-cache setting as that engine names it (same bits, e.g.
+    // llama.cpp q8_0 → vLLM fp8), else its default; a setting mismatch is not a fit verdict (QA 62).
+    const eng = catalog.engines.find((e) => e.id === engineId);
+    const own = catalog.engines.find((e) => e.id === base.engineId);
+    const kvOpts = eng?.kvCache?.options ?? [];
+    const bits = own?.kvCache?.options?.find((o) => o.id === base.kvCache)?.bits;
+    const kvCache =
+      base.kvCache == null || kvOpts.some((o) => o.id === base.kvCache)
+        ? base.kvCache
+        : (kvOpts.find((o) => o.bits === bits)?.id ?? null);
+    const b = { ...base, engineId, kvCache };
     const count = b.count ?? 1;
     contexts = contextOptions ?? contextsFor(model);
     // Probe the smallest context with one session: the version capacity picked, and the most
@@ -385,6 +395,7 @@ export function createCapacityMap(host, { onPick } = {}) {
       probe.recipe,
       `${count > 1 ? `${count} × ` : ''}${hw.short ?? hw.label}`,
       engineId ? engineName(engineId) : null,
+      kvCache !== base.kvCache ? `KV cache ${kvCache ?? 'default'}` : null,
     ]
       .filter(Boolean)
       .join(' · ');

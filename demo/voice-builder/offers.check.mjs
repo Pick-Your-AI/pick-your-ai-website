@@ -1214,7 +1214,12 @@ check(
     assert.match(ref.label, /not a quote/);
     assert.deepEqual(ref.amountRange, coloRange(coloFile, { state: 'VA', itKw: 20 }).amountRange);
     assert.equal(ref.reference.citation, 'CBRE, North America Data Center Trends H2 2025');
-    assert.ok(colo.monthly.unknowns.includes('colocation space and power fee (quote required)'));
+    const r = ref.amountRange;
+    assert.ok(
+      colo.monthly.unknowns.includes(
+        `colocation space and power fee (published rates $${Math.round(r.low).toLocaleString('en-US')}–$${Math.round(r.high).toLocaleString('en-US')} a month; quote required)`,
+      ),
+    );
     const states = facilityStates();
     assert.deepEqual(states[0], { code: 'US', area: 'US average' });
     assert.equal(states.length, 52);

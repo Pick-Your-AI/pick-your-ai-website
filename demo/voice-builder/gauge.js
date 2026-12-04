@@ -131,6 +131,8 @@ export function measuredNear(mz) {
     d.has('version') ? mz.quant : null,
     d.has('engine') && mz.engineName ? `on ${mz.engineName}` : null,
     d.has('depth') ? `at ${fmtTokens(mz.kvTokens)} cached` : null,
+    // The run's machine is a sibling configuration (another GPU core count or memory size).
+    d.has('machine') && mz.machineLabel ? `on a ${mz.machineLabel}` : null,
   ].filter(Boolean);
   return parts.length ? `with ${parts.join(' ')}` : '';
 }
@@ -177,6 +179,29 @@ export function ttftText(t) {
 export function fmtGb(v) {
   if (v == null || !Number.isFinite(v)) return '?';
   return v < 10 ? v.toFixed(1) : String(Math.round(v));
+}
+/**
+ * What a build needs in memory, as said beside the reason ("15.3 GB"): weights, engine overhead
+ * and the sessions' cache, also where it does not fit (a placement's usedGb stops at what is
+ * available, QA 54). A mix carries no cache split: its stated use (plus any spill) stands.
+ */
+export function neededText(m) {
+  if (!m) return null;
+  const need =
+    m.weightsGb != null && m.overheadGb != null && m.kvGb != null
+      ? m.weightsGb + m.overheadGb + m.kvGb
+      : m.usedGb != null
+        ? m.usedGb + (m.offloadedGb ?? 0)
+        : null;
+  return need != null && Number.isFinite(need) ? `${Math.round(need * 10) / 10} GB` : null;
+}
+/** The memory a model may use, said beside a need: "16 GB", or "12 of 16 GB usable". */
+export function roomText(m) {
+  const cap = m?.capacityGb;
+  if (!(cap > 0)) return null;
+  return m.poolGb != null && m.poolGb < cap
+    ? `${fmtGb(m.poolGb)} of ${fmtGb(cap)} GB usable`
+    : `${fmtGb(cap)} GB`;
 }
 
 export function fmtTokens(t) {
@@ -303,7 +328,9 @@ function springs(apply) {
   let raf = 0;
   let last = 0;
   function frame(now) {
-    const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+    // A frame's time stamp may precede the moment the spring was set: never step backwards.
+    const step = (now - last) / 1000;
+    const dt = step > 0 ? Math.min(0.032, step) : 0.016;
     last = now;
     let moving = false;
     for (const c of s.values()) {
@@ -335,6 +362,8 @@ function springs(apply) {
         raf = requestAnimationFrame(frame);
       }
     },
+    /** Where a channel stands now (0 before its first target). */
+    at: (key) => s.get(key)?.x ?? 0,
   };
 }
 
@@ -410,17 +439,28 @@ export function createSpeedometer(host) {
   const ringText = root.querySelector('.spd-agg');
   const depthText = root.querySelector('.spd-depth');
 
+  // The digits: the estimate (shownTps), the number on screen (null while it shows ? or ✕) and
+  // where the last move started. They run from the settled number on screen to the new estimate
+  // as the needle travels, never from a spring's start state or past either end (QA 57).
   let shownTps = null;
+  let digits = null;
+  let fromTps = null;
+  let fromF = 0;
   const spring = springs((s) => {
-    const f = s.get('needle')?.x ?? 0;
+    const n = s.get('needle');
+    const f = n?.x ?? 0;
     needle.setAttribute('transform', `rotate(${n2(angleOf(f))} ${CX} ${CY})`);
     value.setAttribute('d', f > 0.002 ? arc(0, f, R) : '');
     const g = s.get('ring')?.x ?? 0;
     ring.setAttribute('d', g > 0.002 ? arc(0, g, RING) : '');
-    // The digits follow the needle while it moves and land on the estimate.
     if (shownTps != null) {
-      const settled = Math.abs((s.get('needle')?.target ?? 0) - f) < 1e-3;
-      big.textContent = fmtTps(settled ? shownTps : 10 ** (f * DECADES));
+      const span = (n?.target ?? 0) - fromF;
+      const t =
+        fromTps > 0 && shownTps > 0 && Math.abs(span) > 1e-6
+          ? Math.min(1, Math.max(0, (f - fromF) / span))
+          : 1;
+      digits = t > 0.999 ? shownTps : fromTps * (shownTps / fromTps) ** t;
+      big.textContent = fmtTps(digits);
     }
   });
 
@@ -434,8 +474,14 @@ export function createSpeedometer(host) {
 
     const per = state === 'ok' ? r.perStreamTps : null;
     const agg = state === 'ok' ? r.aggregateTps : null;
+    // A new estimate starts from the number on screen and the needle where it stands.
+    fromTps = per != null ? digits : null;
+    fromF = spring.at('needle');
     shownTps = per;
-    if (per == null) big.textContent = state === 'none' ? '✕' : '?';
+    if (per == null) {
+      digits = null;
+      big.textContent = state === 'none' ? '✕' : '?';
+    }
     unit.textContent =
       per != null ? 'tok/s per stream' : state === 'none' ? "doesn't fit" : 'speed unknown';
     word.textContent = state === 'ok' ? BAND_LABEL[band] : '';
@@ -484,11 +530,13 @@ export function createSpeedometer(host) {
       const over = m.usedGb > cap || (!r.fits && MEMORY_CODES.has(r.reasonCode));
       root.dataset.over = String(over);
       const each = r.machines > 1 ? ' each' : '';
-      // A miss shows what the build would need, not a placement that cannot happen.
-      const need = (m.usedGb ?? 0) + (m.offloadedGb ?? 0);
+      // A miss shows what the build would need, not a placement that cannot happen (QA 54).
+      const need = neededText(m) ?? '? GB';
       const off = m.offloadedGb > 0 ? ` · ${fmtGb(m.offloadedGb)} GB in RAM` : '';
+      const room =
+        m.poolGb != null && m.poolGb < cap ? `${fmtGb(m.poolGb)} GB usable` : `${fmtGb(cap)} GB`;
       memText.textContent = over
-        ? `needs ${fmtGb(need)} / ${fmtGb(cap)} GB${each}`
+        ? `needs ${need} · ${room}${each}`
         : `${fmtGb(m.usedGb)} / ${fmtGb(cap)} GB${each}${off}`;
     } else {
       memW.style.width = '0%';

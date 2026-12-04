@@ -122,7 +122,11 @@ function measuredOf(model, p, hw) {
         kvTokens: Math.min(A.shortContextTokens, (p.contextTokens ?? Infinity) / 2),
       })
     : null;
-  return { measured, measuredKey: measured?.match ?? 'none' };
+  // The card's credit names the source's date only when it gives one (QA 73).
+  const measuredCardKey = measured
+    ? `${measured.match}${measured.dated ? '' : '_undated'}`
+    : 'none';
+  return { measured, measuredKey: measured?.match ?? 'none', measuredCardKey };
 }
 
 /** One solve() result as a flat option: the build's values plus its capacity numbers. */
@@ -360,6 +364,12 @@ function deriveOne(values, detail, othersGb = 0) {
   const artifact = model?.artifacts.find((a) => artifactKey(model, a) === String(values.recipe));
   const placement = ready && artifact ? placeArtifact(model, artifact, hw, opts) : null;
   const chosen = placement ? placed(model, placement, hw, othersGb) : null;
+  // System RAM not chosen yet but the version stays in GPU memory: its first-token time does not
+  // depend on the RAM (QA 66: the same card gave a figure for one model, unknown for another).
+  const gpuOnly = !placement && hw && artifact ? placeArtifact(model, artifact, hw, opts) : null;
+  const ttftPlacement =
+    placement ??
+    (gpuOnly && FITS_IN_MEMORY.has(gpuOnly.fit) && !(gpuOnly.ramGb > 0) ? gpuOnly : null);
   const solutions =
     model && concurrency != null && !values.hw
       ? solutionsFor(model.id, opts.contextTokens, concurrency, opts.reserve)
@@ -389,7 +399,7 @@ function deriveOne(values, detail, othersGb = 0) {
     hwReady: Boolean(hw && (!hw.ramConfigurable || hw.ramGb != null)),
     solveNone: solutions && !solutions.length ? solutions.reasonCode : null,
     solveClosest: solutions && !solutions.length ? solutions.closest : null,
-    ttft: placement ? ttftOf(model, placement, hw, values, chosen) : null,
+    ttft: ttftPlacement ? ttftOf(model, ttftPlacement, hw, values, chosen) : null,
     gpuOptions: gpuOptionsOf(values, hw, model, chosen, engine, opts, concurrency),
     assumptions: A,
   };
@@ -431,6 +441,9 @@ function gpuOptionsOf(values, hw, model, chosen, engine, opts, concurrency) {
         tps: r.fits ? r.perStreamTps : null,
         fits: r.fits,
         reason: r.fits ? null : (r.reason ?? null),
+        // Why it does not fit, as a code: memory (too big) or unknown (QA 61).
+        code: r.fits ? null : (r.reasonCode ?? null),
+        confidence: r.fits ? (r.confidence ?? null) : null,
       });
     }
     return gpuRuns.get(key);
@@ -438,9 +451,15 @@ function gpuOptionsOf(values, hw, model, chosen, engine, opts, concurrency) {
   const fastest = (list) => {
     const known = list.map((x) => x.tps).filter((t) => t != null);
     const top = Math.max(...known, -1);
-    // A difference under 2 % is noise in an estimate: no option is "fastest" then.
+    // A difference under 2 % is noise in an estimate: no option is "fastest" then. Nor is a
+    // low-confidence estimate (a placement no measurement backs, QA 61: llama.cpp's row split over
+    // PCIe) "fastest" over a better-backed one.
+    const backed = list.some((x) => x.tps != null && x.confidence !== 'low');
     const clear = known.length > 1 && top >= Math.min(...known) * 1.02;
-    return list.map((x) => ({ ...x, fastest: clear && x.tps === top }));
+    return list.map((x) => ({
+      ...x,
+      fastest: clear && x.tps === top && !(backed && x.confidence === 'low'),
+    }));
   };
   const splits = fastest(
     o.splits
@@ -456,7 +475,7 @@ function gpuOptionsOf(values, hw, model, chosen, engine, opts, concurrency) {
     o.links.map((l) =>
       l.available
         ? { ...l, ...run({ link: l.id }) }
-        : { ...l, tps: null, fits: null, reason: null, card: hw.short },
+        : { ...l, tps: null, fits: null, reason: null, code: null, card: hw.short },
     ),
   );
   return { gpus: hw.gpus, splits, links };
@@ -2073,6 +2092,18 @@ function systemCandidate(s, model, ctx, peak, spare, values, market) {
         status: nodes == null ? 'unknown' : 'inferred',
         row: 'setup',
       }),
+      // Speed per session at the peak, as the load rows give it (QA 64: one figure, not "not
+      // stated" beside "~60 tok/s each").
+      ...(load?.atTarget?.tps != null
+        ? [
+            fact('tps', 'speed', Math.round(load.atTarget.tps * 10) / 10, {
+              unit: 'tokens/s',
+              status: 'estimated',
+              note: `est. for each session at the peak of ${load.peakStreams} at once`,
+              row: 'speed',
+            }),
+          ]
+        : []),
       fact('gpus', 'GPUs per node', s.gpusFact ?? s.gpus, { row: 'capabilities' }),
       fact('memory', 'accelerator memory per node', s.memoryGbFact ?? s.memoryGb, {
         unit: 'GB',
@@ -2633,6 +2664,9 @@ function bundles(c) {
       ...withNames(pick.model),
       ...pick.p,
       id: o.id,
+      // Its tag: the objective's own when this is the top build for it, else "next" (QA 70: the
+      // top light build is already shown under another tag, so this one is not the lightest).
+      tagKey: o.score(pick) >= o.score(ranked[0]) ? o.id : `${o.id}_next`,
       model: pick.model.id,
       modelSpoken: pick.model.spoken,
       recipe: pick.p.key,

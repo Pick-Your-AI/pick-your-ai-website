@@ -38,6 +38,7 @@ import {
   sourceButton,
   sourcePop,
 } from './candidate-view.js';
+import { SLOT } from './domain.js';
 
 const WIDE = '(min-width: 1200px) and (orientation: landscape)';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -155,6 +156,8 @@ function recipeGlyph(r) {
 const bitsOf = (text) => num(/(\d+)\s*-?\s*bit/i.exec(text ?? '')?.[1]);
 
 // ---------- per-row badges (wow3): speed and fit of each option for the chosen model ----------
+// capacity.js reason codes that mean "does not fit in memory" (a split option's miss).
+const SPLIT_MISS = new Set(['too_big', 'no_offload', 'concurrency']);
 // Fit enums (estimator placements) as short badge words: shape first, the tone repeats it.
 const FIT_BADGE = {
   gpu: ['ok', '✓', 'fits on GPU'],
@@ -439,6 +442,7 @@ export function createRail(
   function edges() {
     const below = root.scrollHeight - root.clientHeight - root.scrollTop > 4;
     more.classList.toggle('is-on', below);
+    root.classList.toggle('has-more', below);
     root.classList.toggle('is-scrolled', root.scrollTop > 2);
   }
   more.addEventListener('click', () =>
@@ -526,10 +530,7 @@ export function createRail(
       const status = item.status ? item.status[1] : '';
       const tipL = tipOf(item);
       const meter = fastest && Number(item.speedFrac) ? Number(item.speedFrac) / fastest : null;
-      const label = [item.title, item.sub, item.speed, item.power, item.price, status]
-        .filter(Boolean)
-        .map((s) => String(s).replace(/\.$/, ''))
-        .join('. ');
+      const label = sentences([item.title, item.sub, item.speed, item.power, item.price, status]);
       const info = addDetails(
         item.key,
         item.title,
@@ -650,8 +651,13 @@ export function createRail(
       };
     }
     // Several GPUs: this build's speed with each split or link (est.), the fastest marked.
-    if (slot === 'split' || slot === 'link')
-      return raw.tps != null ? { tps: raw.tps, fastest: raw.fastest } : null;
+    // One that cannot run the build is marked: too big where memory says so, else unknown.
+    if (slot === 'split' || slot === 'link') {
+      if (raw.tps != null) return { tps: raw.tps, fastest: raw.fastest };
+      if (raw.fits === false)
+        return { fit: SPLIT_MISS.has(raw.code) ? 'none' : 'unknown', fastest: false };
+      return null;
+    }
     return null;
   }
 
@@ -690,13 +696,17 @@ export function createRail(
     hint,
     info,
   }) {
-    const cls = ['rt', `rt-${kind}`, current && 'is-current', hint && 'is-hint']
+    // A chip of a step that holds several answers (must-haves) toggles: pressed, not current.
+    const multi = SLOT(/^(?:set|clear):([^:@]+)/.exec(item.action ?? '')?.[1])?.multi;
+    const on = multi ? Boolean(item.hl) : current;
+    const cls = ['rt', `rt-${kind}`, on && 'is-current', !multi && hint && 'is-hint']
       .filter(Boolean)
       .join(' ');
-    const state = current ? ' Current choice.' : hint ? ' Heard.' : '';
+    const state = multi ? '' : current ? ' Current choice.' : hint ? ' Heard.' : '';
+    const pressed = multi ? ` aria-pressed="${on}"` : current ? ' aria-current="true"' : '';
     return (
       `<li class="rl" data-key="${esc(key)}">` +
-      `<button type="button" class="${cls}" data-action="${esc(item.action)}"${info ? ` data-detail="${esc(key)}" aria-keyshortcuts="I"` : ''} tabindex="-1" aria-label="${esc(label + state)}"${current ? ' aria-current="true"' : ''}>` +
+      `<button type="button" class="${cls}" data-action="${esc(item.action)}"${info ? ` data-detail="${esc(key)}" aria-keyshortcuts="I"` : ''} tabindex="-1" aria-label="${esc(label + state)}"${pressed}>` +
       `<span class="rt-g">${glyphHtml}${statusBadge(item.status)}</span>` +
       `<span class="rt-t">${main ? `<span class="rt-l${kind === 'row' && String(main).length > 26 ? ' is-long' : ''}" title="${esc(main)}">${mainHtml}</span>` : ''}${sub ? `<span class="rt-s" title="${esc(sub)}">${esc(sub)}</span>` : ''}` +
       (meter || badge
@@ -706,10 +716,10 @@ export function createRail(
               : ''
           }${badge}</span>`
         : '') +
-      `${marks(item, current, sub)}</span>` +
+      `${marks(item, on, sub)}</span>` +
       `</button>` +
       (info
-        ? `<button type="button" class="rt-i" data-info="${esc(key)}" tabindex="-1" aria-label="Details: ${esc(main)}" aria-expanded="false">i</button>`
+        ? `<button type="button" class="rt-i" data-info="${esc(key)}" tabindex="-1" aria-label="${esc(`Details: ${[main, sub].filter(Boolean).join(', ')}`)}" aria-expanded="false">i</button>`
         : '') +
       `</li>`
     );
@@ -1038,15 +1048,13 @@ export function createRail(
       const lim = it.bindingText
         ? `<span class="rm-lim">${iconSvg(BINDING_ICON[it.binding] ?? 'engine', 13)}<span>${esc(it.bindingText)}</span></span>`
         : '';
-      const label = [
+      const label = sentences([
         `${who[0].toUpperCase()}${who.slice(1)}`,
         sub,
         it.speedText,
         it.bindingText,
         it.focused ? 'In view' : 'Show its steps',
-      ]
-        .filter(Boolean)
-        .join('. ');
+      ]);
       const step = (n, dir, word) =>
         n == null
           ? `<button type="button" class="rm-step" disabled aria-label="${esc(word)}">${dir}</button>`
@@ -1105,9 +1113,7 @@ export function createRail(
       const scale = Math.max(it.poolGb, it.usedGb);
       const pct = (gb) => `${(clamp((gb ?? 0) / scale) * 100 || 0).toFixed(2)}%`;
       const over = it.usedGb > it.poolGb;
-      const words = [it.memText, it.weightsText, it.reservedText, it.busyText]
-        .filter(Boolean)
-        .join('. ');
+      const words = sentences([it.memText, it.weightsText, it.reservedText, it.busyText]);
       // The engines' own overhead, drawn apart from the weights (QA 36): what the total holds
       // beyond the files and the caches.
       const overheadGb = Math.max(
@@ -1230,31 +1236,52 @@ export function createRail(
     const bar = words.length
       ? `<div class="rg-acts" data-key="acts-${esc(key)}">${words.join('')}</div>`
       : '';
+    // A question and its own options share a pin: its heading stays at the rail's top only while
+    // they pass under it, never over a summary, a table or buttons further down (QA 44).
     let s = '';
+    let pin = null;
+    let pinKey = '';
+    const close = () => {
+      if (pin == null) return;
+      s += `<div class="rg-pin" data-key="pin-${esc(pinKey)}">${pin}</div>`;
+      pin = null;
+    };
+    const add = (html, own = true) => {
+      if (!html) return;
+      if (own && pin != null) pin += html;
+      else {
+        close();
+        s += html;
+      }
+    };
     sections.forEach((sec, i) => {
       const k = sec.key ?? `${key}-${i}`;
       if (sec.type === 'heading') {
-        s += headHtml(k, sec.text, tools);
+        close();
+        pinKey = k;
         // On a revisited step the worded controls sit right under the question.
-        if (focused) s += bar;
+        pin = headHtml(k, sec.text, tools) + (focused ? bar : '');
       } else if (sec.type === 'text') {
         // "1 more: …" stands in for options the "+N" tile unfolds; with the tile it goes.
         if (!sections.some((o) => o.more?.length && sec.key === `${o.key}-more`))
-          s += `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`;
-      } else if (sec.type === 'summary') s += summaryHtml({ ...sec, key: k });
-      else if (sec.type === 'table') s += tableHtml({ ...sec, key: k });
-      else if (sec.type === 'datasheet') s += sheetButtons(sec, k);
-      else if (sec.type === 'members') s += membersHtml({ ...sec, key: k });
-      else if (sec.type === 'membersFit') s += mixFitHtml({ ...sec, key: k });
+          add(
+            `<p class="rg-note${sec.cls === 'warn' ? ' is-warn' : ''}" data-key="n-${esc(k)}">${esc(sec.text)}</p>`,
+          );
+      } else if (sec.type === 'summary') add(summaryHtml({ ...sec, key: k }), false);
+      else if (sec.type === 'table') add(tableHtml({ ...sec, key: k }), false);
+      else if (sec.type === 'datasheet') add(sheetButtons(sec, k), false);
+      else if (sec.type === 'members') add(membersHtml({ ...sec, key: k }), false);
+      else if (sec.type === 'membersFit') add(mixFitHtml({ ...sec, key: k }), false);
       else if (sec.type === 'chips') {
         const own = ownOf(sec);
-        if (own.length) s += tiles({ ...sec, key: k, items: own }, group);
-      } else if (sec.items) s += tiles({ ...sec, key: k }, group);
+        if (own.length) add(tiles({ ...sec, key: k, items: own }, group));
+      } else if (sec.items) add(tiles({ ...sec, key: k }, group));
     });
-    if (!(focused && heading)) s += bar;
     // The step that chooses among the shortlist: its cards under its question.
-    if (hasCards(vm.routes) && slot === shortlistSlot(vm.routes))
-      s += shortlistList(vm.routes, vm.detail ?? 2);
+    const cards = hasCards(vm.routes) && slot === shortlistSlot(vm.routes);
+    if (!(focused && heading)) add(bar, cards);
+    if (cards) add(shortlistList(vm.routes, vm.detail ?? 2));
+    close();
     return `<section class="rg${focused ? ' is-focused' : ''}" data-key="g-${esc(key)}" data-slot="${esc(slot)}">${s}</section>`;
   }
 
@@ -1670,20 +1697,10 @@ export function createRail(
     });
     return (
       `<section class="rg rg-ev" data-key="p3-evidence" aria-labelledby="${id}-h">` +
-      headHtml(
-        'ev',
-        `Evidence for ${who}`,
-        [
-          toolHtml(
-            'data-key="ev-print" data-export="ev-sheet"',
-            'sheet',
-            'Decision and evidence request (printable)',
-            'Evidence request',
-          ),
-        ],
-        `${id}-h`,
-      ) +
+      headHtml('ev', `Evidence for ${who}`, [], `${id}-h`) +
       `<p class="rg-note" data-key="ev-note">What the vendor states, what is missing and what to ask${r.dataClass ? ` for ${esc(dataClassWord(r.dataClass))}` : ''}. Evidence, not an approval.</p>` +
+      // One way to the printable request (QA 74), above the lists so it never needs a scroll.
+      `<div class="sl-acts" data-key="ev-acts"><button type="button" class="ra" data-export="ev-sheet">${iconSvg('sheet', 16)}<span>Decision and evidence request</span><span class="rail-sr"> (printable page)</span></button></div>` +
       (records
         ? `<p class="ev-rec" role="note" data-key="ev-rec"><span aria-hidden="true">⚠ </span>${esc(NO_RECORDS)}</p>`
         : '') +
@@ -1707,7 +1724,6 @@ export function createRail(
             .join('') +
           `</ol>`
         : '') +
-      `<div class="sl-acts" data-key="ev-acts"><button type="button" class="ra" data-export="ev-sheet">${iconSvg('sheet', 16)}<span>Decision and evidence request</span><span class="rail-sr"> (printable page)</span></button></div>` +
       `</section>`
     );
   }
@@ -1936,6 +1952,9 @@ export function createRail(
     const list = tile.closest('.rg-tiles');
     for (const t of list.querySelectorAll(':scope > .rl > .rt')) t.tabIndex = t === tile ? 0 : -1;
     tile.focus(focusOptions);
+    // Clear of the question pinned above it and of the "More" button at the foot.
+    const head = tile.closest('.rg-pin')?.querySelector('.rg-head');
+    tile.style.scrollMargin = `${head ? head.offsetHeight + 8 : 8}px 0 44px`;
     tile.scrollIntoView({
       block: 'nearest',
       inline: 'nearest',

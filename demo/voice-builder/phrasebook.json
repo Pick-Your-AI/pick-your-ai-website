@@ -542,6 +542,7 @@
   "cost.about": "about {amount} a month",
   "cost.unknown": "cost unknown",
   "cost.unknown_why": "cost unknown until I know {unknowns|list}",
+  "cost.unknown_because": "cost unknown: {unknowns|list}",
   "cost.unknown_market": "price for your market unknown",
   "unknown.requestsPerDay": "how many requests a day",
   "unknown.inputTokens": "the input size",
@@ -695,9 +696,11 @@
   "recipe.fit_unknown": "Whether the {item.full|phrase:recipe.name_word} {item.format|phrase:format.spoken} version fits is unknown: this demo has no cache size for {model.name}, so it can't count the memory a conversation needs.",
   "recipe.no_engine": "No engine in this demo runs {item.format|phrase:format.spoken} files that way on the {hw.short}.",
   "recipe.tagged": "{item.bits}-bit {item.format|phrase:format.spoken} for {item.tag|phrase:tag.purpose}",
-  "recipe.speed_tps": "~{item.tps|int} tok/s, ~{item.tpsFull|int} when {item.ctxK}K is full · est. {item.measuredKey|phrase:measured.card}",
+  "recipe.speed_tps": "~{item.tps|int} tok/s, ~{item.tpsFull|int} when {item.ctxK}K is full · est. {item.measuredCardKey|phrase:measured.card}",
   "measured.card.exact": "· measured {item.measured.tps|gb} ({item.measured.sourceName}, {item.measured.date|shortMonth})",
+  "measured.card.exact_undated": "· measured {item.measured.tps|gb} ({item.measured.sourceName})",
   "measured.card.near": "· measured {item.measured.tps|gb} with {item.measured.quant} on {item.measured.engineName} ({item.measured.sourceName}, {item.measured.date|shortMonth})",
+  "measured.card.near_undated": "· measured {item.measured.tps|gb} with {item.measured.quant} on {item.measured.engineName} ({item.measured.sourceName})",
   "measured.card.none": "",
   "format.short.gguf": "GGUF",
   "format.short.mlx": "MLX",
@@ -732,6 +735,10 @@
   "reply.only_option": [
     "That leaves {spoken}: it's the only option that works here.",
     "Only {spoken} works here, so I picked it."
+  ],
+  "reply.only_options": [
+    "That leaves {items|list}: the only options that work here.",
+    "Only {items|list} work here, so I picked them."
   ],
   "consequence.speed": [
     { "text": "{chosen.paceKey|phrase:pace.spoken}", "maxDetail": 1 },
@@ -806,9 +813,15 @@
   "bundle.tag.quality": "BEST QUALITY",
   "bundle.tag.speed": "FASTEST",
   "bundle.tag.headroom": "LIGHTEST",
+  "bundle.tag.quality_next": "NEXT BEST QUALITY",
+  "bundle.tag.speed_next": "NEXT FASTEST",
+  "bundle.tag.headroom_next": "NEXT LIGHTEST",
   "bundle.tag_spoken.quality": "best-quality",
   "bundle.tag_spoken.speed": "fastest",
   "bundle.tag_spoken.headroom": "lightest",
+  "bundle.tag_spoken.quality_next": "next best-quality",
+  "bundle.tag_spoken.speed_next": "next-fastest",
+  "bundle.tag_spoken.headroom_next": "next-lightest",
   "bundle.spoken_short": "for {item.id|phrase:bundle.goal} {item.modelSpoken}",
   "bundle.goal.quality": "quality,",
   "bundle.goal.speed": "speed,",
@@ -816,15 +829,18 @@
   "bundle.spoken": [
     { "text": "{item.modelSpoken}", "maxDetail": 1 },
     {
-      "text": "the {item.id|phrase:bundle.tag_spoken} build, {item.modelSpoken} {@recipe.spoken}",
+      "text": "the {item.tagKey|phrase:bundle.tag_spoken} build, {item.modelSpoken} {@recipe.spoken}",
       "minDetail": 2
     }
   ],
   "bundle.tag_plain.quality": "best quality",
   "bundle.tag_plain.speed": "fastest",
   "bundle.tag_plain.headroom": "lightest",
-  "bundle.describe": "The {item.id|phrase:bundle.tag_spoken} suggested build: {item.name}, {@recipe.name}",
-  "inspect.bundle": "The {item.id|phrase:bundle.tag_spoken} build is {item.modelSpoken}, {@recipe.spoken}, using about {item.totalGb|gb} gigabytes.",
+  "bundle.tag_plain.quality_next": "next best quality",
+  "bundle.tag_plain.speed_next": "next fastest",
+  "bundle.tag_plain.headroom_next": "next lightest",
+  "bundle.describe": "The {item.tagKey|phrase:bundle.tag_spoken} suggested build: {item.name}, {@recipe.name}",
+  "inspect.bundle": "The {item.tagKey|phrase:bundle.tag_spoken} build is {item.modelSpoken}, {@recipe.spoken}, using about {item.totalGb|gb} gigabytes.",
   "ask.concurrency": "How many sessions should it serve at the same time?",
   "heading.concurrency": "How many sessions at the same time?",
   "ask.count": "How many of them?",
@@ -876,6 +892,8 @@
   "sheet.untitled": "Untitled build",
   "sheet.stamp": "ESTIMATES",
   "sheet.stamp_sub": "Not measured · est. = estimate",
+  "sheet.stamp_sub_exact": "Speed also measured · est. = estimate",
+  "sheet.stamp_sub_near": "Measured on a near setup · est. = estimate",
   "sheet.per_unit_facts": "Each unit (catalog)",
   "sheet.per_machine": "per machine",
   "sheet.feature.split": "{split}-parallel over {n} GPUs",
@@ -1129,7 +1147,10 @@
   "summary.no_offload": "RAM: no RAM offload",
   "summary.run.chat": "Run with {engine.name} ({hw.backend}): {engine.server} includes a web chat UI",
   "summary.run.api": "Serve with {engine.name} ({hw.backend}): {engine.server} gives an OpenAI-compatible API",
+  "summary.run.app": "Run in the {engine.name} app ({hw.backend}): you chat in the app itself",
   "summary.verified_when": "Becomes \"verified\" once a measurement for this setup exists.",
+  "summary.verified_exact": "Speed measured on this setup ({chosen.measured.sourceName}); the other figures are estimates.",
+  "summary.verified_near": "Speed measured on a near setup (it differs in: {chosen.measured.differs|list}); this stays an estimate until this exact setup is measured.",
 
   "consequence.fit.none": [
     { "text": "That one is too big for your {hw.word}.", "maxDetail": 1 },

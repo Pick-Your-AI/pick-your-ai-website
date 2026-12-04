@@ -56,8 +56,10 @@ const ENGINES = new Map(catalog.engines.map((e) => [e.id, e]));
  * file format and parallel sessions, with the default KV cache, are required. `match: 'exact'`
  * when the version's quant name, the engine (when one is chosen) and the cache-depth bucket are
  * the same too; 'near' when the version has the same bits under another name, another engine runs
- * the same file format, or the depth is one bucket away (`differs` names what differs). Among
- * candidates the closest wins (quant, then engine, then depth), then the newest.
+ * the same file format, the depth is one bucket away, or the row's own machine is a sibling of
+ * the catalog's (`rig`: the measured configuration, e.g. more GPU cores and memory) (`differs`
+ * names what differs: version, engine, depth, machine). Among candidates the closest wins
+ * (quant, then engine, then depth), then the newest. `dated`: the source gives a date.
  */
 export function measuredFor({
   hwId,
@@ -93,6 +95,7 @@ export function measuredFor({
     ...(best.sameQuant ? [] : ['version']),
     ...(best.sameEngine ? [] : ['engine']),
     ...(best.depth ? ['depth'] : []),
+    ...(r.rig ? ['machine'] : []),
   ];
   const source = data.sources[r.src];
   const hw = HW.get(r.h);
@@ -111,13 +114,16 @@ export function measuredFor({
     engineLabel: r.el ?? null,
     kvTokens: r.t,
     date: r.d ?? null,
+    dated: r.d != null,
     sourceId: r.src,
     sourceName: source?.name ?? r.src,
     licence: source?.licence ?? null,
     by: r.by ?? null,
     url: r.u,
     hwShort: hw?.short ?? r.h,
-    hwSpoken: hw?.spoken ?? hw?.short ?? r.h,
+    // The machine measured: the catalog's, or its sibling configuration (`rig`) when it differs.
+    machineLabel: r.rig ?? null,
+    hwSpoken: r.rig ? `a ${hw?.short ?? r.h} (${r.rig})` : (hw?.spoken ?? hw?.short ?? r.h),
     hwLabel: hw?.label ?? r.h,
   };
 }

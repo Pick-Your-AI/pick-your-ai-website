@@ -67,13 +67,19 @@ const TRAINING = (v) => {
 const money = (v) =>
   `$${Number.isInteger(v) ? v.toLocaleString('en') : v < 1 ? v.toFixed(2) : (Math.round(v * 100) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+// Cost inputs the speaker can state (their own use); anything else is a fact nobody here knows.
+const ASKABLE_COST = new Set(['requestsPerDay', 'inputTokens', 'outputTokens']);
+
 function costWords(cost, scope) {
   const unknowns = (cost?.unknowns ?? []).map((u) =>
     phrases.has(`unknown.${u}`) ? phrases.say(`unknown.${u}`, {}) : u,
   );
   if (cost?.amount == null) {
     if ((cost?.unknowns ?? []).includes('market')) return phrases.say('cost.unknown_market', {});
-    return phrases.say(unknowns.length ? 'cost.unknown_why' : 'cost.unknown', { unknowns });
+    if (!unknowns.length) return phrases.say('cost.unknown', {});
+    // "until I know" only for what the speaker can tell; an unpublished price is not (QA 68).
+    const askable = cost.unknowns.every((u) => ASKABLE_COST.has(u));
+    return phrases.say(askable ? 'cost.unknown_why' : 'cost.unknown_because', { unknowns });
   }
   // A usage bill that rounds to zero cents is small, not free; only a plan fee of 0 is free.
   if (cost.amount === 0)

@@ -112,6 +112,23 @@
   visibility: visible;
   opacity: 1;
 }
+/* Under the More button the options fade out into the page instead of running into its label
+   (QA 71): a band pinned to the rail's foot while there is more below. */
+.rail::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex: none;
+  height: 64px;
+  margin-top: -64px;
+  background: linear-gradient(rgb(var(--bg-rgb) / 0), var(--bg) 40%);
+  pointer-events: none;
+  visibility: hidden;
+}
+.rail.has-more::after {
+  visibility: visible;
+}
 .rail-more svg {
   fill: none;
   stroke: currentColor;

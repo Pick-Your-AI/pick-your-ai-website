@@ -917,13 +917,26 @@ function footerLists(d, x, y, w, h, size) {
   ly += 6;
   s += label(x, ly + 9, say('assumptions'), 8);
   ly += 22;
-  for (const a of d.assumptions) {
-    for (const part of wrap(`• ${a}`, w, size)) {
-      if (ly > y + h) return s;
-      s += text(x, ly, part, { size, fill: MUTED });
-      ly += line;
+  // Every assumption in full (QA 59): in more columns, then smaller type, until all fit.
+  const room = y + h - ly + 1;
+  const gap = 12;
+  let best = null;
+  for (let fs = size; fs >= 5.5 && !best; fs -= 0.5)
+    for (let cols = 1; cols <= 3 && !best; cols++) {
+      const cw = (w - gap * (cols - 1)) / cols;
+      const parts = d.assumptions.flatMap((a) => wrap(`• ${a}`, cw, fs));
+      const perCol = Math.ceil(parts.length / cols);
+      if (perCol * (fs + 3) <= room || (fs <= 5.5 && cols === 3))
+        best = { fs, cols, cw, parts, perCol };
     }
-  }
+  best.parts.forEach((part, i) => {
+    const col = Math.floor(i / best.perCol);
+    const row = i % best.perCol;
+    s += text(x + col * (best.cw + gap), ly + row * (best.fs + 3), part, {
+      size: best.fs,
+      fill: MUTED,
+    });
+  });
   return s;
 }
 
@@ -965,7 +978,9 @@ export function datasheetSvg(
     `${d.version} · ${d.engine?.name ?? say('unknown')} · ${say('block.sessions', { n: d.concurrency.toLocaleString('en'), s: d.concurrency === 1 ? '' : 's' })} × ${num(d.contextTokens / 1024)}K`,
     { size: 12.5, fill: MUTED, font: MONO },
   );
-  s += stamp(W - M - 190, 44);
+  // The stamp's line follows the measurement beside the estimate (QA 60: not "Not measured").
+  const stampSub = say(d.cap?.measured ? `stamp_sub_${d.cap.measured.match}` : 'stamp_sub');
+  s += stamp(W - M - 190, 44, say('stamp'), stampSub);
   let y = square ? 128 : 142;
   s += `<line x1="${M}" x2="${W - M}" y1="${y}" y2="${y}" stroke="${INK}" stroke-width="1.2"/>`;
   y += 14;
@@ -1081,7 +1096,7 @@ export function datasheetSvg(
     `${d.name}. ${d.version}.`,
     ...d.rows.map((r) => `${r.label}: ${r.value}${r.mark === 'est' ? ' (est.)' : ''}.`),
     d.features.length ? `${say('features')}: ${d.features.map((f) => f.text).join(', ')}.` : '',
-    say('stamp_sub'),
+    stampSub,
   ]
     .filter(Boolean)
     .join(' ');

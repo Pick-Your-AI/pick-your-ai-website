@@ -100,11 +100,29 @@
   flex: none;
   align-self: flex-start;
   padding: 1px 8px;
+  border: 0;
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
+  font: inherit;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
+}
+/* The notes fold (they start folded on a phone): the pill says which way with a mark, the
+   button with aria-expanded. */
+.tour-nh::after {
+  content: ' ▾' / '';
+}
+.tour-nh[aria-expanded='false']::after {
+  content: ' ▸' / '';
+}
+.tour-nh[aria-expanded='false'] + ul {
+  display: none;
+}
+.tour-nh:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .tour-notice ul {
   margin: 0;
@@ -255,9 +273,11 @@
   outline-offset: 2px;
 }
 
-/* Scrolling to a step's target keeps it clear of the bar. */
+/* Scrolling to a step's target keeps it clear of the bar, and on a phone of the reply and the
+   dock that stick to the bottom (--tour-foot, measured by tour.js). */
 html.touring {
   scroll-padding-top: calc(var(--tour-h, 0px) + 16px);
+  scroll-padding-bottom: calc(var(--tour-foot, 0px) + 8px);
 }
 
 /* Phones and narrow windows: the bar spans the top, smaller type, and the page starts below it. */

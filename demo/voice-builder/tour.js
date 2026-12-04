@@ -1,8 +1,9 @@
 // Guided tour (tour.json): "Take the tour" or ?tour=1 plays a scripted conversation by clicking
-// the real controls, so the engine, the rail, the figure, the gauges, the comparison, the
-// overview and the capacity map react exactly as they do for a visitor, and every reply in the
-// conversation band is the assistant's real templated answer. Where a step has no control on
-// screen (a number no tile offers), the same click action is committed through app.js (`act`).
+// the real controls, so the engine, the rail, the figure, the gauges, the lab, the comparison and
+// the capacity map react exactly as they do for a visitor, and every reply in the conversation
+// band is the assistant's real templated answer. Where a step has no control on screen (a number
+// no tile offers), the same click action is committed through app.js (`act`). A what-if slider is
+// moved stop by stop, with the input events a drag sends.
 // No microphone, no Jev, and no voice unless the visitor opts in on the tour bar.
 // Controls: Back / Pause / Next / Exit, and Space, →, ←, Esc while the tour runs. Back replays the
 // script from the start without pauses up to the step before (the steps are deterministic).
@@ -11,6 +12,7 @@ import script from './tour.json' with { type: 'json' };
 
 const STEPS = script.steps;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow = () => matchMedia('(max-width: 600px)').matches;
 const esc = (s) =>
   String(s).replace(
     /[&<>"]/g,
@@ -79,10 +81,32 @@ export function createTour({ act, quiet, voice, values }) {
         );
 
   // ---------- ops ----------
+  /**
+   * Scroll `el` into view. `below`: a sticky part (a selector) its scroll box keeps on top, such as
+   * the comparison's column heads; the box then scrolls vertically only, so a wide table keeps its
+   * columns where they are.
+   */
+  function reveal(el, { block = 'center', below = null, fast = false } = {}) {
+    const behavior = reduced() || fast ? 'auto' : 'smooth';
+    const head = below && document.querySelector(below);
+    let box = head ? el.parentElement : null;
+    while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.contains(head)))
+      box = box.parentElement;
+    if (!box) return el.scrollIntoView({ block, inline: 'nearest', behavior });
+    const top =
+      el.getBoundingClientRect().top -
+      box.getBoundingClientRect().top +
+      box.scrollTop -
+      head.getBoundingClientRect().height -
+      8;
+    box.scrollTo({ top, behavior });
+  }
+
   /** One op of a step: its control on screen if there is one, else the click action. */
   async function perform(op, fast, id) {
     const wait = fast ? 600 : 1500;
-    if (op.wait != null) return fast ? settle() : sleep(op.wait, id);
+    // `read`: reading time inside a step (stops while paused, ends at once on Next).
+    if (op.wait != null) return fast ? settle() : sleep(op.wait, id, { hold: Boolean(op.read) });
     if (op.undo) {
       for (let i = 0; i < op.undo; i++) {
         const undo = document.getElementById('undo');
@@ -96,8 +120,26 @@ export function createTour({ act, quiet, voice, values }) {
     if (op.close === 'sheet') return closeSheet();
     if (op.scroll) {
       const el = await find(op.scroll, wait, id);
-      const block = op.block ?? 'center';
-      el?.scrollIntoView({ block, behavior: reduced() || fast ? 'auto' : 'smooth' });
+      if (el) reveal(el, { block: op.block, below: op.below, fast });
+      else if (!op.optional) skipped.push(op.scroll);
+      return;
+    }
+    // A slider (a what-if): one stop at a time to `to` (a stop index, "min" or "max"), each with
+    // the input event a drag sends. The panel re-renders on every move, so it is found again.
+    if (op.slide) {
+      let el = await find(op.slide, wait, id);
+      if (!el) {
+        if (!op.optional) skipped.push(op.slide);
+        return;
+      }
+      const to = op.to === 'max' ? Number(el.max) : op.to === 'min' ? Number(el.min) : op.to;
+      for (let v = Number(el.value); v !== to && el; el = document.querySelector(op.slide)) {
+        v += Math.sign(to - v);
+        el.value = String(v);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        if (!(fast ? await settle().then(() => true) : await sleep(op.every ?? 900, id))) return;
+      }
       return;
     }
     let el = null;
@@ -133,7 +175,11 @@ export function createTour({ act, quiet, voice, values }) {
     const fill = bar.querySelector('.tour-fill');
     const done = await sleep((step.hold ?? 8) * 1000, id, {
       hold: true,
-      progress: (f) => fill.style.setProperty('--tour-p', f.toFixed(3)),
+      progress: (f) => {
+        fill.style.setProperty('--tour-p', f.toFixed(3));
+        // A late render (live prices, a reply) can replace the ringed part: ring the new one.
+        if (spots.length && !spots[0].isConnected) spot(step.spot, { scroll: false });
+      },
     });
     hurry = false;
     if (done) play(index + 1);
@@ -155,9 +201,10 @@ export function createTour({ act, quiet, voice, values }) {
     play(index);
   }
 
-  /** Close what a step may have left open (comparison, map, overview, a source), before a replay. */
+  /** Close what a step may have left open (lab, comparison, map, overview, a source), before a replay. */
   function tidy() {
     document.querySelector('.src-pop:not([hidden]) .src-x')?.click();
+    document.querySelector('#lab:not([hidden]) .lab-x')?.click();
     document
       .querySelector('#compare:not([hidden]) button[aria-label^="Close comparison"]')
       ?.click();
@@ -177,7 +224,7 @@ export function createTour({ act, quiet, voice, values }) {
       `<span class="tour-paused" hidden>Paused</span></div>` +
       `<div class="tour-live" aria-live="polite" aria-atomic="true">` +
       `<h2 class="tour-t"></h2><p class="tour-say" hidden></p><p class="tour-c"></p>` +
-      `<div class="tour-notice"><span class="tour-nh">Notice</span><ul></ul></div>` +
+      `<div class="tour-notice"><button type="button" class="tour-nh" data-t="notice" aria-expanded="true">Notice</button><ul></ul></div>` +
       `<p class="tour-note" hidden></p></div>` +
       `<div class="tour-track" aria-hidden="true"><div class="tour-fill"></div></div>` +
       `<div class="tour-ctl">` +
@@ -190,7 +237,9 @@ export function createTour({ act, quiet, voice, values }) {
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-t]');
       if (!b) return;
-      ({ back, pause: togglePause, next, exit, restart: () => jump(0) })[b.dataset.t]?.();
+      ({ back, pause: togglePause, next, exit, restart: () => jump(0), notice: toggleNotice })[
+        b.dataset.t
+      ]?.();
     });
     bar.querySelector('[data-t="voice"]').addEventListener('change', (e) => {
       voiceOptIn = e.target.checked;
@@ -228,6 +277,8 @@ export function createTour({ act, quiet, voice, values }) {
     notice.querySelector('ul').innerHTML = (step.notice ?? [])
       .map((n) => `<li>${esc(n)}</li>`)
       .join('');
+    // On a phone the bar shares the screen with the page: the notes start folded.
+    toggleNotice(!narrow());
     note('');
     bar.querySelector('.tour-fill').style.setProperty('--tour-p', '0');
     bar.querySelector('[data-t="back"]').disabled = index === 0;
@@ -239,6 +290,11 @@ export function createTour({ act, quiet, voice, values }) {
     const n = bar.querySelector('.tour-note');
     n.textContent = text;
     n.hidden = !text;
+  }
+  /** Fold or unfold the notes (`open`; no argument flips them). */
+  function toggleNotice(open) {
+    const b = bar.querySelector('.tour-nh');
+    b.setAttribute('aria-expanded', String(open ?? b.getAttribute('aria-expanded') !== 'true'));
   }
   function showBusy(index) {
     bar.querySelector('.tour-t').textContent = `Going to step ${index + 1}…`;
@@ -264,15 +320,23 @@ export function createTour({ act, quiet, voice, values }) {
   }
 
   // ---------- spotlight ----------
-  function spot(selectors) {
+  function spot(selectors, { scroll = true } = {}) {
     unspot();
     for (const s of selectors ?? []) {
       const el = document.querySelector(s);
       if (el && !el.hidden) {
         el.classList.add('tour-spot');
         spots.push(el);
-        // On a phone the page scrolls: bring the part into view (a no-op when it already is).
-        el.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+        // On a phone the page scrolls: bring the part into view (a no-op when it already is),
+        // clear of the bar above and of the reply and dock that stick to the bottom.
+        const foot = document.querySelector('.dock')?.parentElement;
+        const sticky = foot && getComputedStyle(foot).position === 'sticky';
+        document.documentElement.style.setProperty(
+          '--tour-foot',
+          `${sticky ? Math.ceil(foot.getBoundingClientRect().height) : 0}px`,
+        );
+        if (scroll)
+          el.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
         break;
       }
     }
@@ -412,6 +476,7 @@ export function createTour({ act, quiet, voice, values }) {
     document.documentElement.classList.remove('touring');
     document.documentElement.style.removeProperty('--tour-h');
     document.documentElement.style.removeProperty('--tour-dock');
+    document.documentElement.style.removeProperty('--tour-foot');
     removeEventListener('keydown', onKey, true);
     removeEventListener('keyup', onKeyUp, true);
     button?.setAttribute('aria-expanded', 'false');

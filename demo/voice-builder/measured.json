@@ -2516,7 +2516,8 @@
       "tps": 16.2,
       "d": "2026-04-06",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/gemma-4-26b-a4b_Q4_K_M_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/gemma-4-26b-a4b_Q4_K_M_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2534,7 +2535,8 @@
       "tps": 5.5,
       "d": "2026-04-06",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/gemma-4-31b_Q4_K_M_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/gemma-4-31b_Q4_K_M_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2552,7 +2554,8 @@
       "tps": 36.7,
       "d": "2026-04-06",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/gemma-4-e4b_Q4_K_M_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/gemma-4-e4b_Q4_K_M_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2589,7 +2592,8 @@
       "tps": 11.6,
       "d": "2026-04-07",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/mlx/phi-4-4bit_4bit_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/mlx/phi-4-4bit_4bit_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2607,7 +2611,8 @@
       "tps": 5.7,
       "d": "2026-04-06",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/phi-4-reasoning_Q4_K_M_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/phi-4-reasoning_Q4_K_M_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2642,7 +2647,8 @@
       "tps": 20.3,
       "d": "2026-04-20",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/mlx/Qwen3.6-35B-A3B-4bit_4bit_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/mlx/Qwen3.6-35B-A3B-4bit_4bit_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2660,7 +2666,8 @@
       "tps": 16.7,
       "d": "2026-04-20",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/qwen3.6-35b-a3b_Q4_K_M_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/qwen3.6-35b-a3b_Q4_K_M_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2678,7 +2685,8 @@
       "tps": 21.5,
       "d": "2026-04-07",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/mlx/Qwen3.5-9B-MLX-4bit_4bit_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/mlx/Qwen3.5-9B-MLX-4bit_4bit_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "mbair5",
@@ -2696,7 +2704,8 @@
       "tps": 13.3,
       "d": "2026-04-06",
       "src": "repo:enescingoz/mac-llm-bench",
-      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/qwen3.5-9b_Q4_K_M_ngl99.json"
+      "u": "https://github.com/enescingoz/mac-llm-bench/blob/5e9194811173ce32a2be067f781a67da153af734/results/m5/base/raw/m5_10c-10g_32gb/gguf/qwen3.5-9b_Q4_K_M_ngl99.json",
+      "rig": "M5, 10-core GPU, 32 GB"
     },
     {
       "h": "minim5pro",

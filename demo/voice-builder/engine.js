@@ -1835,12 +1835,17 @@ export function narrate(prev, next, events, { seed } = {}) {
           : say('explain.index'),
       );
   }
+  // Steps with one workable option, picked together: one sentence, not one each (QA 67).
+  const singles = events.filter((e) => e.type === 'derived' && e.single);
+  const spokenOf = (e) => findOption(SLOT(e.slot), c, e.value)?.spoken;
+  if (singles.length > 1)
+    parts.push(say('reply.only_options', { items: singles.map(spokenOf).filter(Boolean) }));
   say1('derived', (e) => {
-    const spoken = findOption(SLOT(e.slot), c, e.value)?.spoken;
+    if (e.single && singles.length > 1) return;
     parts.push(
       e.single
-        ? say('reply.only_option', { spoken })
-        : say('reply.derived', { because: e.because, spoken }),
+        ? say('reply.only_option', { spoken: spokenOf(e) })
+        : say('reply.derived', { because: e.because, spoken: spokenOf(e) }),
     );
   });
   // What changed: for the model in view (as with one model; after switching to another model, only

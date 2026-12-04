@@ -1211,14 +1211,23 @@ export function facilityCost({ state, tariff, itKw, hoursPerMonth, pue, colo = f
       known && p != null ? kw * (p - 1) * hours : null,
     ),
   ];
-  if (colo) lines.push(coloLine({ state: code, itKw: kw ?? undefined }));
+  const coloRef = colo ? coloLine({ state: code, itKw: kw ?? undefined }) : null;
+  if (coloRef) lines.push(coloRef);
   const [it, overhead] = lines;
   const amount =
     it.amount == null || overhead.amount == null ? null : cents(it.amount + overhead.amount);
+  // The colocation fee stays out of the sum (a range is not a quote); its published range is
+  // named where it is left out, so cash over years that adds the range is not a surprise (QA 64).
+  const range = coloRef?.amountRange;
+  const rangeWords = range
+    ? `published rates $${Math.round(range.low).toLocaleString('en-US')}–$${Math.round(range.high).toLocaleString('en-US')} a month; `
+    : '';
   unknowns.push(
     'demand charges and time-of-use rates',
     'network and bandwidth',
-    colo ? 'colocation space and power fee (quote required)' : 'room power and cooling equipment',
+    colo
+      ? `colocation space and power fee (${rangeWords}quote required)`
+      : 'room power and cooling equipment',
   );
   const tariffLabel = tariffKey ?? String(tariff);
   const assumptions = [
@@ -1504,7 +1513,9 @@ export function costPerMtok(x = {}) {
     const energy = finite(x.energyMonthly);
     const colo = x.coloMonthly ?? null;
     if (capex == null && !x.owned) unknowns.push(x.capexUnknown ?? 'hardware price');
-    if (energy == null) unknowns.push('electricity');
+    // Unknown hours already name themselves; electricity is unknown only for another reason
+    // (QA 65: the price and the draw are shown).
+    if (energy == null && hours != null) unknowns.push('electricity');
     unknowns.push(...(x.unknowns ?? []));
     const writeOff = x.owned ? 0 : capex == null ? null : capex / (life * 12);
     const known = [writeOff, energy].filter((v) => v != null);
@@ -1649,6 +1660,8 @@ export function ownershipCost({
   coloMonthly = null,
   colo = false,
   ownUnknowns = [],
+  // What makes electricity unknown, in words ('hours a month' when only the hours are missing).
+  energyUnknown = 'electricity',
   rentMonthly,
   rentUnknowns = [],
   apiMonthly,
@@ -1660,7 +1673,7 @@ export function ownershipCost({
   const hi = coloMonthly ? finite(coloMonthly.high) : null;
   const ownMissing = [
     cx == null && 'hardware price',
-    energy == null && 'electricity',
+    energy == null && energyUnknown,
     colo && lo == null && 'colocation fee',
     ...ownUnknowns,
     'resale value',
@@ -1675,6 +1688,8 @@ export function ownershipCost({
       unknowns: m == null && !unknowns.length ? ['monthly cost'] : [...unknowns],
     };
   };
+  const dollars = (v) =>
+    `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return years.map((y) => {
     const n = y * 12;
     const known = cx != null || energy != null;
@@ -1687,6 +1702,11 @@ export function ownershipCost({
         high: known && hi != null ? cents(base + hi * n) : null,
         partial: known,
         unknowns: ownMissing,
+        // What the sum holds beyond hardware and electricity, said where it is shown (QA 64).
+        note:
+          lo != null
+            ? `includes colocation at published rates, ${dollars(lo)}${hi != null && hi !== lo ? `–${dollars(hi)}` : ''} a month (a range, not a quote)`
+            : null,
       },
       rent: total(rentMonthly, rentUnknowns, n),
       api: total(apiMonthly, apiUnknowns, n),
@@ -1927,8 +1947,17 @@ export function economicsFor(cand, ctx = {}) {
   // end as the band's top).
   const base = writeOff == null || energy == null ? null : writeOff + energy;
   const fixed = base == null ? null : base + (coloMonthly ? coloMonthly.low : 0);
-  // A rental counts only when it is sized for the same sessions (ctx.rentalSessions).
+  // A rental counts only when it is sized for the same sessions (ctx.rentalSessions), at its
+  // hourly rate × hours as in its own column (not its cent-rounded monthly line, QA 63).
   const rent = ctx.rental && finite(ctx.rentalSessions) === sessions ? ctx.rental : null;
+  // A rental billed by the month (no hourly rate) counts at its monthly amount.
+  const rentMonthly = rent
+    ? (mul(finite(rent.hourly?.amount), statedHours ?? HOURS_PER_MONTH) ??
+      finite(rent.monthlyCost?.amount))
+    : null;
+  // The price and the draw known, only the hours missing: name the hours (QA 65).
+  const energyUnknown =
+    hours == null && itKw != null && price != null ? 'hours a month' : 'electricity';
   return {
     perMtok,
     breakEven: breakEven({
@@ -1940,7 +1969,7 @@ export function economicsFor(cand, ctx = {}) {
       requestsPerDay: s.requestsPerDay,
       unknowns: [
         writeOff == null && capexUnknown,
-        energy == null && 'electricity',
+        energy == null && energyUnknown,
         colo && !coloMonthly && 'colocation fee',
         ...facilityUnknowns,
         ...(refReq.amount == null ? refReq.unknowns : []),
@@ -1952,9 +1981,10 @@ export function economicsFor(cand, ctx = {}) {
         capex,
         owned,
         energyMonthly: energy,
+        energyUnknown,
         coloMonthly,
         colo,
-        rentMonthly: rent?.monthlyCost?.amount ?? null,
+        rentMonthly,
         rentUnknowns: rent
           ? (rent.monthlyCost?.unknowns ?? [])
           : [`a rental sized for ${sessions} ${sessions === 1 ? 'session' : 'sessions'} at once`],

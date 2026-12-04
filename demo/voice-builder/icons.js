@@ -138,20 +138,25 @@ export function installTips(doc = document) {
   doc.addEventListener('pointerout', (e) => {
     if (!e.relatedTarget && owner) hide(); // left the window
   });
+  // Focus shows a tip only while the keyboard is in use: focus a script moves after a tap (or
+  // before any key) would otherwise leave a tip over the typing field on a phone (QA 42).
+  let keyboard = false;
   doc.addEventListener('pointerdown', (e) => {
+    keyboard = false;
     if (!owner) return;
     quiet = owner.contains(e.target) ? owner : null;
     hide();
   });
   doc.addEventListener('focusin', (e) => {
     const el = e.target.closest?.('[data-tip]');
-    if (el && e.target.matches(':focus-visible')) show(el);
+    if (el && keyboard && e.target.matches(':focus-visible')) show(el);
   });
   doc.addEventListener('focusout', (e) => {
     if (owner && owner.contains(e.target)) hide();
   });
   doc.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && owner) hide();
+    if (e.key === 'Escape' && owner) return hide();
+    if (!e.metaKey && !e.ctrlKey && !e.altKey) keyboard = true;
   });
   // A toggle's tip follows its new state when it was pressed from the keyboard (focus keeps it).
   doc.addEventListener('click', (e) => owner && e.detail === 0 && requestAnimationFrame(place));

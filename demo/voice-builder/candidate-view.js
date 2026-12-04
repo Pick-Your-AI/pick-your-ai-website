@@ -894,7 +894,9 @@ export function tcoText(row) {
       };
     return {
       main: `${range ? `${money(x.low, 'USD')}–${money(x.high, 'USD')}` : money(x.amount, 'USD')}${x.partial ? '+' : ''}`,
-      sub: x.partial ? `not included: ${unknowns.join(', ')}` : '',
+      sub: [x.note, x.partial ? `not included: ${unknowns.join(', ')}` : '']
+        .filter(Boolean)
+        .join('; '),
       amount: x.amount,
       partial: Boolean(x.partial),
     };

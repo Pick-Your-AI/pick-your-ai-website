@@ -5,7 +5,7 @@
 import { SLOT, hearingTerms, phrases } from './domain.js';
 import { CATALOG, coverage } from './providers.js';
 import { capacityOf } from './capacity.js';
-import { createSpeedometer, fmtGb, fmtTokens, fmtTps, mixGauge } from './gauge.js';
+import { createSpeedometer, fmtTokens, fmtTps, mixGauge, neededText, roomText } from './gauge.js';
 import { createCapacityMap } from './capacity-map.js';
 import { createCompare } from './compare.js';
 import {
@@ -433,7 +433,27 @@ $('capmap-toggle').addEventListener('click', () => {
 // as one click turn; any other turn, closing the panel or "Back to my build" drops them.
 let preview = null; // { moves: Map(control key → action), state }
 const USER_STOPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
-function whatifControls(s) {
+// The what-if controls in the panel's order (a moved slider keeps its place).
+const WHATIF_ORDER = ['ctx', 'users', 'concurrency', 'recipe', 'kv', 'count', 'split', 'link'];
+/**
+ * The what-if sliders: built from the build itself, so a stop the preview cannot hold (a context
+ * that leaves no version fitting) never takes its slider, or the focus on it, away (QA 53). Each
+ * moved slider stands at its preview stop; a control only the preview offers (more GPUs: the
+ * split and the link) joins them.
+ */
+function whatifControls() {
+  const own = controlsOf(state);
+  if (!preview) return own;
+  const keys = new Set(own.map((x) => x.key));
+  return [...own, ...controlsOf(preview.state).filter((x) => !keys.has(x.key))]
+    .sort((a, b) => WHATIF_ORDER.indexOf(a.key) - WHATIF_ORDER.indexOf(b.key))
+    .map((ctl) => {
+      const action = preview.moves.get(ctl.key);
+      const at = action ? ctl.stops.findIndex((x) => x.action === action) : -1;
+      return at < 0 ? ctl : { ...ctl, at };
+    });
+}
+function controlsOf(s) {
   const c = context(s);
   if (!c.values.model || !c.values.hw) return [];
   const opts = (id) => {
@@ -549,12 +569,15 @@ function whatifControls(s) {
   ].filter(Boolean);
 }
 function previewMove(key, index) {
-  const ctl = whatifControls(preview?.state ?? state).find((x) => x.key === key);
+  const ctl = whatifControls().find((x) => x.key === key);
   const stop = ctl?.stops[index];
   if (!stop) return;
   const moves = new Map(preview?.moves ?? []);
   // Back to the build's own value: that slider is no longer a move.
-  if (stop.action) moves.set(key, stop.action);
+  const own = controlsOf(state).find((x) => x.key === key);
+  const home = own?.stops[own.at];
+  if (stop.action && !(home && String(home.value) === String(stop.value)))
+    moves.set(key, stop.action);
   else moves.delete(key);
   preview = moves.size
     ? { moves, state: applyTurn(state, clickActions([...moves.values()])).state }
@@ -576,15 +599,14 @@ function effectText() {
   if (!a || !b) return null;
   const speed = (r) =>
     r.fits && r.perStreamTps != null
-      ? `${fmtTps(r.perStreamTps)} tok/s`
+      ? `${fmtTps(r.perStreamTps)} tok/s per stream`
       : r.fits
-        ? 'unknown'
+        ? 'speed unknown'
         : "doesn't fit";
-  const mem = (r) =>
-    r.memory?.usedGb != null
-      ? `${fmtGb(r.memory.usedGb + (r.memory.offloadedGb ?? 0))} GB`
-      : '? GB';
-  return `What if: ${speed(a)} → ${speed(b)} per stream · memory ${mem(a)} → ${mem(b)} of ${fmtGb(b.memory?.capacityGb)} GB (estimates; not applied yet).`;
+  // What each needs, not a placement clamped at what is available (QA 54).
+  const mem = (r) => neededText(r.memory) ?? '? GB';
+  const room = roomText(b.memory);
+  return `What if: ${speed(a)} → ${speed(b)} · memory ${mem(a)} → ${mem(b)}${room ? ` (${room})` : ''} (estimates; not applied yet).`;
 }
 /**
  * Several GPUs in one machine: how the engines split the model (tensor or layer) and over which
@@ -759,7 +781,7 @@ function labView() {
     r: alone,
     values: g.c.values,
     whatif: {
-      controls: whatifControls(s),
+      controls: whatifControls(),
       moved: Boolean(preview),
       effect: effectText(),
       multi: multiOf(g),

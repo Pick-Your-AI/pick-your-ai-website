@@ -1814,7 +1814,7 @@
       "score": 77.3,
       "unit": "percent",
       "by": "vendor",
-      "setting": "shots/metric per row (card table); shots 0; metric overall\\_ast\\_summary/macro\\_avg/valid"
+      "setting": "shots/metric per row (card table); shots 0; metric overall_ast_summary/macro_avg/valid"
     },
     {
       "model": "llama70",
