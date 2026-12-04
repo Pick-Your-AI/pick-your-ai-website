@@ -19,6 +19,8 @@ export interface SceneHost {
   pointer(x: number, y: number, on: boolean): void;
   /** Reduced motion switched on or off. */
   setReduced(reduced: boolean): void;
+  /** The marble's veins flow (not paused, on screen) or hold still. */
+  setFlow(on: boolean): void;
   dispose(): void;
 }
 
@@ -27,6 +29,7 @@ export class SceneLoop {
   private raf = 0;
   private last = 0;
   private slow = 0;
+  private drawn = 0;
   private w = 1;
   private h = 1;
   private dpr = 1;
@@ -76,6 +79,10 @@ export class SceneLoop {
     this.scene.setReduced(reduced);
     this.wake();
   }
+  setFlow(on: boolean) {
+    this.scene.setFlow(on);
+    this.wake();
+  }
   wake() {
     if (this.raf) return;
     this.last = 0;
@@ -87,6 +94,13 @@ export class SceneLoop {
     const dt = this.last ? Math.min(1, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
     const moving = this.scene.step(dt);
+    const flowing = this.scene.flowing;
+    // Flow alone is slow: 30 frames a second are plenty and spare the battery.
+    if (!moving && flowing && now - this.drawn < 31) {
+      this.raf = this.schedule(this.frame);
+      return;
+    }
+    this.drawn = now;
     const t0 = performance.now();
     this.scene.render();
     // Back off resolution on a device that cannot keep up; never below 1.
@@ -97,7 +111,7 @@ export class SceneLoop {
       this.dpr = Math.max(1, this.dpr - 0.25);
       this.scene.resize(this.w, this.h, this.dpr);
     }
-    if (moving) this.raf = this.schedule(this.frame);
+    if (moving || flowing) this.raf = this.schedule(this.frame);
   };
   dispose() {
     this.cancel(this.raf);
@@ -120,7 +134,8 @@ export type HostMessage =
   | { type: 'strikeSomewhere'; id: number }
   | { type: 'hover'; id: number; x: number; y: number }
   | { type: 'pointer'; x: number; y: number; on: boolean }
-  | { type: 'reduced'; reduced: boolean };
+  | { type: 'reduced'; reduced: boolean }
+  | { type: 'flow'; on: boolean };
 
 export type WorkerMessage =
   | { type: 'ready' }
@@ -187,6 +202,9 @@ class WorkerHost implements SceneHost {
   setReduced(reduced: boolean) {
     this.worker.postMessage({ type: 'reduced', reduced } satisfies HostMessage);
   }
+  setFlow(on: boolean) {
+    this.worker.postMessage({ type: 'flow', on } satisfies HostMessage);
+  }
   dispose() {
     this.worker.terminate();
     for (const resolve of this.pending.values()) resolve(false);
@@ -216,6 +234,9 @@ class LocalHost implements SceneHost {
   }
   setReduced(reduced: boolean) {
     this.loop.setReduced(reduced);
+  }
+  setFlow(on: boolean) {
+    this.loop.setFlow(on);
   }
   dispose() {
     this.loop.dispose();

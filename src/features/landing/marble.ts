@@ -56,6 +56,8 @@ function chipColour(g: number): Vec3 {
   const b = CHIP_RAMP[i + 1]!;
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
+/** The flow's noise: cells per side of its tiling 3D texture. */
+const FLOW_CELLS = 32;
 /** How long a strike's light pulses through the stone (s), and how many pulses can overlap. */
 const PULSE_LIFE = 1.6;
 const PULSES = 4;
@@ -110,9 +112,14 @@ float noise(vec3 x) {
 
 // Marble albedo. One panoramic slab wraps the four sides (front, right, back continuous, so the
 // veins run on round the corners the camera sees), the top has its own; mapped in metres so the
-// stone keeps its scale. Cut faces inside blend the projections by their normal (the same stone).
+// stone keeps its scale. Inside the block (cut and broken faces) each point takes the nearest outer
+// face's pattern, carried straight in, so veins run on into a cut and meet at its rim. The whole
+// pattern flows slowly: the lookup is warped by an fBm field that drifts with uFlow.
 const GLSL_MARBLE = `
 uniform sampler2D uWrap, uTop;
+uniform float uFlow;
+// Tiling 3D value noise (FLOW_CELLS per side, three channels), the fBm's octaves.
+uniform highp sampler3D uFlowNoise;
 uniform highp sampler3D uErosion;
 const vec3 B = vec3(${B[0].toFixed(3)}, ${B[1].toFixed(3)}, ${B[2].toFixed(3)});
 // When the stone at p breaks away (x) and returns (y): breakTime / returnTime from splat-gen.ts,
@@ -129,12 +136,31 @@ vec3 wrapAt(float s, float y) {
 vec3 texZ(vec3 p) { return wrapAt(p.z >= 0.0 ? p.x + B.x : 2.0 * B.x + 2.0 * B.z + (B.x - p.x), p.y); }
 vec3 texX(vec3 p) { return wrapAt(p.x >= 0.0 ? 2.0 * B.x + (B.z - p.z) : RUN + (p.z + B.z), p.y); }
 vec3 texT(vec3 p) { return texture(uTop, vec2((p.x + B.x) / (2.0 * B.x), (p.z + B.z) / (2.0 * B.z))).rgb; }
-vec3 stone(vec3 p, vec3 n) {
-  vec3 w = pow(abs(n), vec3(6.0));
+// The veins' slow drift: a 3D warp by fractal Brownian motion (three octaves, each twice as fine
+// and half as strong), the same for every face and the inside, so they stay joined. A texture
+// rather than computed noise: three lookups, and a shader the driver compiles quickly.
+vec3 flowWarp(vec3 p) {
+  vec3 q = (p * 0.7 + vec3(0.6, 1.0, -0.4) * uFlow) / ${FLOW_CELLS.toFixed(1)};
+  vec3 w = textureLod(uFlowNoise, q, 0.0).rgb * 0.5
+    + textureLod(uFlowNoise, q * 2.03 + 0.37, 0.0).rgb * 0.25
+    + textureLod(uFlowNoise, q * 4.11 + 0.71, 0.0).rgb * 0.125;
+  return w / 0.875 - 0.5;
+}
+// Polished Phantom White: lift the whites to white and keep the blacks black.
+vec3 polish(vec3 c) { return clamp((c - 0.04) / 0.88, 0.0, 1.0); }
+// One lookup for both (one call site, so the compiler inlines the warp once): the outer faces
+// blend the projections by their normal; inside the block (inside = true) each projection is
+// weighted by nearness to its outer face (sides, top), not by the cut's normal.
+vec3 stone(vec3 p, vec3 n, bool inside) {
+  vec3 d = vec3(B.x - abs(p.x), 2.0 * B.y - p.y, B.z - abs(p.z));
+  float depth = min(d.x, min(d.y, d.z));
+  vec3 w = inside ? exp(-(d - depth) * 12.0) : pow(abs(n), vec3(6.0));
   w /= (w.x + w.y + w.z + 1e-5);
-  vec3 c = texX(p) * w.x + texT(p) * w.y + texZ(p) * w.z;
-  // Polished Phantom White: lift the whites to white and keep the blacks black.
-  return clamp((c - 0.04) / 0.88, 0.0, 1.0);
+  // Veins are sheets that lean through the block: inside, the pattern shifts with depth along a
+  // dip (none at the surface, so a vein meets itself at a cut's rim), and the warp grows with it.
+  float deep = inside ? depth : 0.0;
+  vec3 f = p + flowWarp(p) * (0.07 + deep * 0.5) + vec3(0.35, -0.2, 0.35) * deep;
+  return polish(texX(f) * w.x + texT(f) * w.y + texZ(f) * w.z);
 }
 `;
 
@@ -214,7 +240,8 @@ vec2 map(vec3 p) {
 vec3 normalAt(vec3 p, float broken) {
   // Polished faces want a crisp normal; broken stone a softer one, or it glitters like foil.
   // Four taps (tetrahedron), not six: every map() call is inlined by the D3D shader compiler.
-  float h = broken > 0.5 ? 0.006 : 0.0015;
+  // (Wider on cuts: the carve field's voxels would otherwise show as facets.)
+  float h = broken > 0.5 ? 0.014 : 0.0015;
   vec2 k = vec2(1.0, -1.0);
   return normalize(k.xyy * map(p + k.xyy * h).x + k.yyx * map(p + k.yyx * h).x + k.yxy * map(p + k.yxy * h).x + k.xxx * map(p + k.xxx * h).x);
 }
@@ -242,7 +269,7 @@ float occlusion(vec3 p, vec3 n) {
   return clamp(0.45 + 0.55 * (0.12 - carveField(p + n * 0.12)) / 0.24, 0.35, 1.0);
 }
 vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
-  vec3 alb = stone(p, n);
+  vec3 alb = stone(p, n, broken > 0.5);
   alb = pow(alb, vec3(2.2)); // textures are sRGB-encoded bytes in a linear sampler
   // Light from within. Where the story is breaking the stone open or closing it, the fresh faces
   // glow (they are the edge of the light inside); stone that has just come back keeps the glow
@@ -287,7 +314,6 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float broken) {
   vec3 toGlow = uGlowPos - p;
   float gl2 = dot(toGlow, toGlow);
   vec3 glowLight = FIRE * uGlow * 2.2 * max(dot(n, toGlow * inversesqrt(gl2 + 1e-4)), 0.0) / (1.0 + gl2 * 0.35);
-  if (broken > 0.5) alb = mix(alb, vec3(0.8, 0.8, 0.79), 0.12); // fresh-broken stone is a touch paler
   vec3 L = normalize(KEY);
   float diff = max(dot(n, L), 0.0);
   float wrap = max(dot(n, L) * 0.5 + 0.5, 0.0);
@@ -456,7 +482,7 @@ void main() {
   vec3 pos = mix(cloud, aRest, back);
 
   vec3 n = length(aNormal) > 0.5 ? aNormal : normalize(local / B);
-  vec3 alb = pow(stone(aRest, n), vec3(3.0)) * 1.25; // more contrast: the bands must read
+  vec3 alb = pow(stone(aRest, n, false), vec3(3.0)) * 1.25; // more contrast: the bands must read
   float lum = clamp(dot(alb, vec3(0.3333)), 0.0, 1.0);
   // Colour: the stone's own pattern, lit from inside. White stone burns gold, the veins glow ember
   // and rose; a point is white-hot as it breaks free and as light ripples through the flock.
@@ -624,6 +650,7 @@ export class MarbleScene {
   private cbuf: WebGLBuffer;
   private carveTex: WebGLTexture;
   private erosionTex: WebGLTexture;
+  private flowTex: WebGLTexture;
   private faces: WebGLTexture[];
   private splats: number;
   private field: Float32Array;
@@ -656,6 +683,9 @@ export class MarbleScene {
   // Strikes' pulses of light through the stone: x y z, age (s); age >= PULSE_LIFE is spent.
   private pulses = new Float32Array(PULSES * 4).fill(PULSE_LIFE);
   private nextPulse = 0;
+  // The veins' flow: a clock that runs while flow is on (not paused, on screen, motion allowed).
+  private flowOn = false;
+  private flowTime = 0;
   private live = 0;
   strikes = 0;
   // Life. Scrolling or reaching into the cloud drives it; the drive decays (COAST) and the flock's
@@ -776,6 +806,33 @@ export class MarbleScene {
 
     // The erosion fields, baked once.
     const er = baked.erosion;
+    // The flow's noise: random values (a fixed seed, so every visit flows alike), tiling, linear.
+    const cells = FLOW_CELLS ** 3;
+    const noise = new Uint8Array(cells * 4);
+    let seed = 0x2f6b9a1;
+    for (let i = 0; i < noise.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      noise[i] = seed >>> 24;
+    }
+    this.flowTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_3D, this.flowTex);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R])
+      gl.texParameteri(gl.TEXTURE_3D, w, gl.REPEAT);
+    gl.texImage3D(
+      gl.TEXTURE_3D,
+      0,
+      gl.RGBA8,
+      FLOW_CELLS,
+      FLOW_CELLS,
+      FLOW_CELLS,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      noise,
+    );
+
     this.erosionTex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_3D, this.erosionTex);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -900,10 +957,20 @@ export class MarbleScene {
     return flockCentre(this.state.orbit, this.liveSwing(), e);
   }
 
+  /** The veins flow (true) or hold still. Never under reduced motion. */
+  setFlow(on: boolean) {
+    this.flowOn = on && !this.reduced;
+  }
+  /** Is the stone flowing (so frames are needed, at a gentle rate)? */
+  get flowing(): boolean {
+    return this.flowOn;
+  }
+
   /** Reduced motion switched on or off mid-visit: on, everything alive stops at once. */
   setReduced(reduced: boolean) {
     this.reduced = reduced;
     if (!reduced) return;
+    this.flowOn = false;
     this.drive = this.energy = this.warm = this.pointerAmount = 0;
     this.pointerOn = false;
     for (let i = 0; i < PULSES; i++) this.pulses[i * 4 + 3] = PULSE_LIFE;
@@ -1115,6 +1182,7 @@ export class MarbleScene {
         busy = true;
       }
     }
+    if (this.flowOn) this.flowTime += dt;
     for (let i = 0; i < PULSES; i++) {
       const a = this.pulses[i * 4 + 3]!;
       if (a < PULSE_LIFE) {
@@ -1211,6 +1279,11 @@ export class MarbleScene {
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_3D, this.erosionTex);
       gl.uniform1i(u.uErosion!, 4);
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_3D, this.flowTex);
+      gl.uniform1i(u.uFlowNoise!, 5);
+      // Slow: the warp field drifts about 4 cm a second.
+      gl.uniform1f(u.uFlow!, this.flowTime * 0.06);
     };
 
     gl.enable(gl.DEPTH_TEST);
@@ -1295,7 +1368,8 @@ export class MarbleScene {
   dispose() {
     const gl = this.gl;
     for (const p of [this.prog, this.sprog, this.cprog]) gl.deleteProgram(p);
-    for (const t of [this.carveTex, this.erosionTex, ...this.faces]) gl.deleteTexture(t);
+    for (const t of [this.carveTex, this.erosionTex, this.flowTex, ...this.faces])
+      gl.deleteTexture(t);
     gl.deleteBuffer(this.cbuf);
     for (const v of [this.quad, this.svao, this.cvao]) gl.deleteVertexArray(v);
   }

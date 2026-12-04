@@ -83,6 +83,15 @@ export default function LandingStory() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strikeRef = useRef<() => void>(() => undefined);
+  const flowRef = useRef<(paused: boolean) => void>(() => undefined);
+  // The veins flow until paused (WCAG 2.2.2); nothing flows, and there is no control, under
+  // reduced motion.
+  const [paused, setPaused] = useState(false);
+  const [still, setStill] = useState(
+    () =>
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -115,7 +124,9 @@ export default function LandingStory() {
     const q = <T extends HTMLElement>(sel: string) => stage.querySelector<T>(sel)!;
     const hero = q('.story-hero');
     const cue = q('.story-cue');
-    const hint = q('.story-hint');
+    const carving = Array.from(
+      stage.querySelectorAll<HTMLElement>('.story-hint > span, .story-strike'),
+    );
     const chapters = Array.from(stage.querySelectorAll<HTMLElement>('.story-chapter')).map(
       (el) => ({
         el,
@@ -174,10 +185,12 @@ export default function LandingStory() {
       setStyle(hero, f.hero.opacity, f.hero.blur, f.hero.y);
       hero.style.pointerEvents = f.hero.opacity > 0.5 ? '' : 'none';
       cue.style.opacity = f.cue.toFixed(3);
-      // The carving hint belongs to the whole block: hidden while it is apart.
+      // The carving hint belongs to the whole block: hidden while it is apart (Pause stays).
       const whole = frame.scene.dissolve < 0.02 || frame.scene.reform > 1.04;
-      hint.style.opacity = whole ? '1' : '0';
-      hint.style.visibility = whole ? '' : 'hidden';
+      for (const el of carving) {
+        el.style.opacity = whole ? '1' : '0';
+        el.style.visibility = whole ? '' : 'hidden';
+      }
       f.chapters.forEach((c, i) => {
         const chapter = chapters[i];
         if (!chapter) return;
@@ -238,7 +251,9 @@ export default function LandingStory() {
       const index = chapter ? chapters.findIndex((c) => c.el === chapter) : -1;
       const f = storyFrame(scrollU(), reduced);
       if (chapter && f.active !== index) scrollToU(chapterRestPoint(index));
-      else if (e.target.closest('.story-hero, .story-hint') && f.hero.opacity < 0.9) scrollToU(0);
+      // (Pause works from anywhere in the story: focusing it moves nothing.)
+      else if (e.target.closest('.story-hero, .story-hint > .story-strike') && f.hero.opacity < 0.9)
+        scrollToU(0);
     };
 
     // -- the chisel -------------------------------------------------------------------------------
@@ -291,16 +306,35 @@ export default function LandingStory() {
       measure();
       wake();
     };
+    // The veins flow while not paused, not reduced, and the story is on screen.
+    let flowPaused = false;
+    let onScreen = true;
+    const syncFlow = () => scene?.setFlow(!flowPaused && !reduced && onScreen);
+    flowRef.current = (p) => {
+      flowPaused = p;
+      syncFlow();
+    };
     const onReduced = () => {
       reduced = reducedQuery.matches;
+      // The Pause button goes away under reduced motion: keep keyboard focus in the story.
+      if (reduced && document.activeElement?.classList.contains('story-pause')) {
+        const strike = stage.querySelector<HTMLElement>('.story-strike');
+        const target = strike && strike.style.visibility !== 'hidden' ? strike : stage;
+        if (target === stage) stage.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
+      setStill(reduced);
       scene?.setReduced(reduced);
+      syncFlow();
       wake();
     };
     // The pull follows the banner and header (they reflow with fonts, zoom and width).
     const chromeSize = new ResizeObserver(() => onResize());
     for (const el of [banner, header]) if (el) chromeSize.observe(el);
     const visibility = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) wake();
+      onScreen = !!entry?.isIntersecting;
+      syncFlow();
+      if (onScreen) wake();
     });
 
     const boot = async () => {
@@ -326,6 +360,7 @@ export default function LandingStory() {
         scene = host;
         stage.dataset.scene = 'ready';
         setReady(true);
+        syncFlow();
         if (intro < 1) introStart = performance.now();
         wake();
       } catch (error) {
@@ -383,6 +418,7 @@ export default function LandingStory() {
       delete root.dataset.story;
       scene?.dispose();
       strikeRef.current = () => undefined;
+      flowRef.current = () => undefined;
     };
   }, []);
 
@@ -473,6 +509,19 @@ export default function LandingStory() {
           <button className="story-strike" type="button" onClick={() => strikeRef.current()}>
             Strike
           </button>
+          {still ? null : (
+            <button
+              className="story-pause"
+              type="button"
+              aria-label={paused ? "Play the marble's motion" : "Pause the marble's motion"}
+              onClick={() => {
+                flowRef.current(!paused);
+                setPaused(!paused);
+              }}
+            >
+              {paused ? 'Play' : 'Pause'}
+            </button>
+          )}
         </div>
 
         <div className="story-cue" aria-hidden="true">

@@ -77,7 +77,14 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
   away as living light like the cloud: about 340 points from the struck volume (a small CPU particle
   system), white-hot at first, then crimson, rose, ember and gold, drifting out on a slow swirl and
   rising a little as they fade, with a few gold sparks that fall. Both are reflected in the floor.
-- **On demand.** A frame is drawn on scroll, on a strike, while chips are in the air, while the
+- **Flowing veins.** The marble's pattern drifts slowly, as if the stone were still settling: the
+  texture lookup is warped by a 3D fractal Brownian motion field (four octaves) that drifts about
+  4 cm a second, the same field for every face, the inside and the points, so the veins stay
+  joined round corners and into cuts. Cut and broken faces inside the block take the nearest
+  outer face's pattern carried straight in (weighted by distance to the faces, not by the cut's
+  normal), so a vein runs on into a crater and meets itself at the rim.
+- **On demand.** While the veins flow, frames are drawn at a capped 30 a second, only while the
+  story is on screen and not paused. Otherwise a frame is drawn on scroll, on a strike, while chips are in the air, while the
   re-formed stone cools, and while the cloud coasts: scrolling or reaching in drives the flock's
   swing, which decays (0.6 s time constant, in real time, so slow frames do not stretch it) and
   stops: measured, the last visible change comes about 2.6 s after the last scroll and 1.7 s after
@@ -87,7 +94,10 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
 
 - **Reading order.** All copy stays in the document in reading order. The canvas and the still
   are `aria-hidden`.
-- **Nothing moves on its own for long.** The scene moves with scroll, strikes and the pointer;
+- **Pause (2.2.2).** The veins flow until paused: a Pause button in the hint row (labelled "Pause
+  the marble's motion" / "Play the marble's motion", reachable from anywhere in the story)
+  stops and restarts them. Under reduced motion they do not flow and the button is not shown.
+- **Nothing else moves on its own for long.** The scene moves with scroll, strikes and the pointer;
   after each, the flock coasts to rest and the stone cools in under four seconds (measured
   1.7 – 2.6 s). The block's assembly on arrival (1.6 s, then 1.6 s of cooling) and the two-pass
   scroll cue finish in under five seconds. Under reduced motion, including when it is switched on

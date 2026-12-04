@@ -224,8 +224,16 @@ html[data-story] .site-header .header-build {
   display: none;
 }
 /* The hint sits over the floor's reflection, which can be bright: its own dark pill keeps it legible. */
-.story-strike {
+.story-strike,
+.story-pause {
   flex: none;
+}
+/* The carving parts fade with the whole block; Pause stays while anything can move. */
+.story-hint > span,
+.story-strike {
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
 }
 .story-hint > span {
   white-space: nowrap;
@@ -235,7 +243,8 @@ html[data-story] .site-header .header-build {
   color: #e6e1d7;
   backdrop-filter: blur(8px);
 }
-.story-strike {
+.story-strike,
+.story-pause {
   min-height: 32px;
   padding: 6px 14px;
   border: 1px solid rgb(244 241 234 / 0.3);
@@ -247,7 +256,8 @@ html[data-story] .site-header .header-build {
   cursor: pointer;
   backdrop-filter: blur(8px);
 }
-.story-strike:hover {
+.story-strike:hover,
+.story-pause:hover {
   border-color: rgb(244 241 234 / 0.75);
   background: rgb(30 32 36 / 0.9);
 }
@@ -327,6 +337,13 @@ html[data-story] .site-header .header-build {
   display: none;
 }
 @media (max-width: 480px) {
+  .story-hint {
+    gap: 8px;
+  }
+  .story-strike,
+  .story-pause {
+    padding-inline: 11px;
+  }
   .story-hint-long {
     display: none;
   }

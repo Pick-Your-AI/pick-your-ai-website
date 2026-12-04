@@ -43,6 +43,9 @@ function handle(m: HostMessage) {
     case 'reduced':
       loop.setReduced(m.reduced);
       break;
+    case 'flow':
+      loop.setFlow(m.on);
+      break;
   }
 }
 

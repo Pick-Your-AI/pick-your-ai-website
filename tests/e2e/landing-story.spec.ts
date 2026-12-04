@@ -1,7 +1,8 @@
 /*
  * The home page's live scene: its renderer must actually start where WebGL2 exists (a GLSL error
  * only shows up at runtime, as the silent fallback), carving must work by pointer and by keyboard,
- * and the story's calls to action must stay reachable by keyboard while their chapter is off screen.
+ * the flowing veins must be pausable (and absent under reduced motion), and the story's calls to
+ * action must stay reachable by keyboard while their chapter is off screen.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -43,6 +44,23 @@ test('the Strike button carves the block from the keyboard', async ({ page }) =>
   await strike.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.story-stage')).toHaveAttribute('data-carved', 'true');
+});
+
+test('the flowing veins can be paused and played again (WCAG 2.2.2)', async ({ page }) => {
+  await sceneReady(page);
+  const pause = page.getByRole('button', { name: "Pause the marble's motion" });
+  await expect(pause).toBeVisible();
+  await pause.click();
+  const play = page.getByRole('button', { name: "Play the marble's motion" });
+  await expect(play).toHaveText('Play');
+  await play.click();
+  await expect(page.getByRole('button', { name: "Pause the marble's motion" })).toHaveText('Pause');
+});
+
+test('under reduced motion nothing flows, so there is no pause control', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await sceneReady(page);
+  await expect(page.locator('.story-pause')).toHaveCount(0);
 });
 
 test('without WebGL2 the sharp still of the block stays', async ({ page }) => {
