@@ -15,7 +15,10 @@ test('the landing call to action starts a blank build, not a preselected stack',
   await page.goto('/');
   await page.waitForLoadState('networkidle');
 
-  await page.getByRole('button', { name: /Build your AI stack/i }).click();
+  await page
+    .locator('.story-hero')
+    .getByRole('button', { name: /Start building/i })
+    .click();
   await expect(page).toHaveURL(/\/builder$/);
   await page.waitForLoadState('networkidle');
 

@@ -97,3 +97,7 @@ shows the worst outcome and is styled as a warning whenever anything is unknown 
 ## ASCII review study
 
 The draft proposal is available at `/ascii-study`. Its paper/ink layout and motion controls are scoped under `.ascii-study` in `src/styles/art-direction.css`; the approved homepage, shell and parts registers retain their existing design. The study follows the shared light/dark toggle. See `ASCII_ART_DIRECTION.md` for historical evidence and review status.
+
+## Landing story
+
+The home page opens on a live marble scene (`src/features/landing/`; design and reference study in `design/LANDING_STORY.md`). Its stage is a dark studio in both themes and keeps the dark theme's accent. While the stage is behind them, the demo banner and the header turn into a dark veil; `<html data-story>` scopes those rules in `src/features/landing/landing.css`. The sections after the story keep the mock's design.

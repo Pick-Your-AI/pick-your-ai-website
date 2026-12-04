@@ -1,0 +1,394 @@
+/*
+ * Landing story (src/features/landing). The stage is a dark studio, in both themes, and full-bleed:
+ * the story is pulled up under the demo banner and the header (--story-pull, measured by
+ * LandingStory), which turn into a dark veil over it while <html data-story> is set. Motion values
+ * (opacity, blur, transforms) are written per frame by LandingStory; this file sets the resting
+ * layout and the states that do not depend on scroll.
+ */
+.story {
+  --story-ink: #0a0b0d;
+  --story-ivory: #f4f1ea;
+  --story-soft: #c9c4ba;
+  --story-gutter: max(36px, calc((100vw - 1336px) / 2));
+  /* The dark theme's accent, in both themes: the stage is always dark. */
+  --accent: #69e5bd;
+  position: relative;
+  height: calc(var(--story-span) * 100svh);
+  margin-top: calc(-1 * var(--story-pull, 0px));
+  background: var(--story-ink);
+  color: var(--story-ivory);
+  color-scheme: dark;
+}
+.story .btn-primary {
+  color: #072b25;
+}
+
+.story-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  contain: strict;
+}
+
+/* Site chrome over the stage: the banner stays a legible disclosure strip, the header a veil. */
+html[data-story] .demo-banner {
+  position: relative;
+  z-index: 41;
+  background: rgb(10 11 13 / 0.55);
+  border-bottom-color: rgb(244 241 234 / 0.1);
+  backdrop-filter: blur(10px);
+}
+html[data-story] .demo-banner span {
+  color: #c9c4ba;
+}
+html[data-story] .site-header {
+  --text: #f4f1ea;
+  --accent: #69e5bd;
+  --line: rgb(244 241 234 / 0.2);
+  --line2: rgb(244 241 234 / 0.28);
+  /* no-repeat: the gradient is sized to the padding box and would tile into the 1px border. */
+  background: linear-gradient(to bottom, rgb(10 11 13 / 0.6), rgb(10 11 13 / 0)) no-repeat;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  color: var(--text);
+}
+html[data-story] .site-header .nav-link {
+  color: #e3ded4;
+}
+/* Once the story moves, bright stone and points can pass behind the nav: the veil turns solid. */
+html[data-story='moving'] .site-header {
+  background-color: rgb(10 11 13 / 0.78);
+  backdrop-filter: blur(16px);
+}
+html[data-story] .site-header .nav-link:hover,
+html[data-story] .site-header .nav-link.active {
+  color: #fff;
+}
+html[data-story] .site-header .icon-button,
+html[data-story] .site-header .header-build {
+  color: var(--text);
+  background: rgb(10 11 13 / 0.35);
+  backdrop-filter: blur(10px);
+}
+.site-header,
+.demo-banner {
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+
+/* The picture: a still of the block first (the first paint), the live scene over it once it draws. */
+.story-still,
+.story-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.story-still {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+/* The inlined placeholder: blurred a little more, and scaled so the blur has no hard edge. */
+.story-still[data-soft] {
+  filter: blur(14px);
+  transform: scale(1.06);
+}
+.story-canvas {
+  display: block;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  touch-action: pan-y;
+}
+.story-stage[data-scene='ready'] .story-canvas {
+  opacity: 1;
+}
+
+/* Legibility: a pool of shade under the copy, nothing over the stone itself. */
+.story-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    55% 70% at 12% 55%,
+    rgb(10 11 13 / 0.55) 0%,
+    rgb(10 11 13 / 0.25) 55%,
+    transparent 80%
+  );
+}
+
+/* Copy */
+.story-hero,
+.story-chapter {
+  position: absolute;
+  left: var(--story-gutter);
+  width: min(620px, calc(100% - 2 * var(--story-gutter)));
+  will-change: opacity, transform, filter;
+  text-shadow: 0 1px 24px rgb(10 11 13 / 0.6);
+}
+.story-hero {
+  top: 50%;
+  translate: 0 -46%;
+}
+.story-chapter {
+  top: 50%;
+  translate: 0 -50%;
+  width: min(500px, calc(100% - 2 * var(--story-gutter)));
+}
+
+.story-eyebrow {
+  margin: 0 0 18px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--story-soft);
+}
+
+.story-title,
+.story-chapter h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--story-ivory);
+  text-wrap: balance;
+}
+.story-title {
+  font-size: clamp(46px, 6.6vw, 108px);
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+}
+.story-chapter h2 {
+  font-size: clamp(34px, 4.2vw, 62px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.story-w {
+  display: inline-block;
+  white-space: pre;
+}
+.story-lede,
+.story-chapter p:not(.story-eyebrow) {
+  max-width: 32em;
+  margin: 22px 0 0;
+  font-size: clamp(16px, 1.25vw, 19px);
+  line-height: 1.55;
+  color: var(--story-soft);
+}
+.story-lede {
+  color: #e6e1d7;
+}
+
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+.story-cta,
+.story-ghost {
+  min-height: 48px;
+  padding: 13px 22px;
+  font-size: 14px;
+}
+.story-ghost {
+  color: var(--story-ivory);
+  background: rgb(244 241 234 / 0.06);
+  border-color: rgb(244 241 234 / 0.4);
+  backdrop-filter: blur(10px);
+}
+.story-ghost:hover {
+  background: rgb(244 241 234 / 0.14);
+  border-color: rgb(244 241 234 / 0.7);
+}
+.story-stage :focus-visible {
+  outline: 2px solid var(--story-ivory);
+  outline-offset: 3px;
+}
+
+/* First arrival: the hero's words resolve out of a blur, left to right. */
+@keyframes story-word-in {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translate3d(0, 0.3em, 0);
+  }
+}
+/* Body copy and controls only rise into place: never faded, so their contrast holds every frame. */
+@keyframes story-fade-in {
+  from {
+    transform: translate3d(0, 10px, 0);
+  }
+}
+.story-title .story-w {
+  animation: story-word-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(0.12s + var(--i) * 0.08s);
+}
+.story-lede,
+.story-hero .story-actions,
+.story-hint {
+  animation: story-fade-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.55s both;
+}
+
+/* The carving hint, under the block; the Strike button is its keyboard equivalent. */
+.story-hint {
+  position: absolute;
+  right: var(--story-gutter);
+  bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--story-soft);
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
+}
+.story-hint[hidden] {
+  display: none;
+}
+/* The hint sits over the floor's reflection, which can be bright: its own dark pill keeps it legible. */
+.story-strike {
+  flex: none;
+}
+.story-hint > span {
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(10 11 13 / 0.88);
+  color: #e6e1d7;
+  backdrop-filter: blur(8px);
+}
+.story-strike {
+  min-height: 32px;
+  padding: 6px 14px;
+  border: 1px solid rgb(244 241 234 / 0.3);
+  border-radius: 999px;
+  /* Dark, like the hint: both sit over the floor's reflection. */
+  background: rgb(10 11 13 / 0.9);
+  color: var(--story-ivory);
+  font: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.story-strike:hover {
+  border-color: rgb(244 241 234 / 0.75);
+  background: rgb(30 32 36 / 0.9);
+}
+
+/* Scroll cue */
+.story-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  translate: -50% 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--story-soft);
+  pointer-events: none;
+}
+.story-cue i {
+  position: relative;
+  width: 1px;
+  height: 38px;
+  overflow: hidden;
+  background: rgb(244 241 234 / 0.2);
+}
+.story-cue i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--story-ivory);
+  transform: translateY(-100%);
+  /* Two passes (under 5 s), then still: an endless loop would need its own pause control. */
+  animation: story-cue 2.2s cubic-bezier(0.6, 0, 0.3, 1) 0.9s 2 both;
+}
+@keyframes story-cue {
+  60%,
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+@media (max-width: 760px) {
+  .story {
+    --story-gutter: 20px;
+  }
+}
+/* Upright screens: the block rides high (marble.ts), the copy sits on the floor below it. */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .story-hero,
+  .story-chapter {
+    top: auto;
+    bottom: clamp(64px, 10svh, 110px);
+    translate: none;
+  }
+  .story-scrim {
+    background: linear-gradient(
+      to top,
+      rgb(10 11 13 / 0.7) 0%,
+      rgb(10 11 13 / 0.35) 40%,
+      transparent 62%
+    );
+  }
+  .story-hint {
+    left: var(--story-gutter);
+    right: var(--story-gutter);
+    bottom: 20px;
+  }
+  /* The hint row takes the bottom edge here; the cue would cross it. */
+  .story-cue {
+    display: none;
+  }
+}
+/* Narrow screens: the hint keeps one line and Strike stays inside the gutter. */
+.story-hint-short {
+  display: none;
+}
+@media (max-width: 480px) {
+  .story-hint-long {
+    display: none;
+  }
+  .story-hint-short {
+    display: inline;
+  }
+}
+/* Touch screens tap; pointers drag. */
+.story-hint-tap {
+  display: none;
+}
+@media (hover: none) {
+  .story-hint-drag {
+    display: none;
+  }
+  .story-hint-tap {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-title .story-w,
+  .story-lede,
+  .story-hero .story-actions,
+  .story-hint,
+  .story-cue i::after {
+    animation: none;
+  }
+  .story-cue i::after {
+    transform: none;
+    opacity: 0.6;
+  }
+  .story-canvas {
+    transition: none;
+  }
+}

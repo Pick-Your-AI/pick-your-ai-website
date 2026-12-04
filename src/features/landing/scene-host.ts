@@ -1,0 +1,253 @@
+/*
+ * Runs the marble scene off the main thread where the browser allows it: the canvas is handed to a
+ * worker (OffscreenCanvas), which creates the WebGL2 context, compiles the shaders, bakes the
+ * fields and draws, so none of that blocks scrolling, typing or the page's first seconds. Elsewhere
+ * the same loop runs on the main thread. LandingStory talks to either through SceneHost.
+ */
+import type { MarbleScene, SceneState } from './marble';
+
+export interface SceneHost {
+  setState(state: SceneState): void;
+  resize(cssW: number, cssH: number, dpr: number): void;
+  /** Strike the stone under a pixel; resolves to whether any stone was there. */
+  strikeAt(x: number, y: number): Promise<boolean>;
+  /** Strike somewhere on the visible stone (the keyboard's way). */
+  strikeSomewhere(): Promise<boolean>;
+  /** Is there stone under this pixel (for the cursor)? */
+  hover(x: number, y: number): Promise<boolean>;
+  dispose(): void;
+}
+
+/** The draw loop, the same in a worker and on the main thread. Frames are drawn on demand. */
+export class SceneLoop {
+  private raf = 0;
+  private last = 0;
+  private slow = 0;
+  private w = 1;
+  private h = 1;
+  private dpr = 1;
+
+  constructor(
+    private scene: MarbleScene,
+    private schedule: (cb: (now: number) => void) => number,
+    private cancel: (id: number) => void,
+  ) {}
+
+  setState(state: SceneState) {
+    if (this.scene.setState(state)) this.wake();
+  }
+  resize(w: number, h: number, dpr: number) {
+    this.w = w;
+    this.h = h;
+    this.dpr = dpr;
+    this.scene.resize(w, h, dpr);
+    this.wake();
+  }
+  strikeAt(x: number, y: number): boolean {
+    const p = this.scene.pick(x, y, this.w, this.h);
+    const ok = !!p && this.scene.strike(p);
+    if (ok) this.wake();
+    return ok;
+  }
+  strikeSomewhere(): boolean {
+    // A few tries to land on stone that is still there, mostly towards the middle.
+    for (let i = 0; i < 12; i++) {
+      const r = () => (Math.random() + Math.random() - 1) * 0.8;
+      const p = this.scene.aimPoint(r(), r() * 1.1, this.w, this.h);
+      if (p && this.scene.strike(p)) {
+        this.wake();
+        return true;
+      }
+    }
+    return false;
+  }
+  hover(x: number, y: number): boolean {
+    return !!this.scene.pick(x, y, this.w, this.h);
+  }
+  wake() {
+    if (this.raf) return;
+    this.last = 0;
+    this.raf = this.schedule(this.frame);
+  }
+  private frame = (now: number) => {
+    this.raf = 0;
+    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+    this.last = now;
+    const flying = this.scene.step(dt);
+    const t0 = performance.now();
+    this.scene.render();
+    // Back off resolution on a device that cannot keep up; never below 1.
+    if (performance.now() - t0 > 24) this.slow++;
+    else this.slow = Math.max(0, this.slow - 1);
+    if (this.slow > 8 && this.dpr > 1) {
+      this.slow = 0;
+      this.dpr = Math.max(1, this.dpr - 0.25);
+      this.scene.resize(this.w, this.h, this.dpr);
+    }
+    if (flying) this.raf = this.schedule(this.frame);
+  };
+  dispose() {
+    this.cancel(this.raf);
+    this.scene.dispose();
+  }
+}
+
+export type HostMessage =
+  | {
+      type: 'init';
+      canvas: OffscreenCanvas;
+      faces: [string, string];
+      reduced: boolean;
+      size: [number, number, number];
+      state: SceneState;
+    }
+  | { type: 'state'; state: SceneState }
+  | { type: 'resize'; size: [number, number, number] }
+  | { type: 'strikeAt'; id: number; x: number; y: number }
+  | { type: 'strikeSomewhere'; id: number }
+  | { type: 'hover'; id: number; x: number; y: number };
+
+export type WorkerMessage =
+  | { type: 'ready' }
+  | { type: 'failed'; error: string }
+  | { type: 'reply'; id: number; value: boolean };
+
+async function loadBitmap(url: string): Promise<ImageBitmap> {
+  const res = await fetch(url);
+  return createImageBitmap(await res.blob());
+}
+function loadImage(src: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  return img.decode().then(() => img);
+}
+
+/**
+ * Can this browser hand a canvas to a worker? Not probed with a WebGL context: creating one on the
+ * main thread costs what the worker is there to avoid. A worker that then cannot get WebGL2 (a
+ * browser with OffscreenCanvas but no WebGL in it) reports failure, and the still stays.
+ */
+const canOffscreen = () =>
+  typeof Worker !== 'undefined' &&
+  typeof OffscreenCanvas !== 'undefined' &&
+  'transferControlToOffscreen' in HTMLCanvasElement.prototype;
+
+class WorkerHost implements SceneHost {
+  private next = 1;
+  private pending = new Map<number, (v: boolean) => void>();
+  constructor(private worker: Worker) {
+    worker.addEventListener('message', (e: MessageEvent<WorkerMessage>) => {
+      const m = e.data;
+      if (m.type !== 'reply') return;
+      this.pending.get(m.id)?.(m.value);
+      this.pending.delete(m.id);
+    });
+  }
+  private ask(msg: { type: 'strikeAt' | 'strikeSomewhere' | 'hover'; x?: number; y?: number }) {
+    const id = this.next++;
+    return new Promise<boolean>((resolve) => {
+      this.pending.set(id, resolve);
+      this.worker.postMessage({ ...msg, id });
+    });
+  }
+  setState(state: SceneState) {
+    this.worker.postMessage({ type: 'state', state } satisfies HostMessage);
+  }
+  resize(w: number, h: number, dpr: number) {
+    this.worker.postMessage({ type: 'resize', size: [w, h, dpr] } satisfies HostMessage);
+  }
+  strikeAt(x: number, y: number) {
+    return this.ask({ type: 'strikeAt', x, y });
+  }
+  strikeSomewhere() {
+    return this.ask({ type: 'strikeSomewhere' });
+  }
+  hover(x: number, y: number) {
+    return this.ask({ type: 'hover', x, y });
+  }
+  dispose() {
+    this.worker.terminate();
+    for (const resolve of this.pending.values()) resolve(false);
+    this.pending.clear();
+  }
+}
+
+class LocalHost implements SceneHost {
+  constructor(private loop: SceneLoop) {}
+  setState(state: SceneState) {
+    this.loop.setState(state);
+  }
+  resize(w: number, h: number, dpr: number) {
+    this.loop.resize(w, h, dpr);
+  }
+  strikeAt(x: number, y: number) {
+    return Promise.resolve(this.loop.strikeAt(x, y));
+  }
+  strikeSomewhere() {
+    return Promise.resolve(this.loop.strikeSomewhere());
+  }
+  hover(x: number, y: number) {
+    return Promise.resolve(this.loop.hover(x, y));
+  }
+  dispose() {
+    this.loop.dispose();
+  }
+}
+
+/** Starts the scene on `canvas`; rejects if WebGL2 is unavailable or the shaders fail. */
+export async function startScene(opts: {
+  canvas: HTMLCanvasElement;
+  faces: [string, string];
+  reduced: boolean;
+  size: [number, number, number];
+  state: SceneState;
+}): Promise<SceneHost> {
+  if (canOffscreen()) {
+    const worker = new Worker(new URL('./marble.worker.ts', import.meta.url), { type: 'module' });
+    const offscreen = opts.canvas.transferControlToOffscreen();
+    await new Promise<void>((resolve, reject) => {
+      const onMessage = (e: MessageEvent<WorkerMessage>) => {
+        if (e.data.type === 'ready') resolve();
+        else if (e.data.type === 'failed') reject(new Error(e.data.error));
+        else return;
+        worker.removeEventListener('message', onMessage);
+      };
+      worker.addEventListener('message', onMessage);
+      worker.addEventListener('error', (e) => reject(new Error(e.message)));
+      worker.postMessage(
+        {
+          type: 'init',
+          canvas: offscreen,
+          faces: opts.faces,
+          reduced: opts.reduced,
+          size: opts.size,
+          state: opts.state,
+        } satisfies HostMessage,
+        [offscreen],
+      );
+    }).catch((error: unknown) => {
+      worker.terminate();
+      throw error;
+    });
+    return new WorkerHost(worker);
+  }
+  const faces = Promise.all(opts.faces.map(loadImage)).then(([wrap, top]) => ({
+    wrap: wrap!,
+    top: top!,
+  }));
+  const { MarbleScene } = await import('./marble');
+  const scene = await MarbleScene.create(opts.canvas, faces, opts.reduced);
+  const loop = new SceneLoop(
+    scene,
+    (cb) => requestAnimationFrame(cb),
+    (id) => cancelAnimationFrame(id),
+  );
+  scene.setState(opts.state);
+  loop.resize(...opts.size);
+  return new LocalHost(loop);
+}
+
+/** For the worker: load the marble (the wrap, then the top) as bitmaps. */
+export const loadFaces = (urls: [string, string]) =>
+  Promise.all([loadBitmap(urls[0]), loadBitmap(urls[1])]);

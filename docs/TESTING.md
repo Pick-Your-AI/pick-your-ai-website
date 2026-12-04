@@ -26,10 +26,14 @@ npm run audit
 ## Visual regression and Lighthouse gates
 
 `CI` requires the `visual-performance` job through `ci-required`. It checks
-six full-page desktop screenshots: `/`, `/builder`, and `/catalog/model`, each
-in light and dark themes. Baselines live in `tests/visual/baselines/`.
+desktop screenshots of `/`, `/builder`, and `/catalog/model`, each in light and
+dark themes: full-page for `/builder` and `/catalog/model`; for `/`, the opening
+viewport (the live scene pinned to its still by withholding WebGL2, since GPU
+output differs between machines) and the sections after the story, as the
+full page there is mostly the story's scroll track. Baselines live in
+`tests/visual/baselines/`.
 The tests fix the clock, locale, timezone, viewport, reduced motion, and theme;
-wait for route content, the homepage's resolved fixture cost and evaluation, network idle, and fonts; and mask only the changing build
+wait for route content, the homepage's catalog counts from the fixture, network idle, and fonts; and mask only the changing build
 SHA. Fresh browser contexts keep saved drafts out of the baselines.
 
 The screenshot environment uses the lockfile-pinned Playwright Chromium and

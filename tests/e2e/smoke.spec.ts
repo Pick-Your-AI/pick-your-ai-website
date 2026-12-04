@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
  * suite does not depend on the mock's internal class names beyond the few public design hooks.
  */
 const PAGES: [string, RegExp][] = [
-  ['/', /Great AI starts\s*with the right stack/i],
+  ['/', /^Find AI that fits you\.$/],
   ['/builder', /Choose your parts/i],
   ['/catalog', /All components/i],
   ['/catalog?layer=T1', /Choose models/i],
@@ -156,8 +156,7 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
   await expect(header.locator('.header-build')).toContainText('Your stack');
   await expect(page.locator('footer .footer-bottom')).toContainText('DEMONSTRATION ONLY');
   // The mock's design system is loaded (semantic classes, not utility classes).
-  await expect(page.locator('.hero .hero-copy h1')).toBeVisible();
-  await expect(page.locator('.stats-band .stat')).toHaveCount(3);
+  await expect(page.locator('.story .story-title')).toBeVisible();
   await expect(page.locator('.catalog-rows .catalog-row')).toHaveCount(7);
 });
 
