@@ -224,7 +224,7 @@ function StarterCard({ starter, index }: { starter: Starter; index: number }) {
       className="template-card"
       type="button"
       onClick={() => {
-        startNew(starter.build(), starter.title);
+        startNew(starter.build(), starter.title, { rebase: true });
         void navigate('/builder');
       }}
     >
