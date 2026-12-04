@@ -331,11 +331,11 @@
   "ask.endpoint.none": "No provider I have runs {model.l1} {model.l2}. Want to pick another open model, or rent a GPU for it?",
   "ask.rental": [
     {
-      "text": "To run {model.l1} {model.l2}, rentals: {shortlist|map:shortlist.item_short|list}. {shortlistInfo.sharedUnknownsLine} Tap one, or ask me to compare them.",
+      "text": "To run {model.l1} {model.l2} in its {shortlistInfo.needBits}-bit version, rentals: {shortlist|map:shortlist.item_short|list}. {shortlistInfo.sharedUnknownsLine} Tap one, or ask me to compare them.",
       "maxDetail": 1
     },
     {
-      "text": "{model.l1} {model.l2} needs about {shortlistInfo.needGb} GB of GPU memory (estimate). At {shortlistInfo.hours|int} hours a month: {shortlist|map:shortlist.item_short|list}. {shortlistInfo.sharedUnknownsLine} Prices are as published, not reserved capacity. Want to compare with a model API?",
+      "text": "{model.l1} {model.l2} in its {shortlistInfo.needBits}-bit version needs about {shortlistInfo.needGb} GB of GPU memory (estimate), leaving at least {shortlistInfo.minFreeGb|gb} GB free on these. At {shortlistInfo.hours|int} hours a month: {shortlist|map:shortlist.item_short|list}. {shortlistInfo.sharedUnknownsLine} Prices are as published, not reserved capacity. Want to compare with a model API?",
       "minDetail": 2
     }
   ],
@@ -409,6 +409,7 @@
   "ask.requirements": "Which of these must it have: single sign-on, audit logs, retention controls, a signed health-data agreement, data kept in the US, FedRAMP? Tap each one, or \"nothing special\". A must leaves out plans that don't offer it.",
   "heading.requirements": "It must have",
   "heading.niceToHave": "Nice to have (never leaves a plan out):",
+  "chip.nice_sr": "(nice to have)",
   "pill.requirements": "Must have: {option.label}",
   "pill.niceToHave": "Nice to have: {option.label}",
   "req.item": "{item|phrase:req.label}",
@@ -633,8 +634,9 @@
   "tone.fit.unknown": "m",
   "status.ctx.gpu": "✓ within budget",
   "status.ctx.unified": "✓ within budget",
-  "status.ctx.offload": "◐ spills {item.ramGb|fixed1} GB to RAM",
+  "status.ctx.offload": "◐ spills {item.shownRamGb|fixed1} GB to RAM",
   "status.ctx.none": "✗ too big",
+  "status.ctx.beside_none": "✗ too big next to the other model",
   "status.ctx.unknown": "? cache size unknown",
   "status.ctx_too_long": "✗ over this model's {model.contextMax|int}-token limit",
   "status.likely": "? Likely fits · estimate",
@@ -645,11 +647,13 @@
   "placement.offload": "RAM offload",
   "placement.none": "does not fit",
   "placement.unknown": "fit unknown (cache size not known)",
+  "placement.beside_none": "doesn't fit next to the other model",
   "speed.gpu": "Fast",
   "speed.unified": "Good",
   "speed.offload": "Slower",
   "speed.none": "n/a",
   "speed.unknown": "unknown",
+  "speed.beside_none": "n/a",
 
   "tag.suggested.true": "SUGGESTED",
   "tag.suggested.false": "",
@@ -744,6 +748,13 @@
     { "text": "{chosen.paceKey|phrase:pace.spoken}", "maxDetail": 1 },
     {
       "text": "It should generate about {chosen.tps|int} tokens per second at the start of a conversation, dropping to about {chosen.tpsFull|int} when a {chosen.ctxK}K conversation is full, as an estimate. {chosen.measuredKey|phrase:measured.say} {ttft.key|phrase:ttft.say}",
+      "minDetail": 2
+    }
+  ],
+  "consequence.speed_engines": [
+    { "text": "{chosen.paceKey|phrase:pace.spoken}", "maxDetail": 1 },
+    {
+      "text": "It should generate about {engineSpread.min|int} to {engineSpread.max|int} tokens per second at the start of a conversation, depending on the engine and how it splits the model across the GPUs, as an estimate; each engine's row shows its own speed.",
       "minDetail": 2
     }
   ],
@@ -849,7 +860,7 @@
   "count.units.machine": "machines",
   "count.unit.gpu": "GPU",
   "count.unit.machine": "machine",
-  "why.count": "the fewest that serve {hw.suggestedCount.sessions|int} at once at a usable speed, about {hw.suggestedCount.perStreamTps|int} tokens/s each (est.)",
+  "why.count": "it's the fewest that serve your peak of {hw.suggestedCount.sessions|int} at once at a usable speed, about {hw.suggestedCount.perStreamTps|int} tokens/s each (est.)",
   "pill.count": "{option.item.n}× {hw.short}",
   "heading.split": "How should {engine.name} split the model across the {gpuOptions.gpus} GPUs?",
   "split.describe.tensor": "Share every layer's weights across the GPUs (tensor parallel, llama.cpp row split)",
@@ -1175,6 +1186,12 @@
       "minDetail": 2
     }
   ],
+  "consequence.fit.gpu_best_spills": "Smaller versions fit on your GPU; the largest, {fitSaid.q}, puts about {fitSaid.spillGb|gb} GB in slower system RAM (estimate).",
+  "consequence.fit.beside_gpu": "Next to the other model it still fits on your GPU (estimate).",
+  "consequence.fit.beside_unified": "Next to the other model it still fits in your {hw.word}'s memory (estimate).",
+  "consequence.fit.beside_gpu_best_spills": "Next to the other model, smaller versions fit on your GPU; the largest, {fitSaid.q}, puts about {fitSaid.spillGb|gb} GB in slower system RAM (estimate).",
+  "consequence.fit.beside_offload": "Next to the other model it only fits with part of it in slower system RAM (estimate).",
+  "consequence.fit.beside_none": "Next to the other model it doesn't fit your {hw.word} (estimate).",
   "consequence.fit.unknown": [
     "Whether it fits is unknown: this demo doesn't know how much memory its context cache needs.",
     {
@@ -1412,7 +1429,7 @@
     "Let's get back to it. {question}",
     "Anyway, {question}"
   ],
-  "reply.flag": "Sorry about that. I put things back. Show me what should have happened, by voice or by clicking, then press Save correction.",
+  "reply.flag": "Sorry about that. I put things back. Show me what should have happened, by voice or by clicking, and I'll save that as the correction.",
   "reply.nothing_to_correct": "There is nothing to correct yet.",
   "reply.correction_saved": "Thanks, I saved that correction.",
   "app.learn": "Was \"{heard}\" a mishearing of \"{meant}\"? Press Add in the dictionary to remember it.",

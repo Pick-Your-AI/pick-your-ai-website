@@ -61,6 +61,9 @@ function placed(model, p, hw, othersGb = 0) {
   const cap = capacityGb(hw);
   const engines = enginesFor(hw, p.artifact, p);
   const offloaded = p.ramGb > 0;
+  // Next to other models on the machine: where it would live and what spills to RAM (QA 3, 23).
+  const beside = fitNextTo(p, othersGb, hw);
+  const besidePool = beside != null ? p.poolGb - othersGb : null;
   return {
     key: artifactKey(model, p.artifact),
     q: p.artifact.q,
@@ -99,8 +102,18 @@ function placed(model, p, hw, othersGb = 0) {
     poolFrac: cap ? p.poolGb / cap : null,
     // 'measured': memory not published, but a published run of this file shows it fits.
     fitBasis: p.fitBasis ?? null,
-    fitWithOthers: fitNextTo(p, othersGb, hw),
+    fitWithOthers: beside,
     othersGb: othersGb > 0 ? othersGb : null,
+    // What the version rows show: next to the other models where there are any, else alone.
+    shownFit: beside == null ? p.fit : beside === 'none' ? 'beside_none' : beside,
+    shownRamGb:
+      beside === 'offload'
+        ? p.totalGb - besidePool
+        : beside === 'gpu' || beside === 'unified'
+          ? 0
+          : p.ramGb,
+    // GPU memory in use with this version, the other models' share included.
+    shownGpuGb: beside != null ? Math.min(p.totalGb, besidePool) + othersGb : p.gpuGb,
     ramFrac: hw.ramGb ? p.ramGb / hw.ramGb : 0,
     // How fast it answers, in words a newcomer can use: against the stated speed assumptions.
     // `paceKey` adds the RAM offload, so words about speed agree with "part of it is in RAM".
@@ -198,6 +211,36 @@ function modelStatus(model, hw, opts) {
   const maxRam = Math.max(...catalog.ram.map((r) => r.gb));
   const big = { ...hw, ramGb: maxRam };
   return modelFit(model, big, opts, usable(big)) !== 'none' ? 'depends_ram' : 'none';
+}
+
+/**
+ * What the fit reply says (consequence.fit.<key>): where the model fits, next to the other models
+ * on the machine when there are any ('beside_…'), and whether the largest version that runs (the
+ * best quality) spills into system RAM while a smaller one stays in GPU memory ('…_best_spills',
+ * with that version and the GB it puts in RAM). QA 3, 23: "It fits on your GPU" was said for
+ * the model alone, while the best version spilled or the other model left too little room.
+ */
+function fitSaidOf(model, hw, opts, fit) {
+  if (!FITS.has(fit)) return { key: fit };
+  const others = opts.othersGb > 0 ? opts.othersGb : 0;
+  const runs = placements(model, hw, opts)
+    .filter((p) => FITS.has(p.fit) && usable(hw)(p))
+    .map((p) => {
+      const where = others ? fitNextTo(p, others, hw) : p.fit;
+      const ramGb = where === 'offload' ? (others ? p.totalGb - (p.poolGb - others) : p.ramGb) : 0;
+      return { p, where, ramGb };
+    });
+  const prefix = others ? 'beside_' : '';
+  const inMemory = runs.find((r) => r.where === 'gpu' || r.where === 'unified');
+  const top = runs.find((r) => FITS.has(r.where));
+  if (!top) return { key: others ? 'beside_none' : 'none' };
+  if (inMemory && top.where === 'offload')
+    return {
+      key: `${prefix}${inMemory.where}_best_spills`,
+      q: top.p.artifact.q,
+      spillGb: top.ramGb,
+    };
+  return { key: `${prefix}${inMemory?.where ?? top.where}` };
 }
 
 const withNames = (m) => ({
@@ -361,9 +404,15 @@ function deriveOne(values, detail, othersGb = 0) {
     });
   const ready = Boolean(model && hw && (!hw.ramConfigurable || hw.ramGb != null));
   const fit = ready ? modelFit(model, hw, opts, usable(hw)) : null;
+  const fitSaid = ready ? fitSaidOf(model, hw, opts, fit) : null;
   const artifact = model?.artifacts.find((a) => artifactKey(model, a) === String(values.recipe));
   const placement = ready && artifact ? placeArtifact(model, artifact, hw, opts) : null;
   const chosen = placement ? placed(model, placement, hw, othersGb) : null;
+  // Several GPUs and no engine yet: the speed depends on the engine and its split (vLLM's tensor
+  // split, llama.cpp's layer split), so the reply gives the range its engine rows show, not one
+  // engine's figure before another is suggested (QA 61).
+  const engineSpread =
+    chosen && !engine && hw.gpus > 1 ? engineSpreadOf({ values, model, chosen, opts }) : null;
   // System RAM not chosen yet but the version stays in GPU memory: its first-token time does not
   // depend on the RAM (QA 66: the same card gave a figure for one model, unknown for another).
   const gpuOnly = !placement && hw && artifact ? placeArtifact(model, artifact, hw, opts) : null;
@@ -376,6 +425,7 @@ function deriveOne(values, detail, othersGb = 0) {
       : null;
   return {
     values,
+    engineSpread,
     detail,
     hw,
     model,
@@ -387,6 +437,7 @@ function deriveOne(values, detail, othersGb = 0) {
     count: Number(values.count ?? 1),
     ready,
     fit,
+    fitSaid,
     chosen,
     engine,
     kvTip: ready && model ? kvTipOf(model, values, opts, chosen, engine, concurrency) : null,
@@ -1003,7 +1054,7 @@ function planCandidate(p, market) {
     have: Boolean(p.have),
     free: p.monthlyCost?.amount === 0,
     eligibility: p.eligibility ?? (p.eligible === false ? 'excluded' : 'eligible'),
-    // The record's own reason ("free; trains on chats unless you turn it off"), else by kind.
+    // The record's own reason ("free", "up to 150 seats"), else by kind.
     reasonText: p.why || null,
     reason: p.have ? 'have' : p.monthlyCost?.amount === 0 ? 'free' : 'paid',
     action: `set:hostedPlan:${p.id}`,
@@ -1349,8 +1400,12 @@ function rentalCandidates(values, market) {
     const gpus = OFFERS.rentalGpus()
       .filter((g) => g.vramGb > 0)
       .sort((a, b) => a.vramGb - b.vramGb);
-    // The three smallest GPUs that hold it alone, else several of the largest one.
-    const single = gpus.filter((g) => g.vramGb >= need.gb);
+    // The three smallest GPUs that hold it alone with the headroom a suggestion keeps (catalog
+    // pickHeadroom: room for a longer conversation; QA 31: 38.6 GB on a 40 GB A100 is 96 %),
+    // else the three smallest that hold it at all, else several of the largest one.
+    const holds = gpus.filter((g) => g.vramGb >= need.gb);
+    const roomy = holds.filter((g) => need.gb <= g.vramGb * (1 - A.pickHeadroom));
+    const single = roomy.length ? roomy : holds;
     const largest = gpus.at(-1);
     const sizes = single.length
       ? single.slice(0, 3).map((g) => ({ g, count: 1 }))
@@ -1401,7 +1456,10 @@ function rentalCandidates(values, market) {
               fact('need', 'memory needed', Math.round(need.gb * 10) / 10, {
                 unit: 'GB',
                 status: need.kvKnown ? 'inferred' : 'unknown',
-                note: `${need.bits}-bit version, ${sessions} at once${need.kvKnown ? '' : ', at least: cache size unknown'}`,
+                note: `${need.bits}-bit version, ${sessions} at once, ${Math.round(((r.vramGb ?? g.vramGb) * n - need.gb) * 10) / 10} GB left free${need.kvKnown ? '' : ', at least: cache size unknown'}`,
+                bits: need.bits,
+                // GPU memory left once the model and its cache are in (estimate).
+                freeGb: Math.round(((r.vramGb ?? g.vramGb) * n - need.gb) * 10) / 10,
               }),
               fact('hours', 'hours a month', hours, {
                 unit: 'h',
@@ -1672,9 +1730,20 @@ function teamAll(values, market) {
                 unknowns: [...p.license.unknowns, 'market'],
               }
             : p.license,
+          // How much of the data class's evidence the vendor states (EU personal data: EU
+          // residency, a DPA): plans stating more lead, never leaving one out (QA 35).
+          classEvidenceMet: p.evidence?.met.length ?? 0,
         };
       })
-      .sort(byCost),
+      .sort(
+        (a, b) =>
+          Number(b.have) - Number(a.have) ||
+          Number(a.eligibility === 'not_confirmed') - Number(b.eligibility === 'not_confirmed') ||
+          (a.eligibility === 'eligible' && b.eligibility === 'eligible'
+            ? b.classEvidenceMet - a.classEvidenceMet
+            : 0) ||
+          byCost(a, b),
+      ),
   );
 }
 
@@ -2485,9 +2554,28 @@ function routesOf(values, own) {
   };
 }
 
+/** Each model family with what the catalog holds for it, for its details: how many models, their
+ * names, the smallest and largest by parameters, the newest and their licences. */
+const FAMILIES = catalog.families.map((f) => {
+  const ms = catalog.models.filter((m) => m.family === f.id);
+  if (!ms.length) return f;
+  const bySize = [...ms].sort((a, b) => a.paramsB - b.paramsB);
+  const newest = ms.reduce((a, b) => (String(b.created) > String(a.created) ? b : a));
+  return {
+    ...f,
+    modelCount: ms.length,
+    modelNames: ms.map((m) => `${m.l1} ${m.l2}`).join(', '),
+    smallest: bySize[0].params,
+    largest: bySize.at(-1).params,
+    newestName: `${newest.l1} ${newest.l2}`,
+    newestCreated: newest.created ?? null,
+    licences: [...new Set(ms.map((m) => m.licence).filter(Boolean))].join(', ') || null,
+  };
+});
+
 /** Named collections that slot options are built from ("options": { "from": … }). */
 export const COLLECTIONS = {
-  families: () => catalog.families,
+  families: () => FAMILIES,
   needs: () => catalog.needs ?? [],
   devices: () => catalog.devices ?? [],
   models: (c) =>
@@ -2685,6 +2773,17 @@ function engineSpeedOf(c, engine) {
   const artifact = c.model.artifacts.find((a) => artifactKey(c.model, a) === c.chosen.key);
   const p = placeArtifact(c.model, artifact, hw, { ...c.opts, kv: kvOptionOf(engine, null) });
   return placed(c.model, p, hw);
+}
+
+/** The chosen version's speed range over the engines that run it here ({ min, max }), else null. */
+function engineSpreadOf(c) {
+  const tps = ENGINES.filter((e) => c.chosen.engines.includes(e.id))
+    .map((e) => engineSpeedOf(c, e).tps)
+    .filter((t) => t != null);
+  if (tps.length < 2) return null;
+  const min = Math.min(...tps);
+  const max = Math.max(...tps);
+  return max >= min * 1.02 ? { min, max } : null;
 }
 
 /**

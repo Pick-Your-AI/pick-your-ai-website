@@ -322,6 +322,10 @@
   color: var(--accent);
   font-weight: 600;
 }
+/* A run's date stays on one line ("2026-04-06", never "2026-" | "04-06"). */
+.meas-date {
+  white-space: nowrap;
+}
 .cmp-meas {
   display: block;
   margin-top: 3px;

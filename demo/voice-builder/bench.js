@@ -84,7 +84,11 @@ function purposeLabel(c) {
 
 const decided = (c, id) => c.values[id] != null && c.values[id] !== false;
 const relevant = (c, id) => Boolean(SLOT(id)?.relevant(c));
-const valueOf = (c, id) => SLOT(id)?.pill(c)?.label ?? String(c.values[id]);
+/** An answer in words: its pill, else its option's label; the raw value only as a last resort. */
+const valueOf = (c, id) =>
+  SLOT(id)?.pill(c)?.label ??
+  optionsOf(SLOT(id), c).find((o) => String(o.value) === String(c.values[id]))?.label ??
+  String(c.values[id]);
 
 /** The slot a bay stands for now: the dock is the model family, then the model, then its version. */
 function slotOfBay(bay, c) {
@@ -1100,10 +1104,12 @@ export function createBench(root, { onAction = () => {} } = {}) {
     drawBays(c, bays);
 
     const open = frontier(c).map((s) => s.label);
-    // With no part on the bench yet, the description still names what was decided ("Writing").
-    const said = SLOTS.filter((s) => decided(c, s.id) && relevant(c, s.id)).map((s) =>
-      valueOf(c, s.id),
-    );
+    // With no part on the bench yet, the description still names what was decided ("For: Writing
+    // & emails"): each answer's pill, as the build's pills show it; a flag such as "help me
+    // choose" or a value with no words of its own is never read out raw ("true", "writing").
+    const said = SLOTS.filter((s) => decided(c, s.id) && relevant(c, s.id))
+      .map((s) => (c.values[s.id] === false ? null : s.pill(c)?.label))
+      .filter(Boolean);
     desc.textContent = describeBench(c, open, said);
     if (focusSlot) focusOn(focusSlot, !instant);
   }

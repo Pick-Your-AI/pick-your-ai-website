@@ -5,7 +5,15 @@
 import { SLOT, hearingTerms, phrases } from './domain.js';
 import { CATALOG, coverage } from './providers.js';
 import { capacityOf } from './capacity.js';
-import { createSpeedometer, fmtTokens, fmtTps, mixGauge, neededText, roomText } from './gauge.js';
+import {
+  NB,
+  createSpeedometer,
+  fmtTokens,
+  fmtTps,
+  mixGauge,
+  neededText,
+  roomText,
+} from './gauge.js';
 import { createCapacityMap } from './capacity-map.js';
 import { createCompare } from './compare.js';
 import {
@@ -324,43 +332,20 @@ function gaugeOf(s) {
   const mix = base ? mixGauge(c) : null;
   const label = base
     ? [
-        base.count > 1 ? `${base.count} × ${c.hw?.short}` : c.hw?.short,
+        base.count > 1 ? `${base.count}${NB}×${NB}${c.hw?.short}` : c.hw?.short,
         c.engine?.name,
-        `${Math.round(current.contextTokens / 1024)}K × ${current.concurrency}`,
+        `${Math.round(current.contextTokens / 1024)}K${NB}×${NB}${current.concurrency}`,
       ]
         .filter(Boolean)
-        .join(' · ')
+        .join(`${NB}· `)
     : '';
   const result = mix ? mix.result : base ? capacityOf({ ...base, ...current }) : null;
   return { c, base, current, mix, result, label: mix ? mix.label : label };
 }
 function renderGauges(s = preview?.state ?? state) {
   // The model in view: with several on the machine, the one the conversation is about.
-  const c = context(s);
-  const base = capacityBase(c.values);
-  const current = {
-    contextTokens: Number(
-      c.values.ctx ?? c.opts?.contextTokens ?? CATALOG.assumptions.defaultContextTokens,
-    ),
-    concurrency: Number(c.values.concurrency ?? 1),
-  };
-  const mix = base ? mixGauge(c) : null;
-  const label = base
-    ? [
-        base.count > 1 ? `${base.count} × ${c.hw?.short}` : c.hw?.short,
-        c.engine?.name,
-        `${Math.round(current.contextTokens / 1024)}K × ${current.concurrency}`,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
-  if (mix) speedo.update(mix.result, { label: mix.label, concurrency: null, ttft: c.ttft });
-  else
-    speedo.update(base ? capacityOf({ ...base, ...current }) : null, {
-      label,
-      concurrency: current.concurrency,
-      ttft: c.ttft,
-    });
+  const { c, base, current, mix, result, label } = gaugeOf(s);
+  speedo.update(result, { label, concurrency: mix ? null : current.concurrency, ttft: c.ttft });
   $('capmap-toggle').hidden = !base;
   $('speedo').hidden = !base;
   $('lab-tools').hidden = !c.values.model && !Object.keys(state.values ?? {}).length;
@@ -380,10 +365,21 @@ function renderGauges(s = preview?.state ?? state) {
     // Several models or users: the map's row is the streams busy at once at the percentile
     // (load.js), not one session per user.
     const busy = mix?.result.busyStreams;
-    capmap.update(base, busy != null ? { ...current, concurrency: Math.max(1, busy) } : current, {
-      concurrencies: sessions.map((o) => Number(o.value)),
-      contexts: contexts.map((o) => Number(o.value)),
-    });
+    capmap.update(
+      base,
+      busy != null
+        ? {
+            ...current,
+            concurrency: Math.max(1, busy),
+            users: mix.result.users,
+            percentile: mix.result.percentile,
+          }
+        : current,
+      {
+        concurrencies: sessions.map((o) => Number(o.value)),
+        contexts: contexts.map((o) => Number(o.value)),
+      },
+    );
   }
   syncAvoid();
   syncLab();
@@ -1044,6 +1040,7 @@ function commit(input, actions, jev, before = state) {
   reply(text, { quietTurn: voiceEvent?.on === false });
   pushFrame(input.text ?? '', text);
   turnNo += 1;
+  const after = snap(state);
   record({
     type: 'turn',
     turn: turnNo,
@@ -1052,11 +1049,16 @@ function commit(input, actions, jev, before = state) {
     jev,
     actions,
     events,
-    after: snap(state),
+    after,
     reply: text,
     correcting: correcting?.turn ?? null,
   });
   lastTurn = { turn: turnNo, before };
+  // Correcting: starting over drops the correction; an answer that changes the build re-answers
+  // the corrected turn, so it is saved as the correction and the mode ends (QA 51).
+  if (correcting && events.some((e) => e.type === 'reset')) endCorrection(false);
+  else if (correcting && JSON.stringify(after) !== JSON.stringify(snap(before)))
+    endCorrection(true, { shown: text });
   if (events.some((e) => e.type === 'reset')) {
     session = newSession();
     turnNo = 0;
@@ -1313,31 +1315,41 @@ function startCorrection(via, said) {
   syncCorrection();
   reply(phrases.say('reply.flag'));
 }
-/** The banner counts what was shown since "That's wrong", so a forgotten correction stands out. */
+/** The banner counts what was shown since "That's wrong", so a correction left unsaved stands out. */
 function syncCorrection() {
   if (!correcting) return;
   $('correction-steps').textContent = correcting.steps
-    ? ` ${correcting.steps} change${correcting.steps === 1 ? '' : 's'} shown so far: save them, or cancel (Esc).`
+    ? ` ${correcting.steps} change${correcting.steps === 1 ? '' : 's'} shown so far: Done correcting saves them; Esc cancels.`
     : ' Esc cancels.';
   $('correction').dataset.steps = String(correcting.steps);
 }
 
-async function endCorrection(save) {
-  if (!correcting) return;
+/**
+ * Save (or drop) the correction and leave correction mode. `shown`: the reply to the answer that
+ * re-answered the corrected turn; the saved correction is confirmed after it on screen, not
+ * spoken over it.
+ */
+async function endCorrection(save, { shown = null } = {}) {
+  const current = correcting;
+  if (!current || current.saving) return;
   if (save) {
     const button = $('correction-save');
     button.disabled = true;
+    current.saving = true;
     const saved = await record({
       type: 'correction',
-      turn: correcting.turn,
+      turn: current.turn,
       expected: snap(state),
       note: $('correction-note').value.trim() || null,
     });
+    current.saving = false;
     button.disabled = false;
     // Only a stored correction is acknowledged; otherwise the form, its note and the turn stay
     // so it can be saved again (record() showed why it failed).
-    if (!saved) return;
-    reply(phrases.say('reply.correction_saved'));
+    if (!saved || correcting !== current) return;
+    const thanks = phrases.say('reply.correction_saved');
+    if (shown == null) reply(thanks);
+    else orb.setReply(shown ? `${shown} ${thanks}` : thanks);
   }
   correcting = null;
   $('correction-note').value = '';

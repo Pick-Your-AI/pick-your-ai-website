@@ -4,7 +4,7 @@
   "currency": "USD",
   "rights": "HHS, ED, eCFR, FTC and FedRAMP/GSA texts are US government works, cited with links. GDPR text from EUR-Lex, reused with acknowledgement. ABA Formal Opinion 512 is © ABA: questions paraphrase it and link the official URL. Vendor pages are cited only as examples.",
   "research": "phase3/regulated-checklists.json",
-  "disclaimer": "Evidence checklists for buyers, phrased as questions. Not legal advice, not a compliance verdict, and not deployment approval. A 'yes' answer from a vendor document is evidence to review, not proof of coverage for a specific use. The buyer's counsel/compliance owner decides.",
+  "disclaimer": "Evidence checklists for buyers, phrased as questions. Not legal advice, not a compliance verdict, and not deployment approval. A “yes” answer from a vendor document is evidence to review, not proof of coverage for a specific use. The buyer's counsel/compliance owner decides.",
   "domains": [
     {
       "id": "us-healthcare-hipaa",
@@ -21,7 +21,7 @@
       "questions": [
         {
           "id": "hipaa-01",
-          "question": "Is a Business Associate Agreement (BAA) executed (not merely 'available') with this vendor, covering this exact product, plan and configuration?",
+          "question": "Is a Business Associate Agreement (BAA) executed (not merely “available”) with this vendor, covering this exact product, plan and configuration?",
           "why": "HHS: a CSP that creates/receives/maintains/transmits ePHI is a business associate, even if it stores only encrypted data without a key; a BAA is required.",
           "source": "https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html",
           "checked": "2026-12-02",
@@ -101,11 +101,11 @@
       "sources": [
         "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf"
       ],
-      "sourceNote": "americanbar.org returned an outage notice on 2026-12-02 ('website is temporarily unavailable'); opinion text read from the Internet Archive copy of the official PDF captured 2025-12-23.",
+      "sourceNote": "americanbar.org returned an outage notice on 2026-12-02 (“website is temporarily unavailable”); opinion text read from the Internet Archive copy of the official PDF captured 2025-12-23.",
       "questions": [
         {
           "id": "aba512-01",
-          "question": "Does the tool use our inputs to train or improve models, or otherwise make them available to other users ('self-learning')? If yes, has the client given informed consent (not boilerplate in an engagement letter)?",
+          "question": "Does the tool use our inputs to train or improve models, or otherwise make them available to other users (“self-learning”)? If yes, has the client given informed consent (not boilerplate in an engagement letter)?",
           "why": "Op. 512 §B: self-learning GAI tools raise Rule 1.6 risk; informed consent required before inputting representation information into such tools; boilerplate consent insufficient.",
           "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
           "checked": "2026-12-02",
@@ -115,7 +115,7 @@
         {
           "id": "aba512-02",
           "question": "Have we read and understood the Terms of Use, privacy policy and related contractual terms (retention, access by vendor staff, subprocessors)?",
-          "why": "Op. 512: 'As a baseline, all lawyers should read and understand the Terms of Use, privacy policy, and related contractual terms and policies'.",
+          "why": "Op. 512: “As a baseline, all lawyers should read and understand the Terms of Use, privacy policy, and related contractual terms and policies”.",
           "source": "https://www.americanbar.org/content/dam/aba/administrative/professional_responsibility/ethics-opinions/aba-formal-opinion-512.pdf",
           "checked": "2026-12-02",
           "status": "sourced",
@@ -164,8 +164,8 @@
       "questions": [
         {
           "id": "fedramp-01",
-          "question": "Is the exact cloud service offering (CSO name, not just the vendor) listed on the FedRAMP Marketplace with status 'Authorized'/'Certified' (vs 'In Process' or 'Ready')?",
-          "why": "Marketplace distinguishes Authorized, In Process, Ready (e.g. 'Grok for Government' = Agency In Process).",
+          "question": "Is the exact cloud service offering (CSO name, not just the vendor) listed on the FedRAMP Marketplace with status “Authorized”/“Certified” (vs “In Process” or “Ready”)?",
+          "why": "Marketplace distinguishes Authorized, In Process, Ready (e.g. “Grok for Government” = Agency In Process).",
           "source": "https://marketplace.fedramp.gov/products",
           "checked": "2026-12-02",
           "status": "sourced"
@@ -299,7 +299,7 @@
       "questions": [
         {
           "id": "ferpa-01",
-          "question": "If education records leave the school, does the provider qualify as a 'school official': performs an outsourced institutional function, is under the school's direct control regarding use and maintenance of records, and is bound by redisclosure limits (§99.33(a))?",
+          "question": "If education records leave the school, does the provider qualify as a “school official”: performs an outsourced institutional function, is under the school's direct control regarding use and maintenance of records, and is bound by redisclosure limits (§99.33(a))?",
           "why": "34 CFR 99.31(a)(1)(i)(B).",
           "source": "https://www.ecfr.gov/current/title-34/subtitle-A/part-99/subpart-D/section-99.31",
           "checked": "2026-12-02",
@@ -316,7 +316,7 @@
         {
           "id": "ferpa-03",
           "question": "Are students under 13? If the school is to consent in place of parents, is collection solely for the use and benefit of the school with no other commercial purpose?",
-          "why": "FTC COPPA FAQ section N ('COPPA and Schools'): school may act as parent's agent only in the educational context.",
+          "why": "FTC COPPA FAQ section N (“COPPA and Schools”): school may act as parent's agent only in the educational context.",
           "source": "https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions",
           "checked": "2026-12-02",
           "status": "sourced"

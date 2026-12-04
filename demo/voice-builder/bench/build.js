@@ -509,8 +509,10 @@ function bench(c, decided) {
   out.push(S(slab(BENCH, -BENCH_H, BENCH_H, 8, 1.6), { tone: 'mid' }));
   out.push(L(k.planOutline(k.insetPlan(BENCH, 5), 0, P), { tone: 'lo' }));
   out.push(screws(BENCH, 11, 0));
-  // Bays: where each part of the build will stand (faint inlays until something fills them).
-  for (const zone of [ZONE, DOCK, ENGINE_ZONE, OUT_ZONE]) {
+  // Bays: where each part of the build will stand (faint inlays until something fills them). A
+  // phone or tablet runs its app itself: no place for an engine box or a monitor.
+  const zones = c.hw?.drawing === 'phone' ? [ZONE, DOCK] : [ZONE, DOCK, ENGINE_ZONE, OUT_ZONE];
+  for (const zone of zones) {
     out.push(L(k.planOutline(zone, 0, P, 4), { tone: 'faint' }));
     out.push(
       D(
@@ -1354,7 +1356,9 @@ function phoneBody(c) {
   write(hw.label.split(' · ')[0], 6, 'hi', 2.4);
   if (hw.cpu) write(`SoC: ${hw.cpu}`, 4, 'hi', 1.6);
   write(phoneMemoryText(hw), 4, 'hi', 1.6);
-  if (hw.bandwidth) write(`bandwidth ${hw.bandwidth}`, 4, 'hi');
+  if (hw.bandwidth) write(`bandwidth ${hw.bandwidth}`, 4, 'hi', 1.6);
+  // The app runs on the device itself: named on its screen, with no engine box or monitor.
+  if (c.engine) write(`app: ${c.engine.name}`, 4.6, 'hi');
   return `<g data-phone="${esc(hw.id)}">${out.join('')}</g>`;
 }
 
@@ -1950,27 +1954,19 @@ function engineBox(c) {
   return out.join('');
 }
 
-function engineCables(phone = null) {
-  const out = [];
-  // To the board's back header (or a phone's plug): leaves the engine's left port, runs behind
-  // the dock.
-  const back = [
-    [ENG.x - 7, -71],
-    [ENG.x - 22, -71],
-    [ENG.x - 34, -62],
-    [DOCK.x + 20, -62],
-    [-8, -62],
+function engineCables() {
+  // To the board's back header: leaves the engine's left port, runs behind the dock.
+  const out = [
+    cableOnBench([
+      [ENG.x - 7, -71],
+      [ENG.x - 22, -71],
+      [ENG.x - 34, -62],
+      [DOCK.x + 20, -62],
+      [-8, -62],
+      [-14, -71],
+    ]),
+    shell({ x: -24, y: -76, w: 10, d: 10, r: 0.8 }, MB_TOP + 4),
   ];
-  if (phone) {
-    const [px, py] = phone.port;
-    back.push([-8, py - 14], [px + 6, py - 14], [px + 6, py - 5]);
-    out.push(cableOnBench(back));
-    out.push(phonePlug(phone));
-  } else {
-    back.push([-14, -71]);
-    out.push(cableOnBench(back));
-    out.push(shell({ x: -24, y: -76, w: 10, d: 10, r: 0.8 }, MB_TOP + 4));
-  }
   out.push(shell({ x: ENG.x - 9, y: -75.5, w: 6, d: 9, r: 0.8 }, 9));
   return out.join('');
 }
@@ -3037,12 +3033,14 @@ export function buildBench(
         add(`gpu:${hw.id}:${i}`, 20 + i * 0.01, gpuCard(c, i, lay.cards));
     }
   }
-  if (c.engine) {
-    if (hw) add(`cable:${c.engine.id}:${hw.id}`, 12, engineCables(phone));
+  // A phone or tablet runs its app itself: the app is named on its screen (phoneBody), never an
+  // engine box, a cable to it or a desktop monitor beside it.
+  if (c.engine && !phone) {
+    if (hw) add(`cable:${c.engine.id}:${hw.id}`, 12, engineCables());
     add(`engine:${c.engine.id}`, 40, engineBox(c));
     if (v.usage) add(`ocable:${v.usage}`, 41, outputCable());
   }
-  if (v.usage) add(`out:${v.usage}`, 45, output(c));
+  if (v.usage && !phone) add(`out:${v.usage}`, 45, output(c));
   const ch = c.chosen;
   // Each loaded model's token shuttle: where its slots are, its track, its pace, how many cars.
   const shuttles = [];
@@ -3163,7 +3161,8 @@ function baysOf(c) {
           : (hw.gpusPerMachine ?? 1) > 1
             ? 34
             : 50;
-    add('hw', ['hw'], bayShape(ZONE, 0, tall));
+    // A phone or tablet also stands for its app (and how it is used): they are drawn on it.
+    add('hw', hw.drawing === 'phone' ? ['engine', 'usage', 'hw'] : ['hw'], bayShape(ZONE, 0, tall));
   }
   if (hw?.memory === 'dedicated' && hw.ramConfigurable)
     add(
@@ -3239,8 +3238,10 @@ function baysOf(c) {
     } else if (v.family) dockTop = PLATES_Z + 10;
     add('dock', ['family', 'model', 'recipe'], bayShape(DOCK, 0, dockTop));
   }
-  add('engine', ['engine'], bayShape(ENGINE_ZONE, 0, c.engine ? 20 : 0));
-  add('usage', ['usage'], bayShape(OUT_ZONE, 0, v.usage === 'chat' ? 57 : v.usage ? 17 : 0));
+  if (hw?.drawing !== 'phone') {
+    add('engine', ['engine'], bayShape(ENGINE_ZONE, 0, c.engine ? 20 : 0));
+    add('usage', ['usage'], bayShape(OUT_ZONE, 0, v.usage === 'chat' ? 57 : v.usage ? 17 : 0));
+  }
   add('purpose', ['purpose'], bayShape(PURPOSE_PLATE, 0, 1));
   return bays;
 }
@@ -3373,7 +3374,12 @@ export function describeBench(c, open, said = []) {
         bits.push(`about ${tok(ch.tps)} tokens per second at a conversation's start (estimate)`);
     } else if (c.model) bits.push('version not chosen, so fit is unknown');
   }
-  if (c.engine && !mix) bits.push(`engine ${c.engine.name}`);
+  if (c.engine && !mix)
+    bits.push(
+      hw?.drawing === 'phone'
+        ? `app ${c.engine.name}, named on the screen`
+        : `engine ${c.engine.name}`,
+    );
   if (c.contextLabel && c.values.ctx != null) bits.push(`context ${c.contextLabel}`);
   if (c.values.usage)
     bits.push(c.values.usage === 'chat' ? 'used through a chat app' : 'used through an API');

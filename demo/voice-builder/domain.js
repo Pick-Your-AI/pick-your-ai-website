@@ -253,6 +253,11 @@ function withWords(c) {
         })
       : '',
     needGb: need?.value ?? null,
+    // A rental's version and the GPU memory it leaves free on the tightest one listed (QA 31).
+    needBits: need?.bits ?? null,
+    minFreeGb: need
+      ? Math.min(...list.map((x) => x.facts?.find((f) => f.key === 'need')?.freeGb ?? Infinity))
+      : null,
     hours: c.scenario?.hoursPerMonth ?? null,
     checked,
     sharedUnknownsLine: shared

@@ -352,10 +352,10 @@ check(
     const list = plansFor({ dataBoundary: 'no_training' });
     const biz = byId(list, 'chatgpt-business-standard');
     assert.equal(biz.eligibility, 'eligible');
-    assert.match(biz.why, /not used for training/);
+    assert.ok(biz.reasons.some((r) => /not used for training/.test(r)));
     const plus = byId(list, 'chatgpt-plus');
     assert.equal(plus.eligibility, 'eligible');
-    assert.match(plus.why, /turn it off/);
+    assert.ok(plus.reasons.some((r) => /turn it off/.test(r)));
     assert.equal(byId(list, 'meta-ai-free').eligibility, 'not_confirmed');
     assert.equal(byId(list, 'apple-intelligence').eligibility, 'not_confirmed');
     assert.equal(byId(list, 'grok-business').eligibility, 'not_confirmed');

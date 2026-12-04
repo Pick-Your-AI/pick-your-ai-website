@@ -563,7 +563,13 @@ export function createCapacityMap(host, { onPick } = {}) {
     }
     const point = { contextTokens: current.contextTokens, concurrency: current.concurrency ?? 1 };
     const r = { ...atFull(capacityOf({ ...shown, ...point })), ...point };
-    now.textContent = `Your build: ${describe(r)}${
+    // With users (load.js), the row is the streams busy at once at the percentile, not one
+    // session per user: say both, so "× 1 session" never reads as the build's user count (QA 10).
+    const users =
+      current.users != null
+        ? `${current.users} user${current.users === 1 ? '' : 's'}, ${point.concurrency} busy at once (p${Math.round((current.percentile ?? 0.95) * 100)}) · `
+        : '';
+    now.textContent = `Your build: ${users}${describe(r)}${
       r.usableConcurrency != null
         ? ` · up to ${sessions(r.usableConcurrency)} at ≥ ${A.minUsableTps} tok/s each`
         : ''
@@ -571,6 +577,8 @@ export function createCapacityMap(host, { onPick } = {}) {
   }
 
   /**
+   * `nextCurrent`: { contextTokens, concurrency, users?, percentile? }. With `users`, the
+   * concurrency is the streams busy at once at `percentile` (load.js), and the header says so.
    * `concurrencies` (optional): the session counts to use as rows, e.g. the concurrency step's
    * options; trimmed to the build. Without it the rows double from 1 past the memory limit.
    * `contexts` (optional): the context lengths to use as columns, e.g. the context step's

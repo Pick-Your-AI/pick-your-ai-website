@@ -234,9 +234,8 @@ export function plansFor({
         : monthlyCost.amount === 0
           ? 'free'
           : `${usd(monthlyCost.amount)}/month`;
-    const why = [hard[0] ?? soft[0] ?? costWord, eligibility === 'eligible' ? notes[0] : null]
-      .filter(Boolean)
-      .join('; ');
+    // The privacy notes stay in `reasons`: the card's privacy row already says them.
+    const why = hard[0] ?? soft[0] ?? costWord;
     const isHave = owned.has(plan.id);
     return {
       id: plan.id,
@@ -837,7 +836,8 @@ function seatRulesFor(plan, team) {
  * offered ('no') or a seat rule the team breaks excludes the plan with its reason; an unclear one
  * ('not_confirmed') lists it apart. `dataClass` adds its evidence list and, for health data, the
  * BAA as a requirement. Seats are licences; `peak` (people at the same moment) never changes the
- * licence cost and is only echoed for the separate load row. Same order as plansFor.
+ * licence cost and is only echoed for the separate load row. Ordered like plansFor, except that
+ * within an eligibility the plans stating more of the data class's evidence come first.
  */
 export function teamPlansFor({
   market = PRICED_MARKET,
@@ -916,8 +916,15 @@ export function teamPlansFor({
     (p) => p.monthlyCost.amount,
     (p) => p.title,
   );
+  // Within an eligibility, plans that state more of the data class's evidence come first (EU
+  // personal data: those with EU residency and a DPA), then by cost; it never excludes a plan.
   return out.sort(
-    (a, b) => ELIGIBILITY_ORDER[a.eligibility] - ELIGIBILITY_ORDER[b.eligibility] || cost(a, b),
+    (a, b) =>
+      ELIGIBILITY_ORDER[a.eligibility] - ELIGIBILITY_ORDER[b.eligibility] ||
+      (a.eligibility === 'eligible' && b.eligibility === 'eligible'
+        ? b.evidence.met.length - a.evidence.met.length
+        : 0) ||
+      cost(a, b),
   );
 }
 

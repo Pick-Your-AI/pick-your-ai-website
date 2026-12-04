@@ -9,6 +9,8 @@ import { phrases } from './domain.js';
 const A = catalog.assumptions;
 const NS = 'http://www.w3.org/2000/svg';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
+/** A no-break space: a figure stays with its unit ("13.3 tok/s", "32K × 1") when a caption wraps. */
+export const NB = '\u00a0';
 
 /**
  * With several models on the machine (or users stated), the model in view as the load model sees
@@ -31,11 +33,11 @@ export function mixGauge(c) {
         : (c.mix.reason ?? null);
   const label = [
     d.name,
-    `${d.users} × ${d.profile?.label ?? ''}`.trim(),
+    `${d.users}${NB}×${NB}${d.profile?.label ?? ''}`.trim(),
     d.status === 'swapped' ? 'swapped out' : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(`${NB}· `);
   const full = d.chosen?.tpsFull ?? null;
   return {
     result: {
@@ -48,6 +50,7 @@ export function mixGauge(c) {
       percentile: c.mix.percentile ?? null,
       // Busy streams at that percentile and all of them together (load.js).
       busyStreams: d.result?.streams?.pq ?? null,
+      users: d.users ?? null,
       aggregateTps: fits ? (d.result?.aggregateTps ?? null) : null,
       speed:
         fits && full != null && d.contextTokens != null
@@ -114,7 +117,7 @@ export function fmtTps(v) {
 /** A measured row as one plain line: "measured 54.7 tok/s with Q4_K_M (source, date)". */
 export function measuredText(mz) {
   const near = measuredNear(mz);
-  return `measured ${fmtMeasured(mz.tps)} tok/s${near ? ` ${near}` : ''} (${mz.sourceName}${mz.by ? ` ${mz.by}` : ''}${mz.date ? `, ${mz.date}` : ''})`;
+  return `measured ${fmtMeasured(mz.tps)}${NB}tok/s${near ? ` ${near}` : ''} (${mz.sourceName}${mz.by ? ` ${mz.by}` : ''}${mz.date ? `, ${mz.date}` : ''})`;
 }
 
 const escHtml = (s) =>
@@ -128,23 +131,25 @@ export const fmtMeasured = (v) => (v < 100 ? (Math.round(v * 10) / 10).toString(
 export function measuredNear(mz) {
   const d = new Set(mz.differs ?? []);
   const parts = [
-    d.has('version') ? mz.quant : null,
+    d.has('version') && mz.quant ? `with ${mz.quant}` : null,
     d.has('engine') && mz.engineName ? `on ${mz.engineName}` : null,
     d.has('depth') ? `at ${fmtTokens(mz.kvTokens)} cached` : null,
     // The run's machine is a sibling configuration (another GPU core count or memory size).
-    d.has('machine') && mz.machineLabel ? `on a ${mz.machineLabel}` : null,
+    d.has('machine') && mz.machineLabel
+      ? `on the ${mz.machineLabel.replace(/(\d) (?=GB\b)/g, `$1${NB}`)}`
+      : null,
   ].filter(Boolean);
-  return parts.length ? `with ${parts.join(' ')}` : '';
+  return parts.join(' ');
 }
 /** One-line HTML for a measured row: value, what differs, and the source as a link with date. */
 export function measuredHtml(mz) {
   const near = measuredNear(mz);
   const who = `${mz.sourceName}${mz.by ? ` ${mz.by}` : ''}`;
   return (
-    `<span class="meas-k">◆ measured</span> <b>${fmtMeasured(mz.tps)}</b> tok/s` +
+    `<span class="meas-k">◆ measured</span> <b>${fmtMeasured(mz.tps)}</b>&nbsp;tok/s` +
     (near ? ` <span class="meas-near">${escHtml(near)}</span>` : '') +
-    ` · <a href="${escHtml(mz.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(`${who}, measured run${mz.date ? ` of ${mz.date}` : ''}, opens in a new tab`)}">${escHtml(who)}</a>` +
-    (mz.date ? `, ${escHtml(mz.date)}` : '')
+    `&nbsp;· <a href="${escHtml(mz.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(`${who}, measured run${mz.date ? ` of ${mz.date}` : ''}, opens in a new tab`)}">${escHtml(who)}</a>` +
+    (mz.date ? `, <span class="meas-date">${escHtml(mz.date)}</span>` : '')
   );
 }
 /** The same as words, for screen readers and narration-free summaries. */
@@ -154,7 +159,8 @@ export function measuredWords(mz) {
 }
 
 /** Seconds as said for a first token: "90 ms", "1.4 s". */
-const fmtSeconds = (s) => (s < 1 ? `${Math.round(s * 1000)} ms` : `${Math.round(s * 10) / 10} s`);
+const fmtSeconds = (s) =>
+  s < 1 ? `${Math.round(s * 1000)}${NB}ms` : `${Math.round(s * 10) / 10}${NB}s`;
 /**
  * Time to first token (context `ttft`: an estimate for the stated prompt, and a public run's where
  * one exists) as a short line and a sentence, or null when neither is known.
@@ -193,15 +199,15 @@ export function neededText(m) {
       : m.usedGb != null
         ? m.usedGb + (m.offloadedGb ?? 0)
         : null;
-  return need != null && Number.isFinite(need) ? `${Math.round(need * 10) / 10} GB` : null;
+  return need != null && Number.isFinite(need) ? `${Math.round(need * 10) / 10}${NB}GB` : null;
 }
 /** The memory a model may use, said beside a need: "16 GB", or "12 of 16 GB usable". */
 export function roomText(m) {
   const cap = m?.capacityGb;
   if (!(cap > 0)) return null;
   return m.poolGb != null && m.poolGb < cap
-    ? `${fmtGb(m.poolGb)} of ${fmtGb(cap)} GB usable`
-    : `${fmtGb(cap)} GB`;
+    ? `${fmtGb(m.poolGb)} of ${fmtGb(cap)}${NB}GB usable`
+    : `${fmtGb(cap)}${NB}GB`;
 }
 
 export function fmtTokens(t) {
@@ -490,9 +496,10 @@ export function createSpeedometer(host) {
     const many = streams != null && streams > 1;
     const busyWords =
       r?.busyStreams != null
-        ? `${streams} busy streams (p${Math.round((r.percentile ?? 0.95) * 100)})`
-        : `${streams} sessions`;
-    ringText.textContent = agg != null && many ? `Σ ${fmtTps(agg)} tok/s · ${busyWords}` : '';
+        ? `${streams}${NB}busy streams (p${Math.round((r.percentile ?? 0.95) * 100)})`
+        : `${streams}${NB}sessions`;
+    ringText.textContent =
+      agg != null && many ? `Σ${NB}${fmtTps(agg)}${NB}tok/s${NB}· ${busyWords}` : '';
     spring.set('needle', per != null ? fracOf(per, DECADES) : 0);
     spring.set('ring', agg != null && many ? fracOf(agg, RING_DECADES) : 0);
     // The headline is a conversation's start; the low end is the window filled (a dim arc from
@@ -506,14 +513,14 @@ export function createSpeedometer(host) {
     const pct = `p${Math.round((r?.percentile ?? 0.95) * 100)}`;
     depthText.textContent = [
       drops
-        ? `at the start · ↓ ${fmtTps(full)} with ${filled} filled`
+        ? `at the start${NB}· ↓${NB}${fmtTps(full)} with ${filled}${NB}filled`
         : per != null && (r.speed || busy != null)
           ? 'at the start of a conversation'
           : '',
-      busy != null ? `busy times ${fmtTps(busy)} per user (${pct})` : '',
+      busy != null ? `busy times ${fmtTps(busy)}${NB}per user (${pct})` : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(`${NB}· `);
 
     // Memory bar: weights, then KV cache + engine overhead, against the machine's memory.
     const m = r?.memory;
@@ -531,19 +538,21 @@ export function createSpeedometer(host) {
       root.dataset.over = String(over);
       const each = r.machines > 1 ? ' each' : '';
       // A miss shows what the build would need, not a placement that cannot happen (QA 54).
-      const need = neededText(m) ?? '? GB';
-      const off = m.offloadedGb > 0 ? ` · ${fmtGb(m.offloadedGb)} GB in RAM` : '';
+      const need = neededText(m) ?? `?${NB}GB`;
+      const off = m.offloadedGb > 0 ? `${NB}· ${fmtGb(m.offloadedGb)}${NB}GB in RAM` : '';
       const room =
-        m.poolGb != null && m.poolGb < cap ? `${fmtGb(m.poolGb)} GB usable` : `${fmtGb(cap)} GB`;
+        m.poolGb != null && m.poolGb < cap
+          ? `${fmtGb(m.poolGb)}${NB}GB usable`
+          : `${fmtGb(cap)}${NB}GB`;
       memText.textContent = over
-        ? `needs ${need} · ${room}${each}`
-        : `${fmtGb(m.usedGb)} / ${fmtGb(cap)} GB${each}${off}`;
+        ? `needs ${need}${NB}· ${room}${each}`
+        : `${fmtGb(m.usedGb)}${NB}/${NB}${fmtGb(cap)}${NB}GB${each}${off}`;
     } else {
       memW.style.width = '0%';
       memBar.dataset.pool = 'false';
       memKv.style.width = '0%';
       root.dataset.over = 'false';
-      memText.textContent = cap > 0 ? `? / ${fmtGb(cap)} GB` : 'memory ?';
+      memText.textContent = cap > 0 ? `?${NB}/${NB}${fmtGb(cap)}${NB}GB` : 'memory ?';
     }
 
     const bits = [];
@@ -551,15 +560,15 @@ export function createSpeedometer(host) {
     if (state === 'ok' && r.confidence === 'low') bits.push('low-confidence estimate');
     const kvTip = r?.kvSuggestion;
     if (kvTip?.fullTps?.[1] != null)
-      bits.push(`${kvTip.bits}-bit KV cache: ${fmtTps(kvTip.fullTps[1])} when full`);
+      bits.push(`${kvTip.bits}-bit KV cache: ${fmtTps(kvTip.fullTps[1])}${NB}when full`);
     if (state !== 'ok' && r?.reason) bits.push(r.reason);
-    if (r?.powerW != null) bits.push(`${Math.round(r.powerW)} W`);
+    if (r?.powerW != null) bits.push(`${Math.round(r.powerW)}${NB}W`);
     const usd = fmtUsd(r?.electricityUsdPerHour);
     if (usd) bits.push(`${usd}/h`);
     // Time to first token for the stated prompt (wow6): estimate, and a public run where one exists.
     const first = state === 'ok' && ttft ? ttftText(ttft) : null;
     if (first) bits.push(first.short);
-    foot.textContent = bits.join(' · ');
+    foot.textContent = bits.join(`${NB}· `);
     foot.title = foot.textContent;
 
     // Measured: the public run closest to this build (measured.js), beside the estimate.

@@ -1303,6 +1303,8 @@
           "each": "niceChips",
           "item": {
             "label": "{each.key|phrase:req.chip}",
+            "sr": "{@chip.nice_sr}",
+            "toggle": true,
             "action": "{each.action}",
             "hl": "{each.on}",
             "w": 200
@@ -2223,6 +2225,22 @@
         "label": "{option.label}",
         "icon": "model"
       },
+      "facts": [
+        { "label": "Family", "value": "{item.name}" },
+        {
+          "label": "Models here",
+          "value": "{item.modelCount|int}: {item.modelNames}",
+          "spoken": "{item.modelCount|int} models: {item.modelNames}"
+        },
+        { "label": "Smallest", "value": "{item.smallest} parameters" },
+        { "label": "Largest", "value": "{item.largest} parameters" },
+        {
+          "label": "Newest",
+          "value": "{item.newestName} ({item.newestCreated|shortMonth})",
+          "spoken": "{item.newestName}, from {item.newestCreated|month}"
+        },
+        { "label": "Licences", "value": "{item.licences}" }
+      ],
       "render": [
         {
           "when": "@familyShown",
@@ -3032,6 +3050,33 @@
           "spoken": "{item.created|month}"
         },
         {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/activeKind" } },
+            "right": { "literal": "moe" }
+          },
+          "label": "Parameters",
+          "value": "{item.params}, {item.activeParamsB} B active",
+          "spoken": "{item.paramsSpoken}, {item.activeParamsB} billion active per token"
+        },
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/activeKind" } },
+            "right": { "literal": "effective" }
+          },
+          "label": "Parameters",
+          "value": "{item.params}, {item.activeParamsB} B effective",
+          "spoken": "{item.paramsSpoken}, {item.activeParamsB} billion effective"
+        },
+        {
+          "when": {
+            "op": "not",
+            "arg": {
+              "op": "exists",
+              "value": { "ref": { "scope": "item", "pointer": "/activeKind" } }
+            }
+          },
           "label": "Parameters",
           "value": "{item.params}",
           "spoken": "{item.paramsSpoken}"
@@ -4480,20 +4525,31 @@
                   "left": {
                     "ref": {
                       "scope": "item",
-                      "pointer": "/fit"
+                      "pointer": "/shownFit"
                     }
                   },
                   "right": {
                     "literal": "offload"
                   }
                 },
-                "text": "{item.gb|gb} GB file · {item.ramGb|fixed1} GB in RAM"
+                "text": "{item.gb|gb} GB file · {item.shownRamGb|fixed1} GB in RAM"
               },
               {
-                "text": "{item.gb|gb} GB file · {item.fit|phrase:placement}"
+                "text": "{item.gb|gb} GB file · {item.shownFit|phrase:placement}"
               }
             ],
-            "memLabel": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB",
+            "memLabel": [
+              {
+                "when": {
+                  "op": "exists",
+                  "value": { "ref": { "scope": "item", "pointer": "/othersGb" } }
+                },
+                "text": "{hw.memory|phrase:word.memory_short} {item.shownGpuGb|fixed1} / {item.capacityGb} GB with the other model"
+              },
+              {
+                "text": "{hw.memory|phrase:word.memory_short} {item.gpuGb|fixed1} / {item.capacityGb} GB"
+              }
+            ],
             "memFrac": "{item.memFrac}",
             "reserveFrac": [
               {
@@ -4551,7 +4607,7 @@
                       "left": {
                         "ref": {
                           "scope": "item",
-                          "pointer": "/ramGb"
+                          "pointer": "/shownRamGb"
                         }
                       },
                       "right": {
@@ -4560,7 +4616,7 @@
                     }
                   ]
                 },
-                "text": "RAM +{item.ramGb|fixed1} GB of {hw.ramGb}"
+                "text": "RAM +{item.shownRamGb|fixed1} GB of {hw.ramGb}"
               },
               {
                 "when": {
@@ -4581,6 +4637,15 @@
             "ramFrac": "{item.ramFrac}",
             "speed": [
               {
+                "about": "Next to the other model the version lives elsewhere than alone (QA 3): its speed alone would mislead.",
+                "when": {
+                  "op": "ne",
+                  "left": { "ref": { "scope": "item", "pointer": "/shownFit" } },
+                  "right": { "ref": { "scope": "item", "pointer": "/fit" } }
+                },
+                "text": "{item.shownFit|phrase:speed} next to the other model · est."
+              },
+              {
                 "when": {
                   "op": "exists",
                   "value": { "ref": { "scope": "item", "pointer": "/tps" } }
@@ -4589,10 +4654,25 @@
               },
               { "text": "{item.fit|phrase:speed} · est." }
             ],
-            "status": {
-              "tone": "warn",
-              "text": "{@status.likely}"
-            }
+            "status": [
+              {
+                "when": {
+                  "op": "in",
+                  "left": { "ref": { "scope": "item", "pointer": "/shownFit" } },
+                  "right": { "literal": ["beside_none", "offload"] }
+                },
+                "text": {
+                  "tone": "{item.shownFit|phrase:tone.fit}",
+                  "text": "{item.shownFit|phrase:status.fit}"
+                }
+              },
+              {
+                "text": {
+                  "tone": "warn",
+                  "text": "{@status.likely}"
+                }
+              }
+            ]
           }
         },
         {
@@ -5001,7 +5081,7 @@
                   },
                   "text": "bad"
                 },
-                { "text": "{item.fit|phrase:tone.fit}" }
+                { "text": "{item.shownFit|phrase:tone.fit}" }
               ],
               "text": [
                 {
@@ -5012,7 +5092,7 @@
                   },
                   "text": "{@status.ctx_too_long}"
                 },
-                { "text": "{item.fit|phrase:status.ctx}" }
+                { "text": "{item.shownFit|phrase:status.ctx}" }
               ]
             }
           }
@@ -6402,7 +6482,7 @@
           }
         ]
       },
-      "say": "{fit|phrase:consequence.fit}"
+      "say": "{fitSaid.key|phrase:consequence.fit}"
     },
     {
       "when": {
@@ -6466,7 +6546,16 @@
           }
         ]
       },
-      "say": "{@consequence.speed}"
+      "say": [
+        {
+          "when": {
+            "op": "exists",
+            "value": { "ref": { "scope": "context", "pointer": "/engineSpread" } }
+          },
+          "text": "{@consequence.speed_engines}"
+        },
+        { "text": "{@consequence.speed}" }
+      ]
     },
     {
       "about": "A quantized KV cache that changes fit or speed materially for this build (capacity.js kvSuggestion): said when the machine, version, engine, context or sessions change and no KV cache was picked.",

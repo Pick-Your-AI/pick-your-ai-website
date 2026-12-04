@@ -68,6 +68,9 @@ const TEXT_FIXES = [
     /^no Compliance API Logs Platform on Business$/,
     'no — the audit-log platform (Compliance API) is on Enterprise, not Business',
   ],
+  // Names quoted with straight single quotes ('Google Workspace', a FedRAMP listing) read as
+  // stray marks in buyer text: typographic double quotes instead.
+  [/(^|[\s(;,/])'([^'\n]+?)'(?=$|[\s,;:.)/—])/g, '$1“$2”'],
 ];
 /** Every string in `value` with TEXT_FIXES applied (a new value; the input is not changed). */
 function fixText(value) {

@@ -615,8 +615,11 @@
           <div id="correction" class="correction" hidden>
             <p>
               Correcting turn <span id="correction-turn"></span>. The screen is back to how it was
-              before that turn. Say or click what should have happened, then save. If a word was
-              misheard, add it to the dictionary in the drawer.<span id="correction-steps"></span>
+              before that turn. Say or click what should have happened: that answer is saved as the
+              correction and this closes. If the turn should have changed nothing, press Done
+              correcting. If a word was misheard, add it to the dictionary in the drawer.<span
+                id="correction-steps"
+              ></span>
             </p>
             <div class="row">
               <label for="correction-note" class="status">Note (optional)</label>
@@ -626,7 +629,7 @@
                 autocomplete="off"
                 placeholder="e.g. 'the 4-bit one' meant the fastest card"
               />
-              <button id="correction-save" type="button">Save correction</button>
+              <button id="correction-save" type="button">Done correcting</button>
               <button id="correction-cancel" type="button">Cancel</button>
             </div>
           </div>
