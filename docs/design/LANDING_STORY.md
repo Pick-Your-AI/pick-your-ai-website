@@ -65,8 +65,8 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
 
 - **Reading order.** All copy stays in the document in reading order. The canvas and the still
   are `aria-hidden`.
-- **Nothing moves on its own.** The scene moves only with scroll and strikes; the hero's entrance
-  and the two-pass scroll cue finish in under five seconds.
+- **Nothing moves on its own.** The scene moves only with scroll and strikes; the block's
+  assembly on arrival (1.6 s) and the two-pass scroll cue finish in under five seconds.
 - **Reduced motion.** The story cuts between three still states (whole, apart, whole again) at the
   same scroll positions, with no blur; strikes carve without chips or sparks.
 - **Keyboard.** The Strike button carves the block, as a drag does. Focus on a call to action
@@ -75,9 +75,12 @@ blur. Here the dissolve is not a film: the particles are the block's own surface
 
 ## Performance
 
-- **First paint is one picture**: a still of the block captured from the scene (AVIF: 1920 and
-  960 wide, and 720 × 1280 for upright screens). The renderer and the marble textures load after
-  first paint; the canvas fades in over the still.
+- **First paint is the copy.** The hero text is crisp from the first frame (no entrance blur),
+  over the dark studio. The renderer and the marble textures load on the frame after; when the scene
+  can draw, the block assembles itself out of its points in about 1.6 s (the story's re-forming,
+  played once on arrival; skipped under reduced motion or if the page opens mid-story), while the
+  canvas fades in. The still of the block (AVIF: 1920 and 960 wide, and 720 × 1280 for upright
+  screens) is only for browsers that cannot run the scene.
 - **Off the main thread.** Where the browser can hand a canvas to a worker (OffscreenCanvas), the
   WebGL2 context, the shader compile, the baking and every frame happen there: measured on a
   production build in Chromium (RTX 4070 Ti), no main-thread task over 50 ms while the scene starts,

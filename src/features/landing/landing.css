@@ -36,9 +36,9 @@
 html[data-story] .demo-banner {
   position: relative;
   z-index: 41;
-  background: rgb(10 11 13 / 0.55);
+  /* Near-opaque rather than a backdrop blur: a composited strip snapped its 1px border unevenly. */
+  background: rgb(10 11 13 / 0.86);
   border-bottom-color: rgb(244 241 234 / 0.1);
-  backdrop-filter: blur(10px);
 }
 html[data-story] .demo-banner span {
   color: #c9c4ba;
@@ -90,11 +90,6 @@ html[data-story] .site-header .header-build {
 .story-still {
   object-fit: cover;
   object-position: 50% 50%;
-}
-/* The inlined placeholder: blurred a little more, and scaled so the blur has no hard edge. */
-.story-still[data-soft] {
-  filter: blur(14px);
-  transform: scale(1.06);
 }
 .story-canvas {
   display: block;
@@ -207,30 +202,6 @@ html[data-story] .site-header .header-build {
 .story-stage :focus-visible {
   outline: 2px solid var(--story-ivory);
   outline-offset: 3px;
-}
-
-/* First arrival: the hero's words resolve out of a blur, left to right. */
-@keyframes story-word-in {
-  from {
-    opacity: 0;
-    filter: blur(12px);
-    transform: translate3d(0, 0.3em, 0);
-  }
-}
-/* Body copy and controls only rise into place: never faded, so their contrast holds every frame. */
-@keyframes story-fade-in {
-  from {
-    transform: translate3d(0, 10px, 0);
-  }
-}
-.story-title .story-w {
-  animation: story-word-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: calc(0.12s + var(--i) * 0.08s);
-}
-.story-lede,
-.story-hero .story-actions,
-.story-hint {
-  animation: story-fade-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.55s both;
 }
 
 /* The carving hint, under the block; the Strike button is its keyboard equivalent. */
@@ -377,18 +348,9 @@ html[data-story] .site-header .header-build {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story-title .story-w,
-  .story-lede,
-  .story-hero .story-actions,
-  .story-hint,
   .story-cue i::after {
     animation: none;
-  }
-  .story-cue i::after {
     transform: none;
     opacity: 0.6;
-  }
-  .story-canvas {
-    transition: none;
   }
 }

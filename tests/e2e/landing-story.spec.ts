@@ -14,6 +14,8 @@ async function sceneReady(page: Page) {
   await expect(page.locator('.story-stage')).toHaveAttribute('data-scene', 'ready', {
     timeout: 20_000,
   });
+  // On arrival the block assembles itself; the carving hint and Strike show once it is whole.
+  await expect(page.getByRole('button', { name: 'Strike' })).toBeVisible();
 }
 
 test('the scene compiles and starts where WebGL2 is available', async ({ page }) => {

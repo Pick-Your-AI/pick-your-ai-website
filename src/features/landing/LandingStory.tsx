@@ -15,8 +15,6 @@ import { Icon } from '../../components/icon';
 import stillLarge from '../../assets/landing/block-1920.avif';
 import stillSmall from '../../assets/landing/block-960.avif';
 import stillPortrait from '../../assets/landing/block-portrait.avif';
-import blurLandscape from '../../assets/landing/block-blur.avif';
-import blurPortrait from '../../assets/landing/block-blur-portrait.avif';
 import wrapUrl from '../../assets/landing/marble-wrap.webp';
 import topUrl from '../../assets/landing/marble-top.webp';
 import {
@@ -28,6 +26,7 @@ import {
   wordReveal,
   type StoryFrame,
 } from './timeline';
+import type { SceneState } from './marble';
 import type { SceneHost } from './scene-host';
 import './landing.css';
 
@@ -158,13 +157,24 @@ export default function LandingStory() {
     };
 
     let frame: StoryFrame = storyFrame(scrollU(), reduced);
+    // Arrival: once the scene can draw, the block assembles itself out of its points (about 1.6 s,
+    // the re-forming half of the story played on its own). Skipped under reduced motion, and as
+    // soon as the story itself is moving the stone.
+    let introStart = -1;
+    let intro = 1;
+    const INTRO_MS = 1600;
+    const arriving = (s: SceneState): SceneState => {
+      if (intro >= 1 || s.dissolve > 0) return s;
+      const e = 1 - Math.pow(1 - intro, 3);
+      return { ...s, dissolve: 1.05, orbit: 0, reform: 1.05 * e };
+    };
     const apply = (f: StoryFrame) => {
-      frame = f;
+      frame = { ...f, scene: arriving(f.scene) };
       setStyle(hero, f.hero.opacity, f.hero.blur, f.hero.y);
       hero.style.pointerEvents = f.hero.opacity > 0.5 ? '' : 'none';
       cue.style.opacity = f.cue.toFixed(3);
       // The carving hint belongs to the whole block: hidden while it is apart.
-      const whole = f.scene.dissolve < 0.02 || f.scene.reform > 1.04;
+      const whole = frame.scene.dissolve < 0.02 || frame.scene.reform > 1.04;
       hint.style.opacity = whole ? '1' : '0';
       hint.style.visibility = whole ? '' : 'hidden';
       f.chapters.forEach((c, i) => {
@@ -198,11 +208,12 @@ export default function LandingStory() {
         shown += (target - shown) * (1 - Math.exp(-dt / 0.11));
         if (Math.abs(target - shown) < 1e-4) shown = target;
       }
+      if (introStart >= 0 && intro < 1) intro = Math.min(1, (now - introStart) / INTRO_MS);
       apply(storyFrame(shown, reduced));
       markHeader();
       // The scene draws itself (scene-host.ts); it only needs to know where the story is.
       scene?.setState(frame.scene);
-      if (shown !== target) raf = requestAnimationFrame(tick);
+      if (shown !== target || intro < 1) raf = requestAnimationFrame(tick);
     };
     const wake = () => {
       if (raf || disposed) return;
@@ -291,12 +302,16 @@ export default function LandingStory() {
         // Split out on purpose: the renderer and the marble load after first paint.
         const { startScene } = await import('./scene-host');
         dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        if (!reduced && scrollU() < 0.05) {
+          intro = 0; // the first frame is already the cloud
+          apply(storyFrame(scrollU(), reduced)); // and the carving hint waits for the whole block
+        }
         const host = await startScene({
           canvas,
           faces: [wrapUrl, topUrl],
           reduced,
           size: [stageW, stageH, dpr],
-          state: storyFrame(scrollU(), reduced).scene,
+          state: arriving(storyFrame(scrollU(), reduced).scene),
         });
         if (disposed) {
           host.dispose();
@@ -305,6 +320,7 @@ export default function LandingStory() {
         scene = host;
         stage.dataset.scene = 'ready';
         setReady(true);
+        if (intro < 1) introStart = performance.now();
         wake();
       } catch (error) {
         scene = null;
@@ -370,13 +386,9 @@ export default function LandingStory() {
       style={{ '--story-span': STORY_LENGTH + 1 } as CSSProperties}
     >
       <div ref={stageRef} className="story-stage" data-scene="loading">
-        {/*
-         * The scene's own first frame, captured from it (upright screens get their own framing).
-         * Until the scene draws it is a tiny, softened version (inlined, under 1 kB), which the live
-         * scene then brings into focus; only where the scene cannot run does the sharp still load.
-         */}
+        {/* Only where the scene cannot run: a still of its first frame (upright screens framed apart). */}
         {failed ? (
-          <picture key="sharp">
+          <picture>
             <source media="(max-aspect-ratio: 4/5)" srcSet={stillPortrait} />
             <img
               className="story-still"
@@ -389,19 +401,7 @@ export default function LandingStory() {
               decoding="async"
             />
           </picture>
-        ) : (
-          <picture key="soft">
-            <source media="(max-aspect-ratio: 4/5)" srcSet={blurPortrait} />
-            <img
-              className="story-still"
-              data-soft=""
-              src={blurLandscape}
-              width={96}
-              height={54}
-              alt=""
-            />
-          </picture>
-        )}
+        ) : null}
         <canvas ref={canvasRef} className="story-canvas" aria-hidden="true" />
         <div className="story-scrim" aria-hidden="true" />
 
