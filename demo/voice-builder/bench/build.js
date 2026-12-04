@@ -279,9 +279,9 @@ export function mixOf(c) {
 }
 
 /**
- * One deployment's memory on the machine (estimates from the load model): its weights (the file
+ * One deployment's memory on one machine (estimates from the load model): its weights (the file
  * alone), its engine's own overhead, the cache its engine reserves up front, and the cache that
- * grows only while it is busy, at the 95th percentile of streams. A swapped-out or not yet ready
+ * grows only while it is busy, at the 95th percentile of that machine's streams. A swapped-out or not yet ready
  * model holds none, and deployments that share one loaded copy (same model, version and engine)
  * count it once, at the first of them.
  */
@@ -290,7 +290,8 @@ export function deploymentMemory(d) {
   const m = r?.memory;
   if (!m || d.resident !== true || r.sharesModelWith?.some((j) => j < r.index))
     return { weights: 0, overhead: 0, reserved: 0, busy: 0 };
-  const streams = r.streams?.p95 ?? r.streams?.pq ?? 0;
+  // The machine's own busy streams: weights and caches are held per machine, not per build.
+  const streams = r.streams?.perMachine?.p95 ?? r.streams?.p95 ?? 0;
   return {
     weights: m.weightsGb ?? 0,
     overhead: m.overheadGb ?? 0,
@@ -919,6 +920,13 @@ const UNIFIED_STYLE = {
   strixhalo: { w: 164, d: 120, fans: 2, chassis: true },
   dgxspark: { w: 160, d: 130, fans: 0, grille: true, chassis: true },
 };
+// Machines drawn as the closest existing one: the same enclosure family, their own label.
+Object.assign(UNIFIED_STYLE, {
+  studiom5max: UNIFIED_STYLE.studiom5u, // Mac Studio
+  minim6: UNIFIED_STYLE.minim5pro, // Mac mini
+  aihalo495: UNIFIED_STYLE.strixhalo, // Ryzen AI Max+ mini PC
+  hpz2g1a: UNIFIED_STYLE.strixhalo,
+});
 
 function unifiedBoard(c, { headers = true, unit = 0 } = {}) {
   const hw = c.hw;
@@ -2155,11 +2163,10 @@ export function sceneOf(c) {
   if (route === 'rented_gpu') {
     const gpus = Number(factOf(cand, 'gpus')?.value) || 1;
     const gpuName = factText(factOf(cand, 'gpu')) ?? cand?.title ?? '';
-    // GPU memory from the offer's fact (all GPUs together), else from the GPU's own name ("H100
-    // 80GB"); unknown draws unlabelled cells.
-    const total = Number(factOf(cand, 'vram')?.value);
+    // Memory of each GPU from the offer's own fact (billed GPUs all share it), else from the
+    // GPU's own name ("H100 80GB"); unknown draws unlabelled cells.
     const vram =
-      (total > 0 ? total / gpus : null) ||
+      Number(factOf(cand, 'gpuVram')?.value) ||
       Number(/(\d+)\s*GB/i.exec(`${gpuName} ${cand?.title ?? ''}`)?.[1]) ||
       null;
     const h = cand?.hourly;
@@ -2557,6 +2564,8 @@ function hybridScene(c) {
       rack: local ? rackOf(c, cand) : null,
       share: shareText(leg.share),
       data: dataClassWord(leg.dataClass),
+      blocked: leg.blocked ?? null,
+      unconfirmed: leg.unconfirmed ?? false,
       operator: cand ? (factText(factOf(cand, 'provider')) ?? cand.vendor ?? null) : null,
     };
   });
@@ -2568,6 +2577,7 @@ function hybridScene(c) {
     deviceWord: DEVICE_WORD[DEVICE_FORM[device] ?? 'unknown'],
     deviceKnown: device != null,
     legs,
+    blockedReason: c.legsBlockedReason ?? null,
     total: c.hybridTotal ?? null,
     cand: null,
     chosen: legs.length > 0 && legs.every((l) => l.cand),
@@ -2891,11 +2901,14 @@ function hybridBench(c, s, frame) {
   s.legs.slice(0, 2).forEach((leg, i) => {
     const to = LEG_AT[i];
     const end = [to[0] * 0.62, to[1] + 30];
-    add(`hflow:${leg.key}`, 5, hybridFlow(from, end));
+    // A blocked leg is not a flow: the boundary forbids it, so nothing is drawn to it.
+    if (!leg.blocked) add(`hflow:${leg.key}`, 5, hybridFlow(from, end));
     const mid = [(from[0] + end[0]) / 2, (from[1] + end[1]) / 2];
     const lines = [
       `${leg.data} · ${leg.share}`,
-      `to ${leg.cand?.title ?? `${leg.routeWord} (not chosen)`}`,
+      leg.blocked
+        ? `not allowed: ${leg.routeWord}`
+        : `to ${leg.cand?.title ?? `${leg.routeWord} (${leg.unconfirmed ? 'not confirmed' : 'not chosen'})`}`,
     ];
     const plan = { x: i === 0 ? mid[0] - 104 : mid[0] + 4, y: mid[1] - 6, w: 100, d: 19, r: 1.4 };
     add(
@@ -2971,11 +2984,15 @@ function describeRack(s) {
 
 function describeHybrid(s) {
   if (!s.legs.length) return 'Your setup: split across two ways, legs not set yet.';
-  const legs = s.legs.map(
-    (l) =>
-      `${l.share} of the work, ${l.data}, goes to ${l.cand?.title ?? `${l.routeWord} (not chosen yet)`}`,
+  const legs = s.legs.map((l) =>
+    l.blocked
+      ? `${l.share} of the work, ${l.data}, cannot go to ${l.routeWord}: ${l.blocked}`
+      : l.unconfirmed
+        ? `${l.share} of the work, ${l.data}, has no confirmed ${l.routeWord} yet`
+        : `${l.share} of the work, ${l.data}, goes to ${l.cand?.title ?? `${l.routeWord} (not chosen yet)`}`,
   );
-  return `Your setup: from ${s.deviceWord}, ${legs.join('; ')}. No fallback between the legs: if one is down its work waits.`;
+  const stop = s.blockedReason ? ` ${s.blockedReason}.` : '';
+  return `Your setup: from ${s.deviceWord}, ${legs.join('; ')}.${stop} No fallback between the legs: if one is down its work waits.`;
 }
 
 // ---------- the figure ----------
@@ -3081,7 +3098,7 @@ export function buildBench(
             plates: `plates:${d.key}:`,
             svg: shuttleSvg(),
             lap: lapSeconds(d.result?.perStreamTps?.p50),
-            cars: carsFor(d.result?.streams?.p95),
+            cars: carsFor(d.result?.streams?.perMachine?.p95),
             ...shuttleTrack(g),
           });
         P = frame;

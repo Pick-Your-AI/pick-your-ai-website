@@ -1,11 +1,19 @@
 // Measured overlay (measured.js, measured.json) and the per-class decode calibration
 // (estimator.js calibrationOf, defaultSlotsOf; catalog engine `calibration.classes`).
 // Run: node demo/voice-builder/measured.check.mjs
+import { createPhrasebook } from './template.js';
+import book from './phrasebook.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import catalog from './catalog.json' with { type: 'json' };
 import data from './measured.json' with { type: 'json' };
 import { MEASURED, measuredFor, publicRecord } from './measured.js';
-import { decodeRate, defaultSlotsOf, machineOf, placeArtifact } from './estimator.js';
+import {
+  classCalibrationOf,
+  decodeRate,
+  defaultSlotsOf,
+  machineOf,
+  placeArtifact,
+} from './estimator.js';
 
 const checks = [];
 const check = (name, fn) => checks.push([name, fn]);
@@ -107,6 +115,9 @@ check(
     // Other sessions, other machines and quantized caches never stand in for the build.
     assert.equal(at('4bit', 'mlx', 1024, { sessions: 8 }), null);
     assert.equal(at('4bit', 'mlx', 200000), null);
+    // A default-cache measurement never corroborates a quantized cache, and the default (f16) still matches.
+    assert.equal(at('4bit', 'mlx', 1024, { kvCache: 'kv8' }), null);
+    assert.equal(at('4bit', 'mlx', 1024, { kvCache: 'f16' }).tps, 54.7);
     assert.equal(
       measuredFor({ hwId: 'mbair5', modelId: 'q27', artifact: artifact(q27, 'BF16') }),
       null,
@@ -156,8 +167,18 @@ check(
         if (k.confidence === 'medium') assert.ok(ho.within20 >= 0.5, `${e.id}/${id}`);
       }
     }
-    for (const low of ['intel-arc', 'legacy-datacenter', 'igpu', 'datacenter'])
+    for (const low of ['intel-arc', 'legacy-datacenter', 'igpu', 'nvidia-datacenter'])
       assert.equal(cls[low].confidence, 'low', low);
+    // A class an engine has no fit for borrows its nearest measured class, named, at low confidence.
+    const near = classCalibrationOf(engine('vllm'), 'amd-instinct');
+    assert.equal(near.nearest, 'nvidia-datacenter');
+    assert.equal(near.confidence, 'low');
+    assert.equal(
+      near.decodeEfficiency,
+      engine('vllm').calibration.classes['nvidia-datacenter'].decodeEfficiency,
+    );
+    assert.equal(classCalibrationOf(engine('ollama'), 'amd-instinct').nearest, 'amd-radeon');
+    assert.equal(classCalibrationOf(engine('llamacpp'), 'amd-radeon').nearest, undefined);
     for (const h of catalog.hardware) assert.ok(h.speedClass, `${h.id}: speedClass`);
     // A 40-layer MoE model on an RTX 5090 pays 40 × moeLayerUs per token on llama.cpp.
     const m = model('q36');
@@ -259,6 +280,78 @@ check('phones: LiteRT-LM model-card runs, with time to first token, on the same 
   // Rows elsewhere carry no time to first token.
   assert.ok(data.rows.filter((r) => r.tt != null).every((r) => r.src === 'hf:litert-community'));
   assert.equal(data.sources['hf:litert-community'].licence, 'Apache-2.0 (model card repository)');
+});
+
+// Browser-free stubs: gauge.js reads matchMedia at load.
+globalThis.matchMedia ??= () => ({ matches: true, addEventListener() {}, addListener() {} });
+const gauge = await import('./gauge.js');
+const { applyTurn, initialState } = await import('./engine.js');
+const { deriveContext } = await import('./providers.js');
+const { cellOf, measure } = await import('./compare.js');
+const built = (acts) =>
+  deriveContext(
+    acts.reduce(
+      (s, [slot, value]) => applyTurn(s, [{ type: 'set', slot, value }]).state,
+      initialState(),
+    ).values,
+  );
+const strip = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+check('a near measured row always says what differs, in every formatter (split only)', () => {
+  const mz = measuredFor({
+    hwId: 'desktop4090',
+    gpus: 2,
+    modelId: 'gemma26',
+    artifact: artifact(model('gemma26'), 'Q8_0'),
+    engineId: 'llamacpp',
+    split: 'layer',
+  });
+  assert.equal(mz.match, 'near');
+  // The source recorded no split: unrecorded is not "different".
+  assert.deepEqual(mz.differs, ['splitUnrecorded']);
+  for (const text of [
+    gauge.measuredNear(mz),
+    gauge.measuredText(mz),
+    gauge.measuredWords(mz),
+    strip(gauge.measuredHtml(mz)),
+  ])
+    assert.match(text, /unrecorded GPU split/);
+  for (const text of [gauge.measuredNear(mz), gauge.measuredText(mz), gauge.measuredWords(mz)])
+    assert.doesNotMatch(text, /different GPU split/);
+});
+
+check('the near-measured summary names what is unmatched in words, never a raw code', () => {
+  const text = createPhrasebook(book).say('summary.verified_near', {
+    chosen: { measured: { differs: ['splitUnrecorded', 'depth'] } },
+  });
+  assert.doesNotMatch(text, /splitUnrecorded|differs in/);
+  assert.match(text, /GPU split.*not record/);
+});
+
+check('an idle percentile is shown as idle, never 0.0 tok/s or ∞× slower', () => {
+  const idle = measure(
+    built([
+      ['hw', 'studiom5u'],
+      ['count', 2],
+      ['model', 'lfm3'],
+      ['recipe', '8bit'],
+      ['engine', 'mlx'],
+      ['users', 2],
+      ['profile', 'chat'],
+      ['ctx', 32768],
+    ]),
+  );
+  assert.equal(idle.r.aggregateTps, 0);
+  assert.equal(idle.r.busyStreams, 0);
+  assert.ok(idle.r.aggregateTpsBusy > 0);
+  const busy = {
+    r: { fits: true, aggregateTps: 454, busyStreams: 4, percentile: 0.95 },
+    concurrency: 4,
+  };
+  const text = strip(cellOf('total', idle, busy, { aggregate: 454 }));
+  assert.match(text, /idle at p95/);
+  assert.match(text, /while at least one stream is busy/);
+  assert.doesNotMatch(text, /0\.0|∞|Infinity|NaN|slower/);
 });
 
 let failed = 0;

@@ -230,7 +230,7 @@ export function createTour({ act, quiet, voice, values }) {
       `<div class="tour-ctl">` +
       `<button type="button" data-t="back" aria-keyshortcuts="ArrowLeft">‹ Back</button>` +
       `<button type="button" data-t="pause" aria-keyshortcuts="Space" aria-pressed="false">Pause</button>` +
-      `<button type="button" data-t="next" aria-keyshortcuts="ArrowRight">Next ›</button>` +
+      `<button type="button" class="tour-bar-next" data-t="next" aria-keyshortcuts="ArrowRight">Next ›</button>` +
       `<label class="tour-voice" hidden><input type="checkbox" data-t="voice" /> Read <span class="tour-long">replies </span>aloud <span class="tour-small">(paid<span class="tour-long"> voice</span>)</span></label>` +
       `<button type="button" data-t="exit" aria-keyshortcuts="Escape" aria-label="Exit tour">Exit<span class="tour-long"> tour</span></button>` +
       `</div>`;
@@ -282,8 +282,10 @@ export function createTour({ act, quiet, voice, values }) {
     note('');
     bar.querySelector('.tour-fill').style.setProperty('--tour-p', '0');
     bar.querySelector('[data-t="back"]').disabled = index === 0;
-    bar.querySelector('[data-t="next"]').textContent = 'Next ›';
-    bar.querySelector('[data-t="next"]').dataset.t = 'next';
+    // After the end card this button is the Restart one: find it by its place, not its action.
+    const next = bar.querySelector('.tour-bar-next');
+    next.textContent = 'Next ›';
+    next.dataset.t = 'next';
     bar.classList.remove('is-end');
   }
   function note(text) {
@@ -313,7 +315,7 @@ export function createTour({ act, quiet, voice, values }) {
     bar.querySelector('.tour-notice').hidden = true;
     note('');
     bar.querySelector('.tour-fill').style.setProperty('--tour-p', '1');
-    const next = bar.querySelector('[data-t="next"]');
+    const next = bar.querySelector('.tour-bar-next');
     next.textContent = 'Restart';
     next.dataset.t = 'restart';
     bar.querySelector('[data-t="back"]').disabled = false;

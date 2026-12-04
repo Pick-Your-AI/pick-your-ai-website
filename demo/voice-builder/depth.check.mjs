@@ -43,19 +43,21 @@ check('depth curve: speed only falls as conversations fill the window', () => {
 
 check('an 8-bit KV cache about halves the cache bytes (block scales add 1/16)', () => {
   const m = model('q27');
-  const f16 = kvCacheGb(m, 262144);
+  // The recurrent state is fixed and keeps its own precision: only the rest scales with the option.
+  const state = (m.kv.state.layers * m.kv.state.bytesPerLayer) / 1e9;
+  const f16 = kvCacheGb(m, 262144) - state;
   for (const [e, id, ratio] of [
     ['llamacpp', 'q8_0', 34 / 64],
     ['ollama', 'q8_0', 34 / 64],
     ['vllm', 'fp8', 0.5],
   ]) {
     const kv = kvOptionOf(engine(e), id);
-    assert.ok(Math.abs(kvCacheGb(m, 262144, kv) / f16 - ratio) < 1e-9, `${e} ${id}`);
+    assert.ok(Math.abs((kvCacheGb(m, 262144, kv) - state) / f16 - ratio) < 1e-9, `${e} ${id}`);
   }
   // mlx-lm keeps the first 5,000 tokens at 16 bits (--quantized-kv-start).
   const mlx = kvOptionOf(engine('mlx'), 'kv8');
   assert.equal(kvCacheGb(m, 4000, mlx), kvCacheGb(m, 4000));
-  assert.ok(kvCacheGb(m, 262144, mlx) / f16 < 0.55);
+  assert.ok((kvCacheGb(m, 262144, mlx) - state) / f16 < 0.55);
 });
 
 check(

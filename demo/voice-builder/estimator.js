@@ -60,13 +60,18 @@ export const runtimesOf = (e) => e.runtimes ?? [{ formats: e.formats, backends: 
 /**
  * Does this engine run a file of this format on this machine? The contract's engine rules
  * (canonical.js) must pass, and one of the engine's runtimes must take both (the runtime relation
- * only narrows what the contract admits).
+ * only narrows what the contract admits). Given the artifact itself instead of its format, a file
+ * whose quantization needs certain backends (catalog artifact `backends`: NVFP4 on CUDA only,
+ * `assumptions.artifactBackendsNote`) runs only on a machine with one of them.
  */
 export const runs = (e, format, hw) =>
-  engineRulesPass(e, format, hw) &&
-  runtimesOf(e).some(
-    (r) => r.formats.includes(format) && r.backends.some((b) => backendsOf(hw).includes(b)),
-  );
+  typeof format === 'object'
+    ? (!format.backends || format.backends.some((b) => backendsOf(hw).includes(b))) &&
+      runs(e, formatOf(format), hw)
+    : engineRulesPass(e, format, hw) &&
+      runtimesOf(e).some(
+        (r) => r.formats.includes(format) && r.backends.some((b) => backendsOf(hw).includes(b)),
+      );
 
 /**
  * Sessions one engine serves at once with files of this format on one machine: its stated
@@ -86,7 +91,7 @@ export function enginesFor(hw, artifact, p) {
   const format = formatOf(artifact);
   return ENGINES.filter(
     (e) =>
-      runs(e, format, hw) &&
+      runs(e, artifact, hw) &&
       (!e.models?.only || e.models.only.includes(MODEL_OF.get(artifact))) &&
       !(p?.ramGb > 0 && e.offload === false) &&
       (p?.sessions ?? 1) <= sessionLimit(e, format),
@@ -155,6 +160,17 @@ export const hostOf = (base) =>
  */
 export function hostMemoryOf(base, ramGb) {
   if (!(ramGb > 0)) return null;
+  // Fixed host memory with its own documented bandwidth (catalog `hostRamGBs`).
+  if (base.hostRamGBs)
+    return {
+      gbs: base.hostRamGBs,
+      assumed: false,
+      hostId: null,
+      label: base.hostRamLabel ?? null,
+      note: base.hostRamNote ?? null,
+      source: base.gpuBandwidthSource ?? null,
+      fixed: true,
+    };
   const host = hostOf(base);
   if (!host?.memory)
     return { gbs: A.systemRamBandwidthGBs, assumed: true, hostId: null, note: null };
@@ -249,7 +265,9 @@ export function machineOf(
   const chosenOk = splitChosen && (!engine || splitsOf(engine).includes(splitChosen));
   const splitNow =
     gpus > 1 ? (chosenOk ? splitChosen : splitChosen ? null : splitOf(base, engine)) : null;
-  const ramGb = base.ramConfigurable && ram != null ? Number(ram) : null;
+  // Memory the machine always has next to its GPU (catalog `hostRamGb`: DGX Station's LPDDR5X)
+  // is separate from configurable RAM; a spill may use either.
+  const ramGb = base.ramConfigurable && ram != null ? Number(ram) : (base.hostRamGb ?? null);
   const dedicated = base.memory === 'dedicated';
   const slotId = link && link !== 'pcie' && link !== 'nvlink' ? link : slots;
   const wiring = dedicated ? gpuLinksOf(base, gpus, slotId) : null;
@@ -380,13 +398,71 @@ export function kvOptionOf(engine, id = null) {
  */
 export function kvCacheGb(model, tokens, kv = null) {
   if (!model.kv) return null;
-  const { layers, kvHeads, headDim, mla } = model.kv;
+  const { layers, kvHeads, headDim, mla, window } = model.kv;
+  const bytes = kv?.bytesPerElement ?? A.kvBytesPerElement;
+  // Bytes of `n` cached entries at `perToken` elements each: the first `wide` stay 16-bit.
+  // `wide` counts entries; default the first `startTokens` tokens (one entry per token).
+  const bytesOf = (perToken, n, wide = Math.min(n, kv?.startTokens ?? 0)) =>
+    perToken * (wide * A.kvBytesPerElement + (n - wide) * bytes);
   const perToken = mla
     ? layers * (mla.kvLoraRank + mla.ropeHeadDim)
     : 2 * layers * kvHeads * headDim;
-  const wide = Math.min(tokens, kv?.startTokens ?? 0);
-  const bytes = kv?.bytesPerElement ?? A.kvBytesPerElement;
-  return (perToken * (wide * A.kvBytesPerElement + (tokens - wide) * bytes)) / 1e9;
+  // Sliding-window layers (catalog `kv.window`, from config.json layer_types / sliding_window)
+  // keep only the last `window.tokens` tokens: a second term capped by the window.
+  const local = window
+    ? bytesOf(2 * window.layers * window.kvHeads * window.headDim, Math.min(tokens, window.tokens))
+    : 0;
+  // A sparse-attention indexer keeps its own key cache (catalog `kv.indexer`, from config.json
+  // index_head_dim / index_kpool): keys only, one per `compression` tokens.
+  const ix = model.kv.indexer;
+  const indexer = ix
+    ? bytesOf(
+        ix.layers * (ix.kvHeads ?? 1) * ix.headDim,
+        Math.ceil(tokens / (ix.compression ?? 1)),
+        // --quantized-kv-start counts original tokens: they stay 16-bit in the compressed index too.
+        Math.ceil(Math.min(tokens, kv?.startTokens ?? 0) / (ix.compression ?? 1)),
+      )
+    : 0;
+  // Recurrent (linear-attention) layers keep a fixed state per session, whatever the context
+  // (catalog `kv.state`, its own precision: not the cache quantization).
+  const state = stateBytesOf(model.kv.state);
+  return (bytesOf(perToken, tokens) + local + indexer + state) / 1e9;
+}
+
+/** Bytes of the fixed per-session recurrent state the catalog sizes; 0 for the part it does not. */
+function stateBytesOf(s) {
+  if (!s) return 0;
+  if (s.bytesPerLayer != null) return s.layers * s.bytesPerLayer;
+  // Elements known, element size sourced (`bytesPerElement`).
+  if (s.elementsPerLayer != null && s.bytesPerElement != null)
+    return s.layers * s.elementsPerLayer * s.bytesPerElement;
+  return 0;
+}
+
+/**
+ * True when the model keeps a recurrent state per session whose size the catalog cannot give
+ * (unsourced dtype, or a config not read): kvCacheGb is then a lower bound, so no placement may
+ * be called a fit from it. The state is per session, so more sessions only widen the gap.
+ */
+export function kvIsLowerBound(model) {
+  const s = model.kv?.state;
+  return (
+    Boolean(s) &&
+    s.bytesPerLayer == null &&
+    (s.elementsPerLayer == null || s.bytesPerElement == null)
+  );
+}
+
+/**
+ * What kind of model this is for the formulas: 'known' (a mixture of experts with expert counts),
+ * 'unknown' (a mixture of experts whose counts are not recorded: `experts: null` with fewer
+ * active than total parameters) or 'dense'. A dense model never pays routing costs, whether its
+ * record omits `experts` or sets it null.
+ */
+export function moeKindOf(model) {
+  if (model.experts?.total && model.experts?.active) return 'known';
+  const active = model.activeParamsB ?? model.paramsB;
+  return model.experts !== undefined && active < model.paramsB ? 'unknown' : 'dense';
 }
 
 /**
@@ -400,7 +476,7 @@ export function kvCacheGb(model, tokens, kv = null) {
 export function weightsReadGb(model, artifact, sessions = 1) {
   const total = model.paramsB;
   const active = model.activeParamsB ?? total;
-  if (sessions <= 1 || active >= total || model.experts === undefined)
+  if (sessions <= 1 || active >= total || moeKindOf(model) === 'dense')
     return artifact.gb * (active / total);
   if (!model.experts?.total || !model.experts?.active) return null;
   const { total: E, active: k } = model.experts;
@@ -447,14 +523,38 @@ export function copyWeightsGb(model, artifact, hw) {
 /**
  * Measured calibration of one engine on one class of machine (catalog hardware `speedClass`):
  * the engine's own `calibration.classes` entry, else that of the engine whose kernels it runs
- * (`calibration.classesFrom`: Ollama and LM Studio run llama.cpp's GGML kernels), else null.
+ * (`calibration.classesFrom`: Ollama and LM Studio run llama.cpp's GGML kernels), else the
+ * nearest measured class the engine has (`assumptions.nearestSpeedClass`, in order), whose values
+ * are then used at low confidence and named (`nearest`), else null.
  */
 export function classCalibrationOf(engine, speedClass) {
   if (!engine || !speedClass) return null;
-  const own = engine.calibration?.classes?.[speedClass];
+  const of = (cls) =>
+    engine.calibration?.classes?.[cls] ??
+    ENGINE_BY_ID.get(engine.calibration?.classesFrom)?.calibration?.classes?.[cls] ??
+    null;
+  const own = of(speedClass);
   if (own) return own;
-  const from = ENGINE_BY_ID.get(engine.calibration?.classesFrom);
-  return from?.calibration?.classes?.[speedClass] ?? null;
+  for (const cls of A.nearestSpeedClass?.[speedClass] ?? []) {
+    const k = of(cls);
+    // A class entry without fitted values (vLLM on DGX Spark) has nothing to lend.
+    if (k?.decodeEfficiency == null) continue;
+    // Only the fitted values travel; the row counts and held-out errors are the other class's.
+    const lent = Object.fromEntries(
+      [
+        'decodeEfficiency',
+        'layerUs',
+        'moeLayerUs',
+        'kvReadFactor',
+        'prefillUtilisation',
+        'prefillMoeUtilisation',
+      ]
+        .filter((key) => k[key] != null)
+        .map((key) => [key, k[key]]),
+    );
+    return { ...lent, confidence: 'low', prefillConfidence: 'low', nearest: cls };
+  }
+  return null;
 }
 
 /**
@@ -470,13 +570,15 @@ export function classCalibrationOf(engine, speedClass) {
  */
 function calibrationOf(engine, model, hw) {
   const k = classCalibrationOf(engine, hw?.speedClass);
-  const moe = model.experts !== undefined;
+  const moe = moeKindOf(model) !== 'dense';
   const layerUs = k?.layerUs ?? engine?.layerUs ?? 0;
   const moeLayerUs = moe ? (k?.moeLayerUs ?? engine?.moeLayerUs ?? 0) : 0;
   const blocks = model.shape?.blocks ?? null;
   return {
     engineId: engine?.id ?? null,
     speedClass: k ? hw.speedClass : null,
+    // The measured class whose values stand in (assumptions.nearestSpeedClass), else null.
+    nearest: k?.nearest ?? null,
     // Where the efficiency comes from: this class of machine, the engine's all-class fit, or the
     // generic assumption (the derivation panel names it with the confidence).
     stratum:
@@ -490,7 +592,12 @@ function calibrationOf(engine, model, hw) {
     layerUs,
     moeLayerUs,
     blocks,
-    stepSeconds: blocks == null ? 0 : (blocks * (layerUs + moeLayerUs)) / 1e6,
+    // Blocks that pay `moeLayerUs` (routing): every block dispatches, only these route.
+    moeBlocks: moe ? (model.shape?.moeBlocks ?? blocks) : 0,
+    stepSeconds:
+      blocks == null
+        ? 0
+        : (blocks * layerUs + (moe ? (model.shape?.moeBlocks ?? blocks) : 0) * moeLayerUs) / 1e6,
     stepKnown: blocks != null || layerUs + moeLayerUs === 0,
     confidence: k?.confidence ?? 'low',
   };
@@ -786,6 +893,10 @@ function rateFor(model, p, hw, engine, sessions, kvBytes) {
  * read per step for all `p.sessions` (the load model passes the tokens its sessions hold).
  */
 export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = {}) {
+  // A file the chosen engine cannot run on this machine (an NVFP4 file off CUDA, MLX off Metal)
+  // has no speed, whichever way the engine was selected.
+  if (p.artifact && hw.engineId && !runs(ENGINE_BY_ID.get(hw.engineId), p.artifact, hw))
+    return null;
   if (!FITS.has(p.fit) || !model.paramsB || !hw.gpuBandwidthGBs) return null;
   const sessions = p.sessions ?? 1;
   // Slots are per server: a copy per GPU (data parallel) has the engine's slots on each.
@@ -836,14 +947,22 @@ export function decodeRate(model, p, hw, { kvReadGb = null, kvTokens = null } = 
     layerUs: best.c.layerUs,
     moeLayerUs: best.c.moeLayerUs,
     blocks: best.c.blocks,
+    moeBlocks: best.c.moeBlocks,
     gpuPath: hw.gpuPath
       ? { kind: hw.gpuPath.kind, gbs: hw.gpuPath.gbs, latencyUs: hw.gpuPath.latencyUs }
       : null,
     bandwidthGBs: hw.gpuBandwidthGBs,
     speedClass: best.c.speedClass,
+    nearestClass: best.c.nearest,
     // A placement no measurement backs (row split, tensor or micro-batched pipeline parallel) is
     // low confidence whatever the single-GPU calibration says.
     confidence: best.confidence ?? best.c.confidence,
+    // Measured for this class of machine (not the nearest class's, the engine's all-class or the
+    // generic values) and not capped to low by the placement: a speed to rank as calibrated.
+    calibrated:
+      best.c.stratum === 'class' &&
+      !best.c.nearest &&
+      (best.confidence ?? best.c.confidence) !== 'low',
     placement: best.placement,
     plan: best.plan,
     hostBandwidthGBs: best.hostGBs ?? null,
@@ -898,8 +1017,11 @@ export function placeArtifact(
   const copies = hw.copies ?? 1;
   const copyWeights = copyWeightsGb(model, artifact, hw);
   const totalGb = copies * (copyWeights + A.engineOverheadGb) + (kvGb ?? 0);
-  const fitOr = (fit) => (fit === 'none' || kvGb != null ? fit : 'unknown');
-  const common = { artifact, sessions, kvGb, totalGb, contextTokens, kv };
+  // `kvLowerBound`: the recurrent state is not sized, so a fit is not confirmed (capacity.js, load.js).
+  const kvLowerBound = kvIsLowerBound(model);
+  // A lower bound on the cache can prove a miss, never a fit: the unsized state may not fit.
+  const fitOr = (fit) => (fit === 'none' || (kvGb != null && !kvLowerBound) ? fit : 'unknown');
+  const common = { artifact, sessions, kvGb, kvLowerBound, totalGb, contextTokens, kv };
   let p;
   if (hw.memory === 'unified' && hw.unifiedGb == null) {
     // Memory not published (iPhones): only a published run of this very file on this machine,
@@ -960,11 +1082,17 @@ export function placeArtifact(
     }
   }
   if (!speed) return p;
-  const at = (t) => decodeRate(model, p, hw, { kvTokens: t })?.perStream ?? null;
+  const short = decodeRate(model, p, hw, {
+    kvTokens: Math.min(A.shortContextTokens, contextTokens / 2),
+  });
   return {
     ...p,
-    tps: at(Math.min(A.shortContextTokens, contextTokens / 2)),
-    tpsFull: at(contextTokens),
+    tps: short?.perStream ?? null,
+    tpsFull: decodeRate(model, p, hw, { kvTokens: contextTokens })?.perStream ?? null,
+    // The winning placement's own confidence and engine: what its speed rests on (null: no speed).
+    speedConfidence: short?.confidence ?? null,
+    speedCalibrated: short?.calibrated ?? false,
+    speedEngineId: short?.calibratedBy ?? null,
   };
 }
 
@@ -979,7 +1107,7 @@ export function placeArtifact(
  * compute by the GPUs and adds two all-reduces of the prompt's hidden states per block; a layer
  * split adds one hand-over of them per GPU boundary; weights kept in system RAM cross PCIe once
  * per micro-batch (`prefillChunkTokens`) to be multiplied on the GPU. null where the vendor states
- * no tensor rate (Apple, AMD, DGX Spark) or a link is unknown.
+ * no tensor rate (Apple, Intel Arc, DGX Spark, DGX Station) or a link is unknown.
  */
 export function prefillSeconds(model, p, hw, { promptTokens, cachedTokens = 0 }) {
   if (!FITS.has(p.fit) || !hw.tflopsFp16) return null;
@@ -988,7 +1116,7 @@ export function prefillSeconds(model, p, hw, { promptTokens, cachedTokens = 0 })
   const k = classCalibrationOf(engine, hw.speedClass);
   const keys = k?.prefillUtilisation ? [] : ['prefillUtilisation'];
   const uDense = k?.prefillUtilisation ?? A.prefillUtilisation;
-  const uLinear = model.experts !== undefined ? (k?.prefillMoeUtilisation ?? uDense) : uDense;
+  const uLinear = moeKindOf(model) !== 'dense' ? (k?.prefillMoeUtilisation ?? uDense) : uDense;
   const linear = 2 * (model.activeParamsB ?? model.paramsB) * 1e9 * U;
   const s = model.shape;
   const attention =

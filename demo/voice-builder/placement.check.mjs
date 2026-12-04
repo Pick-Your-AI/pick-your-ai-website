@@ -22,6 +22,14 @@ const model = (id) => catalog.models.find((m) => m.id === id);
 const hardware = (id) => catalog.hardware.find((h) => h.id === id);
 const engine = (id) => catalog.engines.find((e) => e.id === id);
 const artifact = (m, q) => m.artifacts.find((a) => a.q === q);
+/** Llama 3.3 70B with its 16-bit file as a GGUF (llama.cpp does not run safetensors files). */
+const llama70Gguf = () => {
+  const m = model('llama70');
+  return {
+    ...m,
+    artifacts: m.artifacts.map((a) => (a.q === 'BF16' ? { ...a, format: 'gguf' } : a)),
+  };
+};
 
 /** Placement and decode rate of one model version on a machine. */
 function run(
@@ -54,7 +62,7 @@ check('PCIe one-way rate: lanes × GT/s × 128/130 ÷ 8 (reference-build values)
 check('8 vs 12 channels: host DRAM bandwidth and the RAM stage scale by exactly 2/3', () => {
   // b06 (H14SSL-N, 12 × 64 GB) vs b07 (TURIND8X, 8 × 64 GB), same EPYC 9555, module and MT/s,
   // one RTX PRO 6000 Workstation Edition; Llama 3.3 70B BF16 spills the same bytes in both.
-  const m = model('llama70');
+  const m = llama70Gguf();
   const gpu = { ...hardware('pro6000'), host: 'epyc9555-12ch' };
   const twelve = run(m, 'BF16', gpu, { ram: 768, engineId: 'llamacpp' });
   const eight = run(
@@ -78,7 +86,7 @@ check('8 vs 12 channels: host DRAM bandwidth and the RAM stage scale by exactly 
 
 check('2 DIMMs per channel lower MT/s and the offload speed; more DIMMs add no channels', () => {
   // b08's MZ33-AR1: 12 × 64 GB at 1DPC runs 5200 MT/s, 24 × 64 GB at 2DPC 4000 MT/s.
-  const m = model('llama70');
+  const m = llama70Gguf();
   const gpu = { ...hardware('pro6000'), host: 'epyc9555-mz33' };
   const one = run(m, 'BF16', gpu, { ram: 768, engineId: 'llamacpp' });
   const two = run(m, 'BF16', gpu, { ram: 1536, engineId: 'llamacpp' });

@@ -48,17 +48,26 @@ export function publicRecord(r) {
 }
 
 export const MEASURED = data;
+/** The cache precisions an engine runs by default (catalog `kvCache` option flagged `default`),
+ * plus "none given": rows measured without a KV-cache setting are keyed null. */
+const DEFAULT_KV = new Set([
+  null,
+  undefined,
+  ...catalog.engines.flatMap((e) =>
+    (e.kvCache?.options ?? []).filter((o) => o.default).map((o) => o.id),
+  ),
+]);
 const HW = new Map(catalog.hardware.map((h) => [h.id, h]));
 const ENGINES = new Map(catalog.engines.map((e) => [e.id, e]));
 
 /**
  * The measured row that best matches a build, or null. Same machine (and GPU count), model,
- * file format and parallel sessions, with the default KV cache, are required. `match: 'exact'`
- * when the version's quant name, the engine (when one is chosen) and the cache-depth bucket are
- * the same too; 'near' when the version has the same bits under another name, another engine runs
+ * file format, parallel sessions and KV-cache precision (default when none is given) are required. `match: 'exact'`
+ * when the version's quant name, the engine (the one that produced the displayed speed), the
+ * split of several GPUs (rows record it as `sp`) and the cache-depth bucket are the same too; 'near' when the version has the same bits under another name, another engine runs
  * the same file format, the depth is one bucket away, or the row's own machine is a sibling of
  * the catalog's (`rig`: the measured configuration, e.g. more GPU cores and memory) (`differs`
- * names what differs: version, engine, depth, machine). Among candidates the closest wins
+ * names what differs: version, engine, split, depth, machine). Among candidates the closest wins
  * (quant, then engine, then depth), then the newest. `dated`: the source gives a date.
  */
 export function measuredFor({
@@ -69,6 +78,8 @@ export function measuredFor({
   engineId = null,
   kvTokens = catalog.assumptions.shortContextTokens,
   sessions = 1,
+  kvCache = null,
+  split = null,
 }) {
   if (!hwId || !modelId || !artifact) return null;
   const format = artifact.format ?? 'gguf';
@@ -77,7 +88,9 @@ export function measuredFor({
   for (const r of data.rows) {
     if (r.h !== hwId || r.m !== modelId || r.f !== format || r.g !== gpus || r.s !== sessions)
       continue;
-    if (r.kv) continue;
+    // A row measured with a quantized cache only corroborates that same cache; default-cache
+    // rows only the default (f16 / auto) one.
+    if ((r.kv ?? null) !== (DEFAULT_KV.has(kvCache) ? null : kvCache)) continue;
     const sameQuant = r.q === artifact.q && r.qm === 'exact';
     const nearQuant =
       r.q === artifact.q || Math.abs(artifactBits(modelId, r.q, format) - artifact.bits) < 1;
@@ -85,15 +98,21 @@ export function measuredFor({
     const sameEngine = !engineId || r.e === engineId;
     const depth = Math.abs(r.b - bucket);
     if (depth > 1) continue;
-    const score = (sameQuant ? 0 : 4) + (sameEngine ? 0 : 2) + depth;
+    // Several GPUs: the speed depends on how the model is split. A row whose split the source
+    // did not record (`sp` absent) cannot show it is the displayed one: near at best.
+    const sameSplit = gpus <= 1 || (split != null && r.sp === split);
+    // Different only when both are known; an unrecorded split is a gap, not a mismatch.
+    const splitKnownDifferent = !sameSplit && split != null && r.sp != null;
+    const score = (sameQuant ? 0 : 4) + (sameEngine ? 0 : 2) + (sameSplit ? 0 : 1) + depth;
     if (!best || score < best.score || (score === best.score && String(r.d) > String(best.row.d)))
-      best = { row: r, score, sameQuant, sameEngine, depth };
+      best = { row: r, score, sameQuant, sameEngine, sameSplit, splitKnownDifferent, depth };
   }
   if (!best) return null;
   const { row: r } = best;
   const differs = [
     ...(best.sameQuant ? [] : ['version']),
     ...(best.sameEngine ? [] : ['engine']),
+    ...(best.sameSplit ? [] : [best.splitKnownDifferent ? 'split' : 'splitUnrecorded']),
     ...(best.depth ? ['depth'] : []),
     ...(r.rig ? ['machine'] : []),
   ];
@@ -137,4 +156,33 @@ function artifactBits(modelId, q, format) {
     BITS.set(key, a?.bits ?? NaN);
   }
   return BITS.get(key);
+}
+
+/**
+ * The one measurement request for an evaluated placement, for every card and gauge: the machine
+ * (`base`, the catalog entry; `hw` the sized machine, same object where there is no split), the
+ * file, the engine, the KV-cache option actually placed (`kv`, a kvOptionOf result; a non-default
+ * one only matches rows measured with that cache), the sessions placed, and the cache depth.
+ */
+export function measuredForPlacement({
+  base,
+  hw = base,
+  model,
+  artifact,
+  engineId = null,
+  kv = null,
+  sessions = 1,
+  kvTokens,
+}) {
+  return measuredFor({
+    hwId: base.id,
+    gpus: base.gpusPerMachine ? 1 : (hw.gpus ?? 1),
+    modelId: model.id,
+    artifact,
+    engineId,
+    kvTokens,
+    kvCache: kv && !kv.default ? kv.id : null,
+    sessions,
+    split: hw.split ?? null,
+  });
 }

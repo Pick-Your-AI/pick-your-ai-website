@@ -663,10 +663,11 @@ export function createRail(
 
   // ----- tiles -----
   /** The current/suggested/tag mark; a tag the row's small line already says is not repeated. */
-  function marks(item, current, sub = '') {
+  function marks(item, current, sub = '', assumed = false) {
     let s = '';
     const said = item.tag && norm(sub).includes(norm(item.tag));
     if (current) s += `<span class="mk mk-cur">${DOT}current</span>`;
+    if (current && assumed) s += `<span class="rm-assumed">assumed</span>`;
     else if (item.tag && /suggest/i.test(item.tag))
       s += `<span class="mk mk-sugg">${STAR}${esc(item.tag.toLowerCase())}</span>`;
     else if (item.tag && !said)
@@ -693,6 +694,7 @@ export function createRail(
     badge = '',
     label,
     current,
+    assumed = false,
     hint,
     info,
   }) {
@@ -702,7 +704,15 @@ export function createRail(
     const cls = ['rt', `rt-${kind}`, on && 'is-current', !multi && hint && 'is-hint']
       .filter(Boolean)
       .join(' ');
-    const state = multi ? '' : current ? ' Current choice.' : hint ? ' Heard.' : '';
+    const state = multi
+      ? ''
+      : current
+        ? assumed
+          ? ' Current choice, assumed: an example, not stated.'
+          : ' Current choice.'
+        : hint
+          ? ' Heard.'
+          : '';
     const pressed = multi ? ` aria-pressed="${on}"` : current ? ' aria-current="true"' : '';
     return (
       `<li class="rl" data-key="${esc(key)}">` +
@@ -716,7 +726,7 @@ export function createRail(
               : ''
           }${badge}</span>`
         : '') +
-      `${marks(item, on, sub)}</span>` +
+      `${marks(item, on, sub, assumed)}</span>` +
       `</button>` +
       (info
         ? `<button type="button" class="rt-i" data-info="${esc(key)}" tabindex="-1" aria-label="${esc(`Details: ${[main, sub].filter(Boolean).join(', ')}`)}" aria-expanded="false">i</button>`
@@ -895,6 +905,7 @@ export function createRail(
         badge: b.html,
         label,
         current,
+        assumed: current && Boolean(pill?.assumed),
         hint,
         info,
       });
@@ -1740,7 +1751,9 @@ export function createRail(
         : legs.reduce((a, l) => a + (Number.isFinite(Number(l.share)) ? pctOf(l.share) : 0), 0);
     // Nothing stated yet is not an error: the shares are asked for next.
     const stated = Boolean(total?.sharesSet) || legs.some((l) => l.share != null);
-    const ok = Math.abs(pct - 100) < 0.5;
+    const blocked = legs.filter((l) => l.blocked);
+    const unconfirmed = legs.filter((l) => l.unconfirmed);
+    const ok = Math.abs(pct - 100) < 0.5 && !blocked.length && !unconfirmed.length;
     // The total names each leg whose cost is unknown by what it is, not by its key.
     const legName = (key) => {
       const leg = legs.find((l) => l.key === key);
@@ -1766,7 +1779,9 @@ export function createRail(
           return (
             `<li class="lg">` +
             `<p class="lg-t"><b>${esc(shareText(leg.share))}</b> ${esc(dataClassWord(leg.dataClass))}</p>` +
-            `<p class="lg-s">to ${esc(leg.candidate ? lcYour(leg.candidate.title) : `${lcYour(ROUTE_WORD[leg.route] ?? 'an option')}, not chosen yet`)}${leg.candidate && leg.example ? ' <span class="lg-auto">(an example: the first on that shortlist, not your choice yet)</span>' : ''}</p>` +
+            (leg.blocked
+              ? `<p class="lg-s lg-blocked" data-key="lg-${i}-blocked">cannot go to ${esc(lcYour(ROUTE_WORD[leg.route] ?? 'an option'))}: ${esc(leg.blocked)}</p>`
+              : `<p class="lg-s">to ${esc(leg.candidate ? lcYour(leg.candidate.title) : `${lcYour(ROUTE_WORD[leg.route] ?? 'an option')}, not chosen yet`)}${leg.candidate && leg.example ? ' <span class="lg-auto">(an example: the first on that shortlist, not your choice yet)</span>' : ''}${leg.unconfirmed ? ' <span class="lg-auto">(no option confirmed to meet your requirements)</span>' : ''}</p>`) +
             `<p class="lg-c${c.unknown ? ' is-unknown' : ''}"><span>${c.unknown ? `Cost ${esc(c.sub.replace(/^./, (ch) => ch.toLowerCase()))}` : `${esc(c.main)}${esc(c.period ?? '')}${c.partial ? ` · ${esc(c.sub)}` : ''}`}</span>` +
             srcBtn(
               `lg-${i}-cost`,
@@ -1779,7 +1794,7 @@ export function createRail(
         })
         .join('') +
       `</ul>` +
-      `<p class="lg-sum" data-key="lg-sum" data-tone="${ok ? 'ok' : stated ? 'bad' : 'unknown'}"><span aria-hidden="true">${ok ? '✓' : stated ? '✗' : '?'} </span>${ok ? 'Shares add up to 100%' : stated ? `Shares add up to ${Math.round(pct)}%; they must add up to 100%` : 'Shares not set yet: choose how the work divides below (they add up to 100%).'}</p>` +
+      `<p class="lg-sum" data-key="lg-sum" data-tone="${ok ? 'ok' : stated || blocked.length ? 'bad' : 'unknown'}"><span aria-hidden="true">${ok ? '✓' : stated || blocked.length ? '✗' : '?'} </span>${ok ? 'Shares add up to 100%' : blocked.length ? 'Blocked: your words must stay on this device, so this split cannot be used as set' : unconfirmed.length ? 'Not ready: a leg has no option confirmed to meet your requirements' : stated ? `Shares add up to ${Math.round(pct)}%; they must add up to 100%` : 'Shares not set yet: choose how the work divides below (they add up to 100%).'}</p>` +
       `<p class="rg-note" data-key="lg-fb">No fallback between the legs: if one is down, its work waits. Nothing moves to the other leg.</p>` +
       (t
         ? `<p class="lg-total" data-key="lg-total"><span class="sl-k">Total</span> <b>${esc(t.main)}</b>${esc(t.period ?? '')}${t.unknown || t.partial ? `<span class="sl-sub is-warn">${esc(t.sub)}</span>` : ''}</p>`

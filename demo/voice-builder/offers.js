@@ -7,6 +7,7 @@
 // 'inferred' | 'unknown' | 'vendor_states'); an unknown is never shown as 0 or free, and a
 // monthly cost with unknown parts is a known subtotal plus named unknowns. Evidence is never a
 // verdict: outcomes are 'yes' (the vendor states it is offered), 'no' or 'not_confirmed'.
+import catalogFile from './catalog.json' with { type: 'json' };
 import plansFile from './offers/plans.json' with { type: 'json' };
 import apiFile from './offers/api.json' with { type: 'json' };
 import endpointsFile from './offers/endpoints.json' with { type: 'json' };
@@ -75,6 +76,17 @@ const NEED_LABEL = {
   coding: 'coding help',
 };
 const NEGATIVE = /^(no\b|none|not published|not available|n\/a)/i;
+
+/** Why a price is missing, in one set of words: "not published" only when the record says so. */
+export function priceGapWords(status) {
+  return status === 'not_public'
+    ? 'price not published'
+    : status === 'not_verified'
+      ? 'price unknown (not verified)'
+      : status === 'not_applicable'
+        ? 'not applicable'
+        : 'price unknown';
+}
 const ELIGIBILITY_ORDER = { eligible: 0, not_confirmed: 1, excluded: 2 };
 
 function needCoverage(plan, need) {
@@ -113,7 +125,7 @@ function planCost(plan, seats, us) {
     price = null;
     unknowns.push('price for your market');
   } else if (!price) {
-    unknowns.push(plan.salesLed ? 'price not published (contact sales)' : 'price not published');
+    unknowns.push(plan.salesLed ? 'price on request (contact sales)' : priceGapWords(null));
   }
   unknowns.push(...plan.extraUnknowns);
   if (!price) {
@@ -183,6 +195,69 @@ function privacyCheck(plan, dataBoundary, hard, soft, notes) {
   else soft.push('no-training setting not confirmed on the vendor’s pages');
 }
 
+/** Whether a prompt of `inTok` tokens pays a model's long-context rates (one rule for every quote). */
+export function isLongContext(lc, inTok) {
+  return (
+    lc != null &&
+    inTok != null &&
+    (lc.compare === 'gte' ? inTok >= lc.thresholdInputTokens : inTok > lc.thresholdInputTokens)
+  );
+}
+
+/**
+ * One three-valued assessment of a request against a context limit, shared by API models and
+ * hosted endpoints (volume never enters it). `fits`: false when what is already known of the
+ * request (input and/or output) exceeds a published limit, true when the whole request is known
+ * and within it, null otherwise. `eligibility`: 'excluded' on a known excess; 'not_confirmed'
+ * when a request is stated but the limit is not published; 'eligible' otherwise (no request
+ * stated is no requirement, not unknown evidence).
+ */
+export function contextAssessment(contextLimit, inputTokens, outputTokens) {
+  const limit = contextLimit?.value;
+  const inTok = finite(inputTokens);
+  const outTok = finite(outputTokens);
+  const stated = inTok != null || outTok != null;
+  const whole = inTok != null && outTok != null;
+  // A missing component is at least one token, so that is the least the request can total.
+  const requested = (inTok ?? 1) + (outTok ?? 1);
+  if (typeof limit !== 'number') {
+    return { fits: null, eligibility: stated ? 'not_confirmed' : 'eligible', requested, whole };
+  }
+  if (stated && requested > limit)
+    return { fits: false, eligibility: 'excluded', requested, whole };
+  // Half a request that is within the limit so far is not a verified fit: it waits for the other size.
+  if (stated && !whole)
+    return { fits: null, eligibility: 'not_confirmed', requested, whole, incomplete: true };
+  return { fits: whole ? true : null, eligibility: 'eligible', requested, whole };
+}
+
+/** Whether one request fits a published limit: true or false, or null while unknown. */
+export function contextFit(contextLimit, inputTokens, outputTokens) {
+  return contextAssessment(contextLimit, inputTokens, outputTokens).fits;
+}
+
+const needListOf = (needs) =>
+  (Array.isArray(needs) ? needs : needs ? [needs] : []).filter((n) => NEED_KEYS[n]);
+
+// Free-only: a paid plan is excluded, a sales-led one with no published price too. Returns
+// whether the preference applied (then the caller adds no price note of its own).
+function spendCheck(plan, price, spendPreference, hard, soft) {
+  if (spendPreference !== 'free') return false;
+  if (price && price.value > 0) hard.push('paid plan');
+  else if (!price && plan.salesLed) hard.push('sales-led plan; no free tier published');
+  else if (!price) soft.push('price for your market unknown');
+  return true;
+}
+
+// The stated tasks against the plan's entitlements: coverage rows; an unconfirmed one is soft.
+function coverageChecks(plan, needList, soft) {
+  const coverage = needList.map((n) => needCoverage(plan, n));
+  for (const c of coverage) {
+    if (c.status === 'unknown') soft.push(`${c.label} not confirmed on the vendor’s pages`);
+  }
+  return coverage;
+}
+
 /**
  * Every US assistant-app plan with its eligibility for this scenario. Eligible plans first, then
  * 'not_confirmed' (an unknown blocks a hard requirement), then 'excluded'; a plan the user already
@@ -200,9 +275,7 @@ export function plansFor({
 } = {}) {
   const us = marketId(market) === PRICED_MARKET;
   const seatCount = Math.max(1, Math.ceil(finite(seats) ?? 1));
-  const needList = (Array.isArray(needs) ? needs : needs ? [needs] : []).filter(
-    (n) => NEED_KEYS[n],
-  );
+  const needList = needListOf(needs);
   const owned = new Set(have);
   const out = plans.map((plan) => {
     const hard = [];
@@ -215,18 +288,11 @@ export function plansFor({
     if (plan.seats?.min != null && seatCount < plan.seats.min)
       hard.push(`needs at least ${plan.seats.min} seats`);
     if (plan.aiSeats && seatCount > plan.aiSeats.max) hard.push(plan.aiSeats.note);
-    if (spendPreference === 'free') {
-      if (price && price.value > 0) hard.push('paid plan');
-      else if (!price && plan.salesLed) hard.push('sales-led plan; no free tier published');
-      else if (!price) soft.push('price for your market unknown');
-    } else if (!price) {
+    if (!spendCheck(plan, price, spendPreference, hard, soft) && !price) {
       soft.push(us ? 'price on request from sales' : 'price for your market unknown');
     }
     if (plan.scope === 'education') soft.push('requires an eligible school or university');
-    const coverage = needList.map((n) => needCoverage(plan, n));
-    for (const c of coverage) {
-      if (c.status === 'unknown') soft.push(`${c.label} not confirmed on the vendor’s pages`);
-    }
+    const coverage = coverageChecks(plan, needList, soft);
     const eligibility = hard.length ? 'excluded' : soft.length ? 'not_confirmed' : 'eligible';
     const costWord =
       monthlyCost.amount == null
@@ -374,10 +440,7 @@ export function apiQuote({
   const notes = [];
   const unknowns = [];
   const lc = m.longContext;
-  const long =
-    lc != null &&
-    inTok != null &&
-    (lc.compare === 'gte' ? inTok >= lc.thresholdInputTokens : inTok > lc.thresholdInputTokens);
+  const long = isLongContext(lc, inTok);
   const rates = long ? lc : m.rates;
   const base = {
     modelId: m.id,
@@ -400,7 +463,7 @@ export function apiQuote({
       ...base,
       lines: [],
       monthly: { amount: null, currency: CURRENCY, partial: false, unknowns },
-      fits: null,
+      fits: contextFit(m.contextLimit, inTok, outTok),
       notes,
     };
   }
@@ -426,7 +489,7 @@ export function apiQuote({
     );
   }
   const limit = m.contextLimit.value;
-  const fits = typeof limit === 'number' ? inTok + outTok <= limit : null;
+  const fits = contextFit(m.contextLimit, inTok, outTok);
   if (fits === false)
     notes.push(`a request of ${inTok + outTok} tokens exceeds the ${limit}-token context limit`);
   if (m.priceChange) {
@@ -498,12 +561,20 @@ function retentionOf(e) {
   };
 }
 
+// Upstream repo identity: the Hugging Face id, trimmed and lower-cased. An endpoint belongs to a
+// catalog model when its upstream repo is the model's repo, whatever catalog id the snapshot
+// recorded (a model added to the catalog later still finds its endpoints).
+const repoKey = (id) => (id == null ? null : String(id).trim().toLowerCase());
+const CATALOG_BY_REPO = new Map(catalogFile.models.map((m) => [repoKey(m.repo), m.id]));
+const catalogIdOf = (model) => model.catalogId ?? CATALOG_BY_REPO.get(repoKey(model.hfId)) ?? null;
+
 function matchesModel(e, id) {
-  const q = String(id ?? '').toLowerCase();
+  const q = repoKey(id);
+  const cat = catalogIdOf(e.model);
   return (
     e.model.openModelId === id ||
-    e.model.catalogId === id ||
-    (e.model.hfId != null && e.model.hfId.toLowerCase() === q) ||
+    (cat != null && cat === id) ||
+    repoKey(e.model.hfId) === q ||
     e.model.openModelId.toLowerCase() === q
   );
 }
@@ -522,7 +593,7 @@ export function endpointsFor({ openModelId, quantization } = {}) {
         endpointId: e.id,
         provider: e.provider,
         providerName: p?.name ?? e.provider,
-        model: { ...e.model },
+        model: { ...e.model, catalogId: catalogIdOf(e.model) },
         variant: e.variant,
         flags: [...e.flags],
         via: [...e.via],
@@ -595,7 +666,7 @@ export function endpointsFor({ openModelId, quantization } = {}) {
 
 /** Open models that have at least one endpoint, with their catalog id when the catalog has them. */
 export function openModels() {
-  return endpointsFile.models.map((m) => ({ ...m }));
+  return endpointsFile.models.map((m) => ({ ...m, catalogId: catalogIdOf(m) }));
 }
 
 // ---------------------------------------------------------------- GPU rentals
@@ -845,6 +916,9 @@ export function teamPlansFor({
   peak,
   requirements,
   dataClass,
+  needs,
+  spendPreference = 'any',
+  dataBoundary = 'any',
   plans = plansFile.plans,
 } = {}) {
   const seatCount = Math.max(1, Math.ceil(finite(seats) ?? 1));
@@ -852,6 +926,7 @@ export function teamPlansFor({
   const asked = knownRequirements(requirements);
   const implied = (CLASS_HARD[dataClass] ?? []).filter((r) => !asked.includes(r));
   const wanted = [...asked, ...implied];
+  const needList = needListOf(needs);
   const team = plans.filter((p) => TEAM_BY_PLAN.has(p.id));
   const priced = new Map(plansFor({ market, seats: seatCount, plans: team }).map((p) => [p.id, p]));
   const out = team.map((plan) => {
@@ -874,13 +949,25 @@ export function teamPlansFor({
       (r.outcome === 'no' ? hard : soft).push(reason);
     }
     if (plan.scope === 'education') soft.push('requires an eligible school or university');
-    if (!p.price) notes.push(plan.salesLed ? 'price on request from sales' : 'price not published');
+    // The request's own checks, as for a personal plan: privacy boundary, free-only, the task.
+    privacyCheck(plan, dataBoundary, hard, soft, notes);
+    const free = spendCheck(plan, p.price, spendPreference, hard, soft);
+    const coverage = coverageChecks(plan, needList, soft);
+    if (!free && !p.price)
+      notes.push(
+        p.monthlyCost.unknowns?.includes('price for your market')
+          ? 'price for your market not checked'
+          : plan.salesLed
+            ? 'price on request from sales'
+            : priceGapWords(plan.price?.status),
+      );
     const eligibility = hard.length ? 'excluded' : soft.length ? 'not_confirmed' : 'eligible';
     const amount = p.monthlyCost.amount;
     const costWord = amount == null ? 'cost unknown' : `${usd(amount)}/month`;
     const perSeat = p.price?.perSeat ? p.price.value : null;
     return {
       ...p,
+      needs: coverage,
       eligible: eligibility === 'eligible',
       eligibility,
       why: hard[0] ?? soft[0] ?? costWord,
@@ -1023,7 +1110,7 @@ export function onpremFor({ gpusNeeded, memoryGb, budget, rackUnitsMax, powerKwM
         need.budget,
         price,
         gt,
-        s.price.quote ? 'quote required' : 'price not published',
+        s.price.quote ? 'quote required' : priceGapWords(s.price?.status),
         (v, l) => `${usd(v)}, over the ${usd(l)} budget`,
       );
       check(
@@ -1384,16 +1471,24 @@ export function requestCost({
   };
 }
 
-/** List rates of an API model (api.json) as rate facts, or null for an unknown id. */
-export function apiRates(modelId) {
+/**
+ * List rates of an API model (api.json) as rate facts, or null for an unknown id. With the
+ * request's `inputTokens`, a prompt past the model's long-context threshold gets the long-context
+ * rates, as apiQuote does.
+ */
+export function apiRates(modelId, inputTokens = null) {
   const m = findApiModel(modelId);
   if (!m) return null;
+  const lc = m.longContext;
+  const inTok = finite(inputTokens);
+  const long = isLongContext(lc, inTok);
+  const rates = long ? lc : m.rates;
   return {
     id: m.id,
     name: m.name,
-    input: { ...m.rates.input, unit: PER_M },
-    output: { ...m.rates.output, unit: PER_M },
-    cachedInput: { ...m.rates.cachedInput, unit: PER_M },
+    input: { ...rates.input, unit: PER_M },
+    output: { ...rates.output, unit: PER_M },
+    cachedInput: { ...rates.cachedInput, unit: PER_M },
   };
 }
 
@@ -1744,7 +1839,7 @@ export function economicsFor(cand, ctx = {}) {
   const ratesOf = (c) => {
     if (!c) return null;
     if (c.kind === 'api') {
-      const r = apiRates(c.id);
+      const r = apiRates(c.id, s.inputTokens);
       return r && { input: r.input, output: r.output, cachedInput: r.cachedInput };
     }
     if (c.kind === 'endpoint')

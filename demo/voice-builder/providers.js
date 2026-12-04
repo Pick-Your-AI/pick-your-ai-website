@@ -7,13 +7,14 @@ import {
   capacityOf,
   maxCountOf,
   peakLoadOf,
+  rentalRuns,
   rentalSpeedOf,
   solve,
   suggestedCountOf,
 } from './capacity.js';
 import { GROUP, MAX_MEMBERS, memberKey, membersOf, project } from './group.js';
 import { loadOf } from './load.js';
-import { measuredFor } from './measured.js';
+import { measuredForPlacement } from './measured.js';
 import {
   capacityGb,
   contextsFor,
@@ -33,9 +34,9 @@ import {
   placements,
   recipeTags,
   runs,
-  runtimesOf,
   totalMemoryGb,
   kvCacheGb,
+  kvIsLowerBound,
   kvOptionOf,
   waysOut,
   multiGpuOptions,
@@ -126,12 +127,14 @@ function placed(model, p, hw, othersGb = 0) {
 
 function measuredOf(model, p, hw) {
   const measured = FITS.has(p.fit)
-    ? measuredFor({
-        hwId: hw.id,
-        gpus: hw.gpusPerMachine ? 1 : (hw.gpus ?? 1),
-        modelId: model.id,
+    ? measuredForPlacement({
+        base: hw,
+        model,
         artifact: p.artifact,
-        engineId: hw.engineId ?? null,
+        // The runtime behind the placement's speed: the chosen engine, else the winning one.
+        engineId: hw.engineId ?? p.speedEngineId ?? null,
+        kv: p.kv,
+        sessions: p.sessions,
         kvTokens: Math.min(A.shortContextTokens, (p.contextTokens ?? Infinity) / 2),
       })
     : null;
@@ -189,6 +192,7 @@ function solutionItem(s) {
     usdPerMillionTokens: r.usdPerMillionTokens,
     hardwareUsd: r.hardwareUsd,
     hardwareUsdSource: r.hardwareUsdSource,
+    hardwareUsdStatus: r.hardwareUsdStatus,
     hardwareUsdNote: r.hardwareUsdNote,
     assumptions: r.assumptions,
   };
@@ -436,6 +440,8 @@ function deriveOne(values, detail, othersGb = 0) {
     concurrency,
     count: Number(values.count ?? 1),
     ready,
+    // The catalog holds only a lower bound of this model's cache: no version's fit is confirmed.
+    kvIncomplete: Boolean(model && kvIsLowerBound(model)),
     fit,
     fitSaid,
     chosen,
@@ -622,7 +628,8 @@ const FITS_IN_MEMORY = new Set(['gpu', 'unified']);
  */
 function mixUnknownOf(mix, ready, members, contexts) {
   if (mix?.fit !== 'unknown') return { cause: null, help: [] };
-  if (ready.some((m) => !m.model.kv)) return { cause: 'kv', help: [] };
+  // An unsized recurrent state is a lower bound on the cache: the same unknown as no cache size.
+  if (ready.some((m) => !m.model.kv || kvIsLowerBound(m.model))) return { cause: 'kv', help: [] };
   const help = new Set();
   const shortest = Math.min(...catalog.contexts.map((x) => x.tokens));
   for (const m of ready.filter((x) => x.chosen.offloaded)) {
@@ -665,6 +672,9 @@ const BINDING_ORDER = ['swap', 'memory', 'bandwidth', 'compute'];
  */
 export function deriveContext(values, detail = 2, focus = 0, view = focus, talk = {}) {
   const own = deriveOne(project(values, view), detail, othersGbOf(values, view));
+  // A machine a bare name stood for ("a MacBook") is an example, not something the person stated.
+  own.hwAssumed =
+    talk.assumed?.hw != null && String(talk.assumed.hw) === String(project(values, view).hw);
   const routeContext = routesOf(values, own);
   const defaults = GROUP?.defaults ?? {};
   const ks = [...new Set([...membersOf(values), focus])].sort((a, b) => a - b);
@@ -1109,7 +1119,7 @@ function plansOf(values, market) {
  * have a plan here. "Free only" keeps free plans (and what is already paid for).
  */
 function planShortlist(values, market) {
-  let plans = plansOf(values, market);
+  let plans = plansOf(values, market).filter((p) => p.eligibility !== 'excluded');
   if (values.spendPreference === 'free') plans = plans.filter((p) => p.free || p.have);
   // Several people: plans with shared billing and seats, not personal logins to share.
   const shared = plans.filter((p) => p.have || (p.perSeat && p.scope !== 'personal'));
@@ -1139,9 +1149,35 @@ export function productsOf(market = 'US') {
   });
 }
 
+const LEAVES_DEVICE = 'runs on the vendor’s servers; your words leave this device';
+const NO_PRIVACY_RECORD =
+  'no record of how this provider handles your data (training not confirmed)';
+const LEGS_LEAVE_DEVICE =
+  'Your words must stay on your device, so no part of the work can run anywhere else, not on an outside service and not on your own servers: the split cannot be used as set';
+const LEG_ELSEWHERE = 'runs on another machine, not this device';
+
+/**
+ * One verdict for a request's size against a context limit (API models and hosted endpoints,
+ * with or without volume): excluded on a known excess, not confirmed when a stated request meets
+ * an unconfirmed limit, else eligible. `reason` says why when it is not eligible.
+ */
+function contextVerdict(contextLimit, s) {
+  const a = OFFERS.contextAssessment(contextLimit, s.inputTokens, s.outputTokens);
+  const reason =
+    a.eligibility === 'excluded'
+      ? `a request of ${a.whole ? '' : 'at least '}${a.requested} tokens exceeds the ${contextLimit.value}-token context limit`
+      : a.incomplete
+        ? 'context fit not checked until you give the other size'
+        : a.eligibility === 'not_confirmed'
+          ? 'context limit not confirmed'
+          : null;
+  return { eligibility: a.eligibility, reason };
+}
+
 function apiCandidates(values, market) {
   const s = scenarioOf(values);
-  const key = `api:${market.id}:${s.requestsPerDay}:${s.inputTokens}:${s.outputTokens}:${s.cachedShare}`;
+  const boundary = values.dataBoundary ?? 'any';
+  const key = `api:${market.id}:${boundary}:${s.requestsPerDay}:${s.inputTokens}:${s.outputTokens}:${s.cachedShare}`;
   return cached(key, () =>
     OFFERS.apiModels({ market: market.id })
       .map((m) => {
@@ -1153,6 +1189,14 @@ function apiCandidates(values, market) {
           cachedShare: s.cachedShare ?? 0,
         });
         const lines = q.lines ?? [];
+        // Excluded: over the published context limit, or device-only (any API sends the words to
+        // the vendor). A stated request against a limit that is not confirmed is not confirmed.
+        // The vendors' no-training outcome is applied by withMeets (compliance.json).
+        const ctx = contextVerdict(q.contextLimit, s);
+        const reasons = [];
+        if (boundary === 'device_only') reasons.push(LEAVES_DEVICE);
+        if (ctx.reason) reasons.push(ctx.reason);
+        const eligibility = boundary === 'device_only' ? 'excluded' : ctx.eligibility;
         return {
           key: `api:${m.id}`,
           route: 'model_api',
@@ -1203,7 +1247,8 @@ function apiCandidates(values, market) {
           start: q.start ?? m.start ?? null,
           affiliate: null,
           have: false,
-          eligibility: q.fits === false ? 'not_confirmed' : 'eligible',
+          eligibility,
+          reasonText: reasons.join('; ') || null,
           reason: 'usage',
           notes: q.notes ?? [],
           action: `set:apiModel:${m.id}`,
@@ -1265,19 +1310,15 @@ function endpointCandidates(values, market) {
         const checked = e.price?.checked ?? null;
         const at = { source: src, checked };
         const retention = e.retention ?? null;
-        const limit = valueOf(e.contextLimit);
-        const overLimit =
-          typeof limit === 'number' &&
-          s.inputTokens != null &&
-          s.outputTokens != null &&
-          s.inputTokens + s.outputTokens > limit;
+        const ctx = contextVerdict(e.contextLimit, s);
         const noTraining = retention?.noTraining ?? null;
         const eligibility =
-          overLimit ||
+          ctx.eligibility === 'excluded' ||
           boundary === 'device_only' ||
           (boundary === 'no_training' && noTraining === false)
             ? 'excluded'
-            : boundary === 'no_training' && noTraining !== true
+            : ctx.eligibility === 'not_confirmed' ||
+                (boundary === 'no_training' && noTraining !== true)
               ? 'not_confirmed'
               : 'eligible';
         return {
@@ -1358,6 +1399,7 @@ function endpointCandidates(values, market) {
           affiliate: null,
           have: false,
           eligibility,
+          reasonText: ctx.reason,
           reason: 'usage',
           action: `set:endpoint:${e.endpointId}`,
         };
@@ -1368,24 +1410,60 @@ function endpointCandidates(values, market) {
 }
 
 /**
- * Memory a GPU or server node needs for the model: its 8-bit version (else the closest above it,
- * else the largest below), plus the cache at the context (default: the catalog's) for the sessions
- * at the busiest moment, plus the engine overhead (catalog assumptions). An estimate, shown as one.
- * Without the model's cache size it is a lower bound (`kvKnown` false): enough memory is then not
- * confirmed.
+ * Files of a model in the order a rental prefers them: the 8-bit version first (else the closest
+ * above it), then the larger of the lower-bit ones. The first one an engine runs on the rented
+ * card is the one sized (rentalCandidates).
  */
-function rentalNeedGb(model, sessions, contextTokens = A.defaultContextTokens) {
-  const pick =
-    [...model.artifacts]
-      .filter((a) => a.bits >= 8)
-      .sort((a, b) => a.bits - b.bits || a.gb - b.gb)[0] ??
-    [...model.artifacts].sort((a, b) => b.bits - a.bits)[0];
+function rentalArtifactOrder(model) {
+  const up = model.artifacts
+    .filter((a) => a.bits >= 8)
+    .sort((a, b) => a.bits - b.bits || a.gb - b.gb);
+  const down = model.artifacts
+    .filter((a) => a.bits < 8)
+    .sort((a, b) => b.bits - a.bits || a.gb - b.gb);
+  return [...up, ...down];
+}
+
+/**
+ * Memory one copy of the model needs for `sessions` at once: the file (`artifact`, else the first
+ * in rentalArtifactOrder), plus the cache at the context (default: the catalog's) for the sessions
+ * at the busiest moment, plus the engine overhead (catalog assumptions). An estimate, shown as
+ * one. Without the model's cache size it is a lower bound (`kvKnown` false): enough memory is
+ * then not confirmed.
+ */
+function rentalNeedGb(model, sessions, contextTokens = A.defaultContextTokens, artifact = null) {
+  const pick = artifact ?? rentalArtifactOrder(model)[0];
   const kv = kvCacheGb(model, contextTokens);
   return {
     gb: pick.gb + (kv ?? 0) * sessions + A.engineOverheadGb,
     bits: pick.bits,
     artifact: pick,
-    kvKnown: kv != null,
+    kvKnown: kv != null && !kvIsLowerBound(model),
+  };
+}
+
+/**
+ * What one rental offer gives for `sessions`: each billed instance (`units`) is its own machine
+ * (`gpusPerUnit` GPUs, `vramGb` each); separate instances are never one pool. Every instance
+ * holds a complete copy of the model and serves its share of the sessions (independent
+ * replicas). null when a copy with its share of the sessions does not fit in one instance.
+ */
+export function rentalPlacement(entry, artifact, r, gpuVramGb, sessions) {
+  const perGpu = r.vramGb ?? gpuVramGb;
+  const gpusPerUnit = valueOf(r.gpusPerUnit) ?? 1;
+  const units = r.units ?? 1;
+  const unitVramGb = perGpu * gpusPerUnit;
+  const perReplica = Math.ceil(sessions / units);
+  const need = rentalNeedGb(entry, perReplica, A.defaultContextTokens, artifact);
+  if (need.gb > unitVramGb) return null;
+  return {
+    need,
+    perGpu,
+    gpusPerUnit,
+    units,
+    unitVramGb,
+    perReplica,
+    usedGpus: Math.max(1, Math.ceil(need.gb / perGpu)),
   };
 }
 
@@ -1396,38 +1474,82 @@ function rentalCandidates(values, market) {
   const sessions = s.peakConcurrency ?? 1;
   const hours = s.hoursPerMonth ?? 730;
   return cached(`rentals:${values.model}:${sessions}:${hours}:${market.id}`, () => {
-    const need = rentalNeedGb(entry, sessions);
+    const order = rentalArtifactOrder(entry);
     const gpus = OFFERS.rentalGpus()
       .filter((g) => g.vramGb > 0)
       .sort((a, b) => a.vramGb - b.vramGb);
-    // The three smallest GPUs that hold it alone with the headroom a suggestion keeps (catalog
-    // pickHeadroom: room for a longer conversation; QA 31: 38.6 GB on a 40 GB A100 is 96 %),
-    // else the three smallest that hold it at all, else several of the largest one.
-    const holds = gpus.filter((g) => g.vramGb >= need.gb);
-    const roomy = holds.filter((g) => need.gb <= g.vramGb * (1 - A.pickHeadroom));
-    const single = roomy.length ? roomy : holds;
-    const largest = gpus.at(-1);
-    const sizes = single.length
-      ? single.slice(0, 3).map((g) => ({ g, count: 1 }))
-      : largest
-        ? [{ g: largest, count: Math.ceil(need.gb / largest.vramGb) }]
+    // Artifact, engine and card are chosen together: the file is the first in preference order
+    // that some engine runs on this card. A card nothing runs on is left out, so no fit, speed or
+    // price per token is quoted for it.
+    const sizedCards = gpus.flatMap((g) => {
+      const hwId = g.catalogHardware[0] ?? null;
+      const artifact = order.find((a) =>
+        rentalRuns({ gpu: g.gpu, hwId, vramGb: g.vramGb, artifact: a }),
+      );
+      return artifact
+        ? [
+            {
+              g,
+              hwId,
+              artifact,
+              need: rentalNeedGb(entry, sessions, undefined, artifact),
+            },
+          ]
         : [];
+    });
+    // Offers of `count` GPUs whose every instance holds a full copy (rentalPlacement).
+    // Every billed unit count that works is tried, from `count` GPUs up: more units mean more
+    // replicas, each serving fewer sessions. An offer is kept at the smallest billing that places.
+    const MAX_RENTAL_GPUS = 64;
+    const offersOf = ({ g, artifact }, count) => {
+      const found = new Map();
+      for (let k = count; k <= MAX_RENTAL_GPUS; k++) {
+        const rows = OFFERS.rentalsFor({ gpu: g.gpu, count: k, hoursPerMonth: hours });
+        for (const r of rows) {
+          const id = r.id ?? `${r.provider}|${r.sku}`;
+          if (found.has(id)) continue;
+          const place = rentalPlacement(entry, artifact, r, g.vramGb, sessions);
+          if (place) found.set(id, { r, place });
+        }
+        if (found.size >= rows.length) break;
+      }
+      return [...found.values()];
+    };
+    const withOffers = (list) =>
+      list.filter((x) => x.count <= 8 && offersOf(x, x.count).length > 0);
+    // The three smallest GPUs that hold it alone with the headroom a suggestion keeps (else the
+    // smallest ones that hold it at all); failing that, the smallest count of the largest GPUs
+    // that has offers. A size with no offer whose instances hold a full copy is skipped for the
+    // next suitable one.
+    const holds = sizedCards.filter((c) => c.g.vramGb >= c.need.gb);
+    const roomy = holds.filter((c) => c.need.gb <= c.g.vramGb * (1 - A.pickHeadroom));
+    const single = withOffers((roomy.length ? roomy : holds).map((c) => ({ ...c, count: 1 })));
+    const sizes = single.length
+      ? single.slice(0, 3)
+      : withOffers(
+          sizedCards
+            .map((c) => ({ ...c, count: Math.ceil(c.need.gb / c.g.vramGb) }))
+            .sort((a, b) => a.count - b.count || b.g.vramGb - a.g.vramGb),
+        ).slice(0, 1);
     return sizes
       .filter((x) => x.count <= 8)
-      .flatMap(({ g, count }) => {
-        // Estimated speed from the GPU's published memory bandwidth (QA wow10): per session at a
-        // conversation's start, and all sessions together for the unit economics.
-        const speed = rentalSpeedOf({
-          modelId: entry.id,
-          artifact: need.artifact,
-          gpu: g.gpu,
-          hwId: g.catalogHardware[0] ?? null,
-          vramGb: g.vramGb,
-          count,
-          sessions,
-        });
-        return OFFERS.rentalsFor({ gpu: g.gpu, count, hoursPerMonth: hours }).map((r) => {
-          const n = r.gpus ?? count;
+      .flatMap((size) => {
+        const { g, hwId, artifact } = size;
+        return offersOf(size, size.count).map(({ r, place }) => {
+          const { need, gpusPerUnit, units, unitVramGb, perReplica, usedGpus } = place;
+          const n = r.gpus ?? size.count;
+          // Estimated speed of one instance from the GPU's published memory bandwidth (QA
+          // wow10): per session at a conversation's start; the instances' sessions add up.
+          const one = rentalSpeedOf({
+            modelId: entry.id,
+            artifact,
+            gpu: g.gpu,
+            hwId,
+            vramGb: place.perGpu,
+            count: usedGpus,
+            sessions: perReplica,
+          });
+          const speed = one && { ...one, streams: Math.min(sessions, one.streams * units) };
           const perGpu = valueOf(r.perGpuHour);
           const instance = valueOf(r.instanceHour);
           const src = r.source ?? factOf(r.perGpuHour)?.source ?? null;
@@ -1435,6 +1557,7 @@ function rentalCandidates(values, market) {
           const at = { source: src, checked };
           const gpuName = r.gpuLabel ?? g.label ?? g.gpu;
           const id = r.id ?? `${r.provider}|${r.sku}`;
+          const free = Math.round((unitVramGb - need.gb) * 10) / 10;
           return {
             key: `rental:${id}`,
             route: 'rented_gpu',
@@ -1448,18 +1571,29 @@ function rentalCandidates(values, market) {
               fact('region', 'region', r.region ?? null, factOf(r.region) ? {} : at),
               fact('gpu', 'GPU', g.gpu, { ...at, display: gpuName, row: 'capabilities' }),
               fact('gpus', 'GPUs', n, at),
-              fact('vram', 'GPU memory', (r.vramGb ?? g.vramGb) * n, {
+              fact('gpuVram', 'memory of each GPU', place.perGpu, { ...at, unit: 'GB' }),
+              fact('vram', 'GPU memory in one instance', unitVramGb, {
                 ...at,
                 unit: 'GB',
                 row: 'limits',
               }),
-              fact('need', 'memory needed', Math.round(need.gb * 10) / 10, {
+              fact('replicas', 'copies of the model', units, {
+                status: 'inferred',
+                note:
+                  units > 1
+                    ? `${units} separate instances of ${gpusPerUnit} GPU${gpusPerUnit === 1 ? '' : 's'}, each holding the whole model and serving ${perReplica} session${perReplica === 1 ? '' : 's'}`
+                    : `one instance of ${gpusPerUnit} GPU${gpusPerUnit === 1 ? '' : 's'}`,
+              }),
+              fact('need', 'memory needed in each instance', Math.round(need.gb * 10) / 10, {
                 unit: 'GB',
                 status: need.kvKnown ? 'inferred' : 'unknown',
-                note: `${need.bits}-bit version, ${sessions} at once, ${Math.round(((r.vramGb ?? g.vramGb) * n - need.gb) * 10) / 10} GB left free${need.kvKnown ? '' : ', at least: cache size unknown'}`,
+                note: need.kvKnown
+                  ? `${need.bits}-bit version, ${perReplica} at once, ${free} GB left free`
+                  : `${need.bits}-bit version, ${perReplica} at once, at most ${free} GB left free: cache or state size not confirmed`,
                 bits: need.bits,
-                // GPU memory left once the model and its cache are in (estimate).
-                freeGb: Math.round(((r.vramGb ?? g.vramGb) * n - need.gb) * 10) / 10,
+                format: formatOf(artifact),
+                // GPU memory left in one instance once the model and its cache are in (estimate).
+                freeGb: need.kvKnown ? free : null,
               }),
               fact('hours', 'hours a month', hours, {
                 unit: 'h',
@@ -1486,8 +1620,10 @@ function rentalCandidates(values, market) {
             ],
             throughput: speed
               ? {
-                  tokensPerSecond: speed.perStreamTps * Math.min(sessions, speed.streams),
-                  streams: Math.min(sessions, speed.streams),
+                  tokensPerSecond:
+                    speed.perStreamTps *
+                    Math.min(sessions, units * Math.min(perReplica, one.streams)),
+                  streams: speed.streams,
                   perStreamTps: speed.perStreamTps,
                   status: 'estimated',
                   confidence: speed.confidence,
@@ -1545,6 +1681,7 @@ function localCandidate(values, own) {
     engineId: values.engine ?? null,
     contextTokens: own.opts.contextTokens,
     kvCache: values.kv ?? null,
+    reserve: Boolean(values.reserve),
     ...gpuChoiceOf(values),
     count: own.hw.countUnit === 'gpu' ? own.hw.gpus : Number(values.count ?? 1),
     concurrency: sessions,
@@ -1558,7 +1695,7 @@ function localCandidate(values, own) {
     vendor: null,
     facts: [
       fact('hw', 'machine', own.hw.short ?? own.hw.label, {
-        status: 'user_supplied',
+        status: own.hwAssumed ? 'assumed' : 'user_supplied',
         row: 'setup',
       }),
       ...(own.chosen.tps != null
@@ -1580,15 +1717,22 @@ function localCandidate(values, own) {
       unknowns: ['electricity'],
       // The purchase is paid once, never in the month: named as left out (candidate-view.js).
       excludes:
-        price?.usd != null
-          ? [{ key: 'hardware', label: 'hardware purchase', amount: price.usd, currency: 'USD' }]
+        rated.hardwareUsd != null
+          ? [
+              {
+                key: 'hardware',
+                label: 'hardware purchase',
+                amount: rated.hardwareUsd,
+                currency: 'USD',
+              },
+            ]
           : [],
       sources: [],
     },
     upfront:
-      price?.usd != null
+      rated.hardwareUsd != null
         ? {
-            amount: price.usd,
+            amount: rated.hardwareUsd,
             currency: 'USD',
             basis: price.basis ?? null,
             basisCode: 'hardware',
@@ -1622,8 +1766,8 @@ function localCandidate(values, own) {
   };
 }
 
-/** Candidates per route for the stated situation (all that can be chosen, best first). */
-function candidatesFor(route, values, market) {
+/** Every candidate of a route, those a hard requirement or the request rules out included. */
+function allCandidates(route, values, market) {
   if (route === 'assistant_app')
     return teamMode(values) ? teamCandidates(values, market) : plansOf(values, market);
   if (route === 'model_api') return apiCandidates(values, market);
@@ -1633,28 +1777,71 @@ function candidatesFor(route, values, market) {
   return [];
 }
 
+/**
+ * The accepted data boundary on a route that runs on someone else's machine: "device only"
+ * excludes the candidate whatever else is true of it (a plan already held, a cheap offer). The
+ * one place a rental, which has no vendor statement of its own, meets the boundary.
+ */
+function withBoundary(x, values) {
+  if (values.dataBoundary === 'no_training' && x.privacy == null && x.eligibility !== 'excluded') {
+    // A rental states nothing about the provider's handling of data: not confirmed, never eligible.
+    return {
+      ...x,
+      eligibility: 'not_confirmed',
+      reasonText: x.reasonText ? `${x.reasonText}; ${NO_PRIVACY_RECORD}` : NO_PRIVACY_RECORD,
+    };
+  }
+  if (values.dataBoundary !== 'device_only' || x.eligibility === 'excluded') return x;
+  return { ...x, eligibility: 'excluded', reasonText: LEAVES_DEVICE };
+}
+
+/**
+ * Every candidate of a route as the request and the vendors' statements resolve it: for APIs and
+ * providers the one object that options, shortlist and selection all read.
+ */
+function resolvedCandidates(route, values, market) {
+  const all = allCandidates(route, values, market);
+  if (route === 'rented_gpu') return all.map((x) => withBoundary(x, values));
+  if (route !== 'model_api' && route !== 'hosted_weights') return all;
+  return all.map((x) => withMeets(x, values));
+}
+
+/**
+ * Candidates per route for the stated situation (all that can be chosen, best first). A
+ * candidate a hard requirement, the boundary or the request rules out is not selectable on any
+ * route that runs elsewhere (a plan already held included).
+ */
+function candidatesFor(route, values, market) {
+  const all = resolvedCandidates(route, values, market);
+  if (route === 'buy_or_colo') return all;
+  return all.filter((x) => x.eligibility !== 'excluded');
+}
+
 function plainShortlist(route, values, market) {
   if (route === 'assistant_app') return planShortlist(values, market);
-  if (route === 'model_api')
-    return onePerVendor(apiCandidates(values, market)).slice(0, SHORTLIST_MAX);
   // One offer per provider, so the shortlist compares providers rather than one provider's SKUs.
   return onePerVendor(candidatesFor(route, values, market)).slice(0, SHORTLIST_MAX);
 }
 
 /**
  * The shortlist of a route (2–3, confirmed), the candidates listed apart because a hard
- * requirement is not confirmed, and those left out with their reason. Team plans, and APIs or
- * providers once a hard requirement applies, are partitioned by the vendors' own statements
- * (offers.js); servers to buy by whether their sizing is estimated.
+ * requirement is not confirmed, and those left out with their reason. Team plans, APIs and
+ * providers are partitioned by the vendors' own statements (offers.js) and the request; servers
+ * to buy by whether their sizing is estimated.
  */
 function groupsFor(route, values, market) {
   if (route === 'assistant_app' && teamMode(values)) return teamGroups(values, market);
   if (route === 'buy_or_colo') return systemGroups(values, market);
-  if ((route === 'model_api' || route === 'hosted_weights') && hardOf(values).length) {
-    const all = candidatesFor(route, values, market).map((x) => withMeets(x, values));
-    return partitioned(all, onePerVendor);
-  }
-  return { shortlist: plainShortlist(route, values, market), notConfirmed: [], excluded: [] };
+  // A rental with an unconfirmed handling of the data or sizing is listed apart, never first.
+  if (route === 'model_api' || route === 'hosted_weights' || route === 'rented_gpu')
+    return partitioned(resolvedCandidates(route, values, market), onePerVendor);
+  const everyone =
+    route === 'assistant_app' ? plansOf(values, market) : resolvedCandidates(route, values, market);
+  return {
+    shortlist: plainShortlist(route, values, market),
+    notConfirmed: [],
+    excluded: partitioned(everyone, onePerVendor).excluded,
+  };
 }
 
 const shortlistFor = (route, values, market) => groupsFor(route, values, market).shortlist;
@@ -1694,11 +1881,19 @@ function teamAll(values, market) {
     peak: numberOr(values.peakConcurrency) ?? undefined,
     requirements: requirementsOf(values),
     dataClass: dataClassOf(values) ?? undefined,
+    needs: values.needs ?? undefined,
+    spendPreference: values.spendPreference ?? 'any',
+    dataBoundary: ['device_only', 'no_training'].includes(values.dataBoundary)
+      ? values.dataBoundary
+      : 'any',
   };
   const have = listOf(values.have);
   const device = values.device ?? null;
-  return cached(`team:${JSON.stringify(args)}:${device}:${have}`, () =>
-    OFFERS.teamPlansFor(args)
+  return cached(`team:${JSON.stringify(args)}:${device}:${have}`, () => {
+    // The request's own checks (privacy boundary, free-only, the task's coverage) and the seat,
+    // requirement and data-class checks are each evaluated in offers.js; a plan already held is
+    // no exception to any of them.
+    return OFFERS.teamPlansFor(args)
       .filter((p) => have.includes(p.id) || runsOn(p, device))
       .map((p) => {
         const x = planCandidate({ ...p, have: have.includes(p.id) }, market);
@@ -1743,8 +1938,8 @@ function teamAll(values, market) {
             ? b.classEvidenceMet - a.classEvidenceMet
             : 0) ||
           byCost(a, b),
-      ),
-  );
+      );
+  });
 }
 
 const teamCandidates = (values, market) =>
@@ -1782,19 +1977,30 @@ function complianceOf(x, values) {
   );
 }
 
-/** An API or provider partitioned by the hard requirements: 'no' excludes, unclear lists apart. */
+/**
+ * An API or provider partitioned by the hard requirements: 'no' excludes, unclear lists apart. It
+ * only ever tightens: excluded > not_confirmed > eligible, whatever the candidate already was
+ * (over the context limit, device-only), and every exclusion reason is kept. On an API the
+ * no-training boundary is the vendor's own no_training outcome (compliance.json).
+ */
+const ELIGIBILITY_RANK = { eligible: 0, not_confirmed: 1, excluded: 2 };
 function withMeets(x, values) {
   const hard = hardOf(values);
+  if (x.kind === 'api' && values.dataBoundary === 'no_training' && !hard.includes('no_training'))
+    hard.push('no_training');
+  if (!hard.length) return x;
   const { meets } = complianceOf(x, values);
   const outcome = (k) => meets[k] ?? 'not_confirmed';
-  const excludedBy = hard.find((k) => outcome(k) === 'no') ?? null;
+  const excludedAll = hard.filter((k) => outcome(k) === 'no');
   const unresolved = hard.filter((k) => outcome(k) !== 'yes');
+  const found = excludedAll.length ? 'excluded' : unresolved.length ? 'not_confirmed' : 'eligible';
   return {
     ...x,
     meets,
     unresolved,
-    excludedBy,
-    eligibility: excludedBy ? 'excluded' : unresolved.length ? 'not_confirmed' : x.eligibility,
+    excludedBy: excludedAll[0] ?? x.excludedBy ?? null,
+    excludedAll,
+    eligibility: ELIGIBILITY_RANK[found] > ELIGIBILITY_RANK[x.eligibility] ? found : x.eligibility,
   };
 }
 
@@ -2007,6 +2213,7 @@ function serverCandidate(values, own, market) {
       engineId: values.engine ?? null,
       contextTokens: own.opts.contextTokens,
       kvCache: values.kv ?? null,
+      reserve: Boolean(values.reserve),
       ...gpuChoiceOf(values),
     },
   };
@@ -2099,6 +2306,8 @@ function systemCandidate(s, model, ctx, peak, spare, values, market) {
     const need = rentalNeedGb(model, 1, ctx);
     const kv = kvCacheGb(model, ctx);
     perNode = kv ? Math.floor((systemGpuGb(s) - (need.gb - kv) + 1e-9) / kv) : null;
+    // A lower-bound cache proves a miss (0 sessions), never how many sessions fit.
+    if (perNode > 0 && kvIsLowerBound(model)) perNode = null;
     if (perNode > 0) {
       const nodes = Math.ceil(peak / perNode) + spare;
       const at = (n) => ({
@@ -2340,7 +2549,46 @@ function hybridOf(values, own, market, enrich) {
       fallback: false,
     };
   });
-  if (!legs.length) return { legs: [], hybridTotal: null, legsReady: false };
+  if (!legs.length)
+    return {
+      legs: [],
+      hybridTotal: null,
+      legsReady: false,
+      legsBlocked: false,
+      legsBlockedReason: null,
+      legsUnconfirmed: false,
+      legsUnconfirmedReason: null,
+    };
+  // "Device only" is decided at the routing decision: any leg that runs on someone else's machine
+  // contradicts it, whatever the preset or a shared link says about readiness.
+  // Only this device satisfies it: a leg on your own server is off-device too.
+  const deviceOnly = values.dataBoundary === 'device_only';
+  for (const l of legs)
+    if (deviceOnly && l.route !== 'own_device')
+      l.blocked = HOSTED_ROUTES.includes(l.route) ? LEAVES_DEVICE : LEG_ELSEWHERE;
+  const legsBlocked = legs.some((l) => l.blocked);
+  // A hosted leg whose options are all unconfirmed (its data handling under no-training, or its
+  // size) has no declared destination: never ready, and it says why.
+  for (const l of legs)
+    if (
+      (values.dataBoundary === 'no_training' || l.route === 'rented_gpu') &&
+      !l.blocked &&
+      l.share > 0 &&
+      !l.candidate &&
+      HOSTED_ROUTES.includes(l.route)
+    ) {
+      const g = groupsFor(l.route, legValues(values, l), market);
+      if (!g.shortlist.length && g.notConfirmed.length) {
+        l.unconfirmed = true;
+        l.unconfirmedReason =
+          g.notConfirmed[0].reasonText ??
+          (values.dataBoundary === 'no_training'
+            ? NO_PRIVACY_RECORD
+            : 'its memory need is not confirmed (the cache size is incomplete)');
+      }
+    }
+  const unconfirmedLeg = legs.find((l) => l.unconfirmed);
+  const legsUnconfirmed = Boolean(unconfirmedLeg);
   const known = legs.filter((l) => l.monthlyCost.amount != null);
   const sharesSet = legs.every((l) => l.share != null);
   const shareSum = legs.reduce((s, l) => s + (l.share ?? 0), 0);
@@ -2356,7 +2604,12 @@ function hybridOf(values, own, market, enrich) {
       shareSum,
       sharesSet,
     },
-    legsReady: legs.length >= 2 && sharesSet && shareSum === 100,
+    legsBlocked,
+    legsBlockedReason: legsBlocked ? LEGS_LEAVE_DEVICE : null,
+    legsUnconfirmed,
+    legsUnconfirmedReason: unconfirmedLeg?.unconfirmedReason ?? null,
+    legsReady:
+      !legsBlocked && !legsUnconfirmed && legs.length >= 2 && sharesSet && shareSum === 100,
   };
 }
 
@@ -2373,7 +2626,7 @@ const SHARE_SPLITS = {
     [80, 10, 10],
   ],
 };
-const LEG_CLASSES = ['restricted', 'internal', 'public'];
+export const LEG_CLASSES = ['restricted', 'internal', 'public'];
 
 function legEdits(values) {
   const legs = legsOf(values.legs);
@@ -2518,7 +2771,15 @@ function routesOf(values, own) {
   const hybrid =
     route === 'hybrid'
       ? hybridOf(values, own, market, enrich)
-      : { legs: [], hybridTotal: null, legsReady: false };
+      : {
+          legs: [],
+          hybridTotal: null,
+          legsReady: false,
+          legsBlocked: false,
+          legsBlockedReason: null,
+          legsUnconfirmed: false,
+          legsUnconfirmedReason: null,
+        };
   const requirementKeys = OFFERS.REQUIREMENTS;
   return {
     route,
@@ -2641,11 +2902,14 @@ export const COLLECTIONS = {
   engines: (c) =>
     ENGINES.filter((e) => (e.class === 'phone') === isPhone(c.hw)).map((e) => {
       const format = c.chosen?.format ?? null;
+      const artifact = c.chosen
+        ? c.model.artifacts.find((a) => artifactKey(c.model, a) === c.chosen.key)
+        : null;
       const limit = format ? sessionLimit(e, format) : null;
       const compatible = c.chosen
         ? c.chosen.engines.includes(e.id)
         : c.hw
-          ? runtimesOf(e).some((r) => r.formats.some((f) => runs(e, f, c.hw)))
+          ? (c.model?.artifacts ?? []).some((a) => runs(e, a, c.hw))
           : true;
       const on = c.chosen && compatible ? engineSpeedOf(c, e) : null;
       return {
@@ -2658,7 +2922,7 @@ export const COLLECTIONS = {
         sessionLimit: Number.isFinite(limit) ? limit : null,
         limited: Boolean(
           c.chosen &&
-          runs(e, format, c.hw) &&
+          runs(e, artifact, c.hw) &&
           !(c.chosen.offloaded && e.offload === false) &&
           c.opts.sessions > limit,
         ),
@@ -2790,7 +3054,8 @@ function engineSpreadOf(c) {
  * The machines, and once a model is chosen how fast each could run it (best usable version,
  * estimate). Machines with separate RAM are judged with the RAM the speaker named, else with the
  * largest RAM option (`modelRamGb`), as the speaker may not own the machine yet.
- * `fastestForModel` marks the quickest machine; ties keep catalog order.
+ * `fastestForModel` marks the quickest machine; ties keep catalog order. With a model, the rows
+ * are ordered for it (usable first, by value), so a short list shows the relevant machines.
  */
 function hardwareForModel(c) {
   // Rows show memory per machine (an 8-GPU server: 8 × 96 GB), as the bench does.
@@ -2813,6 +3078,8 @@ function hardwareForModel(c) {
       ram,
       count: mine ? c.values.count : 1,
       engine: c.values.engine,
+      // The machine in hand is rated on the split and link already chosen for it.
+      ...(mine ? gpuChoiceOf(c.values) : {}),
     });
     const opts = { ...c.opts, sessions: Math.ceil((c.concurrency ?? 1) / hw.machines) };
     const best = placements(c.model, hw, opts)
@@ -2823,6 +3090,8 @@ function hardwareForModel(c) {
       modelFits: Boolean(best),
       modelTps: best?.tps ?? null,
       modelTpsFull: best?.tpsFull ?? null,
+      // The winning placement's own speed confidence (not any engine's class calibration).
+      modelCalibrated: best ? best.speedCalibrated : false,
       // How the best version fits here (the badge), else why none does: unknown or too big.
       modelFit:
         best?.fit ??
@@ -2835,20 +3104,32 @@ function hardwareForModel(c) {
   const fastest = rated
     .filter((h) => h.modelFits)
     .reduce((a, h) => ((h.modelTps ?? 0) > (a?.modelTps ?? -1) ? h : a), null);
-  // The suggestion: of the machines that run it at a usable speed, the lowest known list price
-  // (unknown prices last), then the faster; not simply the fastest machine in the catalog.
-  const value = rated
-    .filter((h) => h.modelFits && (h.modelTps ?? 0) >= A.minUsableTps)
-    .sort(
-      (a, b) =>
-        (a.price?.usd ?? Infinity) - (b.price?.usd ?? Infinity) ||
-        (b.modelTps ?? 0) - (a.modelTps ?? 0),
-    )[0];
-  return rated.map((h) => ({
-    ...h,
-    fastestForModel: h === fastest,
-    suggestedForModel: h === (value ?? fastest),
-  }));
+  // Lowest known list price first (unknown prices last), then the faster.
+  const byValue = (a, b) =>
+    (a.price?.usd ?? Infinity) - (b.price?.usd ?? Infinity) ||
+    (b.modelTps ?? 0) - (a.modelTps ?? 0);
+  const runsWell = (h) => h.modelFits && (h.modelTps ?? 0) >= A.minUsableTps;
+  // The suggestion: of the machines that run it at a usable speed, the lowest known list price,
+  // preferring a speed backed by measurements of that class of machine over a low-confidence one;
+  // not simply the fastest machine in the catalog.
+  const good = rated.filter(runsWell).sort(byValue);
+  const value = good.find((h) => h.modelCalibrated) ?? good[0];
+  // With many machines the list is ordered for the model: those that run it at a usable speed
+  // (by value, as the suggestion), then those that run it slowly, then unknown, then too big;
+  // within each, data-centre systems (several GPUs per machine, data-centre GPUs) come after the
+  // machines on a desk, so a short list is not filled with unpriced servers.
+  const tier = (h) => (runsWell(h) ? 0 : h.modelFits ? 1 : h.modelFit === 'unknown' ? 2 : 3);
+  const rack = (h) =>
+    (h.gpusPerMachine ?? 1) > 1 || ['nvidia-datacenter', 'amd-instinct'].includes(h.speedClass)
+      ? 1
+      : 0;
+  return rated
+    .map((h) => ({
+      ...h,
+      fastestForModel: h === fastest,
+      suggestedForModel: h === (value ?? fastest),
+    }))
+    .sort((a, b) => tier(a) - tier(b) || rack(a) - rack(b) || (tier(a) < 2 ? byValue(a, b) : 0));
 }
 
 /**
@@ -2868,9 +3149,7 @@ export function coverage() {
           for (const artifact of m.artifacts) {
             const p = placeArtifact(m, artifact, hw, { reserve: false, contextTokens: ctx.tokens });
             const engines = ENGINES.length ? enginesFor(hw, artifact, p).length : 1;
-            const all = ENGINES.length
-              ? ENGINES.filter((e) => runs(e, formatOf(artifact), hw)).length
-              : 1;
+            const all = ENGINES.length ? ENGINES.filter((e) => runs(e, artifact, hw)).length : 1;
             builds += all;
             if (FITS.has(p.fit)) {
               fitting += engines;

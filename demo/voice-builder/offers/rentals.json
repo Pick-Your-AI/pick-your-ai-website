@@ -91,8 +91,20 @@
       "vramGb": 96,
       "catalogHardware": []
     },
-    { "gpu": "b300", "label": "B300", "pattern": "b300", "vramGb": 288, "catalogHardware": [] },
-    { "gpu": "b200", "label": "B200", "pattern": "b200", "vramGb": 180, "catalogHardware": [] },
+    {
+      "gpu": "b300",
+      "label": "B300",
+      "pattern": "b300",
+      "vramGb": 288,
+      "catalogHardware": ["dgxb300"]
+    },
+    {
+      "gpu": "b200",
+      "label": "B200",
+      "pattern": "b200",
+      "vramGb": 180,
+      "catalogHardware": ["dgxb200"]
+    },
     {
       "gpu": "h200-nvl-143gb",
       "label": "H200 NVL 143GB",
@@ -105,7 +117,7 @@
       "label": "H200 141GB",
       "pattern": "h200",
       "vramGb": 141,
-      "catalogHardware": []
+      "catalogHardware": ["hgxh200"]
     },
     {
       "gpu": "h100-nvl-94gb",

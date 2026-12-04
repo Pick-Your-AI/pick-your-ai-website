@@ -48,16 +48,8 @@ function termsOf(r, values) {
   });
   const d = depthRates(model, p, hw).short;
   if (!d) return null;
-  const cal = classCalibrationOf(engine, base.speedClass);
-  const moe = model.experts !== undefined;
-  return {
-    ...d,
-    kvFactor: cal?.kvReadFactor ?? 1,
-    blocks: model.shape?.blocks ?? null,
-    layerUs: cal?.layerUs ?? engine?.layerUs ?? 0,
-    moeLayerUs: moe ? (cal?.moeLayerUs ?? engine?.moeLayerUs ?? 0) : 0,
-    gpuPath: hw.gpuPath ?? null,
-  };
+  // Every term (kvFactor, layer costs, the blocks that route) is the estimator's own.
+  return { ...d, gpuPath: hw.gpuPath ?? null };
 }
 
 const A = catalog.assumptions;
@@ -87,6 +79,13 @@ const link = (url, checked = null, label = null) =>
   url
     ? `<a class="lab-src" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label ?? hostOfUrl(url))}<span class="rail-sr"> (opens in a new tab)</span></a>${checked ? ` <span class="lab-when">checked ${esc(checked)}</span>` : ''}`
     : '<span class="lab-when">no source: assumption</span>';
+/** ", 130 of them from one source", read from the catalog note when it names one source's share. */
+const oneSource = (cal) => {
+  const m = /one source has (\d+) of the (\d+) rows/.exec(cal?.note ?? '');
+  return m && Number(m[2]) === cal.rows && cal.sources > 1
+    ? `, ${m[1]} of them from one source`
+    : '';
+};
 const configUrl = (m) => m?.sources?.find((u) => /config\.json/.test(u)) ?? m?.sources?.[0] ?? null;
 /** An assumption key in words ("engineOverheadGb" → "engine overhead (GB)"); units keep their case. */
 const UNITS = [
@@ -112,7 +111,7 @@ const keyWords = (k) => {
  * per token for GPU memory, compute, system RAM, links and fixed per-layer costs, the bytes read
  * and the calibration); without it only the inputs and the result are shown.
  */
-function physicsHtml(v) {
+export function physicsHtml(v) {
   const { r, values } = v;
   if (!r) return `<p class="lab-note">Choose a model and a machine first.</p>`;
   const model = MODELS.get(r.modelId);
@@ -171,7 +170,7 @@ function physicsHtml(v) {
     row(
       'Engine efficiency',
       `× 1 ÷ ${t.efficiency.toFixed(2)}`,
-      `Share of peak bandwidth ${esc(engine?.name ?? 'the engine')} reaches${cal ? ` on ${esc(base.speedClass)} machines, fitted to ${num(cal.rows)} measured runs from ${num(cal.sources)} sources (held out: median ratio ${cal.heldOutBySource?.medianRatio ?? '?'}, ${pct(cal.heldOutBySource?.within20)} within ±20%; confidence ${esc(cal.confidence ?? 'low')})` : ': the generic assumption, no fit for this class of machine (low confidence)'}.`,
+      `Share of peak bandwidth ${esc(engine?.name ?? 'the engine')} reaches${cal?.nearest ? `: values of the nearest measured class (${esc(cal.nearest)} machines); no ${esc(base.speedClass)} machine was measured on this engine (low confidence)` : cal ? ` on ${esc(base.speedClass)} machines, fitted to ${num(cal.rows)} measured runs from ${num(cal.sources)} sources (held out: median ratio ${cal.heldOutBySource?.medianRatio ?? '?'}, ${pct(cal.heldOutBySource?.within20)} within ±20%; ${esc(cal.confidence ?? 'low')} confidence: ${num(cal.rows)} runs from ${num(cal.sources)} source${cal.sources === 1 ? '' : 's'}${oneSource(cal)})` : ': the generic assumption, no fit for this class of machine (low confidence)'}.`,
       link(engine?.calibration?.source, engine?.calibration?.checked, 'calibration'),
     );
   if (has(t?.memorySeconds))
@@ -187,7 +186,7 @@ function physicsHtml(v) {
     row(
       'Per-layer fixed cost',
       `${ms(t.stepSeconds)} ms`,
-      `${num(t.blocks ?? model?.shape?.blocks)} layers × (${num(t.layerUs ?? 0)} µs kernel dispatch${t.moeLayerUs ? ` + ${num(t.moeLayerUs)} µs MoE routing and expert gather` : ''}), measured per class of machine.`,
+      `${num(t.blocks ?? model?.shape?.blocks)} layers × ${num(t.layerUs ?? 0)} µs kernel dispatch${t.moeLayerUs && t.moeBlocks ? ` + ${num(t.moeBlocks)} MoE layers × ${num(t.moeLayerUs)} µs routing and expert gather` : ''}, measured per class of machine.`,
       link(engine?.calibration?.source, engine?.calibration?.checked, 'calibration'),
     );
   if (has(t?.linkSeconds) && t.linkSeconds > 0) {

@@ -15,12 +15,14 @@
 import catalog from './catalog.json' with { type: 'json' };
 import { artifactKey, maxCountOf, powerOf } from './capacity.js';
 import {
+  copyWeightsGb,
   decodeRate,
   defaultArtifact,
   defaultContextOf,
   formatOf,
   gpuShare,
   kvCacheGb,
+  kvIsLowerBound,
   kvOptionOf,
   machineOf,
   prefillSeconds,
@@ -169,10 +171,10 @@ function resolve(base, ram, count, deployments, gpu = {}) {
     const artifact =
       d.recipe != null
         ? model.artifacts.find((a) => artifactKey(model, a) === String(d.recipe))
-        : defaultArtifact(model, (a) => runs(engine, formatOf(a), hw));
+        : defaultArtifact(model, (a) => runs(engine, a, hw));
     if (!artifact)
       return bad('unknown_recipe', `${model.l1} ${model.l2} has no version "${d.recipe}"`);
-    if (!runs(engine, formatOf(artifact), hw))
+    if (!runs(engine, artifact, hw))
       return bad(
         'engine_incompatible',
         `${engine.name} does not run ${formatOf(artifact).toUpperCase()} files on ${hw.backend}`,
@@ -198,7 +200,8 @@ function resolve(base, ram, count, deployments, gpu = {}) {
     const kv = kvOptionOf(engine, d.kvCache ?? null);
     if (d.kvCache != null && !kv)
       return bad('kv_unsupported', `${engine.name} has no "${d.kvCache}" KV-cache setting`);
-    const key = `${model.id}|${artifactKey(model, artifact)}|${engine.id}`;
+    // KV-cache setting is part of the key: it sets the cache size and whether requests batch.
+    const key = `${model.id}|${artifactKey(model, artifact)}|${engine.id}|${kv?.id ?? ''}`;
     if (!served.has(key)) {
       // KV cache (GB) of one session holding `t` tokens; null when the model's shape is unknown.
       const kvOf = model.kv ? (t) => kvCacheGb(model, t, kv) : null;
@@ -211,8 +214,12 @@ function resolve(base, ram, count, deployments, gpu = {}) {
         kind: engine.memory?.kv ?? 'slots',
         batching: batches(engine, formatOf(artifact)) && kv?.batching !== false,
         kvOf,
+        // The recurrent state is not sized: the cache is a lower bound (a miss stands, a fit does not).
+        kvLowerBound: kvIsLowerBound(model),
         rateKeys: new Set(),
-        weightsGb: artifact.gb + A.engineOverheadGb,
+        // A copy per GPU (data parallel) holds its own weights and overhead on every GPU.
+        copies: hw.copies ?? 1,
+        weightsGb: (copyWeightsGb(model, artifact, hw) + A.engineOverheadGb) * (hw.copies ?? 1),
         groups: [],
       });
     }
@@ -353,6 +360,7 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
     m.fixedGb = m.s.weightsGb + (m.kvReservedGb ?? 0);
   }
   const kvUnknown = st.some((m) => m.s.kvOf == null && quantileOf(m.dist, 0.9999) > 0);
+  const lowerBound = st.some((m) => m.s.kvLowerBound && quantileOf(m.dist, 0.9999) > 0);
   const dynamicPart = (set) =>
     sumOf(
       set
@@ -392,23 +400,61 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
   const fixedGb = resident.reduce((a, m) => a + m.fixedGb, 0);
   const dyn = dynamicPart(resident);
   const memoryQ = fixedGb + valueQuantile(dyn, q);
-  const overflow = memoryQ > pool || tooBig.length > 0;
+  // Data parallel: every GPU holds a whole copy (weights, overhead) and a whole-session share of
+  // the KV cache, inside its own share of the pool. Total free memory is not enough: the fullest
+  // GPU has to fit, and a copy that does not fit cannot spill (capacityOf's per-copy check).
+  const copies = Math.max(...st.map((m) => m.s.copies));
+  const perCopyNeedGb = (set) =>
+    set.reduce((a, m) => {
+      const sessions = Math.ceil(m.cap / m.s.copies);
+      const kvPer =
+        m.s.kvOf == null
+          ? 0
+          : m.s.kind === 'slots'
+            ? sessions * m.s.kvOf(m.s.slotTokens)
+            : m.s.kind === 'reserved'
+              ? sessions * m.s.kvOf(m.full)
+              : 0;
+      return a + m.s.weightsGb / m.s.copies + kvPer;
+    }, 0) +
+    valueQuantile(
+      sumOf(
+        set
+          .filter((m) => m.s.kind === 'dynamic' && m.s.kvOf != null)
+          .map((m) => valuesOf(m.dist, (n) => Math.ceil(n / m.s.copies) * m.s.kvOf(m.full))),
+        bins,
+      ),
+      q,
+    );
+  const copyNeedGb = copies > 1 ? perCopyNeedGb(resident) : null;
+  const copyOverflow = copies > 1 && copyNeedGb > pool / copies;
+  const overflow = memoryQ > pool || tooBig.length > 0 || copyOverflow;
   // Spilling into system RAM: possible where the machine has separate RAM and an engine offloads;
   // with the RAM size not stated, whether it holds the spill is unknown (`ramUnknown`).
+  // A data-parallel copy never spills.
+  // The machine's own memory next to the GPU (fixed host RAM such as the DGX Station's LPDDR5X,
+  // or the stated RAM) must hold the spill, as capacityOf's placement rule.
+  const spillGb = Math.max(memoryQ, tooBigGb ?? 0) - pool;
+  const hostFits = ramUnknown || (ram > 0 && spillGb <= ram - A.osRamGb);
   const offloadable =
     overflow &&
+    copies === 1 &&
     base.memory === 'dedicated' &&
-    (ram > 0 || ramUnknown) &&
+    hostFits &&
     st.some((m) => m.s.engine.offload !== false);
-  const fit = kvUnknown
-    ? 'unknown'
-    : overflow
-      ? offloadable
-        ? 'unknown'
-        : 'no'
-      : swapped.length
-        ? 'swap'
-        : 'yes';
+  const fit = copyOverflow
+    ? 'no'
+    : kvUnknown
+      ? 'unknown'
+      : overflow
+        ? offloadable
+          ? 'unknown'
+          : 'no'
+        : lowerBound
+          ? 'unknown'
+          : swapped.length
+            ? 'swap'
+            : 'yes';
 
   // Round-time distribution for each model, given it has an active stream.
   for (const m of st) {
@@ -446,11 +492,14 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
     resident,
     swapped,
     fit,
+    lowerBound,
     offloadNeeded: !kvUnknown && overflow && offloadable,
     tooBig,
     tooBigGb,
     fixedGb,
     memoryQ,
+    copyNeedGb: copyOverflow ? copyNeedGb : null,
+    copyPoolGb: copies > 1 ? pool / copies : null,
     memory50: fixedGb + valueQuantile(dyn, 0.5),
     pMemoryExceeded: tailAbove(dyn, pool - fixedGb),
     dominant: computeShare > 0.5 ? 'compute' : 'bandwidth',
@@ -482,10 +531,12 @@ function evaluate(ctx, users, { bins = 1024 } = {}) {
  * @returns {{fit: 'yes'|'swap'|'no'|'unknown', reasonCode: string|null, reason: string|null,
  *   machine: object|null, deployments: object[], percentile: number, minPerStreamTps: number,
  *   estimate: true, assumptions: string[], assumptionNotes: string[]}}
- *   Per deployment: streams {mean, p50, p95, p99, pq} (per machine), busyShare,
- *   requestsPerUserHour, slots, pQueued, perStreamTps {p50, pq}, pBelowFloor, aggregateTps (all
- *   its streams together on one machine at busy times: the streams at the percentile, up to the
- *   slots, each at the percentile speed), meanTps (output tokens per second averaged over time,
+ *   Per deployment: streams {mean, p50, p95, p99, pq: the whole build (every machine), machines,
+ *   perMachine: the same for the fullest machine}, busyShare,
+ *   requestsPerUserHour, slots (per machine), pQueued, perStreamTps {p50, pq}, pBelowFloor,
+ *   aggregateTps (the whole build's streams at the percentile, up to the slots, each at the
+ *   percentile speed; 0 when idle at it), aggregateTpsBusy (the same given at least one active
+ *   stream), meanTps (output tokens per second averaged over time,
  *   every machine, idle spells included), ttftSeconds, loaded, swap {reloadSeconds, pOthersIdle},
  *   memory, maxUsers, binding
  *   ('memory'|'bandwidth'|'compute'|'swap'|null). Machine: memoryGb {p50, pq, fixed},
@@ -554,7 +605,15 @@ export function loadOf(input) {
     (reserve ? A.reserveGb : 0);
   if (base.memory === 'unified') keys.add('unifiedGpuShare');
   if (reserve) keys.add('reserveGb');
-  const ctx = { served, pool, q: percentile, floor: minPerStreamTps, base, ram, ramUnknown };
+  const ctx = {
+    served,
+    pool,
+    q: percentile,
+    floor: minPerStreamTps,
+    base,
+    ram: view.ramGb,
+    ramUnknown,
+  };
   // Users are whole people spread over identical machines: some hold one more than others (8 on
   // 3 machines: 3, 3, 2). The first machine holds every deployment's larger share; it sets fit,
   // memory and speed. Throughput and active streams add up what each machine actually serves.
@@ -620,6 +679,32 @@ export function loadOf(input) {
   }
   const overFleet = (f) => [...fleet.values()].reduce((a, { n, r: res }) => a + n * f(res), 0);
   const modelIn = (res, m) => res.st.find((o) => o.s === m.s);
+  // Busy streams of the whole build: the machines' independent counts convolved.
+  const fleetDists = new Map();
+  const fleetDist = (m) => {
+    if (!fleetDists.has(m.s)) {
+      let d = point(0);
+      for (const { n, r: res } of fleet.values())
+        for (let i = 0; i < n; i++) d = convolveCounts(d, modelIn(res, m).dist);
+      fleetDists.set(m.s, d);
+    }
+    return fleetDists.get(m.s);
+  };
+  // Tokens per second of `streamsFleet` busy streams of a model over the whole build: shared over
+  // the machines in proportion to their mean streams, each stream at its machine's round speed.
+  const aggregateAt = (m, streamsFleet) => {
+    const entries = [...fleet.values()].map(({ n, r: res }) => {
+      const o = modelIn(res, m);
+      const users = o.groups.some((y) => y.N > 0);
+      return { n, o, w: users ? expect(o.dist, (v) => v) || 1e-12 : 0 };
+    });
+    const total = entries.reduce((a, e) => a + e.n * e.w, 0);
+    if (total <= 0 || streamsFleet <= 0) return 0;
+    return entries.reduce(
+      (a, e) => a + (e.n * Math.min((streamsFleet * e.w) / total, e.o.cap)) / e.o.rQ,
+      0,
+    );
+  };
   for (const s of served) for (const k of s.rateKeys) keys.add(k);
   if (r.prefillKnown) {
     keys.add('loadPrefillNote');
@@ -673,25 +758,35 @@ export function loadOf(input) {
         sharesModelWith: m.groups.filter((o) => o !== x).map((o) => o.g.index),
         busyShare: x.p,
         requestsPerUserHour: 3600 / (x.g.Z + x.S),
+        // Scope: `streams` itself (mean, p50, p95, p99, pq) counts the whole build, all `machines`
+        // together, from the convolution of each machine's own distribution, not a sum of
+        // per-machine percentiles. `perMachine` is the first (fullest) machine alone.
         streams: {
           mean: overFleet((res) => expect(modelIn(res, m).dist, (v) => v)),
-          p50: quantileOf(m.dist, 0.5),
-          p95: quantileOf(m.dist, 0.95),
-          p99: quantileOf(m.dist, 0.99),
-          pq: quantileOf(m.dist, percentile),
-          perMachine: machines > 1,
+          p50: quantileOf(fleetDist(m), 0.5),
+          p95: quantileOf(fleetDist(m), 0.95),
+          p99: quantileOf(fleetDist(m), 0.99),
+          pq: quantileOf(fleetDist(m), percentile),
+          machines,
+          perMachine: {
+            mean: expect(m.dist, (v) => v),
+            p50: quantileOf(m.dist, 0.5),
+            p95: quantileOf(m.dist, 0.95),
+            p99: quantileOf(m.dist, 0.99),
+            pq: quantileOf(m.dist, percentile),
+          },
         },
         slots: Number.isFinite(m.cap) ? m.cap : null,
         pQueued: Number.isFinite(m.cap) ? pAbove(m.dist, m.cap) : 0,
         perStreamTps: r.speedKnown ? { p50: 1 / m.r50, pq: 1 / m.rQ } : null,
         pBelowFloor: r.speedKnown ? m.pBelowFloor : null,
-        // Nobody on the model: nothing generated; else at least one stream (compare and gauge
-        // count one busy at once).
-        aggregateTps: !r.speedKnown
-          ? null
-          : m.groups.some((o) => Number(o.g.deployment.users) > 0)
-            ? Math.max(1, Math.min(quantileOf(m.dist, percentile), m.cap)) / m.rQ
-            : 0,
+        // Whole-build throughput on the same percentile as `streams.pq`: those streams (none when
+        // the build is idle at that percentile), each at the percentile speed. `aggregateTpsBusy`
+        // is the rate given at least one stream is active (one stream at the least).
+        aggregateTps: r.speedKnown ? aggregateAt(m, quantileOf(fleetDist(m), percentile)) : null,
+        aggregateTpsBusy: r.speedKnown
+          ? aggregateAt(m, Math.max(1, quantileOf(fleetDist(m), percentile)))
+          : null,
         meanTps: r.speedKnown
           ? overFleet((res) => {
               const y = modelIn(res, m).groups.find((g) => g.g === x.g);
@@ -717,8 +812,8 @@ export function loadOf(input) {
         memory: {
           allocation: m.s.kind,
           // The file alone, and the engine's own overhead (both in `weightsGb` of the served model).
-          weightsGb: m.s.artifact.gb,
-          overheadGb: m.s.weightsGb - m.s.artifact.gb,
+          weightsGb: copyWeightsGb(m.s.model, m.s.artifact, m.s.hw) * m.s.copies,
+          overheadGb: A.engineOverheadGb * m.s.copies,
           kvReservedGb: m.kvReservedGb,
           kvPerSessionGb: m.s.kvOf ? m.s.kvOf(m.full) : null,
         },
@@ -728,34 +823,44 @@ export function loadOf(input) {
       };
     }),
   );
+  // What a spill can use next to the pool (as capacityOf: the machine's RAM less the system's).
+  const hostFreeGb = base.memory === 'dedicated' && view.ramGb > 0 ? view.ramGb - A.osRamGb : 0;
   const swappedNames = r.swapped.map((m) => `${m.s.model.l1} ${m.s.model.l2}`).join(', ');
   const kvMissing = served.some((s) => s.kvOf == null);
   // GPU memory overflows and the RAM size that could hold the spill is not stated.
   const needsRam = r.fit === 'unknown' && !kvMissing && ramUnknown;
   const reason =
     r.fit === 'no'
-      ? r.tooBig.length
-        ? `${r.tooBig.map((m) => `${m.s.model.l1} ${m.s.model.l2}`).join(', ')} needs about ${Math.round(r.tooBigGb)} GB on its own; ${Math.round(pool)} GB available`
-        : `Needs about ${Math.round(r.memoryQ)} GB at the ${Math.round(percentile * 100)}th percentile of streams; ${Math.round(pool)} GB available`
+      ? r.copyNeedGb != null
+        ? `A copy per GPU needs about ${r.copyNeedGb.toFixed(1)} GB on each GPU; each has ${r.copyPoolGb.toFixed(1)} GB (data parallel cannot spill to system RAM)`
+        : r.tooBig.length
+          ? `${r.tooBig.map((m) => `${m.s.model.l1} ${m.s.model.l2}`).join(', ')} needs about ${Math.round(r.tooBigGb)} GB on its own; ${Math.round(pool + hostFreeGb)} GB available`
+          : `Needs about ${Math.round(r.memoryQ)} GB at the ${Math.round(percentile * 100)}th percentile of streams; ${Math.round(pool + hostFreeGb)} GB available`
       : r.fit === 'swap'
         ? `${swappedNames} cannot stay loaded next to the others and is swapped in on demand`
         : r.fit === 'unknown'
-          ? kvMissing
-            ? served.length > 1
-              ? 'Cache size per session unknown for a model in the mix'
-              : 'Cache size per session unknown for this model'
-            : needsRam
-              ? `Needs about ${Math.round(r.memoryQ)} GB, more than the ${Math.round(pool)} GB of GPU memory; system RAM not stated`
-              : served.length > 1
-                ? 'Part would run from system RAM; speed for several models together is then not estimated'
-                : 'Part would run from system RAM; speed for several users at once is then not estimated'
+          ? r.lowerBound && !r.offloadNeeded && r.memoryQ <= pool
+            ? `Memory for the recurrent state of each session is not confirmed; the ${Math.round(r.memoryQ)} GB counted is a lower bound, so whether it fits is unknown`
+            : kvMissing
+              ? served.length > 1
+                ? 'Cache size per session unknown for a model in the mix'
+                : 'Cache size per session unknown for this model'
+              : needsRam
+                ? `Needs about ${Math.round(r.memoryQ)} GB, more than the ${Math.round(pool)} GB of GPU memory; system RAM not stated`
+                : served.length > 1
+                  ? 'Part would run from system RAM; speed for several models together is then not estimated'
+                  : 'Part would run from system RAM; speed for several users at once is then not estimated'
           : null;
   const notes = [...keys];
   return {
     fit: r.fit,
+    // True when the cache counted is a lower bound: a miss is proven, a fit never is.
+    lowerBound: r.lowerBound,
     reasonCode: needsRam
       ? 'ram_unknown'
-      : { yes: null, swap: 'swap', no: 'memory', unknown: 'unknown' }[r.fit],
+      : r.fit === 'unknown' && r.lowerBound && r.memoryQ <= pool
+        ? 'kv_unknown'
+        : { yes: null, swap: 'swap', no: 'memory', unknown: 'unknown' }[r.fit],
     reason,
     ramUnknown,
     machine: {

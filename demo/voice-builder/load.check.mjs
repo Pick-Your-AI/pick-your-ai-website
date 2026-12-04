@@ -233,9 +233,11 @@ check('two machines as replicas: twice the users at the same speed', () => {
   for (let k = 0; k < 2; k++) {
     const a = one.deployments[k];
     const b = two.deployments[k];
-    assert.equal(b.streams.p95, a.streams.p95); // per machine
+    assert.equal(b.streams.perMachine.p95, a.streams.perMachine.p95);
     assert.ok(close(b.perStreamTps.pq, a.perStreamTps.pq));
-    assert.ok(close(b.aggregateTps, a.aggregateTps)); // per machine
+    // Whole build: the fleet's busy streams at the percentile are fewer than twice one machine's
+    // (the machines' peaks rarely coincide), so throughput is between one and two machines.
+    assert.ok(b.aggregateTps > a.aggregateTps && b.aggregateTps <= 2 * a.aggregateTps + 1e-9);
     assert.ok(close(b.meanTps, 2 * a.meanTps));
     assert.equal(b.maxUsers, 2 * a.maxUsers);
   }
@@ -309,6 +311,139 @@ check('more users: more streams, slower streams, sized slots and memory grow', (
   assert.ok(b.perStreamTps.pq < a.perStreamTps.pq);
   assert.ok(b.memory.kvReservedGb > a.memory.kvReservedGb);
   assert.ok(b.pQueued <= 0.05 + 1e-9);
+});
+
+check('data-parallel copies, KV settings and machine counts are accounted for', () => {
+  const dep = { modelId: 'q35b', recipe: 'Q8_0', engineId: 'llamacpp', users: 2 };
+  const data = loadOf({
+    hwId: 'desktop5090',
+    ram: 128,
+    count: 2,
+    split: 'data',
+    findMaxUsers: false,
+    deployments: [dep],
+  });
+  assert.equal(data.fit, 'no');
+  assert.equal(data.reasonCode, 'memory');
+  // Two deployments with different KV settings are separate serving instances.
+  const mk = (a, b) =>
+    loadOf({
+      hwId: 'm5max',
+      findMaxUsers: false,
+      deployments: [
+        {
+          modelId: 'q36',
+          recipe: '4bit',
+          engineId: 'mlx',
+          users: 10,
+          profile: 'batch',
+          kvCache: a,
+        },
+        {
+          modelId: 'q36',
+          recipe: '4bit',
+          engineId: 'mlx',
+          users: 10,
+          profile: 'batch',
+          kvCache: b,
+        },
+      ],
+    });
+  const [x, y] = [mk('kv4', null), mk(null, 'kv4')];
+  assert.equal(x.deployments[0].sharesModelWith.length, 0);
+  assert.equal(x.deployments[0].perStreamTps.pq, y.deployments[1].perStreamTps.pq);
+  // Two machines: whole-build totals add both machines up.
+  const fleet = (count, users) =>
+    loadOf({
+      hwId: 'm5max',
+      count,
+      findMaxUsers: false,
+      deployments: [{ modelId: 'q36', recipe: '4bit', engineId: 'mlx', users, profile: 'batch' }],
+    }).deployments[0];
+  const [one, two] = [fleet(1, 10), fleet(2, 20)];
+  assert.ok(Math.abs(two.aggregateTps - 2 * one.aggregateTps) < 1e-6);
+  assert.equal(two.streams.pq, 2 * one.streams.pq);
+});
+
+check('data-parallel: every copy fits its own GPU, and a copy that does not fit is "no"', () => {
+  const run = (hwId, ram, contextTokens, modelId, recipe) =>
+    loadOf({
+      hwId,
+      ram,
+      count: 2,
+      split: 'data',
+      findMaxUsers: false,
+      deployments: [
+        { modelId, recipe, engineId: 'llamacpp', users: 1, profile: 'batch', contextTokens },
+      ],
+    });
+  // 22.13 GB of weights + 1 GB overhead + 1.34 GB cache = 24.47 GB per copy; each GPU has 24 GB
+  // (total 47 GB would "fit" if pooled). Same as capacityOf, and system RAM cannot take a spill.
+  const tight = run('desktop4090', 128, 65536, 'q36', 'UD-Q4_K_M');
+  assert.equal(tight.fit, 'no');
+  assert.equal(tight.reasonCode, 'memory');
+  const cap = capacityOf({
+    modelId: 'q36',
+    recipe: 'UD-Q4_K_M',
+    hwId: 'desktop4090',
+    ram: 128,
+    count: 2,
+    split: 'data',
+    engineId: 'llamacpp',
+    contextTokens: 65536,
+    concurrency: 1,
+  });
+  assert.equal(cap.reasonCode, 'too_big');
+  // With a short context the copy fits: yes.
+  assert.equal(run('desktop4090', 128, 4096, 'q36', 'UD-Q4_K_M').fit, 'yes');
+  // A copy bigger than one GPU is "no", never "unknown", even with system RAM.
+  const big = run('desktop5090', 128, undefined, 'q35b', 'Q8_0');
+  assert.equal(big.fit, 'no');
+  assert.equal(big.reasonCode, 'memory');
+});
+
+check('a file whose quantization needs other backends is engine_incompatible in loadOf', () => {
+  const nv = (hwId) =>
+    loadOf({
+      hwId,
+      ram: 64,
+      findMaxUsers: false,
+      deployments: [
+        { modelId: 'ornith9', recipe: 'NVFP4', engineId: 'vllm', users: 2, contextTokens: 32768 },
+      ],
+    });
+  const amd = nv('r9700');
+  assert.equal(amd.fit, 'no');
+  assert.equal(amd.reasonCode, 'engine_incompatible');
+  assert.equal(nv('desktop5090').fit, 'yes');
+});
+
+check('fleet streams are the convolution of the machines, not summed percentiles', () => {
+  const r = loadOf({
+    hwId: 'm5max',
+    count: 4,
+    findMaxUsers: false,
+    deployments: [
+      {
+        modelId: 'q36',
+        recipe: '4bit',
+        engineId: 'mlx',
+        users: 4,
+        profile: { id: 'chat', thinkSeconds: 100 },
+      },
+    ],
+  });
+  const d = r.deployments[0];
+  // One user per machine, busy with probability p: each machine's 95th percentile is 0 streams,
+  // the fleet's (Binomial(4, p)) is 1. The old sum of machine percentiles said 0 for the fleet.
+  assert.ok(d.busyShare > 0.01 && d.busyShare < 0.03);
+  assert.equal(d.streams.perMachine.pq, 0);
+  assert.equal(d.streams.pq, quantileOf(binomial(4, d.busyShare), r.percentile));
+  assert.equal(d.streams.pq, 1);
+  assert.equal(d.streams.p99, quantileOf(binomial(4, d.busyShare), 0.99));
+  assert.equal(d.streams.machines, 4);
+  // Throughput is for that same joint workload: one busy stream across the fleet, not one per machine.
+  assert.ok(close(d.aggregateTps, d.streams.pq * d.perStreamTps.pq));
 });
 
 let failed = 0;

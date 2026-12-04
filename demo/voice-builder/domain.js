@@ -5,7 +5,15 @@ import phrasebook from './phrasebook.json' with { type: 'json' };
 import rawSchema from './schema.json' with { type: 'json' };
 import { holds } from './expressions.js';
 import { splitKey } from './group.js';
-import { COLLECTIONS, activeRoutes, deriveContext } from './providers.js';
+import {
+  COLLECTIONS,
+  LEG_CLASSES,
+  LEG_ROUTES,
+  activeRoutes,
+  deriveContext,
+  legsOf,
+  legsValue,
+} from './providers.js';
 import { CATEGORIES, ENTRIES, buildFacts, entryOf } from './knowledge.js';
 import { createPhrasebook, get } from './template.js';
 
@@ -106,6 +114,8 @@ function upfrontWords(x) {
   if (!u || x.kind !== 'system') return null;
   if (u.amount != null)
     return phrases.say('upfront.nodes', { amount: money(u.amount), nodes: x.nodes });
+  if (!u.quote && u.unknowns?.includes('nodes') && !u.unknowns.includes('price'))
+    return phrases.say('upfront.size_unknown', {});
   return phrases.say(u.quote ? 'upfront.quote' : 'upfront.unknown', {});
 }
 
@@ -306,6 +316,11 @@ function phase3Words(c) {
           ),
         })
       : '',
+    // A rental states nothing about training: under the no-training rule none is confirmed.
+    trainingLine:
+      c.route === 'rented_gpu' && c.values?.dataBoundary === 'no_training'
+        ? say1('shortlist.rental_training')
+        : '',
     missingCount: missing.length,
     evidenceLine: ev
       ? [
@@ -546,9 +561,32 @@ function facts(spec, c, value, slot) {
   return rows;
 }
 
+/**
+ * A hybrid's legs as a finished answer, not an edit: two or three distinct routes, each with a
+ * known data class; shares either all unset or all set and adding up to 100.
+ */
+function finalLegs(value) {
+  const legs = legsOf(value);
+  if (legs.length < 2 || legs.length > 3) return undefined;
+  if (new Set(legs.map((l) => l.route)).size !== legs.length) return undefined;
+  if (!legs.every((l) => LEG_ROUTES.includes(l.route) && LEG_CLASSES.includes(l.dataClass)))
+    return undefined;
+  const shares = legs.map((l) => l.share);
+  const set = shares.filter((s) => s != null);
+  if (set.length && (set.length !== legs.length || !set.every((s) => Number.isInteger(s) && s > 0)))
+    return undefined;
+  if (set.length && set.reduce((a, b) => a + b, 0) !== 100) return undefined;
+  const canonical = legsValue(legs);
+  return canonical === String(value) ? canonical : undefined;
+}
+const FINAL_VALUES = { legs: finalLegs };
+
 function buildSlot(spec) {
   const slot = {
     id: spec.id,
+    // A finished value of a step whose options are only edits of its current value: returns the
+    // canonical value, or undefined when it is not a complete valid answer.
+    finalValue: FINAL_VALUES[spec.id],
     label: spec.label,
     topic: spec.topic ?? spec.label,
     summary: spec.summary !== false,
@@ -618,7 +656,24 @@ function buildSlot(spec) {
           ]
         : []),
     ],
+    // Machines a bare name ("a MacBook") stands for, said to be an assumed example (engine.js).
+    assumedWhenBare: (spec.assumedWhenBare ?? []).map((x) => ({
+      value: x.value,
+      named: new RegExp(x.named, 'i'),
+      unless: new RegExp(x.unless, 'i'),
+      say: x.say,
+    })),
     derive: spec.derive ?? null,
+    // Which of the enabled options a preference matches it fills the step with: those meeting the
+    // first `derive.prefer` condition any of them meets ("4-bit" names no file format), else all;
+    // then the first in option order.
+    derivePick: (c, options) => {
+      for (const when of spec.derive?.prefer ?? []) {
+        const hit = options.find((o) => holds(when, envOf(c, { item: o.item })));
+        if (hit) return hit;
+      }
+      return options[0];
+    },
     // An answer that belongs to another step's answer ({ slot, field }: a model to its family).
     // Changing that step drops an answer of this one that no longer belongs; choosing this step
     // directly makes that step follow it (engine.js applyTurn).

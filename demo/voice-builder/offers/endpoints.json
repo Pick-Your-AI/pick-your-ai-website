@@ -40,33 +40,27 @@
       "DeepSeek-V4-Flash-0731",
       "DeepSeek-V4-Flash-Vision-Exp",
       "DeepSeek-V4-Pro",
-      "DeepSeek-V4-Pro-0813",
       "DeepSeek-V4.1-Flash",
       "Dolphin-Mistral-24B-Venice-Edition",
-      "Ergo",
       "GLM-4.6",
       "GLM-4.7",
       "GLM-4.7-Flash",
       "GLM-5",
       "GLM-5.2",
       "GLM-5.3",
-      "GLM-5.3-Flash",
       "GLM-5.4",
       "Hermes-4-405B",
       "Hy4",
       "Hy4-flash",
       "Inkling",
-      "Inkling-2-Mini",
       "Inkling-2-Small",
       "Inkling-Small",
       "Kimi-K2.5",
       "Kimi-K2.6",
       "Kimi-K2.7-Code",
       "Kimi-K3",
-      "Kimi-K3.1-Pro",
       "L3-8B-Lunaris-v1",
       "LFM2.5-24B-A2B",
-      "LFM3-1.7B",
       "Ling-3.0-flash",
       "Ling-3.0-flash-VL",
       "LingSante-3.1-air-VL",
@@ -81,15 +75,12 @@
       "MiniMax-M2.5",
       "MiniMax-M2.7",
       "MiniMax-M3",
-      "MiniMax-M3.1-Flash",
-      "Mistral-Large-4-1T-A52B",
       "Muse-Glimmer-30B",
       "Muse-Spark-Open-816B-A42B",
       "MythoMax-L2-13b",
       "NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
       "NVIDIA-Nemotron-3-Super-120B-A12B-FP8",
       "NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16",
-      "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
       "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
       "Qwen 3.8 Max",
       "Qwen 4 Max",
@@ -126,7 +117,20 @@
       "magnum-v4-72b",
       "reka-edge-2603"
     ],
-    "catalogWithoutEndpoints": ["gemmae4", "mistral119", "q122", "q35b"]
+    "catalogWithoutEndpoints": [
+      "gemma12",
+      "gemmae2",
+      "gemmae4",
+      "granite30",
+      "mistral119",
+      "nemobolt74",
+      "ornith35",
+      "ornith9",
+      "q122",
+      "q35b",
+      "q3_4b",
+      "q4_35"
+    ]
   },
   "sources": {
     "hf": {
@@ -635,13 +639,6 @@
       "endpoints": 4
     },
     {
-      "openModelId": "deepseek-v4-pro-0813",
-      "catalogId": null,
-      "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
-      "name": "DeepSeek-V4-Pro-0813",
-      "endpoints": 10
-    },
-    {
       "openModelId": "deepseek-v4.1-flash",
       "catalogId": null,
       "hfId": "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -663,8 +660,15 @@
       "endpoints": 34
     },
     {
+      "openModelId": "dspro",
+      "catalogId": "dspro",
+      "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
+      "name": "DeepSeek-V4-Pro-0813",
+      "endpoints": 10
+    },
+    {
       "openModelId": "ergo",
-      "catalogId": null,
+      "catalogId": "ergo",
       "hfId": "Amazon-FMR/Ergo",
       "name": "Ergo",
       "endpoints": 7
@@ -754,18 +758,18 @@
       "endpoints": 33
     },
     {
-      "openModelId": "glm-5.3-flash",
-      "catalogId": null,
-      "hfId": "zai-org/GLM-5.3-Flash",
-      "name": "GLM-5.3-Flash",
-      "endpoints": 25
-    },
-    {
       "openModelId": "glm-5.4",
       "catalogId": null,
       "hfId": null,
       "name": "GLM-5.4",
       "endpoints": 1
+    },
+    {
+      "openModelId": "glm53f",
+      "catalogId": "glm53f",
+      "hfId": "zai-org/GLM-5.3-Flash",
+      "name": "GLM-5.3-Flash",
+      "endpoints": 25
     },
     {
       "openModelId": "gpt-oss-safeguard-20b",
@@ -817,18 +821,18 @@
       "endpoints": 3
     },
     {
+      "openModelId": "ink2mini",
+      "catalogId": "ink2mini",
+      "hfId": "thinkingmachines/Inkling-2-Mini",
+      "name": "Inkling-2-Mini",
+      "endpoints": 3
+    },
+    {
       "openModelId": "inkling",
       "catalogId": null,
       "hfId": "thinkingmachines/Inkling",
       "name": "Inkling",
       "endpoints": 2
-    },
-    {
-      "openModelId": "inkling-2-mini",
-      "catalogId": null,
-      "hfId": "thinkingmachines/Inkling-2-Mini",
-      "name": "Inkling-2-Mini",
-      "endpoints": 3
     },
     {
       "openModelId": "inkling-2-small",
@@ -873,8 +877,8 @@
       "endpoints": 14
     },
     {
-      "openModelId": "kimi-k3.1-pro",
-      "catalogId": null,
+      "openModelId": "kimi31",
+      "catalogId": "kimi31",
       "hfId": "moonshotai/Kimi-K3.1-Pro",
       "name": "Kimi-K3.1-Pro",
       "endpoints": 21
@@ -894,8 +898,8 @@
       "endpoints": 1
     },
     {
-      "openModelId": "lfm3-1.7b",
-      "catalogId": null,
+      "openModelId": "lfm3",
+      "catalogId": "lfm3",
       "hfId": "LiquidAI/LFM3-1.7B",
       "name": "LFM3-1.7B",
       "endpoints": 1
@@ -1013,15 +1017,8 @@
       "endpoints": 5
     },
     {
-      "openModelId": "minimax-m3.1-flash",
-      "catalogId": null,
-      "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
-      "name": "MiniMax-M3.1-Flash",
-      "endpoints": 10
-    },
-    {
-      "openModelId": "mistral-large-4-1t-a52b",
-      "catalogId": null,
+      "openModelId": "mistral1t",
+      "catalogId": "mistral1t",
       "hfId": "mistralai/Mistral-Large-4-1T-A52B",
       "name": "Mistral-Large-4-1T-A52B",
       "endpoints": 1
@@ -1032,6 +1029,13 @@
       "hfId": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
       "name": "Mistral-Small-3.2-24B-Instruct-2506",
       "endpoints": 1
+    },
+    {
+      "openModelId": "mmflash",
+      "catalogId": "mmflash",
+      "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
+      "name": "MiniMax-M3.1-Flash",
+      "endpoints": 10
     },
     {
       "openModelId": "muse-glimmer-30b",
@@ -1055,6 +1059,13 @@
       "endpoints": 2
     },
     {
+      "openModelId": "nemolight",
+      "catalogId": "nemolight",
+      "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "endpoints": 5
+    },
+    {
       "openModelId": "nvidia-nemotron-3-nano-30b-a3b-bf16",
       "catalogId": null,
       "hfId": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
@@ -1073,13 +1084,6 @@
       "catalogId": null,
       "hfId": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16",
       "name": "NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16",
-      "endpoints": 5
-    },
-    {
-      "openModelId": "nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
-      "catalogId": null,
-      "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
-      "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
       "endpoints": 5
     },
     {
@@ -1375,11 +1379,11 @@
       }
     },
     {
-      "id": "together:glm-5.3-flash",
+      "id": "together:glm53f",
       "provider": "together",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "GLM-5.3-Flash"
@@ -1527,11 +1531,11 @@
       }
     },
     {
-      "id": "together:deepseek-v4-pro-0813",
+      "id": "together:dspro",
       "provider": "together",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "DeepSeek V4 Pro 0813"
@@ -1565,11 +1569,11 @@
       }
     },
     {
-      "id": "together:kimi-k3.1-pro",
+      "id": "together:kimi31",
       "provider": "together",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "Kimi K3.1 Pro"
@@ -1877,11 +1881,11 @@
       }
     },
     {
-      "id": "together:minimax-m3.1-flash",
+      "id": "together:mmflash",
       "provider": "together",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMax M3.1 Flash"
@@ -1999,11 +2003,11 @@
       }
     },
     {
-      "id": "fireworks:kimi-k3.1-pro",
+      "id": "fireworks:kimi31",
       "provider": "fireworks",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "Kimi K3.1 Pro"
@@ -2170,11 +2174,11 @@
       }
     },
     {
-      "id": "fireworks:glm-5.3-flash",
+      "id": "fireworks:glm53f",
       "provider": "fireworks",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "GLM 5.3 Flash"
@@ -2402,11 +2406,11 @@
       }
     },
     {
-      "id": "fireworks:nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
+      "id": "fireworks:nemolight",
       "provider": "fireworks",
       "model": {
-        "openModelId": "nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
-        "catalogId": null,
+        "openModelId": "nemolight",
+        "catalogId": "nemolight",
         "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "listedAs": "NVIDIA Nemotron 3.5 Lightning 30B A3B"
@@ -2748,11 +2752,11 @@
       }
     },
     {
-      "id": "deepinfra:deepseek-v4-pro-0813",
+      "id": "deepinfra:dspro",
       "provider": "deepinfra",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "DeepSeek-V4-Pro-0813"
@@ -2862,11 +2866,11 @@
       }
     },
     {
-      "id": "deepinfra:kimi-k3.1-pro",
+      "id": "deepinfra:kimi31",
       "provider": "deepinfra",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "Kimi-K3.1-Pro"
@@ -3030,11 +3034,11 @@
       }
     },
     {
-      "id": "deepinfra:glm-5.3-flash",
+      "id": "deepinfra:glm53f",
       "provider": "deepinfra",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "GLM-5.3-Flash"
@@ -3743,11 +3747,11 @@
       }
     },
     {
-      "id": "baseten:glm-5.3-flash",
+      "id": "baseten:glm53f",
       "provider": "baseten",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "GLM-5.3-Flash"
@@ -3851,11 +3855,11 @@
       }
     },
     {
-      "id": "baseten:deepseek-v4-pro-0813",
+      "id": "baseten:dspro",
       "provider": "baseten",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "DeepSeek V4 Pro 0813"
@@ -3927,11 +3931,11 @@
       }
     },
     {
-      "id": "baseten:kimi-k3.1-pro",
+      "id": "baseten:kimi31",
       "provider": "baseten",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "Kimi K3.1 Pro"
@@ -4084,7 +4088,7 @@
       "provider": "amazon-bedrock",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4118,7 +4122,7 @@
       "provider": "featherless-ai",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4152,7 +4156,7 @@
       "provider": "inference-net",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4183,7 +4187,7 @@
       "provider": "io-net",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4217,7 +4221,7 @@
       "provider": "morph",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4251,7 +4255,7 @@
       "provider": "pareto-inference",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4285,7 +4289,7 @@
       "provider": "reka",
       "model": {
         "openModelId": "ergo",
-        "catalogId": null,
+        "catalogId": "ergo",
         "hfId": "Amazon-FMR/Ergo",
         "name": "Ergo",
         "listedAs": "Amazon-FMR/Ergo"
@@ -4315,11 +4319,11 @@
       }
     },
     {
-      "id": "deepinfra:inkling-2-mini:hf",
+      "id": "deepinfra:ink2mini:hf",
       "provider": "deepinfra",
       "model": {
-        "openModelId": "inkling-2-mini",
-        "catalogId": null,
+        "openModelId": "ink2mini",
+        "catalogId": "ink2mini",
         "hfId": "thinkingmachines/Inkling-2-Mini",
         "name": "Inkling-2-Mini",
         "listedAs": "thinkingmachines/Inkling-2-Mini"
@@ -4349,11 +4353,11 @@
       }
     },
     {
-      "id": "io-net:inkling-2-mini:hf",
+      "id": "io-net:ink2mini:hf",
       "provider": "io-net",
       "model": {
-        "openModelId": "inkling-2-mini",
-        "catalogId": null,
+        "openModelId": "ink2mini",
+        "catalogId": "ink2mini",
         "hfId": "thinkingmachines/Inkling-2-Mini",
         "name": "Inkling-2-Mini",
         "listedAs": "thinkingmachines/Inkling-2-Mini"
@@ -4383,11 +4387,11 @@
       }
     },
     {
-      "id": "primeintellect:inkling-2-mini:hf",
+      "id": "primeintellect:ink2mini:hf",
       "provider": "primeintellect",
       "model": {
-        "openModelId": "inkling-2-mini",
-        "catalogId": null,
+        "openModelId": "ink2mini",
+        "catalogId": "ink2mini",
         "hfId": "thinkingmachines/Inkling-2-Mini",
         "name": "Inkling-2-Mini",
         "listedAs": "thinkingmachines/Inkling-2-Mini"
@@ -5947,11 +5951,11 @@
       }
     },
     {
-      "id": "akashml:kimi-k3.1-pro:hf",
+      "id": "akashml:kimi31:hf",
       "provider": "akashml",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -5981,11 +5985,11 @@
       }
     },
     {
-      "id": "amazon-bedrock:kimi-k3.1-pro:hf",
+      "id": "amazon-bedrock:kimi31:hf",
       "provider": "amazon-bedrock",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6015,11 +6019,11 @@
       }
     },
     {
-      "id": "decart:kimi-k3.1-pro:hf",
+      "id": "decart:kimi31:hf",
       "provider": "decart",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6049,11 +6053,11 @@
       }
     },
     {
-      "id": "digitalocean:kimi-k3.1-pro:hf",
+      "id": "digitalocean:kimi31:hf",
       "provider": "digitalocean",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6083,11 +6087,11 @@
       }
     },
     {
-      "id": "doubleword:kimi-k3.1-pro:hf",
+      "id": "doubleword:kimi31:hf",
       "provider": "doubleword",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6117,11 +6121,11 @@
       }
     },
     {
-      "id": "inference-net:kimi-k3.1-pro:hf",
+      "id": "inference-net:kimi31:hf",
       "provider": "inference-net",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6151,11 +6155,11 @@
       }
     },
     {
-      "id": "makora:kimi-k3.1-pro:hf",
+      "id": "makora:kimi31:hf",
       "provider": "makora",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6185,11 +6189,11 @@
       }
     },
     {
-      "id": "modal:kimi-k3.1-pro:hf",
+      "id": "modal:kimi31:hf",
       "provider": "modal",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6219,11 +6223,11 @@
       }
     },
     {
-      "id": "morph:kimi-k3.1-pro:hf",
+      "id": "morph:kimi31:hf",
       "provider": "morph",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6253,11 +6257,11 @@
       }
     },
     {
-      "id": "nebius:kimi-k3.1-pro:hf",
+      "id": "nebius:kimi31:hf",
       "provider": "nebius",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6287,11 +6291,11 @@
       }
     },
     {
-      "id": "parasail:kimi-k3.1-pro:hf",
+      "id": "parasail:kimi31:hf",
       "provider": "parasail",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6321,11 +6325,11 @@
       }
     },
     {
-      "id": "pareto-inference:kimi-k3.1-pro:hf",
+      "id": "pareto-inference:kimi31:hf",
       "provider": "pareto-inference",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6355,11 +6359,11 @@
       }
     },
     {
-      "id": "primalabs:kimi-k3.1-pro:hf",
+      "id": "primalabs:kimi31:hf",
       "provider": "primalabs",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6389,11 +6393,11 @@
       }
     },
     {
-      "id": "reka:kimi-k3.1-pro:hf",
+      "id": "reka:kimi31:hf",
       "provider": "reka",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6423,11 +6427,11 @@
       }
     },
     {
-      "id": "river:kimi-k3.1-pro:hf",
+      "id": "river:kimi31:hf",
       "provider": "river",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6457,11 +6461,11 @@
       }
     },
     {
-      "id": "sail-research:kimi-k3.1-pro:hf",
+      "id": "sail-research:kimi31:hf",
       "provider": "sail-research",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -6491,11 +6495,11 @@
       }
     },
     {
-      "id": "wafer:kimi-k3.1-pro:hf",
+      "id": "wafer:kimi31:hf",
       "provider": "wafer",
       "model": {
-        "openModelId": "kimi-k3.1-pro",
-        "catalogId": null,
+        "openModelId": "kimi31",
+        "catalogId": "kimi31",
         "hfId": "moonshotai/Kimi-K3.1-Pro",
         "name": "Kimi-K3.1-Pro",
         "listedAs": "moonshotai/Kimi-K3.1-Pro"
@@ -8290,11 +8294,11 @@
       }
     },
     {
-      "id": "cohere:glm-5.3-flash:hf",
+      "id": "cohere:glm53f:hf",
       "provider": "cohere",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8324,11 +8328,11 @@
       }
     },
     {
-      "id": "coreweave:glm-5.3-flash:hf",
+      "id": "coreweave:glm53f:hf",
       "provider": "coreweave",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8358,11 +8362,11 @@
       }
     },
     {
-      "id": "crusoe:glm-5.3-flash:hf",
+      "id": "crusoe:glm53f:hf",
       "provider": "crusoe",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8392,11 +8396,11 @@
       }
     },
     {
-      "id": "digitalocean:glm-5.3-flash:hf",
+      "id": "digitalocean:glm53f:hf",
       "provider": "digitalocean",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8426,11 +8430,11 @@
       }
     },
     {
-      "id": "friendli:glm-5.3-flash:hf",
+      "id": "friendli:glm53f:hf",
       "provider": "friendli",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8460,11 +8464,11 @@
       }
     },
     {
-      "id": "inceptron:glm-5.3-flash:hf",
+      "id": "inceptron:glm53f:hf",
       "provider": "inceptron",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8494,11 +8498,11 @@
       }
     },
     {
-      "id": "inference-net:glm-5.3-flash:hf",
+      "id": "inference-net:glm53f:hf",
       "provider": "inference-net",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8528,11 +8532,11 @@
       }
     },
     {
-      "id": "makora:glm-5.3-flash:hf",
+      "id": "makora:glm53f:hf",
       "provider": "makora",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8562,11 +8566,11 @@
       }
     },
     {
-      "id": "mistral:glm-5.3-flash:hf",
+      "id": "mistral:glm53f:hf",
       "provider": "mistral",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8596,11 +8600,11 @@
       }
     },
     {
-      "id": "modal:glm-5.3-flash:hf",
+      "id": "modal:glm53f:hf",
       "provider": "modal",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8630,11 +8634,11 @@
       }
     },
     {
-      "id": "near-ai:glm-5.3-flash:hf",
+      "id": "near-ai:glm53f:hf",
       "provider": "near-ai",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8664,11 +8668,11 @@
       }
     },
     {
-      "id": "nebius:glm-5.3-flash:hf",
+      "id": "nebius:glm53f:hf",
       "provider": "nebius",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8698,11 +8702,11 @@
       }
     },
     {
-      "id": "parasail:glm-5.3-flash:hf",
+      "id": "parasail:glm53f:hf",
       "provider": "parasail",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8732,11 +8736,11 @@
       }
     },
     {
-      "id": "pareto-inference:glm-5.3-flash:hf",
+      "id": "pareto-inference:glm53f:hf",
       "provider": "pareto-inference",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8766,11 +8770,11 @@
       }
     },
     {
-      "id": "particle-ai:glm-5.3-flash:hf",
+      "id": "particle-ai:glm53f:hf",
       "provider": "particle-ai",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8800,11 +8804,11 @@
       }
     },
     {
-      "id": "reka:glm-5.3-flash:hf",
+      "id": "reka:glm53f:hf",
       "provider": "reka",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8834,11 +8838,11 @@
       }
     },
     {
-      "id": "relace:glm-5.3-flash:hf",
+      "id": "relace:glm53f:hf",
       "provider": "relace",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8868,11 +8872,11 @@
       }
     },
     {
-      "id": "river:glm-5.3-flash:hf",
+      "id": "river:glm53f:hf",
       "provider": "river",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8902,11 +8906,11 @@
       }
     },
     {
-      "id": "sail-research:glm-5.3-flash:hf",
+      "id": "sail-research:glm53f:hf",
       "provider": "sail-research",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8936,11 +8940,11 @@
       }
     },
     {
-      "id": "venice:glm-5.3-flash:hf",
+      "id": "venice:glm53f:hf",
       "provider": "venice",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -8970,11 +8974,11 @@
       }
     },
     {
-      "id": "wafer:glm-5.3-flash:hf",
+      "id": "wafer:glm53f:hf",
       "provider": "wafer",
       "model": {
-        "openModelId": "glm-5.3-flash",
-        "catalogId": null,
+        "openModelId": "glm53f",
+        "catalogId": "glm53f",
         "hfId": "zai-org/GLM-5.3-Flash",
         "name": "GLM-5.3-Flash",
         "listedAs": "zai-org/GLM-5.3-Flash"
@@ -9242,11 +9246,11 @@
       }
     },
     {
-      "id": "liquid:lfm3-1.7b:hf",
+      "id": "liquid:lfm3:hf",
       "provider": "liquid",
       "model": {
-        "openModelId": "lfm3-1.7b",
-        "catalogId": null,
+        "openModelId": "lfm3",
+        "catalogId": "lfm3",
         "hfId": "LiquidAI/LFM3-1.7B",
         "name": "LFM3-1.7B",
         "listedAs": "LiquidAI/LFM3-1.7B"
@@ -11205,11 +11209,11 @@
       }
     },
     {
-      "id": "mistral:mistral-large-4-1t-a52b:hf",
+      "id": "mistral:mistral1t:hf",
       "provider": "mistral",
       "model": {
-        "openModelId": "mistral-large-4-1t-a52b",
-        "catalogId": null,
+        "openModelId": "mistral1t",
+        "catalogId": "mistral1t",
         "hfId": "mistralai/Mistral-Large-4-1T-A52B",
         "name": "Mistral-Large-4-1T-A52B",
         "listedAs": "mistralai/Mistral-Large-4-1T-A52B"
@@ -11239,11 +11243,11 @@
       }
     },
     {
-      "id": "digitalocean:minimax-m3.1-flash:hf",
+      "id": "digitalocean:mmflash:hf",
       "provider": "digitalocean",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11273,11 +11277,11 @@
       }
     },
     {
-      "id": "fireworks:minimax-m3.1-flash:hf",
+      "id": "fireworks:mmflash:hf",
       "provider": "fireworks",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11307,11 +11311,11 @@
       }
     },
     {
-      "id": "inferact-vllm:minimax-m3.1-flash:hf",
+      "id": "inferact-vllm:mmflash:hf",
       "provider": "inferact-vllm",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11341,11 +11345,11 @@
       }
     },
     {
-      "id": "inference-net:minimax-m3.1-flash:hf",
+      "id": "inference-net:mmflash:hf",
       "provider": "inference-net",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11375,11 +11379,11 @@
       }
     },
     {
-      "id": "modelrun:minimax-m3.1-flash:hf",
+      "id": "modelrun:mmflash:hf",
       "provider": "modelrun",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11409,11 +11413,11 @@
       }
     },
     {
-      "id": "nebius:minimax-m3.1-flash:hf",
+      "id": "nebius:mmflash:hf",
       "provider": "nebius",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11443,11 +11447,11 @@
       }
     },
     {
-      "id": "parasail:minimax-m3.1-flash:hf",
+      "id": "parasail:mmflash:hf",
       "provider": "parasail",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11477,11 +11481,11 @@
       }
     },
     {
-      "id": "sambanova:minimax-m3.1-flash:hf",
+      "id": "sambanova:mmflash:hf",
       "provider": "sambanova",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -11511,11 +11515,11 @@
       }
     },
     {
-      "id": "wafer:minimax-m3.1-flash:hf",
+      "id": "wafer:mmflash:hf",
       "provider": "wafer",
       "model": {
-        "openModelId": "minimax-m3.1-flash",
-        "catalogId": null,
+        "openModelId": "mmflash",
+        "catalogId": "mmflash",
         "hfId": "MiniMaxAI/MiniMax-M3.1-Flash",
         "name": "MiniMax-M3.1-Flash",
         "listedAs": "MiniMaxAI/MiniMax-M3.1-Flash"
@@ -13038,11 +13042,11 @@
       }
     },
     {
-      "id": "coreweave:nvidia-nemotron-3.5-lightning-30b-a3b-bf16:hf",
+      "id": "coreweave:nemolight:hf",
       "provider": "coreweave",
       "model": {
-        "openModelId": "nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
-        "catalogId": null,
+        "openModelId": "nemolight",
+        "catalogId": "nemolight",
         "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "listedAs": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
@@ -13072,11 +13076,11 @@
       }
     },
     {
-      "id": "deepinfra:nvidia-nemotron-3.5-lightning-30b-a3b-bf16:hf",
+      "id": "deepinfra:nemolight:hf",
       "provider": "deepinfra",
       "model": {
-        "openModelId": "nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
-        "catalogId": null,
+        "openModelId": "nemolight",
+        "catalogId": "nemolight",
         "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "listedAs": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
@@ -13106,11 +13110,11 @@
       }
     },
     {
-      "id": "modelrun:nvidia-nemotron-3.5-lightning-30b-a3b-bf16:hf",
+      "id": "modelrun:nemolight:hf",
       "provider": "modelrun",
       "model": {
-        "openModelId": "nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
-        "catalogId": null,
+        "openModelId": "nemolight",
+        "catalogId": "nemolight",
         "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "listedAs": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
@@ -13140,11 +13144,11 @@
       }
     },
     {
-      "id": "venice:nvidia-nemotron-3.5-lightning-30b-a3b-bf16:hf",
+      "id": "venice:nemolight:hf",
       "provider": "venice",
       "model": {
-        "openModelId": "nvidia-nemotron-3.5-lightning-30b-a3b-bf16",
-        "catalogId": null,
+        "openModelId": "nemolight",
+        "catalogId": "nemolight",
         "hfId": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "listedAs": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
@@ -15418,11 +15422,11 @@
       }
     },
     {
-      "id": "coreweave:deepseek-v4-pro-0813:hf",
+      "id": "coreweave:dspro:hf",
       "provider": "coreweave",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"
@@ -15452,11 +15456,11 @@
       }
     },
     {
-      "id": "digitalocean:deepseek-v4-pro-0813:hf",
+      "id": "digitalocean:dspro:hf",
       "provider": "digitalocean",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"
@@ -15486,11 +15490,11 @@
       }
     },
     {
-      "id": "nebius:deepseek-v4-pro-0813:hf",
+      "id": "nebius:dspro:hf",
       "provider": "nebius",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"
@@ -15520,11 +15524,11 @@
       }
     },
     {
-      "id": "parasail:deepseek-v4-pro-0813:hf",
+      "id": "parasail:dspro:hf",
       "provider": "parasail",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"
@@ -15554,11 +15558,11 @@
       }
     },
     {
-      "id": "relace:deepseek-v4-pro-0813:hf",
+      "id": "relace:dspro:hf",
       "provider": "relace",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"
@@ -15588,11 +15592,11 @@
       }
     },
     {
-      "id": "venice:deepseek-v4-pro-0813:hf",
+      "id": "venice:dspro:hf",
       "provider": "venice",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"
@@ -15622,11 +15626,11 @@
       }
     },
     {
-      "id": "wafer:deepseek-v4-pro-0813:hf",
+      "id": "wafer:dspro:hf",
       "provider": "wafer",
       "model": {
-        "openModelId": "deepseek-v4-pro-0813",
-        "catalogId": null,
+        "openModelId": "dspro",
+        "catalogId": "dspro",
         "hfId": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "name": "DeepSeek-V4-Pro-0813",
         "listedAs": "deepseek-ai/DeepSeek-V4-Pro-0813"

@@ -4,7 +4,8 @@
 // Run: node demo/voice-builder/routes.check.mjs [--replies]
 import assert from 'node:assert/strict';
 import { capacityOf } from './capacity.js';
-import { SLOT } from './domain.js';
+import catalog from './catalog.json' with { type: 'json' };
+import { SLOT, makeContext } from './domain.js';
 import {
   applyTurn,
   context,
@@ -13,6 +14,9 @@ import {
   narrate,
   parseAction,
   resolveAnswers,
+  openBuild,
+  shareOf,
+  validShared,
   viewModel,
 } from './engine.js';
 
@@ -799,6 +803,270 @@ check('click only: team → plans; servers to buy; a split, from the first scree
   h.tapOnScreen('set:dataClass:none');
   h.tapOnScreen('set:requirements:none');
   assert.ok(h.c.legs.every((l) => l.fallback === false));
+});
+
+const ownMachine = () => {
+  const t = conversation();
+  t.tap('set:route:own_device');
+  return t;
+};
+const hwPill = (t) => viewModel(t.state).left.find((p) => p.key === 'hw');
+
+check('a bare "MacBook" sets the M5 Max as a visibly assumed example and asks for the chip', () => {
+  const t = ownMachine();
+  const { reply } = t.say('Run it on my MacBook', { slots: { hw: 'm5max' } });
+  assert.equal(t.state.values.hw, 'm5max');
+  assert.equal(hwPill(t).assumed, true);
+  assert.match(reply, /without a chip/);
+  assert.match(reply, /Which chip and how much memory/);
+  // Said outright, it is stated, not assumed.
+  const stated = ownMachine();
+  stated.say('Run it on my M5 Max MacBook Pro', { slots: { hw: 'm5max' } });
+  assert.equal(hwPill(stated).assumed, undefined);
+  // Another machine is never the assumed one; the Mac Studio default is assumed the same way.
+  const air = ownMachine();
+  air.say('Run it on my MacBook Air', { slots: { hw: 'mbair5' } });
+  assert.equal(hwPill(air).assumed, undefined);
+  const studio = ownMachine();
+  const r2 = studio.say('Run it on my Mac Studio', { slots: { hw: 'studiom5max' } });
+  assert.equal(hwPill(studio).assumed, true);
+  assert.match(r2.reply, /Mac Studio without a chip/);
+  // Choosing the machine afterwards states it.
+  t.tap('set:hw:mbpm5pro');
+  assert.equal(hwPill(t).assumed, undefined);
+  t.tap('set:hw:m5max');
+  assert.equal(hwPill(t).assumed, undefined);
+});
+
+check('"compare with a MacBook" still compares without assuming the machine', () => {
+  const t = ownMachine();
+  t.tap('set:hw:desktop5090');
+  t.say('Compare it with a MacBook', { choose: { compare_first: 'hw_m5max' }, act: 'compare' });
+  assert.equal(t.state.compare?.slot, 'hw');
+  assert.deepEqual([...t.state.compare.values].sort(), ['desktop5090', 'm5max']);
+  assert.equal(t.state.values.hw, 'desktop5090', 'the machine stays the one chosen');
+  assert.equal(t.state.assumed.hw, undefined);
+});
+
+const NVIDIA_MLX = { recipe: '4bit', precision: 'bits_4' };
+const nvidia = () => {
+  const t = ownMachine();
+  t.tap('set:model:q36');
+  t.tap('set:hw:desktop5090');
+  t.tap('set:ram:64');
+  return t;
+};
+
+check(
+  '"the four-bit MLX file" on an NVIDIA card is refused and the GGUF offered, not swapped in',
+  () => {
+    const t = nvidia();
+    const { events } = t.say('I want the four-bit MLX file', { slots: NVIDIA_MLX });
+    assert.equal(t.state.values.precision, 'bits_4');
+    assert.equal(t.state.values.recipe, undefined, 'no file silently chosen');
+    assert.equal(
+      events.some((e) => e.type === 'derived' && e.slot === 'recipe'),
+      false,
+    );
+    assert.ok(
+      events.some((e) => e.refused === 'recipe'),
+      'the refusal is kept',
+    );
+    const offer = events.find(
+      (e) => e.type === 'note' && /GGUF/.test(e.text) && /instead/.test(e.text),
+    );
+    assert.ok(offer, 'the GGUF is offered');
+  },
+);
+
+check('plain "four-bit" keeps the generic preference: the GGUF is derived', () => {
+  const t = nvidia();
+  const { events } = t.say('the four-bit version', { slots: NVIDIA_MLX });
+  assert.equal(t.state.values.recipe, 'UD-Q4_K_M');
+  assert.equal(events.filter((e) => e.type === 'derived' && e.slot === 'recipe').length, 1);
+  assert.equal(
+    events.some((e) => e.refused === 'recipe'),
+    false,
+  );
+});
+
+check('share links keep every catalog version, and drop what a step does not offer', () => {
+  const seen = new Set();
+  let checked = 0;
+  for (const m of catalog.models)
+    for (const hw of ['desktop5090', 'm5max']) {
+      const base = {
+        route: 'own_device',
+        model: m.id,
+        hw,
+        ...(hw === 'desktop5090' ? { ram: 64 } : {}),
+      };
+      const c = makeContext(base);
+      if (!SLOT('recipe').relevant(c)) continue;
+      for (const o of SLOT('recipe').options(c)) {
+        if (o.disabled) continue;
+        checked++;
+        seen.add(o.value);
+        assert.equal(
+          validShared({ ...base, recipe: o.value }).recipe,
+          o.value,
+          `${m.id} ${o.value}`,
+        );
+      }
+    }
+  assert.ok(checked > 100);
+  for (const id of ['IQ2 (QAT)', 'IQ2 (QAT) (gguf)', 'MXFP4 (gguf)'])
+    assert.ok(seen.has(id), `${id} is a catalog version`);
+  const base = { route: 'own_device', model: 'q36', hw: 'desktop5090', ram: 64 };
+  // Not offered: unknown text, a step's option on a machine that cannot run it, unknown steps.
+  assert.equal(validShared({ ...base, recipe: '<b>x</b>' }).recipe, undefined);
+  assert.equal(validShared({ ...base, recipe: '4bit' }).recipe, undefined, 'MLX file on NVIDIA');
+  assert.equal(validShared({ ...base, bogus: 1 }).bogus, undefined);
+  assert.equal(validShared({ ...base, ram: 'lots' }).ram, undefined);
+  // Dependency order: the version is judged after its machine whatever the key order.
+  assert.equal(validShared({ recipe: 'UD-Q4_K_M', ...base }).recipe, 'UD-Q4_K_M');
+  assert.equal(
+    validShared({ recipe: 'UD-Q4_K_M', route: 'own_device', model: 'q36' }).recipe,
+    undefined,
+  );
+});
+
+/** The share payload as the link carries it: JSON text and back, then opened as a new turn. */
+const roundTrip = (state) => {
+  const data = JSON.parse(JSON.stringify(shareOf(state)));
+  return openBuild(initialState(), data);
+};
+
+check('a complete 50/50 hybrid survives share, JSON and import with its legs and shares', () => {
+  const h = conversation();
+  h.tapOnScreen('focus:org');
+  h.tapOnScreen('set:org:company');
+  h.tapOnScreen('set:route:hybrid');
+  h.tapOnScreen('set:legs:own_server.restricted.+model_api.public.');
+  h.tapOnScreen('set:legs:own_server.restricted.50+model_api.public.50');
+  h.tapOnScreen('set:dataClass:none');
+  h.tapOnScreen('set:requirements:none');
+  const opened = roundTrip(h.state);
+  assert.equal(opened.values.legs, 'own_server.restricted.50+model_api.public.50');
+  assert.equal(opened.values.route, 'hybrid');
+  const c = context(opened);
+  assert.equal(c.legsReady, true);
+  assert.deepEqual(
+    c.legs.map((l) => [l.route, l.dataClass, l.share]),
+    [
+      ['own_server', 'restricted', 50],
+      ['model_api', 'public', 50],
+    ],
+  );
+  // Only complete, consistent splits are accepted: shares that do not add up, a repeated route,
+  // an unknown class or route, a split outside a hybrid.
+  const base = { org: 'company', route: 'hybrid' };
+  for (const legs of [
+    'own_server.restricted.60+model_api.public.50',
+    'own_server.restricted.50+own_server.public.50',
+    'own_server.secret.50+model_api.public.50',
+    'nowhere.restricted.50+model_api.public.50',
+    'own_server.restricted.50',
+    'own_server.restricted.50+model_api.public.',
+    'own_server.restricted.50.0+model_api.public.50',
+  ])
+    assert.equal(validShared({ ...base, legs }).legs, undefined, legs);
+  assert.equal(
+    validShared({ ...base, legs: 'own_server.restricted.+model_api.public.' }).legs,
+    'own_server.restricted.+model_api.public.',
+  );
+  assert.equal(
+    validShared({ route: 'own_device', legs: 'own_server.restricted.50+model_api.public.50' }).legs,
+    undefined,
+  );
+});
+
+check('an explicit MLX refusal persists across turns until the person picks something else', () => {
+  const t = nvidia();
+  t.say('I want the four-bit MLX file', { slots: NVIDIA_MLX });
+  assert.equal(t.state.values.recipe, undefined);
+  const idle = applyTurn(t.state, []);
+  assert.equal(idle.state.values.recipe, undefined, 'an empty turn does not swap a file in');
+  assert.equal(
+    idle.events.some((e) => e.type === 'derived' && e.slot === 'recipe'),
+    false,
+  );
+  t.tap('set:ram:128');
+  assert.equal(t.state.values.recipe, undefined, 'an unrelated answer does not either');
+  // A real choice still works, and the preference is then free again.
+  t.tap('set:recipe:UD-Q4_K_M');
+  assert.equal(t.state.values.recipe, 'UD-Q4_K_M');
+  // A different preference is derived as usual.
+  const other = nvidia();
+  other.say('I want the four-bit MLX file', { slots: NVIDIA_MLX });
+  other.tap('set:precision:bits_8');
+  assert.notEqual(other.state.values.recipe, undefined);
+});
+
+check(
+  'assumed hardware: cleared by any explicit choice, restored on undo, kept through share',
+  () => {
+    const t = ownMachine();
+    t.say('Run it on my MacBook', { slots: { hw: 'm5max' } });
+    assert.equal(t.state.assumed.hw, 'm5max');
+    // The candidate's machine fact says so (providers.js localCandidate), and says stated once stated.
+    const hwFact = (st) => context(st).routeTops.own_device?.facts.find((f) => f.key === 'hw');
+    t.tap('set:model:q36');
+    t.tap('set:precision:bits_4');
+    assert.equal(hwFact(t.state).status, 'assumed');
+    t.tap('set:hw:m5max');
+    assert.equal(hwFact(t.state).status, 'user_supplied');
+    t.tap('undo');
+    t.tap('undo');
+    t.say('Run it on my MacBook', { slots: { hw: 'm5max' } });
+    assert.equal(t.state.assumed.hw, 'm5max');
+    // Shared as assumed, and not upgraded to a stated answer on import.
+    assert.equal(roundTrip(t.state).assumed.hw, 'm5max');
+    // Choosing the Air explicitly clears it; undo brings back the M5 Max *as assumed*.
+    t.tap('set:hw:mbair5');
+    assert.equal(t.state.assumed.hw, undefined);
+    t.tap('undo');
+    assert.equal(t.state.values.hw, 'm5max');
+    assert.equal(t.state.assumed.hw, 'm5max');
+    // Redo-style: a stated M5 Max, then undo to the Air, keeps the stated mark (not assumed).
+    // Saying the same chip outright confirms the assumed one.
+    t.say('Run it on my M5 Max MacBook Pro', { slots: { hw: 'm5max' } });
+    assert.equal(t.state.values.hw, 'm5max');
+    assert.equal(t.state.assumed.hw, undefined, 'a same-chip confirmation is a decision');
+    assert.equal(hwPill(t).assumed, undefined);
+    assert.equal(roundTrip(t.state).assumed.hw, undefined);
+    // Tapping the same chip explicitly also clears it.
+    const u = ownMachine();
+    u.say('Run it on my MacBook', { slots: { hw: 'm5max' } });
+    u.tap('set:hw:m5max');
+    assert.equal(u.state.assumed.hw, undefined);
+    // A mark that does not describe the imported machine is dropped.
+    const forged = openBuild(initialState(), {
+      values: { route: 'own_device', hw: 'mbair5' },
+      assumed: { hw: 'm5max' },
+    });
+    assert.equal(forged.assumed.hw, undefined);
+  },
+);
+
+check('import keeps the canonical value and refuses impossible builds', () => {
+  const t = nvidia();
+  t.tap('set:ctx:32768');
+  const own = { ...t.state.values };
+  assert.equal(validShared({ ...own, reserve: 'true' }).reserve, true);
+  assert.equal(validShared({ ...own, reserve: 'false' }).reserve, undefined);
+  const opened = openBuild(initialState(), { values: { ...own, reserve: 'true' } });
+  assert.equal(opened.values.reserve, true);
+  assert.equal(context(opened).opts.reserve, true);
+  // More models than the group allows, or a stray member key.
+  const five = { ...own };
+  for (let k = 1; k <= 4; k++) five[`model@${k}`] = own.model;
+  const kept = validShared(five);
+  assert.equal(Object.keys(kept).filter((k) => k.startsWith('model@')).length, 3);
+  assert.equal(validShared({ ...own, 'model@99999': own.model })['model@99999'], undefined);
+  // A model that does not belong to the family chosen with it.
+  const mixed = validShared({ ...own, family: 'gemma', model: 'q36' });
+  assert.ok(!(mixed.family === 'gemma' && mixed.model === 'q36'));
 });
 
 check('Jev request size stays reasonable', () => {

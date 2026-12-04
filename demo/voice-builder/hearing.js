@@ -166,6 +166,9 @@ export function learnCorrection(dictionary, { heard, meant }) {
   };
   const h = heard.toLowerCase();
   if (h && h !== meant.toLowerCase()) {
+    for (const r of out.replacements)
+      if (r.meant.toLowerCase() !== meant.toLowerCase()) r.heard = r.heard.filter((x) => x !== h);
+    out.replacements = out.replacements.filter((r) => r.heard.length);
     const entry = out.replacements.find((r) => r.meant.toLowerCase() === meant.toLowerCase());
     if (entry) {
       if (!entry.heard.includes(h)) entry.heard.push(h);

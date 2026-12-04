@@ -30,8 +30,8 @@ export function memberIndex(name) {
 export function membersOf(values) {
   const ks = new Set([0]);
   for (const key of Object.keys(values)) {
-    const { k } = splitKey(key);
-    if (k) ks.add(k);
+    const { id, k } = splitKey(key);
+    if (k && MEMBER_SLOTS.has(id)) ks.add(k); // an unknown `garbage@1` is no member
   }
   return [...ks].sort((a, b) => a - b);
 }

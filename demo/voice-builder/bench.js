@@ -350,7 +350,7 @@ function deploymentFacts(c, key) {
   if (r.streams)
     lines.push(
       text(
-        `${r.streams.p50} streams typical, ${r.streams.p95 ?? r.streams.pq} at busy moments (95th percentile, estimate)`,
+        `${r.streams.p50} streams typical, ${r.streams.p95} at busy moments (95th percentile, estimate)${r.streams.machines > 1 ? ` across all ${r.streams.machines} machines; ${r.streams.perMachine.p95} on the busiest machine` : ''}`,
       ),
     );
   if (r.perStreamTps && d.resident === true)
@@ -396,7 +396,8 @@ function deploymentValue(d) {
   return numbers({
     users: d.users,
     streamsP50: r.streams?.p50,
-    streamsP95: r.streams?.p95 ?? r.streams?.pq,
+    streamsP95: r.streams?.p95,
+    streamsP95PerMachine: r.streams?.perMachine?.p95,
     tpsP50: r.perStreamTps?.p50,
     tpsP95: r.perStreamTps?.pq,
     memoryGb: m.weights + m.overhead + m.reserved + m.busy,

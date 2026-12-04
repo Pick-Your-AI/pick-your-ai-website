@@ -2811,6 +2811,22 @@
               },
               "text": "{item.hardwareUsd|usd} list price"
             },
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/hardwareUsdStatus" } },
+                "right": { "literal": "not_public" }
+              },
+              "text": "{@solutions.price_not_public}"
+            },
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/hardwareUsdStatus" } },
+                "right": { "literal": "not_verified" }
+              },
+              "text": "{@solutions.price_not_verified}"
+            },
             { "text": "{@solutions.price_unknown}" }
           ],
           "spoken": [
@@ -2821,7 +2837,23 @@
               },
               "text": "{item.hardwareUsd|usd} at list price"
             },
-            { "text": "the price is not public" }
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/hardwareUsdStatus" } },
+                "right": { "literal": "not_public" }
+              },
+              "text": "the price is not published"
+            },
+            {
+              "when": {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/hardwareUsdStatus" } },
+                "right": { "literal": "not_verified" }
+              },
+              "text": "the price has not been verified"
+            },
+            { "text": "the price is unknown" }
           ]
         }
       ],
@@ -2893,6 +2925,22 @@
                   "value": { "ref": { "scope": "item", "pointer": "/hardwareUsd" } }
                 },
                 "text": "{item.hardwareUsd|usd} list"
+              },
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/hardwareUsdStatus" } },
+                  "right": { "literal": "not_public" }
+                },
+                "text": "{@solutions.price_not_public}"
+              },
+              {
+                "when": {
+                  "op": "eq",
+                  "left": { "ref": { "scope": "item", "pointer": "/hardwareUsdStatus" } },
+                  "right": { "literal": "not_verified" }
+                },
+                "text": "{@solutions.price_not_verified}"
               },
               { "text": "{@solutions.price_unknown}" }
             ],
@@ -3112,13 +3160,32 @@
       ],
       "recommend": [
         {
+          "about": "A model that runs fully in GPU or unified memory first: a newer one that only runs by spilling to system RAM (Qwen4 35B on a 24 GB card) is not picked over one that fits.",
           "when": {
             "op": "all",
             "args": [
               {
                 "op": "in",
                 "left": { "ref": { "scope": "item", "pointer": "/fit" } },
-                "right": { "literal": ["gpu", "unified", "offload"] }
+                "right": { "literal": ["gpu", "unified"] }
+              },
+              {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/goodFor" } },
+                "right": { "ref": { "scope": "answer", "slot": "purpose" } }
+              }
+            ]
+          },
+          "because": "{@why.model_purpose}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "item", "pointer": "/fit" } },
+                "right": { "literal": "offload" }
               },
               {
                 "op": "contains",
@@ -3277,6 +3344,20 @@
         },
         { "text": "{@suggest_none.hw}" }
       ],
+      "assumedWhenBare": [
+        {
+          "value": "m5max",
+          "named": "mac\\s?books?\\b",
+          "unless": "\\b(m[1-9]|max|ultra|air|neo|pro chip)\\b|\\d+\\s*(gb|gigs?|gigabytes?)",
+          "say": "hw.assumed_macbook"
+        },
+        {
+          "value": "studiom5max",
+          "named": "mac\\s?studios?\\b",
+          "unless": "\\b(m[1-9]|max|ultra)\\b|\\d+\\s*(gb|gigs?|gigabytes?)",
+          "say": "hw.assumed_studio"
+        }
+      ],
       "aliases": [
         {
           "value": "macbook_pro_ultra",
@@ -3434,9 +3515,12 @@
           "text": "{@heading.hw} {revisiting}"
         },
         {
+          "about": "With a model chosen the machines are ordered for it (providers.js hardwareForModel); the chosen and suggested ones always stay on screen, the rest unfold behind “+N”.",
           "type": "cards",
           "w": 196,
           "from": "options",
+          "limit": 10,
+          "more": "{@ui.more_hardware}",
           "item": {
             "icon": "{item.icon}",
             "l1": "{item.label}",
@@ -4276,11 +4360,34 @@
         ]
       },
       "required": true,
-      "question": "{@ask.recipe}",
+      "question": [
+        {
+          "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/kvIncomplete" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.recipe.kv_incomplete}"
+        },
+        { "text": "{@ask.recipe}" }
+      ],
       "jev": "Which version of the model (quantization option) does the speaker pick?",
       "derive": {
         "preference": "precision",
-        "match": "match"
+        "match": "match",
+        "about": "A bit width names no file format (\"the 4-bit version\"): the version the chosen engine runs, else the GGUF one, which most computer engines run (llama.cpp, Ollama, LM Studio, vLLM); NVFP4 needs vLLM or TensorRT-LLM on an NVIDIA GPU, MLX a Mac.",
+        "prefer": [
+          {
+            "op": "contains",
+            "left": { "ref": { "scope": "item", "pointer": "/engines" } },
+            "right": { "ref": { "scope": "answer", "slot": "engine" } }
+          },
+          {
+            "op": "eq",
+            "left": { "ref": { "scope": "item", "pointer": "/format" } },
+            "right": { "literal": "gguf" }
+          }
+        ]
       },
       "recommend": [
         {
@@ -4314,6 +4421,21 @@
           "spoken": "{@recipe.spoken}",
           "describe": [
             {
+              "about": "NVFP4 files say what runs them, so a plain \"4-bit\" is not read as NVFP4.",
+              "when": {
+                "op": "all",
+                "args": [
+                  { "op": "exists", "value": { "ref": { "scope": "item", "pointer": "/tag" } } },
+                  {
+                    "op": "contains",
+                    "left": { "ref": { "scope": "item", "pointer": "/q" } },
+                    "right": { "literal": "NVFP4" }
+                  }
+                ]
+              },
+              "text": "{item.tag|phrase:tag.describe}: {@recipe.describe}; {@recipe.nvfp4}"
+            },
+            {
               "when": {
                 "op": "exists",
                 "value": {
@@ -4324,6 +4446,14 @@
                 }
               },
               "text": "{item.tag|phrase:tag.describe}: {@recipe.describe}"
+            },
+            {
+              "when": {
+                "op": "contains",
+                "left": { "ref": { "scope": "item", "pointer": "/q" } },
+                "right": { "literal": "NVFP4" }
+              },
+              "text": "{@recipe.describe}; {@recipe.nvfp4}"
             },
             {
               "text": "{@recipe.describe}"
@@ -5666,6 +5796,14 @@
       "question": [
         {
           "when": {
+            "op": "eq",
+            "left": { "ref": { "scope": "context", "pointer": "/legsBlocked" } },
+            "right": { "literal": true }
+          },
+          "text": "{@ask.legs.blocked}"
+        },
+        {
+          "when": {
             "op": "not",
             "arg": { "op": "exists", "value": { "ref": { "scope": "answer", "slot": "legs" } } }
           },
@@ -5678,6 +5816,24 @@
             "right": { "literal": false }
           },
           "text": "{@ask.legs.share}"
+        },
+        {
+          "when": {
+            "op": "all",
+            "args": [
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/legsUnconfirmed" } },
+                "right": { "literal": true }
+              },
+              {
+                "op": "eq",
+                "left": { "ref": { "scope": "context", "pointer": "/hybridTotal/shareSum" } },
+                "right": { "literal": 100 }
+              }
+            ]
+          },
+          "text": "{@ask.legs.unconfirmed}"
         },
         { "text": "{@ask.legs.sum}" }
       ],

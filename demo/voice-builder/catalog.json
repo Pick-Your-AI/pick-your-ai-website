@@ -49,6 +49,69 @@
       "spoken": "DeepSeek models",
       "describe": "DeepSeek, or a DeepSeek model",
       "example": "the new DeepSeek model"
+    },
+    {
+      "id": "inkling",
+      "name": "Inkling models",
+      "spoken": "Inkling models",
+      "describe": "Inkling, Thinking Machines' Inkling, or a Thinking Machines model",
+      "example": "the new Inkling model"
+    },
+    {
+      "id": "glm",
+      "name": "GLM models",
+      "spoken": "GLM models",
+      "describe": "GLM, Z.ai's or Zhipu's GLM, or a GLM model",
+      "example": "the new GLM model"
+    },
+    {
+      "id": "nemotron",
+      "name": "Nemotron models",
+      "spoken": "Nemotron models",
+      "describe": "Nemotron, NVIDIA's Nemotron, or an NVIDIA model",
+      "example": "the new Nemotron model"
+    },
+    {
+      "id": "ornith",
+      "name": "Ornith models",
+      "spoken": "Ornith models",
+      "describe": "Ornith, or an Ornith model",
+      "example": "the Ornith model"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax models",
+      "spoken": "MiniMax models",
+      "describe": "MiniMax, or a MiniMax model",
+      "example": "the new MiniMax model"
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi models",
+      "spoken": "Kimi models",
+      "describe": "Kimi, Moonshot's Kimi, or a Kimi model",
+      "example": "the new Kimi model"
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon models",
+      "spoken": "Amazon models",
+      "describe": "Ergo, Amazon's open-weight model, or an Amazon model",
+      "example": "the Amazon model"
+    },
+    {
+      "id": "granite",
+      "name": "Granite models",
+      "spoken": "Granite models",
+      "describe": "Granite, IBM's Granite, or an IBM model",
+      "example": "the new Granite model"
+    },
+    {
+      "id": "liquid",
+      "name": "Liquid models",
+      "spoken": "Liquid models",
+      "describe": "LFM, Liquid AI's models, or a Liquid model",
+      "example": "the small Liquid model"
     }
   ],
   "needs": [
@@ -196,13 +259,18 @@
       "licence": "other",
       "notes": ["Mixture of experts, ~95 B active (from name)"],
       "spoken": "Qwen 3.8, the 2.4 trillion parameter model",
-      "describe": "Qwen3.8 2.4T-A95B: the newest and by far the largest Qwen model, 2.4 trillion parameters",
+      "describe": "Qwen3.8 2.4T-A95B: by far the largest Qwen model, 2.4 trillion parameters with about 95 billion active",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 69,
+          "bytesPerLayer": 8511488,
+          "note": "per linear-attention layer: linear_num_value_heads 128 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 20480 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 23,
         "kvHeads": 4,
         "headDim": 256,
-        "note": "23 of 92 layers use full attention (layer_types, full_attention_interval 4); the other 69 are linear attention with a small fixed state",
+        "note": "23 of 92 layers use full attention (layer_types, full_attention_interval 4); the other 69 are linear attention with a fixed per-session state, counted as `state`",
         "source": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/blob/main/config.json",
         "checked": "2026-12-02"
       },
@@ -226,7 +294,8 @@
           "bits": 4,
           "gb": 1444.5,
           "repo": "nvidia/Qwen3.8-2.4T-A95B-NVFP4",
-          "format": "safetensors"
+          "format": "safetensors",
+          "backends": ["CUDA"]
         },
         {
           "q": "UD-IQ4_XS",
@@ -291,10 +360,15 @@
       "describe": "Qwen-AgentWorld 35B-A3B: the 35B one, 35 billion parameters, mixture of experts with 3 billion active",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 30,
+          "bytesPerLayer": 2146304,
+          "note": "per linear-attention layer: linear_num_value_heads 32 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 8192 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 10,
         "kvHeads": 2,
         "headDim": 256,
-        "note": "10 of 40 layers use full attention; the rest are linear attention with a small fixed state"
+        "note": "10 of 40 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`"
       },
       "artifacts": [
         {
@@ -603,13 +677,18 @@
       "licence": "Apache-2.0",
       "notes": ["Dense model", "48 of 64 layers use linear attention"],
       "spoken": "Qwen 3.8 27B",
-      "describe": "Qwen3.8 27B: the dense 27 billion parameter Qwen3.8 model, also \"Qwen 27B\" or \"the 27B Qwen\"",
+      "describe": "Qwen3.8 27B: the dense 27 billion parameter Qwen3.8 model, also \"Qwen 3.8 27B\", \"Qwen 27B\" or \"the 27B Qwen\"",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 48,
+          "bytesPerLayer": 3207168,
+          "note": "per linear-attention layer: linear_num_value_heads 48 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 10240 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 16,
         "kvHeads": 4,
         "headDim": 256,
-        "note": "16 of 64 layers use full attention; the rest are linear attention with a small fixed state"
+        "note": "16 of 64 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`"
       },
       "artifacts": [
         {
@@ -625,6 +704,14 @@
           "gb": 30.87,
           "repo": "Qwen/Qwen3.8-27B-FP8",
           "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 21.92,
+          "repo": "nvidia/Qwen3.8-27B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
         },
         {
           "q": "Q8_0",
@@ -664,7 +751,8 @@
         "https://huggingface.co/Qwen/Qwen3.8-27B-FP8",
         "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
         "https://huggingface.co/mlx-community/Qwen3.8-27B-8bit",
-        "https://huggingface.co/mlx-community/Qwen3.8-27B-4bit"
+        "https://huggingface.co/mlx-community/Qwen3.8-27B-4bit",
+        "https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4"
       ]
     },
     {
@@ -702,10 +790,15 @@
       "describe": "Qwen3.8-Flash-Next: the fast Qwen3.8 mixture of experts, 180 billion parameters with 6 billion active, also \"Qwen Flash\" or \"Flash Next\"",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 36,
+          "bytesPerLayer": 3207168,
+          "note": "per linear-attention layer: linear_num_value_heads 48 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 10240 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 12,
         "kvHeads": 2,
         "headDim": 256,
-        "note": "12 of 48 layers use full attention; the rest are linear attention with a small fixed state"
+        "note": "12 of 48 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`"
       },
       "artifacts": [
         {
@@ -794,10 +887,15 @@
       "describe": "Qwen3.6 35B-A3B: the general Qwen3.6 mixture of experts, 35 billion parameters with 3 billion active, also \"Qwen 3.6\" or \"Qwen 35B\"",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 30,
+          "bytesPerLayer": 2146304,
+          "note": "per linear-attention layer: linear_num_value_heads 32 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 8192 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 10,
         "kvHeads": 2,
         "headDim": 256,
-        "note": "10 of 40 layers use full attention; the rest are linear attention with a small fixed state"
+        "note": "10 of 40 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`"
       },
       "artifacts": [
         {
@@ -813,6 +911,14 @@
           "gb": 37.46,
           "repo": "Qwen/Qwen3.6-35B-A3B-FP8",
           "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 23.42,
+          "repo": "nvidia/Qwen3.6-35B-A3B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
         },
         {
           "q": "Q8_0",
@@ -852,7 +958,8 @@
         "https://huggingface.co/Qwen/Qwen3.6-35B-A3B-FP8",
         "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF",
         "https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit",
-        "https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-4bit"
+        "https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-4bit",
+        "https://huggingface.co/nvidia/Qwen3.6-35B-A3B-NVFP4"
       ]
     },
     {
@@ -886,10 +993,15 @@
       "describe": "Qwen3.5 9B: the small dense Qwen3.5 model, 9 billion parameters, also \"Qwen 9B\" or \"the small Qwen\"",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 24,
+          "bytesPerLayer": 2146304,
+          "note": "per linear-attention layer: linear_num_value_heads 32 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 8192 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 8,
         "kvHeads": 4,
         "headDim": 256,
-        "note": "8 of 32 layers use full attention; the rest are linear attention with a small fixed state"
+        "note": "8 of 32 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`"
       },
       "artifacts": [
         {
@@ -974,10 +1086,15 @@
       "describe": "Qwen3.5 122B-A10B: the large Qwen3.5 mixture of experts, 122 billion parameters with 10 billion active, also \"Qwen 122B\"",
       "contextMax": 262144,
       "kv": {
+        "state": {
+          "layers": 36,
+          "bytesPerLayer": 4268032,
+          "note": "per linear-attention layer: linear_num_value_heads 64 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 12288 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
         "layers": 12,
         "kvHeads": 2,
         "headDim": 256,
-        "note": "12 of 48 layers use full attention; the rest are linear attention with a small fixed state"
+        "note": "12 of 48 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`"
       },
       "artifacts": [
         {
@@ -1066,6 +1183,7 @@
       "describe": "OpenAI gpt-oss-20b: OpenAI's smaller open-weight model, 21 billion parameters with 3.6 billion active, also \"GPT OSS 20B\" or \"the small OpenAI model\"",
       "contextMax": 131072,
       "kv": {
+        "window": { "layers": 12, "kvHeads": 8, "headDim": 64, "tokens": 128 },
         "layers": 12,
         "kvHeads": 8,
         "headDim": 64,
@@ -1150,6 +1268,7 @@
       "describe": "OpenAI gpt-oss-120b: OpenAI's larger open-weight model, 117 billion parameters with 5.1 billion active, also \"GPT OSS 120B\" or \"the big OpenAI model\"",
       "contextMax": 131072,
       "kv": {
+        "window": { "layers": 18, "kvHeads": 8, "headDim": 64, "tokens": 128 },
         "layers": 18,
         "kvHeads": 8,
         "headDim": 64,
@@ -1235,6 +1354,7 @@
       "describe": "Google Gemma 4 31B: the largest dense Gemma 4 model, 31 billion parameters, also \"Gemma 31B\" or \"the big Gemma\"",
       "contextMax": 262144,
       "kv": {
+        "window": { "layers": 50, "kvHeads": 16, "headDim": 256, "tokens": 1024 },
         "layers": 10,
         "kvHeads": 4,
         "headDim": 512,
@@ -1328,6 +1448,7 @@
       "describe": "Google Gemma 4 26B-A4B: the Gemma 4 mixture of experts, 26 billion parameters with about 4 billion active, also \"Gemma 26B\" or \"the Gemma MoE\"",
       "contextMax": 262144,
       "kv": {
+        "window": { "layers": 25, "kvHeads": 8, "headDim": 256, "tokens": 1024 },
         "layers": 5,
         "kvHeads": 2,
         "headDim": 512,
@@ -1340,6 +1461,14 @@
           "gb": 51.61,
           "repo": "google/gemma-4-26B-A4B-it",
           "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 18.79,
+          "repo": "nvidia/Gemma-4-26B-A4B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
         },
         {
           "q": "QAT Q4_0",
@@ -1386,7 +1515,8 @@
         "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
         "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF",
         "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-8bit",
-        "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit"
+        "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit",
+        "https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4"
       ]
     },
     {
@@ -1423,6 +1553,7 @@
       "describe": "Google Gemma 4 E4B: the small on-device Gemma 4 model, about 4 billion effective parameters, also \"Gemma E4B\", \"small Gemma\" or \"Gemma 4B\"",
       "contextMax": 131072,
       "kv": {
+        "window": { "layers": 20, "kvHeads": 2, "headDim": 256, "tokens": 512 },
         "layers": 4,
         "kvHeads": 2,
         "headDim": 512,
@@ -1522,6 +1653,7 @@
       "describe": "Google Gemma 4 E2B: the smallest Gemma 4 model, made for phones, about 2 billion effective parameters, also \"Gemma E2B\", \"the tiny Gemma\" or \"Gemma 2B\"",
       "contextMax": 131072,
       "kv": {
+        "window": { "layers": 12, "kvHeads": 1, "headDim": 256, "tokens": 512 },
         "layers": 3,
         "kvHeads": 1,
         "headDim": 512,
@@ -2174,6 +2306,1561 @@
         "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
         "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF"
       ]
+    },
+    {
+      "id": "q4_35",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 40,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "qwen",
+      "repo": "Qwen/Qwen4-35B-A3B",
+      "l1": "Qwen4",
+      "l2": "35B-A3B",
+      "created": "2026-12-03",
+      "params": "56.8 B",
+      "paramsB": 56.8,
+      "activeParamsB": 3,
+      "activeSource": "card",
+      "experts": { "total": 256, "active": 8 },
+      "expertsNote": "[assumption] paramsB (56.8) includes the 20B n-gram embedding table, a lookup read a few rows per token; the byte split counts it with the routed experts, so one session reads the active share (about 3B) but the weights read with many sessions and the expert share kept in system RAM are overstated",
+      "paramsSpoken": "35 billion, plus 20 billion of n-gram embeddings",
+      "licence": "Apache-2.0",
+      "notes": [
+        "256 experts, 8 routed + 1 shared active per token",
+        "Card: 35B with 3B active, plus a 20B n-gram embedding table and a 2B MTP module; the Hugging Face API counts all 56.8B",
+        "4-bit GGUF is about 36 GB (Qwen3.6-35B-A3B: 22 GB) because the n-gram embeddings are stored with the weights",
+        "Released 2026-12-03; the quantized builds were hours old when checked"
+      ],
+      "spoken": "Qwen 4 35B",
+      "describe": "Qwen4 35B-A3B: the first Qwen4 model, a mixture of experts with 35 billion parameters and 3 billion active, also \"Qwen 4\"",
+      "contextMax": 1048576,
+      "kv": {
+        "layers": 10,
+        "kvHeads": 2,
+        "headDim": 256,
+        "indexer": { "layers": 10, "kvHeads": 1, "headDim": 128, "compression": 4 },
+        "state": { "layers": 30, "bytesPerLayer": 2146304 },
+        "note": "10 of 40 layers use full attention (with a sparse indexer that picks 2,048 tokens); the other 30 are linear attention whose recurrent state (32 value heads x 128 x 128 in float32 per mamba_ssm_dtype, plus a 3 x 8192 bf16 convolution state, [assumption] bf16) is counted as `state`. The indexer keeps its own key cache (1 head x 128, index_head_dim, 4x compression via indexer_compress_ratio), counted as `indexer`",
+        "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 113.65,
+          "repo": "Qwen/Qwen4-35B-A3B",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 60.17,
+          "repo": "Qwen/Qwen4-35B-A3B-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 59.4,
+          "repo": "ggml-org/Qwen4-35B-A3B-GGUF",
+          "format": "gguf",
+          "note": "uploaded within a day of release"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 36.24,
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 27.68,
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "6bit",
+          "bits": 6,
+          "gb": 46.03,
+          "repo": "mlx-community/Qwen4-35B-A3B-6bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 32.15,
+          "repo": "mlx-community/Qwen4-35B-A3B-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["agents", "coding", "reasoning", "vision"],
+      "goodForNote": "From its model card: long-horizon agent tasks and knowledge work, vision input, native 1M-token context",
+      "sources": [
+        "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+        "https://huggingface.co/api/models/Qwen/Qwen4-35B-A3B",
+        "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/config.json",
+        "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8",
+        "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF",
+        "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+        "https://huggingface.co/mlx-community/Qwen4-35B-A3B-6bit",
+        "https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "ink2mini",
+      "speculative": {
+        "mtpLayers": 3,
+        "source": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 24,
+        "hidden": 2304,
+        "qHeads": 24,
+        "headDim": 128,
+        "source": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "inkling",
+      "repo": "thinkingmachines/Inkling-2-Mini",
+      "l1": "Inkling 2",
+      "l2": "Mini",
+      "created": "2026-11-17",
+      "params": "26.4 B",
+      "paramsB": 26.4,
+      "activeParamsB": 5.4,
+      "activeSource": "card",
+      "experts": { "total": 128, "active": 8 },
+      "expertsNote": null,
+      "paramsSpoken": "26.4 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "128 experts, 8 active per token, no shared expert",
+        "Looped transformer: the middle 12 of 24 layers run three times with shared weights; card gives 3.4B active weights and 5.4B effective active parameters per token",
+        "Official checkpoint is mixed NVFP4 and MXFP8 (about 20 GB); the MLX 8-bit and 4-bit builds are both 17-18 GB",
+        "Most-downloaded new model family on Hugging Face: unsloth GGUF 5.2M, LM Studio MLX 2.7M, ggml-org GGUF 1.0M downloads in 30 days"
+      ],
+      "spoken": "Inkling 2 Mini",
+      "describe": "Thinking Machines Inkling 2 Mini: a small multimodal mixture of experts, 26 billion parameters with about 5 billion effective active, also \"Inkling\" or \"Inkling Mini\"",
+      "contextMax": 1048576,
+      "kv": {
+        "window": { "layers": 40, "kvHeads": 8, "headDim": 128, "tokens": 1024 },
+        "layers": 8,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "4 of 24 layers (5, 11, 17, 23) use global attention; layers 11 and 17 sit in the looped core (layers 6-17, three passes), giving 8 global-attention applications per token [assumption: each pass keeps its own cache]. The other 20 layers use a 1,024-token sliding window (kv.window: 10 of them sit in the looped core, so 40 window-limited applications per token under the same one-cache-per-pass assumption)",
+        "source": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "NVFP4+MXFP8",
+          "bits": 4,
+          "gb": 19.53,
+          "repo": "thinkingmachines/Inkling-2-Mini",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 52.23,
+          "repo": "ggml-org/Inkling-2-Mini-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 27.82,
+          "repo": "ggml-org/Inkling-2-Mini-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 17.63,
+          "repo": "unsloth/Inkling-2-Mini-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 9.14,
+          "repo": "unsloth/Inkling-2-Mini-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "MLX-8bit",
+          "bits": 8,
+          "gb": 18.05,
+          "repo": "lmstudio-community/Inkling-2-Mini-MLX-8bit",
+          "format": "mlx",
+          "note": "smaller than the GGUF Q8_0 (27.8 GB); how the NVFP4 experts were converted is not documented"
+        },
+        {
+          "q": "MLX-4bit",
+          "bits": 4,
+          "gb": 17.27,
+          "repo": "lmstudio-community/Inkling-2-Mini-MLX-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["agents", "coding", "chat", "vision", "multilingual"],
+      "goodForNote": "From its model card: general multimodal model for agents, tool use, coding assistants and chat",
+      "sources": [
+        "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+        "https://huggingface.co/api/models/thinkingmachines/Inkling-2-Mini",
+        "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json",
+        "https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF",
+        "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
+        "https://huggingface.co/lmstudio-community/Inkling-2-Mini-MLX-8bit",
+        "https://huggingface.co/lmstudio-community/Inkling-2-Mini-MLX-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "glm53f",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 45,
+        "hidden": 4096,
+        "qHeads": 64,
+        "headDim": 256,
+        "source": "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "glm",
+      "repo": "zai-org/GLM-5.3-Flash",
+      "l1": "GLM-5.3",
+      "l2": "Flash",
+      "created": "2026-08-25",
+      "params": "321.3 B",
+      "paramsB": 321.3,
+      "activeParamsB": 18,
+      "activeSource": "card",
+      "experts": { "total": 288, "active": 8 },
+      "expertsNote": null,
+      "paramsSpoken": "321 billion",
+      "licence": "MIT",
+      "notes": [
+        "288 experts, 8 routed + 1 shared active per token",
+        "Card: 320B total, 18B active; first GLM with hybrid linear + sparse attention and native image input",
+        "Released in FP8; BF16 in a separate repo",
+        "5.6M downloads in the last 30 days (Hugging Face API)"
+      ],
+      "spoken": "GLM 5.3 Flash",
+      "describe": "Z.ai GLM-5.3-Flash: Zhipu's multimodal mixture of experts, 320 billion parameters with 18 billion active, also \"GLM\", \"GLM Flash\" or \"GLM 5.3\"",
+      "contextMax": 1048576,
+      "kv": {
+        "state": {
+          "layers": 34,
+          "elementsPerLayer": 1048576,
+          "bytesPerElement": null,
+          "note": "Kimi Delta Attention state: 64 heads x 128 x 128 per sequence and layer (num_heads, head_dim in https://huggingface.co/zai-org/GLM-5.3-Flash/blob/46a050bec13002ad29ee795c16e61cf4fa3c4a9c/config.json; fla KDA layout https://github.com/fla-org/flash-linear-attention/blob/main/fla/ops/kda/chunk.py [sequences, heads, key dim, value dim]); its dtype and the convolution state are not sourced, so the cache is a lower bound"
+        },
+        "layers": 11,
+        "kvHeads": 1,
+        "headDim": 256,
+        "indexer": { "layers": 11, "kvHeads": 1, "headDim": 128, "compression": 4 },
+        "note": "11 of 45 layers use DeepSeek-style sparse attention over a multi-head latent: 512 values per token and no separate RoPE key, written as 1 head x 256 so K+V adds up to 512; the other 34 are linear attention with a fixed state (`state`: elements known, dtype not sourced, so the cache is a lower bound). The sparse indexer keeps its own key cache (1 head x 128 per DSA layer, index_head_dim, compressed 4x by index_kpool), counted as `indexer`",
+        "source": "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 642.65,
+          "repo": "zai-org/GLM-5.3-Flash-BF16",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 328.34,
+          "repo": "zai-org/GLM-5.3-Flash",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 204.44,
+          "repo": "nvidia/GLM-5.3-Flash-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 340.98,
+          "repo": "unsloth/GLM-5.3-Flash-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 199.71,
+          "repo": "unsloth/GLM-5.3-Flash-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 108.72,
+          "repo": "unsloth/GLM-5.3-Flash-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 203.99,
+          "repo": "mlx-community/GLM-5.3-Flash-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["coding", "agents", "reasoning", "vision"],
+      "goodForNote": "From its model card: coding and agentic work near frontier closed models, thinking budget low/high/max, image input",
+      "sources": [
+        "https://huggingface.co/zai-org/GLM-5.3-Flash",
+        "https://huggingface.co/api/models/zai-org/GLM-5.3-Flash",
+        "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json",
+        "https://huggingface.co/zai-org/GLM-5.3-Flash-BF16",
+        "https://huggingface.co/nvidia/GLM-5.3-Flash-NVFP4",
+        "https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF",
+        "https://huggingface.co/mlx-community/GLM-5.3-Flash-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "gemma12",
+      "speculative": {
+        "drafts": [
+          {
+            "repo": "google/gemma-4-12B-it-assistant",
+            "method": "mtp"
+          }
+        ],
+        "source": "https://huggingface.co/google/gemma-4-12B-it-assistant",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 48,
+        "hidden": 3840,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/google/gemma-4-12B-it/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "gemma",
+      "repo": "google/gemma-4-12B-it",
+      "l1": "Gemma 4",
+      "l2": "12B",
+      "created": "2026-05-23",
+      "params": "12.0 B",
+      "paramsB": 11.96,
+      "activeParamsB": 11.96,
+      "activeSource": "card",
+      "expertsNote": null,
+      "paramsSpoken": "12 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "Dense model",
+        "\"Unified\": no separate vision or audio encoder; image patches and audio go straight into the language model",
+        "Google publishes a QAT Q4_0 GGUF (7 GB)"
+      ],
+      "spoken": "Gemma 4 12B",
+      "describe": "Google Gemma 4 12B: the mid-size dense Gemma 4, 12 billion parameters, takes text, images and audio, also \"Gemma 12B\" or \"medium Gemma\"",
+      "contextMax": 262144,
+      "kv": {
+        "window": { "layers": 40, "kvHeads": 8, "headDim": 256, "tokens": 1024 },
+        "layers": 8,
+        "kvHeads": 1,
+        "headDim": 512,
+        "note": "8 of 48 layers use full attention with 1 KV head x 512 (num_global_key_value_heads, global_head_dim); attention_k_eq_v is set, so keys may double as values. The other 40 use a 1,024-token sliding window with 8 KV heads x 256",
+        "source": "https://huggingface.co/google/gemma-4-12B-it/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 23.92,
+          "repo": "google/gemma-4-12B-it",
+          "format": "safetensors"
+        },
+        {
+          "q": "QAT Q4_0",
+          "bits": 4,
+          "gb": 6.98,
+          "repo": "google/gemma-4-12B-it-qat-q4_0-gguf",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 12.67,
+          "repo": "unsloth/gemma-4-12b-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 7.12,
+          "repo": "unsloth/gemma-4-12b-it-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 12.72,
+          "repo": "mlx-community/gemma-4-12B-it-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 6.74,
+          "repo": "mlx-community/gemma-4-12B-it-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["reasoning", "coding", "vision", "multilingual"],
+      "goodForNote": "From its model card: text, image, video and audio input; text generation, coding and reasoning; 256K context",
+      "sources": [
+        "https://huggingface.co/google/gemma-4-12B-it",
+        "https://huggingface.co/api/models/google/gemma-4-12B-it",
+        "https://huggingface.co/google/gemma-4-12B-it/blob/main/config.json",
+        "https://huggingface.co/google/gemma-4-12B-it-assistant",
+        "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf",
+        "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF",
+        "https://huggingface.co/mlx-community/gemma-4-12B-it-8bit",
+        "https://huggingface.co/mlx-community/gemma-4-12B-it-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "nemolight",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "moeBlocks": 23,
+        "blocks": 52,
+        "hidden": 2688,
+        "qHeads": 32,
+        "headDim": 128,
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "nemotron",
+      "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "l1": "Nemotron 3.5",
+      "l2": "Lightning 30B-A3B",
+      "created": "2026-08-01",
+      "params": "31.6 B",
+      "paramsB": 31.6,
+      "activeParamsB": 3,
+      "activeSource": "card",
+      "experts": { "total": 128, "active": 6 },
+      "expertsNote": null,
+      "paramsSpoken": "31.6 billion",
+      "licence": "other (openmdw-1.1)",
+      "notes": [
+        "128 experts, 6 routed + 1 shared active per token",
+        "Hybrid: 23 Mamba-2 layers, 23 MoE layers and 6 attention layers",
+        "Pre-trained with an NVFP4 recipe; NVIDIA's NVFP4 build had 737K downloads in 30 days",
+        "Card: up to 1M context (256K on a single H100); config sets 262,144"
+      ],
+      "spoken": "Nemotron 3.5 Lightning",
+      "describe": "NVIDIA Nemotron 3.5 Lightning 30B-A3B: NVIDIA's hybrid Mamba mixture of experts, 30 billion parameters with 3 billion active, also \"Nemotron\", \"Nemotron Lightning\" or \"Nemotron 30B\"",
+      "contextMax": 262144,
+      "kv": {
+        "state": {
+          "layers": 23,
+          "bytesPerLayer": 2134016,
+          "note": "per Mamba-2 layer: mamba_num_heads x mamba_head_dim x ssm_state_size in float32 (mamba_ssm_cache_dtype) plus a 3 x (mamba_num_heads x mamba_head_dim + 2 x n_groups x ssm_state_size) bf16 convolution state ([assumption] bf16), config.json"
+        },
+        "layers": 6,
+        "kvHeads": 2,
+        "headDim": 128,
+        "note": "Only 6 of 52 layers are attention layers; the 23 Mamba-2 layers keep a fixed state (counted as `state`) and the 23 MoE layers hold no cache",
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 65.83,
+          "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 21.56,
+          "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 32.29,
+          "repo": "RedHatAI/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 33.59,
+          "repo": "ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 25.51,
+          "repo": "unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 33.56,
+          "repo": "mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 17.78,
+          "repo": "mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["reasoning", "chat", "coding", "agents"],
+      "goodForNote": "From its model card: general-purpose reasoning and chat, trained on code, math, tool calling and long-context data",
+      "sources": [
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+        "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/main/config.json",
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4",
+        "https://huggingface.co/RedHatAI/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-FP8",
+        "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+        "https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+        "https://huggingface.co/mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-8bit",
+        "https://huggingface.co/mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "nemobolt74",
+      "speculative": {
+        "drafts": [
+          {
+            "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr",
+            "method": "dflash"
+          }
+        ],
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "moeBlocks": 40,
+        "blocks": 88,
+        "hidden": 4096,
+        "qHeads": 32,
+        "headDim": 128,
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16/blob/main/config.json",
+        "checked": "2026-12-03",
+        "note": "88 blocks: 40 Mamba-2, 40 MoE, 8 attention (layers_block_type)"
+      },
+      "family": "nemotron",
+      "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16",
+      "l1": "Nemotron 3.5 Bolt",
+      "l2": "74B-A9B",
+      "created": "2026-10-09",
+      "params": "74 B",
+      "paramsB": 74,
+      "activeParamsB": 9,
+      "activeSource": "card",
+      "experts": null,
+      "expertsNote": "Pruned from Nemotron 3.5 Super: up to 512 routed experts per layer, with per-layer expert counts and widths chosen by a budget-conditioned router; top-9 routing",
+      "paramsSpoken": "74 billion",
+      "licence": "other (openmdw-1.1)",
+      "notes": [
+        "Compressed from Nemotron 3.5 Super VL 120B-A12B; the vision tower was re-attached",
+        "NVIDIA's 24GB build uses native 2-bit (IQ2) quantization-aware training to fit 24 GB at batch 1 and 128K context",
+        "Card lists vLLM on A100, H100 or Blackwell for the 24GB build"
+      ],
+      "spoken": "Nemotron 3.5 Bolt 74B",
+      "describe": "NVIDIA Nemotron 3.5 Bolt 74B-A9B: a vision-language mixture of experts built to fit in 24 GB, 74 billion parameters with 9 billion active, also \"Nemotron Bolt\" or \"the 24 gig Nemotron\"",
+      "contextMax": 262144,
+      "kv": {
+        "state": {
+          "layers": 40,
+          "bytesPerLayer": 4255744,
+          "note": "per Mamba-2 layer: mamba_num_heads x mamba_head_dim x ssm_state_size in float32 (mamba_ssm_cache_dtype) plus a 3 x (mamba_num_heads x mamba_head_dim + 2 x n_groups x ssm_state_size) bf16 convolution state ([assumption] bf16), config.json"
+        },
+        "layers": 8,
+        "kvHeads": 2,
+        "headDim": 128,
+        "note": "8 of 88 layers are attention; the 40 Mamba-2 layers keep a fixed state (counted as `state`) and the 40 MoE layers hold no cache",
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 149.77,
+          "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16",
+          "format": "safetensors"
+        },
+        {
+          "q": "IQ2 (QAT)",
+          "bits": 2,
+          "gb": 24.08,
+          "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
+          "format": "safetensors",
+          "note": "NVIDIA's 2-bit quantization-aware build, sized for 24 GB at 128K context"
+        },
+        {
+          "q": "IQ2 (QAT)",
+          "bits": 2,
+          "gb": 22.02,
+          "repo": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 78.85,
+          "repo": "unsloth/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 50.22,
+          "repo": "unsloth/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-GGUF",
+          "format": "gguf"
+        }
+      ],
+      "goodFor": ["agents", "coding", "vision"],
+      "goodForNote": "From its model card: local agent harnesses, tool calling, web browsing and terminal use, image input",
+      "sources": [
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16",
+        "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16",
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16/blob/main/config.json",
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr",
+        "https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-GGUF"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "ornith35",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 40,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "ornith",
+      "repo": "ornith-ai/Ornith-1.5-35B-A3B",
+      "l1": "Ornith-1.5",
+      "l2": "35B-A3B",
+      "created": "2026-08-18",
+      "params": "36.0 B",
+      "paramsB": 36,
+      "activeParamsB": 3,
+      "activeSource": "card",
+      "experts": { "total": 256, "active": 8 },
+      "expertsNote": null,
+      "paramsSpoken": "36 billion",
+      "licence": "MIT",
+      "notes": [
+        "Built on Qwen3.5 (Qwen3_5Moe architecture, the same shape as Qwen3.6-35B-A3B) with further pre-, mid- and post-training",
+        "256 experts, 8 routed + 1 shared active per token",
+        "Vendor GGUF had 3.8M downloads in 30 days; DFlash draft at ornith-ai/Ornith-1.5-35B-A3B-DFlash"
+      ],
+      "spoken": "Ornith 1.5 35B",
+      "describe": "Ornith-1.5 35B-A3B: an open coding and agent model built on Qwen, 35 billion parameters with 3 billion active, also \"Ornith\" or \"Ornith 35B\"",
+      "contextMax": 262144,
+      "kv": {
+        "state": {
+          "layers": 30,
+          "bytesPerLayer": 2146304,
+          "note": "per linear-attention layer: linear_num_value_heads 32 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 8192 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
+        "layers": 10,
+        "kvHeads": 2,
+        "headDim": 256,
+        "note": "10 of 40 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`",
+        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 71.9,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 39.37,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B-FP8",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 23.42,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 37.8,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 21.71,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 36.83,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B-MLX-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 19.51,
+          "repo": "ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["coding", "agents"],
+      "goodForNote": "From its model card: agentic coding (SWE-Bench, Terminal-Bench), ahead of Qwen3.6-35B-A3B on its own benchmarks",
+      "sources": [
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B",
+        "https://huggingface.co/api/models/ornith-ai/Ornith-1.5-35B-A3B",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/config.json",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-FP8",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-NVFP4",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-MLX-8bit",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-DFlash"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "ornith9",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 32,
+        "hidden": 4096,
+        "qHeads": 16,
+        "headDim": 256,
+        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "ornith",
+      "repo": "ornith-ai/Ornith-1.5-9B",
+      "l1": "Ornith-1.5",
+      "l2": "9B",
+      "created": "2026-08-18",
+      "params": "9.7 B",
+      "paramsB": 9.65,
+      "activeParamsB": 9.65,
+      "activeSource": "config",
+      "expertsNote": null,
+      "paramsSpoken": "9.7 billion",
+      "licence": "MIT",
+      "notes": [
+        "Dense model built on Qwen3.5 (Qwen3_5 architecture) with further pre-, mid- and post-training",
+        "Vendor GGUF had 5.0M downloads in the last 30 days, near the top of Hugging Face's text-generation download ranking"
+      ],
+      "spoken": "Ornith 1.5 9B",
+      "describe": "Ornith-1.5 9B: the small Ornith coding and agent model built on Qwen, 9.7 billion parameters, also \"small Ornith\" or \"Ornith 9B\"",
+      "contextMax": 262144,
+      "kv": {
+        "state": {
+          "layers": 24,
+          "bytesPerLayer": 2146304,
+          "note": "per linear-attention layer: linear_num_value_heads 32 x linear_value_head_dim 128 x linear_key_head_dim 128 in float32 (mamba_ssm_dtype) plus a 3 x 8192 bf16 convolution state ([assumption] bf16), config.json text_config"
+        },
+        "layers": 8,
+        "kvHeads": 4,
+        "headDim": 256,
+        "note": "8 of 32 layers use full attention; the rest are linear attention with a fixed per-session state, counted as `state`",
+        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 19.31,
+          "repo": "ornith-ai/Ornith-1.5-9B",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 8.82,
+          "repo": "ornith-ai/Ornith-1.5-9B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 9.79,
+          "repo": "ornith-ai/Ornith-1.5-9B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 5.78,
+          "repo": "ornith-ai/Ornith-1.5-9B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 9.51,
+          "repo": "ornith-ai/Ornith-1.5-9B-MLX-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 5.04,
+          "repo": "ornith-ai/Ornith-1.5-9B-MLX-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["coding", "agents"],
+      "goodForNote": "From its model card: coding and agentic benchmarks at 9B",
+      "sources": [
+        "https://huggingface.co/ornith-ai/Ornith-1.5-9B",
+        "https://huggingface.co/api/models/ornith-ai/Ornith-1.5-9B",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/config.json",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-9B-NVFP4",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-9B-MLX-8bit",
+        "https://huggingface.co/ornith-ai/Ornith-1.5-9B-MLX-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "mmflash",
+      "speculative": {
+        "drafts": [
+          {
+            "repo": "MiniMaxAI/MiniMax-M3.1-Flash",
+            "method": "dspark"
+          }
+        ],
+        "source": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 60,
+        "hidden": 6144,
+        "qHeads": 64,
+        "headDim": 128,
+        "source": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "minimax",
+      "repo": "MiniMaxAI/MiniMax-M3.1-Flash",
+      "l1": "MiniMax-M3.1",
+      "l2": "Flash",
+      "created": "2026-10-17",
+      "params": "~428 B",
+      "paramsB": 428,
+      "activeParamsB": 23,
+      "activeSource": "card",
+      "experts": { "total": 128, "active": 4 },
+      "expertsNote": null,
+      "paramsSpoken": "428 billion",
+      "licence": "other (minimax-community)",
+      "notes": [
+        "128 experts, 4 routed + 1 shared active per token",
+        "Quantization-aware trained: the official checkpoint is 250 GB for about 428B parameters (about 4.7 bits each); the Hugging Face API counts packed 4-bit tensors as bytes and reports 220.5B",
+        "GGUF 8-bit builds stay near 259 GB because the experts are already 4-bit",
+        "DSpark draft head ships in the checkpoint"
+      ],
+      "spoken": "MiniMax M3.1 Flash",
+      "describe": "MiniMax-M3.1-Flash: MiniMax's multimodal mixture of experts for coding and agents, about 428 billion parameters with 23 billion active, also \"MiniMax\" or \"MiniMax Flash\"",
+      "contextMax": 1048576,
+      "kv": {
+        "layers": 60,
+        "kvHeads": 4,
+        "headDim": 128,
+        "note": "All 60 layers use block-sparse attention (an index picks the top 16 blocks of 128 tokens) but keep a full cache of 4 KV heads x 128",
+        "source": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "QAT (official)",
+          "bits": 4,
+          "gb": 250.12,
+          "repo": "MiniMaxAI/MiniMax-M3.1-Flash",
+          "format": "safetensors"
+        },
+        {
+          "q": "UD-Q8_K_XL",
+          "bits": 8,
+          "gb": 259.08,
+          "repo": "unsloth/MiniMax-M3.1-Flash-GGUF",
+          "format": "gguf",
+          "note": "barely larger than the 4-bit build because the experts are already 4-bit"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 249.4,
+          "repo": "unsloth/MiniMax-M3.1-Flash-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 143.91,
+          "repo": "unsloth/MiniMax-M3.1-Flash-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Text-4bit",
+          "bits": 4,
+          "gb": 248.37,
+          "repo": "mlx-community/MiniMax-M3.1-Flash-Text-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["coding", "agents", "vision"],
+      "goodForNote": "From its model card: coding, agentic workflows, computer use and cybersecurity; text, image and video input",
+      "sources": [
+        "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash",
+        "https://huggingface.co/api/models/MiniMaxAI/MiniMax-M3.1-Flash",
+        "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/config.json",
+        "https://huggingface.co/MiniMaxAI/MiniMax-M3",
+        "https://huggingface.co/unsloth/MiniMax-M3.1-Flash-GGUF",
+        "https://huggingface.co/mlx-community/MiniMax-M3.1-Flash-Text-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "kimi31",
+      "speculative": {
+        "drafts": [
+          {
+            "repo": "RedHatAI/Kimi-K3.1-Pro-DSpark",
+            "method": "dspark"
+          }
+        ],
+        "source": "https://huggingface.co/RedHatAI/Kimi-K3.1-Pro-DSpark",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 93,
+        "hidden": 7168,
+        "qHeads": 96,
+        "headDim": 192,
+        "source": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json",
+        "checked": "2026-12-03",
+        "note": "query/key head = 128 no-RoPE + 64 RoPE values"
+      },
+      "family": "kimi",
+      "repo": "moonshotai/Kimi-K3.1-Pro",
+      "l1": "Kimi K3.1",
+      "l2": "Pro",
+      "created": "2026-11-02",
+      "params": "2,780 B",
+      "paramsB": 2780.1,
+      "activeParamsB": 104,
+      "activeSource": "card",
+      "experts": { "total": 896, "active": 16 },
+      "expertsNote": null,
+      "paramsSpoken": "2.8 trillion",
+      "licence": "other (kimi-k3.1-pro)",
+      "notes": [
+        "896 experts, 16 routed + 2 shared active per token",
+        "Released with MXFP4 weights from quantization-aware training (1.56 TB)",
+        "69 Kimi Delta Attention (linear) layers + 24 gated sparse-attention (DSA) layers",
+        "No GGUF or MLX build when checked"
+      ],
+      "spoken": "Kimi K3.1 Pro",
+      "describe": "Moonshot Kimi K3.1 Pro: the largest open model, 2.8 trillion parameters with 104 billion active, multimodal, also \"Kimi\", \"Kimi K3\" or \"the Moonshot model\"",
+      "contextMax": 1048576,
+      "kv": {
+        "state": {
+          "layers": 69,
+          "elementsPerLayer": 1572864,
+          "bytesPerElement": null,
+          "note": "Kimi Delta Attention state: num_heads 96 x head_dim 128 x 128 per sequence and layer (linear_attn_config in config.json; fla KDA layout [sequences, heads, key dim, value dim]); its dtype and the convolution state are not sourced, so the cache is a lower bound"
+        },
+        "layers": 24,
+        "kvHeads": 1,
+        "headDim": 288,
+        "indexer": { "layers": 24, "kvHeads": 1, "headDim": 128, "compression": 1 },
+        "note": "24 of 93 layers use gated DeepSeek-style sparse attention over a multi-head latent: 512 latent + 64 RoPE values per token (576), written as 1 head x 288; the other 69 are Kimi Delta Attention with a fixed state (`state`: elements known, dtype not sourced, so the cache is a lower bound). The sparse indexer (index_head_dim 128, [assumption] one key head on each of the 24 sparse layers, uncompressed) is counted as `indexer`",
+        "source": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "MXFP4 (QAT)",
+          "bits": 4,
+          "gb": 1561.29,
+          "repo": "moonshotai/Kimi-K3.1-Pro",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 1605.13,
+          "repo": "nvidia/Kimi-K3.1-Pro-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        }
+      ],
+      "goodFor": ["coding", "agents", "reasoning", "vision"],
+      "goodForNote": "From its model card: long-horizon coding and agentic knowledge work, native image and video input, 1M context",
+      "sources": [
+        "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+        "https://huggingface.co/api/models/moonshotai/Kimi-K3.1-Pro",
+        "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json",
+        "https://huggingface.co/nvidia/Kimi-K3.1-Pro-NVFP4",
+        "https://huggingface.co/RedHatAI/Kimi-K3.1-Pro-DSpark"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "dspro",
+      "speculative": {
+        "mtpLayers": 1,
+        "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 61,
+        "hidden": 7168,
+        "qHeads": 128,
+        "headDim": 512,
+        "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "deepseek",
+      "repo": "deepseek-ai/DeepSeek-V4-Pro-0813",
+      "l1": "DeepSeek-V4",
+      "l2": "Pro-0813",
+      "created": "2026-08-13",
+      "params": "1,650 B",
+      "paramsB": 1650.5,
+      "activeParamsB": 49,
+      "activeSource": "card",
+      "experts": { "total": 384, "active": 6 },
+      "expertsNote": null,
+      "paramsSpoken": "1.6 trillion",
+      "licence": "MIT",
+      "notes": [
+        "384 experts, 6 routed + 1 shared active per token",
+        "Official release of V4-Pro, superseding the April preview; the preview card gives 1.6T total and 49B active",
+        "Released with FP4 experts and FP8 elsewhere (892.7 GB)",
+        "Compressed sparse attention like V4.1 Flash; not expressible as layers x heads x head size",
+        "DSpark speculative decoding runs from the same checkpoint"
+      ],
+      "spoken": "DeepSeek V4 Pro",
+      "describe": "DeepSeek-V4-Pro-0813: DeepSeek's flagship mixture of experts, 1.6 trillion parameters with 49 billion active, also \"DeepSeek Pro\" or \"the big DeepSeek\"",
+      "contextMax": 1048576,
+      "kv": null,
+      "artifacts": [
+        {
+          "q": "FP8+FP4",
+          "bits": 4,
+          "gb": 892.74,
+          "repo": "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 941.12,
+          "repo": "nvidia/DeepSeek-V4-Pro-0813-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "UD-Q8_K_XL",
+          "bits": 8,
+          "gb": 873.45,
+          "repo": "unsloth/DeepSeek-V4-Pro-0813-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 849.68,
+          "repo": "unsloth/DeepSeek-V4-Pro-0813-GGUF",
+          "format": "gguf",
+          "note": "barely smaller than the official release because the experts are already FP4"
+        }
+      ],
+      "goodFor": ["coding", "agents", "reasoning"],
+      "goodForNote": "From its model card: much stronger agentic performance than the preview; reasoning effort low/high/max",
+      "sources": [
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813",
+        "https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4-Pro-0813",
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813/blob/main/config.json",
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+        "https://huggingface.co/nvidia/DeepSeek-V4-Pro-0813-NVFP4",
+        "https://huggingface.co/unsloth/DeepSeek-V4-Pro-0813-GGUF"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "mistral1t",
+      "speculative": {
+        "drafts": [
+          {
+            "repo": "mistralai/Mistral-Large-4-1T-A52B",
+            "method": "dspark"
+          }
+        ],
+        "source": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 72,
+        "hidden": 6144,
+        "qHeads": 64,
+        "headDim": 128,
+        "source": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "mistral",
+      "repo": "mistralai/Mistral-Large-4-1T-A52B",
+      "l1": "Mistral Large 4",
+      "l2": "1T-A52B",
+      "created": "2026-09-30",
+      "params": "~1,000 B",
+      "paramsB": 1000,
+      "activeParamsB": 52,
+      "activeSource": "card",
+      "experts": { "total": 128, "active": 4 },
+      "expertsNote": null,
+      "paramsSpoken": "1 trillion",
+      "licence": "other (Mistral Ecosystem Open-Weight License)",
+      "notes": [
+        "128 experts, 4 routed + 1 shared active per token",
+        "Card: ~1T total, 49B active (52B with embeddings and output layers)",
+        "Released in FP8; Mistral also ships NVFP4",
+        "Hugging Face API reports no parameter count; the BF16 GGUF (2,099 GB) implies about 1.05T",
+        "A 3-layer DSpark draft head ships in the checkpoint",
+        "Licence: modified MIT; running it as a paid model-as-a-service needs a separate Mistral licence"
+      ],
+      "spoken": "Mistral Large 4",
+      "describe": "Mistral Large 4: Mistral's largest model, a 1 trillion parameter multimodal mixture of experts with 52 billion active, also \"Mistral Large\" or \"the big Mistral\"",
+      "contextMax": 1048576,
+      "kv": {
+        "layers": 63,
+        "kvHeads": 1,
+        "headDim": 288,
+        "indexer": { "layers": 44, "kvHeads": 1, "headDim": 128, "compression": 1 },
+        "note": "Multi-head latent attention in all 72 layers (512 latent + 64 RoPE values = 576 per token, written as 1 head x 288); 9 layers reuse layer 35's cache (kv_source_layers), leaving 63 caches; a sparse indexer picks 2,048 tokens; its key cache (index_head_dim 128, 44 layers with their own indexer, the other 28 shared) is counted as `indexer`",
+        "source": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 1060.55,
+          "repo": "mistralai/Mistral-Large-4-1T-A52B",
+          "format": "safetensors"
+        },
+        {
+          "q": "NVFP4",
+          "bits": 4,
+          "gb": 610.04,
+          "repo": "mistralai/Mistral-Large-4-1T-A52B-NVFP4",
+          "format": "safetensors",
+          "backends": ["CUDA"]
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 1115.15,
+          "repo": "unsloth/Mistral-Large-4-1T-A52B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q4_K_XL",
+          "bits": 4,
+          "gb": 604.79,
+          "repo": "unsloth/Mistral-Large-4-1T-A52B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "UD-Q2_K_XL",
+          "bits": 2,
+          "gb": 378.25,
+          "repo": "unsloth/Mistral-Large-4-1T-A52B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Text-4bit",
+          "bits": 4,
+          "gb": 590.41,
+          "repo": "mlx-community/Mistral-Large-4-1T-A52B-Text-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["reasoning", "coding", "agents", "vision"],
+      "goodForNote": "From its model card: Mistral's most capable model, natively multimodal, 1M context",
+      "sources": [
+        "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+        "https://huggingface.co/api/models/mistralai/Mistral-Large-4-1T-A52B",
+        "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json",
+        "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B-NVFP4",
+        "https://huggingface.co/unsloth/Mistral-Large-4-1T-A52B-GGUF",
+        "https://huggingface.co/mlx-community/Mistral-Large-4-1T-A52B-Text-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "ergo",
+      "speculative": {
+        "drafts": [
+          {
+            "repo": "Amazon-FMR/Ergo-dspark",
+            "method": "dspark"
+          }
+        ],
+        "source": "https://huggingface.co/Amazon-FMR/Ergo-dspark",
+        "checked": "2026-12-03"
+      },
+      "shape": {
+        "blocks": 64,
+        "hidden": 8192,
+        "qHeads": 64,
+        "headDim": 128,
+        "source": "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "amazon",
+      "repo": "Amazon-FMR/Ergo",
+      "l1": "Amazon Ergo",
+      "l2": "1.1T-A55B",
+      "created": "2026-11-23",
+      "params": "1,106 B",
+      "paramsB": 1105.6,
+      "activeParamsB": 55,
+      "activeSource": "card",
+      "experts": { "total": 256, "active": 8 },
+      "expertsNote": null,
+      "paramsSpoken": "1.1 trillion",
+      "licence": "other (Amazon Ergo Open-Weights License)",
+      "notes": [
+        "256 experts, 8 routed + 1 shared active per token",
+        "Released in MXFP4 (626 GB); BF16 and MXFP8 in separate repos",
+        "#1 trending model on Hugging Face when checked (2,037 likes in ten days)"
+      ],
+      "spoken": "Amazon Ergo",
+      "describe": "Amazon Ergo: Amazon's open-weight model for software engineering and agents, 1.1 trillion parameters with 55 billion active, also \"Ergo\" or \"the Amazon model\"",
+      "contextMax": 1048576,
+      "kv": {
+        "window": { "layers": 48, "kvHeads": 8, "headDim": 128, "tokens": 512 },
+        "layers": 16,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "16 of 64 layers use global attention (every 4th); the other 48 use a 512-token local window",
+        "source": "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "MXFP4",
+          "bits": 4,
+          "gb": 626.06,
+          "repo": "Amazon-FMR/Ergo",
+          "format": "safetensors"
+        },
+        {
+          "q": "MXFP8",
+          "bits": 8,
+          "gb": 1167.23,
+          "repo": "Amazon-FMR/Ergo-mxfp8",
+          "format": "safetensors"
+        },
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 2215.74,
+          "repo": "Amazon-FMR/Ergo-bf16",
+          "format": "safetensors"
+        },
+        {
+          "q": "MXFP4",
+          "bits": 4,
+          "gb": 621.97,
+          "repo": "ggml-org/Ergo-GGUF",
+          "format": "gguf"
+        }
+      ],
+      "goodFor": ["coding", "agents"],
+      "goodForNote": "From its model card: software engineering and long-running agentic workflows",
+      "sources": [
+        "https://huggingface.co/Amazon-FMR/Ergo",
+        "https://huggingface.co/api/models/Amazon-FMR/Ergo",
+        "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json",
+        "https://huggingface.co/Amazon-FMR/Ergo-mxfp8",
+        "https://huggingface.co/Amazon-FMR/Ergo-bf16",
+        "https://huggingface.co/Amazon-FMR/Ergo-dspark",
+        "https://huggingface.co/ggml-org/Ergo-GGUF",
+        "https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "granite30",
+      "speculative": null,
+      "shape": {
+        "blocks": 64,
+        "hidden": 4096,
+        "qHeads": 32,
+        "headDim": 128,
+        "source": "https://huggingface.co/ibm-granite/granite-4.2-30b/blob/main/config.json",
+        "checked": "2026-12-03",
+        "note": "config sets no head_dim; 4,096 / 32 heads"
+      },
+      "family": "granite",
+      "repo": "ibm-granite/granite-4.2-30b",
+      "l1": "Granite 4.2",
+      "l2": "30B",
+      "created": "2026-08-07",
+      "params": "29.3 B",
+      "paramsB": 29.3,
+      "activeParamsB": 29.3,
+      "activeSource": "config",
+      "expertsNote": null,
+      "paramsSpoken": "29.3 billion",
+      "licence": "Apache-2.0",
+      "notes": [
+        "Dense model",
+        "Native reasoning (thinking) mode, new in Granite 4.2",
+        "IBM ships its own GGUF, FP8, NVFP4, MXFP4 and MLX builds",
+        "Card: 128K native context, extendable to 512K"
+      ],
+      "spoken": "Granite 4.2 30B",
+      "describe": "IBM Granite 4.2 30B: IBM's dense 30 billion parameter enterprise model with a thinking mode, also \"Granite\" or \"IBM Granite\"",
+      "contextMax": 131072,
+      "kv": {
+        "layers": 64,
+        "kvHeads": 8,
+        "headDim": 128,
+        "note": "All 64 layers use full attention",
+        "source": "https://huggingface.co/ibm-granite/granite-4.2-30b/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 58.55,
+          "repo": "ibm-granite/granite-4.2-30b",
+          "format": "safetensors"
+        },
+        {
+          "q": "FP8",
+          "bits": 8,
+          "gb": 30.11,
+          "repo": "ibm-granite/granite-4.2-30b-fp8",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 31.11,
+          "repo": "ibm-granite/granite-4.2-30b-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 17.72,
+          "repo": "ibm-granite/granite-4.2-30b-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "MLX-8bit",
+          "bits": 8,
+          "gb": 31.11,
+          "repo": "lmstudio-community/granite-4.2-30b-MLX-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "MLX-4bit",
+          "bits": 4,
+          "gb": 16.47,
+          "repo": "lmstudio-community/granite-4.2-30b-MLX-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["reasoning", "agents", "documents"],
+      "goodForNote": "From its model card: enterprise use with step-by-step reasoning, tool calling and long documents",
+      "sources": [
+        "https://huggingface.co/ibm-granite/granite-4.2-30b",
+        "https://huggingface.co/api/models/ibm-granite/granite-4.2-30b",
+        "https://huggingface.co/ibm-granite/granite-4.2-30b/blob/main/config.json",
+        "https://huggingface.co/ibm-granite/granite-4.2-30b-fp8",
+        "https://huggingface.co/ibm-granite/granite-4.2-30b-GGUF",
+        "https://huggingface.co/lmstudio-community/granite-4.2-30b-MLX-8bit",
+        "https://huggingface.co/lmstudio-community/granite-4.2-30b-MLX-4bit"
+      ],
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "lfm3",
+      "speculative": null,
+      "shape": {
+        "blocks": 24,
+        "hidden": 2048,
+        "qHeads": 16,
+        "headDim": 128,
+        "source": "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "family": "liquid",
+      "repo": "LiquidAI/LFM3-1.7B",
+      "l1": "LFM3",
+      "l2": "1.7B",
+      "created": "2026-10-23",
+      "params": "1.7 B",
+      "paramsB": 1.73,
+      "activeParamsB": 1.73,
+      "activeSource": "config",
+      "expertsNote": null,
+      "paramsSpoken": "1.7 billion",
+      "licence": "other (lfm1.0)",
+      "notes": [
+        "Dense tri-hybrid: 13 gated short-convolution, 5 sliding-window and 6 global-attention layers",
+        "Built for local agents, tool calling and fine-tuning; card advises against agentic coding",
+        "LiquidAI ships GGUF, MLX, ONNX and NVFP4 builds itself"
+      ],
+      "spoken": "LFM 3 1.7B",
+      "describe": "Liquid AI LFM3 1.7B: a small on-device model for local agents and tool calling, 1.7 billion parameters, also \"LFM\" or \"the Liquid model\"",
+      "contextMax": 262144,
+      "kv": {
+        "window": { "layers": 5, "kvHeads": 4, "headDim": 128, "tokens": 256 },
+        "layers": 6,
+        "kvHeads": 4,
+        "headDim": 128,
+        "note": "6 of 24 layers use global attention; 5 use a 256-token sliding window; 13 are short convolutions with no cache",
+        "source": "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json",
+        "checked": "2026-12-03"
+      },
+      "artifacts": [
+        {
+          "q": "BF16",
+          "bits": 16,
+          "gb": 3.46,
+          "repo": "LiquidAI/LFM3-1.7B",
+          "format": "safetensors"
+        },
+        {
+          "q": "Q8_0",
+          "bits": 8,
+          "gb": 1.85,
+          "repo": "LiquidAI/LFM3-1.7B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "Q4_K_M",
+          "bits": 4,
+          "gb": 1.1,
+          "repo": "LiquidAI/LFM3-1.7B-GGUF",
+          "format": "gguf"
+        },
+        {
+          "q": "8bit",
+          "bits": 8,
+          "gb": 1.84,
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "format": "mlx"
+        },
+        {
+          "q": "4bit",
+          "bits": 4,
+          "gb": 0.97,
+          "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
+          "format": "mlx"
+        }
+      ],
+      "goodFor": ["agents", "chat"],
+      "goodForNote": "From its model card: local agents, tool calling, structured outputs and domain fine-tuning",
+      "sources": [
+        "https://huggingface.co/LiquidAI/LFM3-1.7B",
+        "https://huggingface.co/api/models/LiquidAI/LFM3-1.7B",
+        "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json",
+        "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF",
+        "https://huggingface.co/LiquidAI/LFM3-1.7B-MLX-8bit",
+        "https://huggingface.co/LiquidAI/LFM3-1.7B-MLX-4bit"
+      ],
+      "checked": "2026-12-03"
     }
   ],
   "hardware": [
@@ -2238,7 +3925,7 @@
       "short": "M5 Max",
       "spoken": "a MacBook Pro with the M5 Max",
       "word": "Mac",
-      "describe": "A MacBook Pro with an Apple M5 Max chip (40-core GPU, 128 GB unified memory), or any MacBook Pro, Mac or MacBook not said to have an Ultra chip",
+      "describe": "A MacBook Pro with an Apple M5 Max chip (40-core GPU, 128 GB unified memory), or \"an M5 Max\"; also a plain \"MacBook\" or \"MacBook Pro\" said without a chip (the demo's default MacBook); not a MacBook Air, and not a MacBook Pro said to have an M5 Pro, an M6 or an Ultra chip",
       "sub": "128 GB unified memory",
       "icon": "cpu",
       "drawing": "laptop",
@@ -2270,6 +3957,58 @@
       },
       "scaleOut": { "unit": "machine" },
       "checked": "2026-12-02"
+    },
+    {
+      "id": "studiom5max",
+      "speedClass": "apple",
+      "label": "Mac Studio · M5 Max",
+      "short": "Mac Studio M5 Max",
+      "spoken": "a Mac Studio with the M5 Max",
+      "word": "Mac",
+      "describe": "A Mac Studio with an Apple M5 Max chip (40-core GPU, 128 GB unified memory), or \"a Mac Studio\" not said to have an Ultra",
+      "sub": "128 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 128,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 614,
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "18-core CPU, 40-core GPU",
+      "bandwidth": "614 GB/s",
+      "bandwidthSpoken": "614 gigabytes per second",
+      "pros": ["128 GB unified memory at 614 GB/s", "quiet desktop that runs MLX and llama.cpp"],
+      "cons": [
+        "memory cannot be upgraded later",
+        "the 32-core GPU base model has 460 GB/s and at most 36 GB"
+      ],
+      "sources": ["https://www.apple.com/mac-studio/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "Power for the 40-core GPU / 128 GB configuration is not listed by Apple: its published measurement is for a different SKU (see proxy), so no running cost is computed for this machine",
+        "proxy": {
+          "watts": 200,
+          "idleWatts": 7,
+          "assumption": true,
+          "basis": "Maximum power at the wall measured by Apple on the M5 Max 18-core CPU / 32-core GPU, 36 GB, 512 GB configuration; not this one",
+          "source": "https://support.apple.com/en-us/102027"
+        },
+        "source": "https://support.apple.com/en-us/102027"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_verified",
+        "scope": "system",
+        "basis": "Apple store lists the M5 Max 18-core CPU / 40-core GPU from $3,099 (base memory); the 128 GB price appears only in the configurator and was not read",
+        "date": "2026-12-03",
+        "source": "https://www.apple.com/shop/buy-mac/mac-studio"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-03"
     },
     {
       "id": "desktop4090",
@@ -2380,102 +4119,58 @@
       "checked": "2026-12-02"
     },
     {
-      "id": "pro6000",
-      "speedClass": "nvidia-workstation",
-      "label": "Workstation · RTX PRO 6000",
-      "short": "RTX PRO 6000",
-      "spoken": "an RTX PRO 6000 workstation",
-      "word": "workstation",
-      "describe": "A workstation with an NVIDIA RTX PRO 6000 Blackwell Workstation Edition card (96 GB), or \"a PRO 6000\" or \"a Blackwell workstation\"",
-      "sub": "96 GB VRAM",
+      "id": "desktop5070ti",
+      "speedClass": "nvidia-consumer",
+      "label": "Desktop · RTX 5070 Ti",
+      "short": "RTX 5070 Ti",
+      "spoken": "an RTX 5070 Ti desktop",
+      "word": "desktop",
+      "describe": "A desktop PC with an NVIDIA GeForce RTX 5070 Ti graphics card, or simply \"a 5070 Ti\"",
+      "sub": "16 GB VRAM",
       "icon": "gpu",
       "drawing": "desktop",
       "memory": "dedicated",
-      "vramGb": 96,
+      "vramGb": 16,
       "ramConfigurable": true,
-      "gpuBandwidthGBs": 1792,
+      "gpuBandwidthGBs": 896,
       "backends": ["CUDA"],
       "backend": "CUDA",
       "cpu": "16-core CPU (demo default)",
-      "bandwidth": "1,792 GB/s",
-      "bandwidthSpoken": "about 1,800 gigabytes per second",
-      "pros": ["96 GB of very fast graphics memory", "large models fit fully on one card"],
-      "cons": ["models over 96 GB spill into slower system RAM"],
+      "bandwidth": "896 GB/s",
+      "bandwidthSpoken": "896 gigabytes per second",
+      "pros": ["16 GB of fast graphics memory for $749", "CUDA, so vLLM and llama.cpp both run"],
+      "cons": ["only 16 GB of graphics memory", "models over 16 GB spill into slower system RAM"],
       "sources": [
-        "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5070-family/"
       ],
-      "tflopsFp16": 503.8,
-      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate, Workstation Edition (RTX PRO Blackwell whitepaper Appendix A; 1,007.6 with sparsity)",
-      "tflopsFp16Source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf",
+      "tflopsFp16": 87.9,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate (whitepaper Appendix B, Table 5; 175.8 with sparsity)",
+      "tflopsFp16Source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
       "power": {
-        "watts": 600,
+        "watts": 300,
         "scope": "gpu",
         "platform": "desktopPlatformW",
-        "note": "Total board power of the card",
-        "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf"
+        "note": "Total graphics power (TGP) of the card",
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/"
       },
       "price": {
-        "usd": null,
+        "usd": 749,
         "scope": "gpu",
-        "basis": "not public: NVIDIA publishes no list price; sold through partners",
-        "date": "2026-12-02",
-        "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
+        "basis": "NVIDIA launch price, graphics card only",
+        "date": "2025-01-06",
+        "source": "https://www.nvidia.com/en-us/geforce/news/rtx-50-series-graphics-cards-gpu-laptop-announcements/"
       },
-      "scaleOut": { "unit": "gpu", "max": "workstationMaxGpus" },
-      "host": "wrx90-9985wx",
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
       "gpuLink": {
         "gen": 5,
         "lanes": 16,
-        "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf",
-        "note": "p.3 'System Interface PCIe 5.0 x16'",
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "note": "spec table 'PCI Express Gen 5'; x16 is the card's edge connector [inferred]",
         "checked": "2026-12-03"
       },
-      "checked": "2026-12-02"
-    },
-    {
-      "id": "studiom5u",
-      "speedClass": "apple",
-      "label": "Mac Studio · M5 Ultra",
-      "short": "M5 Ultra",
-      "spoken": "a Mac Studio with the M5 Ultra",
-      "word": "Mac",
-      "describe": "A Mac Studio with an Apple M5 Ultra chip (80-core GPU, 512 GB unified memory), or \"a Mac Studio\", \"an Ultra\" or \"an M5 Ultra\" (the Ultra chip comes only in the Mac Studio; a MacBook Pro said to have one is not this)",
-      "sub": "512 GB unified memory",
-      "icon": "cpu",
-      "drawing": "box",
-      "memory": "unified",
-      "unifiedGb": 512,
-      "ramConfigurable": false,
-      "gpuBandwidthGBs": 1200,
-      "backends": ["Metal"],
-      "backend": "Metal",
-      "cpu": "36-core CPU, 80-core GPU",
-      "bandwidth": "1.2 TB/s",
-      "bandwidthSpoken": "1.2 terabytes per second",
-      "pros": [
-        "512 GB unified memory for the largest models",
-        "fastest unified memory here, 1.2 TB/s"
-      ],
-      "cons": ["slower than an RTX 5090's graphics memory", "memory cannot be upgraded later"],
-      "sources": ["https://www.apple.com/mac-studio/specs/"],
-      "tflopsFp16": null,
-      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
-      "power": {
-        "watts": 385,
-        "idleWatts": 9,
-        "scope": "system",
-        "note": "Maximum power at the wall, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 16 TB (Apple, published 2026-09-21)",
-        "source": "https://support.apple.com/en-us/102027"
-      },
-      "price": {
-        "usd": 22299,
-        "scope": "system",
-        "basis": "Apple online store, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 1 TB",
-        "date": "2026-12-02",
-        "source": "https://www.apple.com/shop/buy-mac/mac-studio"
-      },
-      "scaleOut": { "unit": "machine" },
-      "checked": "2026-12-02"
+      "checked": "2026-12-03"
     },
     {
       "id": "minim5pro",
@@ -2526,7 +4221,7 @@
       "short": "Ryzen AI Max+",
       "spoken": "a Ryzen AI Max+ 395 mini PC",
       "word": "mini PC",
-      "describe": "A mini PC with an AMD Ryzen AI Max+ 395 and 128 GB unified memory, or \"Strix Halo\", \"a Ryzen AI Max\" or \"an AMD mini PC\"",
+      "describe": "A mini PC with an AMD Ryzen AI Max+ 395 and 128 GB unified memory, such as a Framework Desktop, or \"Strix Halo\", \"a Ryzen AI Max\" or \"an AMD mini PC\"",
       "sub": "128 GB unified memory",
       "icon": "cpu",
       "drawing": "box",
@@ -2550,8 +4245,8 @@
         "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html",
         "https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-395-processor-breakthrough-ai-.html"
       ],
-      "tflopsFp16": null,
-      "tflopsFp16Note": "AMD publishes no FP16 TFLOPS figure for the Radeon 8060S",
+      "tflopsFp16": 60,
+      "tflopsFp16Note": "AMD: \"FP16 AI Compute: Up to 60 TFLOPS\" for the Ryzen AI Max+ 395; AMD does not say whether the figure includes sparsity",
       "power": {
         "watts": 120,
         "scope": "chip",
@@ -2561,13 +4256,15 @@
       },
       "price": {
         "usd": null,
+        "status": "not_public",
         "scope": "system",
         "basis": "not public: several mini-PC makers sell this chip at their own prices; AMD sets none",
         "date": "2026-12-02",
         "source": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html"
       },
       "scaleOut": { "unit": "machine" },
-      "checked": "2026-12-02"
+      "checked": "2026-12-02",
+      "tflopsFp16Source": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html"
     },
     {
       "id": "dgxspark",
@@ -2576,7 +4273,7 @@
       "short": "DGX Spark",
       "spoken": "an NVIDIA DGX Spark",
       "word": "mini PC",
-      "describe": "An NVIDIA DGX Spark with the GB10 Grace Blackwell chip and 128 GB unified memory, or \"a Spark\" or \"a DGX\"",
+      "describe": "An NVIDIA DGX Spark with the GB10 Grace Blackwell chip and 128 GB unified memory, or \"a Spark\" or \"a DGX\"; also the GB10 systems NVIDIA lists from its partners: ASUS Ascent GX10, Dell Pro Max with GB10, HP ZGX Nano AI Station, Lenovo ThinkStation PGX, MSI EdgeXpert, Acer Veriton GN100 and Gigabyte AI TOP ATOM (NVIDIA notes a 64 GB configuration sold only through these partners; this entry is the 128 GB one)",
       "sub": "128 GB unified memory",
       "icon": "cpu",
       "drawing": "box",
@@ -2608,60 +4305,6 @@
         "source": "https://marketplace.nvidia.com/en-us/enterprise/personal-ai-supercomputers/dgx-spark/"
       },
       "scaleOut": { "unit": "machine" },
-      "checked": "2026-12-02"
-    },
-    {
-      "id": "rtxproserver",
-      "speedClass": "nvidia-workstation",
-      "label": "Server · 8× RTX PRO 6000",
-      "short": "RTX PRO Server",
-      "spoken": "an RTX PRO server with eight RTX PRO 6000 GPUs",
-      "word": "server",
-      "describe": "An NVIDIA RTX PRO Server with eight RTX PRO 6000 Blackwell Server Edition GPUs (96 GB each), or \"a GPU server\", \"a rack server\" or \"an 8-GPU server\"",
-      "sub": "768 GB VRAM (8 × 96 GB)",
-      "icon": "gpu",
-      "drawing": "desktop",
-      "memory": "dedicated",
-      "vramGb": 96,
-      "gpusPerMachine": 8,
-      "ramConfigurable": false,
-      "gpuBandwidthGBs": 1597,
-      "backends": ["CUDA"],
-      "backend": "CUDA",
-      "cpu": "server CPUs (vendor's choice)",
-      "bandwidth": "1,597 GB/s per GPU",
-      "bandwidthSpoken": "about 1,600 gigabytes per second per GPU",
-      "pros": ["768 GB of GPU memory across eight GPUs", "serves many users at once with vLLM"],
-      "cons": ["needs data-centre power and cooling", "no public list price"],
-      "sources": [
-        "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
-        "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
-      ],
-      "tflopsFp16": 500,
-      "tflopsFp16Note": "[assumption] NVIDIA's quick specs give FP16/BF16 Tensor 1 PFLOP per GPU without saying whether that includes sparsity; NVIDIA's other RTX PRO 6000 figures double with sparsity (Workstation Edition 503.8 dense, 1,007.6 sparse), so half is used as the dense rate",
-      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
-      "power": {
-        "watts": 600,
-        "scope": "gpu",
-        "platform": "serverPlatformW",
-        "note": "Maximum power per GPU, up to 600 W (configurable)",
-        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
-      },
-      "price": {
-        "usd": null,
-        "scope": "system",
-        "basis": "not public: servers are built and priced by NVIDIA's partners",
-        "date": "2026-12-02",
-        "source": "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
-      },
-      "scaleOut": { "unit": "machine" },
-      "gpuLink": {
-        "gen": 5,
-        "lanes": 16,
-        "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000-family/",
-        "note": "series table 'Graphics Bus' PCIe 5.0 x16; the server's host board, CPUs, memory population and GPU switch topology are the vendor's choice and not in the catalog",
-        "checked": "2026-12-03"
-      },
       "checked": "2026-12-02"
     },
     {
@@ -2706,6 +4349,1053 @@
       "checked": "2026-12-02"
     },
     {
+      "id": "desktop5070",
+      "speedClass": "nvidia-consumer",
+      "label": "Desktop · RTX 5070",
+      "short": "RTX 5070",
+      "spoken": "an RTX 5070 desktop",
+      "word": "desktop",
+      "describe": "A desktop PC with an NVIDIA GeForce RTX 5070 graphics card, or simply \"a 5070\"",
+      "sub": "12 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 12,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 672,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "672 GB/s",
+      "bandwidthSpoken": "672 gigabytes per second",
+      "pros": ["the cheapest current RTX card with 12 GB", "CUDA, so vLLM and llama.cpp both run"],
+      "cons": ["only 12 GB of graphics memory", "models over 12 GB spill into slower system RAM"],
+      "sources": [
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5070-family/"
+      ],
+      "tflopsFp16": 61.7,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate (whitepaper Appendix C, Table 6; 123.5 with sparsity)",
+      "tflopsFp16Source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "power": {
+        "watts": 250,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total graphics power (TGP) of the card",
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/"
+      },
+      "price": {
+        "usd": 549,
+        "scope": "gpu",
+        "basis": "NVIDIA launch price, graphics card only",
+        "date": "2025-01-06",
+        "source": "https://www.nvidia.com/en-us/geforce/news/rtx-50-series-graphics-cards-gpu-laptop-announcements/"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "note": "spec table 'PCI Express Gen 5'; x16 is the card's edge connector [inferred]",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "desktop5060ti",
+      "speedClass": "nvidia-consumer",
+      "label": "Desktop · RTX 5060 Ti 16 GB",
+      "short": "RTX 5060 Ti",
+      "spoken": "an RTX 5060 Ti desktop with 16 GB",
+      "word": "desktop",
+      "describe": "A desktop PC with an NVIDIA GeForce RTX 5060 Ti 16 GB graphics card, or simply \"a 5060 Ti\"",
+      "sub": "16 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 16,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 448,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "448 GB/s",
+      "bandwidthSpoken": "448 gigabytes per second",
+      "pros": ["16 GB of graphics memory for $429", "CUDA, so vLLM and llama.cpp both run"],
+      "cons": [
+        "448 GB/s, half the speed of an RTX 5070 Ti",
+        "an 8 GB version exists; this entry is the 16 GB card"
+      ],
+      "sources": [
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+        "https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5060-family/"
+      ],
+      "tflopsFp16": 47.4,
+      "tflopsFp16Note": "[derived] NVIDIA publishes no FP16 tensor figure for the RTX 5060 Ti (not in the whitepaper). 759 AI TOPS / 16 = 47.4; the same ratio gives the whitepaper's dense FP16 (FP32 accumulate) figure for the 5070, 5070 Ti, 5080 and 5090",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/",
+      "power": {
+        "watts": 180,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total graphics power (TGP) of the card",
+        "source": "https://www.nvidia.com/en-us/geforce/graphics-cards/compare/"
+      },
+      "price": {
+        "usd": 429,
+        "scope": "gpu",
+        "basis": "NVIDIA launch price, 16 GB card ($379 for 8 GB), available from April 16, 2025",
+        "date": "2025-04-16",
+        "source": "https://nvidianews.nvidia.com/news/nvidia-blackwell-geforce-rtx-arrives-for-every-gamer-starting-at-299"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "rx9070xt",
+      "speedClass": "amd-radeon",
+      "label": "Desktop · Radeon RX 9070 XT",
+      "short": "RX 9070 XT",
+      "spoken": "a Radeon RX 9070 XT desktop",
+      "word": "desktop",
+      "describe": "A desktop PC with an AMD Radeon RX 9070 XT graphics card, or \"a 9070 XT\" or \"an AMD graphics card\"",
+      "sub": "16 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 16,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 640,
+      "backends": ["ROCm", "Vulkan"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "640 GB/s",
+      "bandwidthSpoken": "640 gigabytes per second",
+      "pros": ["16 GB at 640 GB/s for $599", "runs llama.cpp on Vulkan or ROCm"],
+      "cons": ["only 16 GB of graphics memory", "no CUDA, so CUDA-only tools do not run"],
+      "sources": [
+        "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070xt.html",
+        "https://www.amd.com/en/newsroom/press-releases/2025-2-28-amd-unveils-next-generation-amd-rdna-4-architectu.html"
+      ],
+      "tflopsFp16": 195,
+      "tflopsFp16Note": "Peak FP16 matrix TFLOPS without sparsity (389 with structured sparsity), AMD spec page",
+      "tflopsFp16Source": "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070xt.html",
+      "power": {
+        "watts": 304,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Typical board power (desktop)",
+        "source": "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070xt.html"
+      },
+      "price": {
+        "usd": 599,
+        "scope": "gpu",
+        "basis": "AMD launch price (SEP), graphics card only",
+        "date": "2025-02-28",
+        "source": "https://www.amd.com/en/newsroom/press-releases/2025-2-28-amd-unveils-next-generation-amd-rdna-4-architectu.html"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "rx9060xt",
+      "speedClass": "amd-radeon",
+      "label": "Desktop · Radeon RX 9060 XT 16 GB",
+      "short": "RX 9060 XT",
+      "spoken": "a Radeon RX 9060 XT desktop with 16 GB",
+      "word": "desktop",
+      "describe": "A desktop PC with an AMD Radeon RX 9060 XT 16 GB graphics card, or \"a 9060 XT\"",
+      "sub": "16 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 16,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 320,
+      "backends": ["ROCm", "Vulkan"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "320 GB/s",
+      "bandwidthSpoken": "320 gigabytes per second",
+      "pros": ["the cheapest 16 GB card here, $349", "runs llama.cpp on Vulkan or ROCm"],
+      "cons": [
+        "320 GB/s, the slowest dedicated card in this list",
+        "no CUDA, so CUDA-only tools do not run"
+      ],
+      "sources": [
+        "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9060xt.html",
+        "https://www.amd.com/en/newsroom/press-releases/2025-5-20-amd-introduces-new-radeon-graphics-cards-and-ryzen.html"
+      ],
+      "tflopsFp16": 103,
+      "tflopsFp16Note": "Peak FP16 matrix TFLOPS without sparsity (205 with structured sparsity), AMD spec page",
+      "tflopsFp16Source": "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9060xt.html",
+      "power": {
+        "watts": 160,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Typical board power (desktop)",
+        "source": "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9060xt.html"
+      },
+      "price": {
+        "usd": 349,
+        "scope": "gpu",
+        "basis": "AMD launch price, 16 GB card ($299 for 8 GB)",
+        "date": "2025-05-20",
+        "source": "https://www.amd.com/en/newsroom/press-releases/2025-5-20-amd-introduces-new-radeon-graphics-cards-and-ryzen.html"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "arcb580",
+      "speedClass": "intel-arc",
+      "label": "Desktop · Arc B580",
+      "short": "Arc B580",
+      "spoken": "an Intel Arc B580 desktop",
+      "word": "desktop",
+      "describe": "A desktop PC with an Intel Arc B580 graphics card, or \"a B580\" or \"an Intel graphics card\"",
+      "sub": "12 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 12,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 456,
+      "backends": ["Vulkan", "SYCL"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "456 GB/s",
+      "bandwidthSpoken": "456 gigabytes per second",
+      "pros": ["12 GB for $249, the cheapest card here", "llama.cpp runs on Vulkan or SYCL"],
+      "cons": [
+        "only 12 GB of graphics memory",
+        "no CUDA or ROCm: only llama.cpp-based engines here (Vulkan, and SYCL in llama.cpp)"
+      ],
+      "sources": [
+        "https://www.intel.com/content/www/us/en/products/sku/241598/intel-arc-b580-graphics/specifications.html",
+        "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/SYCL.md"
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Intel publishes only INT8: 233 TOPS (XMX); no FP16 figure",
+      "power": {
+        "watts": 190,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total board power (TBP)",
+        "source": "https://www.intel.com/content/www/us/en/products/sku/241598/intel-arc-b580-graphics/specifications.html"
+      },
+      "price": {
+        "usd": 249,
+        "scope": "gpu",
+        "basis": "Intel recommended customer price",
+        "date": "2026-12-03",
+        "source": "https://www.intel.com/content/www/us/en/products/sku/241598/intel-arc-b580-graphics/specifications.html"
+      },
+      "scaleOut": { "unit": "gpu", "max": "desktopMaxGpus" },
+      "host": "am5-9950x",
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "pro6000",
+      "speedClass": "nvidia-workstation",
+      "label": "Workstation · RTX PRO 6000",
+      "short": "RTX PRO 6000",
+      "spoken": "an RTX PRO 6000 workstation",
+      "word": "workstation",
+      "describe": "A workstation with one NVIDIA RTX PRO 6000 Blackwell Workstation Edition card (96 GB), or \"a PRO 6000\" or \"a Blackwell workstation\"",
+      "sub": "96 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 96,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 1792,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "1,792 GB/s",
+      "bandwidthSpoken": "about 1,800 gigabytes per second",
+      "pros": ["96 GB of very fast graphics memory", "large models fit fully on one card"],
+      "cons": ["models over 96 GB spill into slower system RAM"],
+      "sources": [
+        "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
+      ],
+      "tflopsFp16": 503.8,
+      "tflopsFp16Note": "Peak dense FP16/BF16 tensor TFLOPS with FP32 accumulate, Workstation Edition (RTX PRO Blackwell whitepaper Appendix A; 1,007.6 with sparsity)",
+      "tflopsFp16Source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf",
+      "power": {
+        "watts": 600,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total board power of the card",
+        "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "gpu",
+        "basis": "not public: NVIDIA publishes no list price; sold through partners",
+        "date": "2026-12-02",
+        "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/"
+      },
+      "scaleOut": { "unit": "gpu", "max": "workstationMaxGpus" },
+      "host": "wrx90-9985wx",
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf",
+        "note": "p.3 'System Interface PCIe 5.0 x16'",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "r9700",
+      "speedClass": "amd-radeon",
+      "label": "Workstation · Radeon AI PRO R9700",
+      "short": "Radeon AI PRO R9700",
+      "spoken": "a workstation with an AMD Radeon AI PRO R9700",
+      "word": "workstation",
+      "describe": "A workstation with an AMD Radeon AI PRO R9700 card (32 GB), or \"an R9700\" or \"a Radeon AI PRO\"",
+      "sub": "32 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 32,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 640,
+      "backends": ["ROCm", "Vulkan"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "640 GB/s",
+      "bandwidthSpoken": "640 gigabytes per second",
+      "pros": ["32 GB on one card, like an RTX 5090", "built for multi-card setups"],
+      "cons": ["640 GB/s, about a third of an RTX 5090", "no public list price"],
+      "sources": [
+        "https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html",
+        "https://www.amd.com/en/newsroom/press-releases/2025-5-20-amd-introduces-new-radeon-graphics-cards-and-ryzen.html"
+      ],
+      "tflopsFp16": 191,
+      "tflopsFp16Note": "Peak FP16 matrix TFLOPS without sparsity (383 with structured sparsity), AMD spec page",
+      "tflopsFp16Source": "https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html",
+      "power": {
+        "watts": 300,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Total board power (TBP)",
+        "source": "https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "gpu",
+        "basis": "not public: AMD lists no price on its product page; sold through board partners",
+        "date": "2026-12-03",
+        "source": "https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html"
+      },
+      "scaleOut": { "unit": "gpu", "max": "workstationMaxGpus" },
+      "host": "wrx90-9985wx",
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "arcprob60",
+      "speedClass": "intel-arc",
+      "label": "Workstation · Arc Pro B60",
+      "short": "Arc Pro B60",
+      "spoken": "a workstation with an Intel Arc Pro B60",
+      "word": "workstation",
+      "describe": "A workstation with an Intel Arc Pro B60 card (24 GB), or \"a B60\"",
+      "sub": "24 GB VRAM",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 24,
+      "ramConfigurable": true,
+      "gpuBandwidthGBs": 456,
+      "backends": ["Vulkan", "SYCL"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU (demo default)",
+      "bandwidth": "456 GB/s",
+      "bandwidthSpoken": "456 gigabytes per second",
+      "pros": ["24 GB on one card", "built for multi-card inference servers"],
+      "cons": ["456 GB/s, about half an RTX 4090", "no public list price; no CUDA or ROCm"],
+      "sources": [
+        "https://www.intel.com/content/www/us/en/products/sku/243916/intel-arc-pro-b60-graphics/specifications.html",
+        "https://www.intel.com/content/dam/www/central-libraries/us/en/documents/2026-03/datasheet-b60-gpu.pdf",
+        "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/SYCL.md"
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Intel publishes only INT8: 197 TOPS dense (XMX); no FP16 figure",
+      "power": {
+        "watts": 200,
+        "scope": "gpu",
+        "platform": "desktopPlatformW",
+        "note": "Top of Intel's 120-200 W total board power range (datasheet)",
+        "source": "https://www.intel.com/content/dam/www/central-libraries/us/en/documents/2026-03/datasheet-b60-gpu.pdf"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "gpu",
+        "basis": "not public: Intel lists no recommended price on the spec page; sold through partners",
+        "date": "2026-12-03",
+        "source": "https://www.intel.com/content/www/us/en/products/sku/243916/intel-arc-pro-b60-graphics/specifications.html"
+      },
+      "scaleOut": { "unit": "gpu", "max": "workstationMaxGpus" },
+      "host": "wrx90-9985wx",
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "dgxstation",
+      "speedClass": "nvidia-datacenter",
+      "label": "Workstation · DGX Station GB300",
+      "short": "DGX Station",
+      "spoken": "an NVIDIA DGX Station",
+      "word": "workstation",
+      "describe": "An NVIDIA DGX Station with the GB300 Grace Blackwell Ultra desktop superchip, 252 GB of GPU memory plus 496 GB of CPU memory, or \"a DGX Station\"",
+      "sub": "252 GB HBM3e + 496 GB LPDDR5X",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 252,
+      "ramConfigurable": false,
+      "hostRamGb": 496,
+      "hostRamGBs": 396,
+      "hostRamLabel": "LPDDR5X",
+      "hostRamNote": "NVIDIA: 496 GB LPDDR5X at 396 GB/s, coherent with the GPU over 900 GB/s NVLink-C2C; a spill is placed there, its speed is not modelled (the C2C path is not in the catalog)",
+      "gpuBandwidthGBs": 7100,
+      "gpuBandwidthNote": "NVIDIA: GPU 252 GB HBM3e at 7.1 TB/s; CPU 496 GB LPDDR5X at 396 GB/s, coherent with the GPU over 900 GB/s NVLink-C2C",
+      "gpuBandwidthSource": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "Grace CPU with 496 GB LPDDR5X",
+      "bandwidth": "7,100 GB/s",
+      "bandwidthSpoken": "7.1 terabytes per second",
+      "pros": [
+        "a Blackwell Ultra data-centre GPU at a desk",
+        "models over 252 GB can spill into 496 GB of coherent CPU memory"
+      ],
+      "cons": [
+        "1,600 W, needs a 20 A circuit",
+        "NVIDIA's page still says 'sign up to be notified'; no price"
+      ],
+      "sources": ["https://www.nvidia.com/en-us/products/workstations/dgx-station/"],
+      "tflopsFp16": 2500,
+      "tflopsFp16Note": "[assumption] NVIDIA lists FP16/BF16 Tensor Core 5 PFLOPS; its footnote says tensor figures are with sparsity unless noted and this row is not marked otherwise, so the dense rate is taken as half (sparse = 2 x dense on NVIDIA tensor cores)",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/",
+      "power": {
+        "watts": 1600,
+        "scope": "system",
+        "note": "NVIDIA: 1,600 W, 20 A circuit required",
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public: NVIDIA's page offers only a sign-up to be notified",
+        "date": "2026-12-03",
+        "source": "https://www.nvidia.com/en-us/products/workstations/dgx-station/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "studiom5u",
+      "speedClass": "apple",
+      "label": "Mac Studio · M5 Ultra",
+      "short": "M5 Ultra",
+      "spoken": "a Mac Studio with the M5 Ultra",
+      "word": "Mac",
+      "describe": "A Mac Studio with an Apple M5 Ultra chip (80-core GPU, 512 GB unified memory), or \"an Ultra\", \"an M5 Ultra\" or \"a Mac Studio Ultra\" (the Ultra chip comes only in the Mac Studio; a MacBook Pro said to have one is not this)",
+      "sub": "512 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 512,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 1200,
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "36-core CPU, 80-core GPU",
+      "bandwidth": "1.2 TB/s",
+      "bandwidthSpoken": "1.2 terabytes per second",
+      "pros": [
+        "512 GB unified memory for the largest models",
+        "fastest unified memory here, 1.2 TB/s"
+      ],
+      "cons": ["slower than an RTX 5090's graphics memory", "memory cannot be upgraded later"],
+      "sources": ["https://www.apple.com/mac-studio/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": 385,
+        "idleWatts": 9,
+        "scope": "system",
+        "note": "Maximum power at the wall, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 16 TB (Apple, published 2026-09-21)",
+        "source": "https://support.apple.com/en-us/102027"
+      },
+      "price": {
+        "usd": 22299,
+        "scope": "system",
+        "basis": "Apple online store, M5 Ultra 36-core CPU / 80-core GPU, 512 GB, 1 TB",
+        "date": "2026-12-02",
+        "source": "https://www.apple.com/shop/buy-mac/mac-studio"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "mbpm5pro",
+      "speedClass": "apple",
+      "label": "MacBook Pro · M5 Pro",
+      "short": "M5 Pro",
+      "spoken": "a MacBook Pro with the M5 Pro",
+      "word": "Mac",
+      "describe": "A MacBook Pro said to have the Apple M5 Pro chip (20-core GPU, 64 GB unified memory), or \"an M5 Pro MacBook\"; a MacBook Pro said without a chip is the M5 Max one",
+      "sub": "64 GB unified memory",
+      "icon": "cpu",
+      "drawing": "laptop",
+      "memory": "unified",
+      "unifiedGb": 64,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 307,
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "18-core CPU, 20-core GPU",
+      "bandwidth": "307 GB/s",
+      "bandwidthSpoken": "307 gigabytes per second",
+      "pros": ["64 GB unified memory in a laptop", "runs MLX and llama.cpp"],
+      "cons": ["307 GB/s, half an M5 Max", "memory cannot be upgraded later"],
+      "sources": ["https://www.apple.com/macbook-pro/specs/"],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": null,
+        "scope": "system",
+        "note": "Apple publishes no maximum power figure for MacBook Pro"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_verified",
+        "scope": "system",
+        "basis": "Apple store lists the 14-inch M5 Pro 18-core CPU / 20-core GPU from $2,699 (base memory); the 64 GB price appears only in the configurator and was not read",
+        "date": "2026-12-03",
+        "source": "https://www.apple.com/shop/buy-mac/macbook-pro"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "minim6",
+      "speedClass": "apple",
+      "label": "Mac mini · M6",
+      "short": "Mac mini M6",
+      "spoken": "a Mac mini with the M6",
+      "word": "Mac",
+      "describe": "A Mac mini with the Apple M6 chip and 32 GB unified memory, or any Mac with the plain M6",
+      "sub": "32 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 32,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 170,
+      "gpuBandwidthNote": "Apple: 170 GB/s with 24 or 32 GB, 153 GB/s with 16 GB",
+      "gpuBandwidthSource": "https://www.apple.com/mac-mini/specs/",
+      "backends": ["Metal"],
+      "backend": "Metal",
+      "cpu": "12-core CPU, 12-core GPU",
+      "bandwidth": "170 GB/s",
+      "bandwidthSpoken": "170 gigabytes per second",
+      "pros": ["the newest Apple chip in the cheapest Mac", "runs MLX and llama.cpp"],
+      "cons": ["at most 32 GB of memory", "170 GB/s keeps large models slow"],
+      "sources": [
+        "https://www.apple.com/mac-mini/specs/",
+        "https://www.apple.com/macbook-pro/specs/",
+        "https://www.apple.com/imac/specs/"
+      ],
+      "tflopsFp16": null,
+      "tflopsFp16Note": "Apple publishes no FP16 TFLOPS figure",
+      "power": {
+        "watts": 70,
+        "idleWatts": 4,
+        "scope": "system",
+        "note": "Maximum power at the wall as measured by Apple on M6, 16 GB, 256 GB",
+        "source": "https://support.apple.com/en-us/103253"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_verified",
+        "scope": "system",
+        "basis": "Apple store lists the Mac mini M6 from $899 (16 GB); the 32 GB price appears only in the configurator and was not read",
+        "date": "2026-12-03",
+        "source": "https://www.apple.com/shop/buy-mac/mac-mini"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "aihalo495",
+      "speedClass": "strix-halo",
+      "label": "Mini PC · Ryzen AI Max+ PRO 495",
+      "short": "Ryzen AI Max+ 495",
+      "spoken": "a Ryzen AI Max+ PRO 495 mini PC with 192 GB",
+      "word": "mini PC",
+      "describe": "A mini PC with an AMD Ryzen AI Max+ PRO 495 and 192 GB unified memory, such as AMD's Ryzen AI Halo developer box, or \"a Ryzen AI Halo\" or \"the 192 gig AMD box\"",
+      "sub": "192 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 192,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 273,
+      "gpuBandwidthNote": "[derived] AMD: 256-bit LPDDR5x-8533; 256 bits x 8,533 MT/s = 273 GB/s. AMD states no GB/s figure for this chip",
+      "gpuBandwidthSource": "https://www.amd.com/en/products/processors/laptop/ryzen-pro/ai-max-pro-400-series/amd-ryzen-ai-max-plus-pro-495.html",
+      "gpuShare": 0.83,
+      "gpuShareNote": "AMD: up to 160 GB of the 192 GB can be dedicated graphics memory",
+      "backends": ["ROCm", "Vulkan"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU, Radeon 8065S (40 GPU cores)",
+      "bandwidth": "273 GB/s",
+      "bandwidthSpoken": "about 270 gigabytes per second",
+      "pros": [
+        "192 GB unified memory, 160 GB of it usable by the GPU",
+        "runs llama.cpp on Vulkan or ROCm"
+      ],
+      "cons": ["273 GB/s makes large models slow", "memory cannot be upgraded later"],
+      "sources": [
+        "https://www.amd.com/en/products/processors/laptop/ryzen-pro/ai-max-pro-400-series/amd-ryzen-ai-max-plus-pro-495.html",
+        "https://www.amd.com/en/products/processors/desktops/ryzen/ryzen-ai-halo.html",
+        "https://www.amd.com/en/blogs/2026/meet-the-next-amd-ryzen-ai-halo.html",
+        "https://www.amd.com/en/blogs/2026/amd-powers-next-generation-agent-computers-with-new-ryzen-ai-hal.html"
+      ],
+      "tflopsFp16": 61,
+      "tflopsFp16Note": "AMD: FP16 AI compute up to 61 TFLOPS",
+      "tflopsFp16Source": "https://www.amd.com/en/products/processors/laptop/ryzen-pro/ai-max-pro-400-series/amd-ryzen-ai-max-plus-pro-495.html",
+      "power": {
+        "watts": 120,
+        "scope": "chip",
+        "platform": "miniPcPlatformW",
+        "note": "Top of AMD's configurable TDP range, 45-120 W (default 55 W)",
+        "source": "https://www.amd.com/en/products/processors/laptop/ryzen-pro/ai-max-pro-400-series/amd-ryzen-ai-max-plus-pro-495.html"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public on AMD's pages; AMD says Ryzen AI Halo boxes sell through Micro Center and OEMs (HP, Lenovo)",
+        "date": "2026-12-03",
+        "source": "https://www.amd.com/en/products/processors/desktops/ryzen/ryzen-ai-halo.html"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "hpz2g1a",
+      "speedClass": "strix-halo",
+      "label": "Mini workstation · HP Z2 Mini G1a",
+      "short": "HP Z2 Mini G1a",
+      "spoken": "an HP Z2 Mini G1a",
+      "word": "mini PC",
+      "describe": "An HP Z2 Mini G1a workstation with an AMD Ryzen AI Max+ PRO 395 and 128 GB unified memory, or \"a Z2 Mini\"",
+      "sub": "128 GB unified memory",
+      "icon": "cpu",
+      "drawing": "box",
+      "memory": "unified",
+      "unifiedGb": 128,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 256,
+      "gpuBandwidthNote": "HP: memory up to 8,000 MT/s; 256 GB/s is AMD's figure for the Ryzen AI Max+ 395",
+      "gpuBandwidthSource": "https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-395-processor-breakthrough-ai-.html",
+      "gpuShare": 0.75,
+      "gpuShareNote": "[assumption] as the catalog's Strix Halo entry (assumptions.unifiedGpuShare)",
+      "backends": ["ROCm", "Vulkan"],
+      "backend": "Vulkan",
+      "cpu": "16-core CPU, Radeon 8060S (40 GPU cores)",
+      "bandwidth": "256 GB/s",
+      "bandwidthSpoken": "256 gigabytes per second",
+      "pros": [
+        "128 GB unified memory in a rack-mountable mini workstation",
+        "ISV-certified workstation with an internal power supply"
+      ],
+      "cons": ["256 GB/s, the same as any Ryzen AI Max+ 395", "no public list price checked"],
+      "sources": [
+        "https://www.hp.com/us-en/workstations/z2-mini-a.html",
+        "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html"
+      ],
+      "tflopsFp16": 60,
+      "tflopsFp16Note": "AMD: FP16 AI compute up to 60 TFLOPS (Ryzen AI Max+ 395 page)",
+      "tflopsFp16Source": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html",
+      "power": {
+        "watts": 300,
+        "scope": "system",
+        "note": "HP: 300 W internal power supply; an upper bound for the whole system",
+        "source": "https://www.hp.com/us-en/workstations/z2-mini-a.html"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_verified",
+        "scope": "system",
+        "basis": "not checked: HP's store pages refused automated reads",
+        "date": "2026-12-03",
+        "source": "https://www.hp.com/us-en/workstations/z2-mini-a.html"
+      },
+      "scaleOut": { "unit": "machine" },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "rtxproserver",
+      "speedClass": "nvidia-workstation",
+      "label": "Server · 8× RTX PRO 6000",
+      "short": "RTX PRO Server",
+      "spoken": "an RTX PRO server with eight RTX PRO 6000 GPUs",
+      "word": "server",
+      "describe": "An NVIDIA RTX PRO Server with eight RTX PRO 6000 Blackwell Server Edition GPUs (96 GB each), or \"8x RTX PRO 6000\", \"a GPU server\", \"a rack server\" or \"an 8-GPU server\"",
+      "sub": "768 GB VRAM (8 × 96 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 96,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 1597,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "1,597 GB/s per GPU",
+      "bandwidthSpoken": "about 1,600 gigabytes per second per GPU",
+      "pros": ["768 GB of GPU memory across eight GPUs", "serves many users at once with vLLM"],
+      "cons": ["needs data-centre power and cooling", "no public list price"],
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
+      ],
+      "tflopsFp16": 500,
+      "tflopsFp16Note": "[assumption] NVIDIA's quick specs give FP16/BF16 Tensor 1 PFLOP per GPU without saying whether that includes sparsity; NVIDIA's other RTX PRO 6000 figures double with sparsity (Workstation Edition 503.8 dense, 1,007.6 sparse), so half is used as the dense rate",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+      "power": {
+        "watts": 600,
+        "scope": "gpu",
+        "platform": "serverPlatformW",
+        "note": "Maximum power per GPU, up to 600 W (configurable)",
+        "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public: servers are built and priced by NVIDIA's partners",
+        "date": "2026-12-02",
+        "source": "https://www.nvidia.com/en-us/data-center/products/rtx-pro-server/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000-family/",
+        "note": "series table 'Graphics Bus' PCIe 5.0 x16; the server's host board, CPUs, memory population and GPU switch topology are the vendor's choice and not in the catalog",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-02"
+    },
+    {
+      "id": "hgxh200",
+      "speedClass": "nvidia-datacenter",
+      "label": "Server · 8× H200",
+      "short": "H200 server",
+      "spoken": "an HGX H200 server with eight H200 GPUs",
+      "word": "server",
+      "describe": "An NVIDIA HGX H200 server with eight H200 SXM GPUs (141 GB each), or \"an H200 box\" or \"an H200 node\"",
+      "sub": "1,128 GB VRAM (8 × 141 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 141,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 4800,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "4,800 GB/s per GPU",
+      "bandwidthSpoken": "4.8 terabytes per second per GPU",
+      "pros": ["1.1 TB of HBM across eight GPUs", "the most common rented Hopper node"],
+      "cons": ["needs data-centre power and cooling", "no public list price"],
+      "sources": ["https://www.nvidia.com/en-us/data-center/h200/"],
+      "tflopsFp16": 989.5,
+      "tflopsFp16Note": "[derived] NVIDIA lists FP16 Tensor 1,979 TFLOPS with sparsity for H200 SXM; dense is half",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/h200/",
+      "power": {
+        "watts": 700,
+        "scope": "gpu",
+        "platform": "serverPlatformW",
+        "note": "Max TDP per GPU, up to 700 W (configurable), H200 SXM",
+        "source": "https://www.nvidia.com/en-us/data-center/h200/"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public: HGX servers are built and priced by NVIDIA's partners",
+        "date": "2026-12-03",
+        "source": "https://www.nvidia.com/en-us/data-center/h200/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "nvlink": {
+        "oneWayGBs": 450,
+        "maxGpus": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/h200/",
+        "note": "NVIDIA: H200 SXM NVLink 900 GB/s; read as both directions together, as NVIDIA's HGX table footnotes its NVLink figures [inferred]; NVSwitch connects all 8 GPUs",
+        "checked": "2026-12-03"
+      },
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.nvidia.com/en-us/data-center/h200/",
+        "note": "spec table 'PCIe Gen5: 128GB/s' (x16 both directions)",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "dgxb200",
+      "speedClass": "nvidia-datacenter",
+      "label": "Server · DGX B200",
+      "short": "DGX B200",
+      "spoken": "an NVIDIA DGX B200 with eight B200 GPUs",
+      "word": "server",
+      "describe": "An NVIDIA DGX B200 or HGX B200 server with eight B200 GPUs (180 GB each), or \"a B200 box\"",
+      "sub": "1,440 GB VRAM (8 × 180 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 180,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 8000,
+      "gpuBandwidthNote": "DGX B200: 64 TB/s HBM3e for 8 GPUs; NVIDIA's Blackwell table gives 8 TB/s per GPU",
+      "gpuBandwidthSource": "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "8,000 GB/s per GPU",
+      "bandwidthSpoken": "8 terabytes per second per GPU",
+      "pros": ["1.44 TB of HBM3e across eight GPUs", "FP4 tensor cores for NVFP4 models"],
+      "cons": ["about 14 kW per system", "no public list price"],
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+        "https://docs.nvidia.com/dgx/dgxb200-user-guide/introduction-to-dgxb200.html",
+        "https://www.nvidia.com/en-us/data-center/hgx/",
+        "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/"
+      ],
+      "tflopsFp16": 2250,
+      "tflopsFp16Note": "[derived] HGX B200: FP16/BF16 Tensor 36 PFLOPS for 8 GPUs, stated in sparse; dense is half, 2,250 per GPU",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/hgx/",
+      "power": {
+        "watts": 14300,
+        "scope": "system",
+        "note": "DGX B200 system power ~14.3 kW max",
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-b200/"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public on NVIDIA's pages",
+        "date": "2026-12-03",
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-b200/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "nvlink": {
+        "oneWayGBs": 900,
+        "maxGpus": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/hgx/",
+        "note": "NVIDIA HGX table: NVLink 5 GPU-to-GPU bandwidth 1.8 TB/s, bi-directional (footnote 3); NVLink Switch connects all 8 GPUs",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "dgxb300",
+      "speedClass": "nvidia-datacenter",
+      "label": "Server · DGX B300",
+      "short": "DGX B300",
+      "spoken": "an NVIDIA DGX B300 with eight Blackwell Ultra GPUs",
+      "word": "server",
+      "describe": "An NVIDIA DGX B300 or HGX B300 server with eight Blackwell Ultra B300 GPUs (288 GB each), or \"a B300 box\"",
+      "sub": "2,304 GB VRAM (8 × 288 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 288,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 8000,
+      "gpuBandwidthNote": "NVIDIA Blackwell Ultra: 288 GB HBM3e at 8 TB/s per GPU; HGX B300 page rounds total memory to 2.1 TB",
+      "gpuBandwidthSource": "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "8,000 GB/s per GPU",
+      "bandwidthSpoken": "8 terabytes per second per GPU",
+      "pros": [
+        "2.3 TB of HBM3e across eight GPUs",
+        "fits a 1T-parameter model at 8-bit in one box"
+      ],
+      "cons": ["about 14.5 kW per system", "no public list price"],
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+        "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "https://www.nvidia.com/en-us/data-center/hgx/",
+        "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/"
+      ],
+      "tflopsFp16": 2250,
+      "tflopsFp16Note": "[derived] HGX B300: FP16/BF16 Tensor 36 PFLOPS for 8 GPUs, stated in sparse; dense is half, 2,250 per GPU",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/hgx/",
+      "power": {
+        "watts": 14500,
+        "scope": "system",
+        "note": "DGX B300 user guide: power consumption 14.5 kW (product page: ~14 kW); Blackwell Ultra GPU TGP up to 1,400 W",
+        "source": "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public on NVIDIA's pages",
+        "date": "2026-12-03",
+        "source": "https://www.nvidia.com/en-us/data-center/dgx-b300/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "nvlink": {
+        "oneWayGBs": 900,
+        "maxGpus": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/hgx/",
+        "note": "NVIDIA HGX table: NVLink 5 GPU-to-GPU bandwidth 1.8 TB/s, bi-directional (footnote 3); NVLink Switch connects all 8 GPUs",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "mi355x8",
+      "speedClass": "amd-instinct",
+      "label": "Server · 8× MI355X",
+      "short": "MI355X server",
+      "spoken": "an AMD Instinct MI355X server with eight GPUs",
+      "word": "server",
+      "describe": "An AMD Instinct MI355X platform with eight MI355X GPUs (288 GB each), or \"an MI355X box\" or \"an AMD Instinct server\"",
+      "sub": "2,304 GB VRAM (8 × 288 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 288,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 8000,
+      "backends": ["ROCm"],
+      "backend": "ROCm",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "8,000 GB/s per GPU",
+      "bandwidthSpoken": "8 terabytes per second per GPU",
+      "pros": ["2.3 TB of HBM3E across eight GPUs", "vLLM and SGLang run on ROCm"],
+      "cons": [
+        "1,400 W per GPU, liquid cooling",
+        "no engine calibration on AMD GPUs in this catalog"
+      ],
+      "sources": [
+        "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
+        "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x/platform.html"
+      ],
+      "tflopsFp16": 2500,
+      "tflopsFp16Note": "AMD: peak FP16 matrix 2.5 PFLOPS without sparsity (5 with structured sparsity)",
+      "tflopsFp16Source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
+      "power": {
+        "watts": 1400,
+        "scope": "gpu",
+        "platform": "serverPlatformW",
+        "note": "Typical board power (TBP) per GPU",
+        "source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public: AMD sells through server partners",
+        "date": "2026-12-03",
+        "source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x/platform.html"
+      },
+      "scaleOut": { "unit": "machine" },
+      "gpuLink": {
+        "gen": 5,
+        "lanes": 16,
+        "source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
+        "note": "spec table 'Bus Type PCIe 5.0 x16'. The GPUs also talk over 7 Infinity Fabric links of 144 GB/s peak each, which the estimator does not model, so tensor-parallel speeds here use PCIe and are a lower bound",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-03"
+    },
+    {
+      "id": "hgxrubin",
+      "speedClass": "nvidia-datacenter",
+      "label": "Server · HGX Rubin NVL8",
+      "short": "Rubin server",
+      "spoken": "an HGX Rubin server with eight Rubin GPUs",
+      "word": "server",
+      "describe": "An NVIDIA HGX Rubin NVL8 server with eight Rubin GPUs (288 GB HBM4 each), or \"a Rubin box\" or \"Vera Rubin\"",
+      "sub": "2,304 GB VRAM (8 × 288 GB)",
+      "icon": "gpu",
+      "drawing": "desktop",
+      "memory": "dedicated",
+      "vramGb": 288,
+      "gpusPerMachine": 8,
+      "ramConfigurable": false,
+      "gpuBandwidthGBs": 22000,
+      "backends": ["CUDA"],
+      "backend": "CUDA",
+      "cpu": "server CPUs (vendor's choice)",
+      "bandwidth": "22,000 GB/s per GPU",
+      "bandwidthSpoken": "22 terabytes per second per GPU",
+      "pros": [
+        "HBM4 at 22 TB/s per GPU, almost three times Blackwell",
+        "NVIDIA's newest data-centre GPU"
+      ],
+      "cons": [
+        "NVIDIA says it is ramping into production; few systems shipped",
+        "power per GPU not published on the HGX page"
+      ],
+      "sources": ["https://www.nvidia.com/en-us/data-center/hgx/"],
+      "tflopsFp16": 4000,
+      "tflopsFp16Note": "NVIDIA: Rubin GPU FP16/BF16 4 PFLOPS, dense specification",
+      "tflopsFp16Source": "https://www.nvidia.com/en-us/data-center/hgx/",
+      "power": {
+        "watts": null,
+        "scope": "gpu",
+        "platform": "serverPlatformW",
+        "note": "not published on NVIDIA's HGX page"
+      },
+      "price": {
+        "usd": null,
+        "status": "not_public",
+        "scope": "system",
+        "basis": "not public on NVIDIA's pages",
+        "date": "2026-12-03",
+        "source": "https://www.nvidia.com/en-us/data-center/hgx/"
+      },
+      "scaleOut": { "unit": "machine" },
+      "nvlink": {
+        "oneWayGBs": 1800,
+        "maxGpus": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/hgx/",
+        "note": "NVIDIA HGX table: Rubin NVLink 6 bandwidth 3.6 TB/s per GPU, bi-directional (footnote 3)",
+        "checked": "2026-12-03"
+      },
+      "checked": "2026-12-03"
+    },
+    {
       "id": "winlaptop16",
       "speedClass": "igpu",
       "label": "Windows laptop · 16 GB",
@@ -2747,6 +5437,7 @@
       },
       "price": {
         "usd": null,
+        "status": "not_applicable",
         "scope": "system",
         "basis": "not one price: many makers and models",
         "date": "2026-12-02"
@@ -2810,6 +5501,7 @@
       },
       "price": {
         "usd": null,
+        "status": "not_applicable",
         "scope": "system",
         "basis": "not priced here: the phone you already have",
         "date": "2026-12-03"
@@ -2869,6 +5561,7 @@
       },
       "price": {
         "usd": null,
+        "status": "not_applicable",
         "scope": "system",
         "basis": "not priced here: the phone you already have",
         "date": "2026-12-03"
@@ -2925,6 +5618,7 @@
       },
       "price": {
         "usd": null,
+        "status": "not_applicable",
         "scope": "system",
         "basis": "not priced here: the phone you already have",
         "date": "2026-12-03"
@@ -2985,6 +5679,7 @@
       },
       "price": {
         "usd": null,
+        "status": "not_applicable",
         "scope": "system",
         "basis": "not priced here: the phone you already have",
         "date": "2026-12-03"
@@ -3041,6 +5736,7 @@
       },
       "price": {
         "usd": null,
+        "status": "not_applicable",
         "scope": "system",
         "basis": "not priced here: the tablet you already have",
         "date": "2026-12-03"
@@ -3424,9 +6120,10 @@
         "checked": "2026-12-03"
       },
       "speculative": {
-        "methods": ["mtp", "draft", "eagle3"],
-        "setting": "--spec-type draft-mtp (a model's own MTP layers), or -md <draft.gguf> with --spec-type draft-simple; draft-eagle3 for EAGLE-3 heads",
-        "source": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+        "methods": ["mtp", "draft", "eagle3", "dflash", "dspark"],
+        "setting": "--spec-type draft-mtp (a model's own MTP layers), or -md <draft.gguf> with --spec-type draft-simple; draft-eagle3 for EAGLE-3 heads; draft-dflash for DFlash drafts (DFlash2, DSpark and LiliCorr drafts too) and draft-dspark for DSpark drafts",
+        "note": "DSpark: only drafts with a Qwen3 backbone are supported so far (llama.cpp docs); a draft converts to GGUF with --target-model-dir",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md",
         "checked": "2026-12-03"
       },
       "offloadModes": {
@@ -3441,7 +6138,8 @@
       "spoken": "llama.cpp",
       "describe": "llama.cpp, \"llama c p p\", or \"the llama server\": the C++ engine that runs GGUF files on almost any GPU or CPU",
       "formats": ["gguf"],
-      "backends": ["CUDA", "Metal", "Vulkan", "ROCm", "CPU"],
+      "backends": ["CUDA", "Metal", "Vulkan", "ROCm", "SYCL", "CPU"],
+      "backendsNote": "AMD GPUs through HIP (ROCm) or Vulkan; Intel GPUs through Vulkan or SYCL (oneAPI; Arc B580 verified in the SYCL docs); OpenVINO is not modelled",
       "api": "openai",
       "chatUi": true,
       "pros": [
@@ -3455,6 +6153,7 @@
       "sources": [
         "https://github.com/ggml-org/llama.cpp",
         "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
+        "https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/SYCL.md",
         "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
         "https://github.com/ggml-org/llama.cpp/blob/master/docs/models.md"
       ],
@@ -3524,7 +6223,10 @@
             "rows": 377,
             "sources": 3,
             "heldOutBySource": { "medianRatio": 0.94, "within20": 0.61 },
-            "heldOutByHardware": { "medianRatio": 1.0, "within20": 0.66 },
+            "heldOutByHardware": {
+              "medianRatio": 1.0,
+              "within20": 0.66
+            },
             "confidence": "medium"
           },
           "nvidia-consumer": {
@@ -3562,7 +6264,11 @@
             "sources": 6,
             "heldOutBySource": { "medianRatio": 1.03, "within20": 0.83 },
             "heldOutByHardware": { "medianRatio": 1.04, "within20": 0.75 },
-            "confidence": "medium"
+            "confidence": "medium",
+            "prefillUtilisation": 0.25,
+            "prefillMoeUtilisation": 0.11,
+            "prefillConfidence": "low",
+            "prefillNote": "Fitted 2026-12-03 once AMD's 60 TFLOPS FP16 figure was added: llama-bench prompts of 256–1K tokens read at a median 0.36 of the estimate at 0.7 (dense, 175 rows, 4 sources) and 0.16 (MoE, 173 rows)"
           },
           "dgx-spark": {
             "decodeEfficiency": 0.767,
@@ -3574,17 +6280,21 @@
             "heldOutByHardware": { "medianRatio": 0.97, "within20": 0.79 },
             "confidence": "high"
           },
-          "amd-discrete": {
-            "decodeEfficiency": 0.757,
+          "amd-radeon": {
+            "decodeEfficiency": 0.725,
             "layerUs": 0,
-            "moeLayerUs": 127,
-            "rows": 649,
+            "moeLayerUs": 128,
+            "rows": 145,
             "sources": 2,
-            "heldOutBySource": { "medianRatio": 0.97, "within20": 0.64 },
-            "heldOutByHardware": { "medianRatio": 0.99, "within20": 0.65 },
-            "confidence": "medium"
+            "heldOutBySource": { "medianRatio": 0.97, "within20": 0.73 },
+            "heldOutByHardware": { "medianRatio": 1.0, "within20": 0.74 },
+            "confidence": "medium",
+            "prefillUtilisation": 0.25,
+            "prefillMoeUtilisation": 0.1,
+            "prefillConfidence": "low",
+            "note": "Fitted 2026-12-03 to RDNA4 cards only (RX 9070 XT, RX 9070, RX 9060 XT, Radeon AI PRO R9700: the catalog's Radeon entries), ROCm and Vulkan builds together; one source has 130 of the 145 rows. The same fit over every Radeon generation predicted RDNA4 about 25 % too slow. Prompts: 256–1K-token llama-bench runs read at 0.35 (dense, 138 rows, one source) and 0.14 (MoE, 17 rows) of the estimate at 0.7"
           },
-          "datacenter": {
+          "nvidia-datacenter": {
             "decodeEfficiency": 0.763,
             "layerUs": 80,
             "moeLayerUs": 88,
@@ -3759,7 +6469,11 @@
             "rows": 51,
             "sources": 1,
             "heldOutBySource": { "medianRatio": 0.94, "within20": 0.8 },
-            "confidence": "medium"
+            "confidence": "medium",
+            "prefillUtilisation": 0.29,
+            "prefillMoeUtilisation": 0.07,
+            "prefillConfidence": "low",
+            "prefillNote": "Ollama's own prompt runs on Strix Halo (one source, 4 dense and 3 MoE rows of 256–1K tokens): 0.42 and 0.10 of the estimate at 0.7"
           },
           "dgx-spark": {
             "decodeEfficiency": 0.768,
@@ -3926,9 +6640,14 @@
         "checked": "2026-12-03"
       },
       "speculative": {
-        "methods": ["mtp", "eagle", "draft"],
-        "setting": "--speculative-config '{\"method\": \"mtp\", \"num_speculative_tokens\": 1}' (or eagle, or a draft model)",
-        "source": "https://github.com/vllm-project/vllm/blob/main/docs/features/speculative_decoding/mtp.md",
+        "methods": ["mtp", "eagle", "draft", "dflash", "dspark"],
+        "setting": "--speculative-config '{\"method\": \"mtp\", \"num_speculative_tokens\": 1}' (or eagle, or a draft model); \"method\": \"dflash\" for DFlash drafts (LiLiCorr drafts too) and \"dspark\" for DSpark drafts",
+        "source": "https://docs.vllm.ai/en/latest/features/speculative_decoding/",
+        "methodSources": {
+          "mtp": "https://github.com/vllm-project/vllm/blob/main/docs/features/speculative_decoding/mtp.md",
+          "dflash": "https://docs.vllm.ai/en/latest/features/speculative_decoding/lilicorr/",
+          "dspark": "https://docs.vllm.ai/projects/speculators/en/latest/user_guide/algorithms/dspark/"
+        },
         "checked": "2026-12-03"
       },
       "offload": false,
@@ -3955,9 +6674,11 @@
       "bestFor": ["api", "many_users", "original_weights"],
       "sources": [
         "https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html",
+        "https://github.com/vllm-project/vllm/blob/main/docs/getting_started/installation/gpu.rocm.inc.md",
         "https://docs.vllm.ai/en/latest/features/quantization/gguf.html",
         "https://github.com/vllm-project/vllm"
       ],
+      "backendsNote": "ROCm: MI200s, MI300, MI350 (MI355X), Radeon RX 7900 and RX 9000 series (RX 9070 XT, RX 9060 XT, Radeon AI PRO R9700) and Ryzen AI Max (vLLM's ROCm install guide)",
       "concurrency": {
         "batching": true,
         "default": 256,
@@ -4014,7 +6735,10 @@
             "moeLayerUs": 67,
             "rows": 28,
             "sources": 2,
-            "heldOutBySource": { "medianRatio": 1.0, "within20": 0.86 },
+            "heldOutBySource": {
+              "medianRatio": 1,
+              "within20": 0.86
+            },
             "confidence": "high"
           },
           "dgx-spark": {
@@ -4024,7 +6748,7 @@
             "confidence": "low",
             "note": "No class values: a fitted efficiency and MoE cost did not predict held-out sources better than the engine's own values, and slowed the concurrency estimates that already matched (0.9–1.0 at 2–64 requests); single-stream runs measure 0.56–0.85 of the estimate depending on the source"
           },
-          "datacenter": {
+          "nvidia-datacenter": {
             "decodeEfficiency": 0.799,
             "layerUs": 0,
             "moeLayerUs": 58,
@@ -4517,7 +7241,14 @@
     "desktopMaxGpus": 2,
     "desktopMaxGpusNote": "[assumption] graphics cards one consumer desktop takes (slots, power supply, cooling); more cards means a workstation or a server",
     "workstationMaxGpus": 4,
-    "workstationMaxGpusNote": "[assumption] RTX PRO 6000 Workstation Edition cards one workstation takes (600 W each)",
+    "workstationMaxGpusNote": "[assumption] RTX PRO 6000 Workstation Edition cards one workstation takes (600 W each); the same 4 is used for the Radeon AI PRO R9700 (300 W) and Arc Pro B60 (200 W), which may fit more cards (not modelled)",
+    "nearestSpeedClass": {
+      "amd-radeon": ["nvidia-workstation"],
+      "amd-instinct": ["amd-radeon", "nvidia-datacenter"],
+      "nvidia-datacenter": ["nvidia-workstation"]
+    },
+    "nearestSpeedClassNote": "[assumption] where an engine has no measured calibration for a class of machine (vLLM on Radeon; AMD Instinct, of which the benchmark store holds 5 MI300X rows from one source), the first listed class that engine has is used, at low confidence: Radeon's llama.cpp fit for Instinct on llama.cpp-based engines (same HIP/ROCm kernels), NVIDIA data-centre GPUs for Instinct on vLLM, the RTX PRO 6000 for vLLM on Radeon (one GDDR card)",
+    "artifactBackendsNote": "NVFP4 files (artifact backends: CUDA) are counted as runnable on NVIDIA GPUs only: vLLM's supported-hardware table marks its FP4 kernels (Marlin) unsupported on AMD GPUs and lists no NVFP4 path for ROCm, so AMD and Apple machines are not offered them (https://github.com/vllm-project/vllm/blob/main/docs/features/quantization/README.md, checked 2026-12-03)",
     "desktopPlatformW": 150,
     "desktopPlatformWNote": "[assumption] power of everything but the graphics cards in a desktop or workstation under GPU load (CPU, board, RAM, drives, fans, power-supply loss)",
     "miniPcPlatformW": 30,
@@ -4600,9 +7331,9 @@
       "gpu": "b200",
       "bandwidthGBs": 8000,
       "backend": "CUDA",
-      "confidence": "low",
-      "source": "https://www.nvidia.com/en-us/data-center/dgx-b200/",
-      "note": "derived: DGX B200 states 64 TB/s for its 8 GPUs, 8 TB/s each",
+      "confidence": "medium",
+      "source": "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+      "note": "NVIDIA: 8 TB/s HBM3e per Blackwell GPU (stated); DGX B200: 1,440 GB for 8 GPUs, 180 GB each",
       "checked": "2026-12-03"
     },
     {
@@ -4653,6 +7384,42 @@
       "confidence": "low",
       "source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi350x.html",
       "note": "AMD: 8 TB/s; no engine calibration on AMD GPUs in the catalog",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "b300",
+      "bandwidthGBs": 8000,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+      "note": "NVIDIA: Blackwell Ultra 288 GB HBM3e, 8 TB/s per GPU",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "mi355x-288gb",
+      "bandwidthGBs": 8000,
+      "backend": "ROCm",
+      "confidence": "low",
+      "source": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
+      "note": "AMD: 8 TB/s; no engine calibration on AMD GPUs in the catalog",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "rubin-288gb",
+      "bandwidthGBs": 22000,
+      "backend": "CUDA",
+      "confidence": "low",
+      "source": "https://www.nvidia.com/en-us/data-center/hgx/",
+      "note": "NVIDIA HGX page: Rubin 288 GB HBM4, 22 TB/s; ramping into production, few rentals listed",
+      "checked": "2026-12-03"
+    },
+    {
+      "gpu": "rtx-pro-6000-96gb",
+      "bandwidthGBs": 1597,
+      "backend": "CUDA",
+      "confidence": "medium",
+      "source": "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+      "note": "Server Edition figure, as the catalog's rtxproserver; Workstation Edition is 1,792 GB/s",
       "checked": "2026-12-03"
     }
   ]

@@ -180,7 +180,8 @@ export function sheetData(c) {
   row(
     'ram',
     'memory_use',
-    m?.usedGb != null && `${num(m.usedGb)} of ${num(m.capacityGb)} GB${perMachine}`,
+    m?.usedGb != null &&
+      `${m.lowerBound ? `${say('at_least')} ` : ''}${num(m.usedGb)} of ${num(m.capacityGb)} GB${perMachine}`,
   );
   row(
     'bandwidth',
@@ -323,7 +324,11 @@ export function sheetData(c) {
     value:
       cap?.hardwareUsd != null
         ? `${usd(cap.hardwareUsd)} ${say('list')}${cap.hardwareUsdSource ? ` · ${hostOf(cap.hardwareUsdSource)}` : ''}`
-        : say('not_public'),
+        : say(
+            ['not_public', 'not_verified', 'not_applicable'].includes(cap?.hardwareUsdStatus)
+              ? cap.hardwareUsdStatus
+              : 'price_unknown',
+          ),
     mark: cap?.hardwareUsd != null ? 'src' : '',
   });
 

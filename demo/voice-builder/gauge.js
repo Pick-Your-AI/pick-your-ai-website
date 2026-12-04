@@ -42,7 +42,14 @@ export function mixGauge(c) {
   return {
     result: {
       fits,
-      reasonCode: c.mixFit === 'no' ? 'too_big' : fits ? null : 'speed_unknown',
+      reasonCode:
+        c.mixFit === 'no'
+          ? 'too_big'
+          : fits
+            ? null
+            : c.mixUnknown === 'kv'
+              ? 'kv_unknown'
+              : 'speed_unknown',
       reason,
       perStreamTps: fits ? (d.startTps ?? null) : null,
       // Each user's speed at busy times (load.js percentile): labelled, never the headline.
@@ -52,6 +59,8 @@ export function mixGauge(c) {
       busyStreams: d.result?.streams?.pq ?? null,
       users: d.users ?? null,
       aggregateTps: fits ? (d.result?.aggregateTps ?? null) : null,
+      // The rate given at least one active stream: what an idle percentile's zero hides.
+      aggregateTpsBusy: fits ? (d.result?.aggregateTpsBusy ?? null) : null,
       speed:
         fits && full != null && d.contextTokens != null
           ? { full, fullTokens: d.contextTokens }
@@ -138,7 +147,11 @@ export function measuredNear(mz) {
     d.has('machine') && mz.machineLabel
       ? `on the ${mz.machineLabel.replace(/(\d) (?=GB\b)/g, `$1${NB}`)}`
       : null,
+    d.has('split') ? 'with a different GPU split' : null,
+    d.has('splitUnrecorded') ? 'with an unrecorded GPU split' : null,
   ].filter(Boolean);
+  // A near row always says what differs, even when the named part has no wording of its own.
+  if (!parts.length && (mz.match === 'near' || d.size)) parts.push('on a slightly different setup');
   return parts.join(' ');
 }
 /** One-line HTML for a measured row: value, what differs, and the source as a link with date. */
@@ -199,7 +212,9 @@ export function neededText(m) {
       : m.usedGb != null
         ? m.usedGb + (m.offloadedGb ?? 0)
         : null;
-  return need != null && Number.isFinite(need) ? `${Math.round(need * 10) / 10}${NB}GB` : null;
+  return need != null && Number.isFinite(need)
+    ? `${m.lowerBound ? `at${NB}least${NB}` : ''}${Math.round(need * 10) / 10}${NB}GB`
+    : null;
 }
 /** The memory a model may use, said beside a need: "16 GB", or "12 of 16 GB usable". */
 export function roomText(m) {
@@ -498,8 +513,12 @@ export function createSpeedometer(host) {
       r?.busyStreams != null
         ? `${streams}${NB}busy streams (p${Math.round((r.percentile ?? 0.95) * 100)})`
         : `${streams}${NB}sessions`;
-    ringText.textContent =
-      agg != null && many ? `Σ${NB}${fmtTps(agg)}${NB}tok/s${NB}· ${busyWords}` : '';
+    const idle = agg === 0 && r?.busyStreams === 0;
+    ringText.textContent = idle
+      ? `idle at p${Math.round((r.percentile ?? 0.95) * 100)}${r.aggregateTpsBusy != null ? `${NB}· busy: Σ${NB}${fmtTps(r.aggregateTpsBusy)}${NB}tok/s` : ''}`
+      : agg != null && many
+        ? `Σ${NB}${fmtTps(agg)}${NB}tok/s${NB}· ${busyWords}`
+        : '';
     spring.set('needle', per != null ? fracOf(per, DECADES) : 0);
     spring.set('ring', agg != null && many ? fracOf(agg, RING_DECADES) : 0);
     // The headline is a conversation's start; the low end is the window filled (a dim arc from

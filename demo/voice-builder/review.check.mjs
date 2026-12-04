@@ -214,6 +214,12 @@ await check('hearing: a numeric answer survives the echo filter; dictionary lear
   ]);
 });
 
+await check('hearing: a new correction replaces the old mapping of the same heard phrase', () => {
+  let d = learnCorrection({ keyterms: [], replacements: [] }, { heard: 'lambda', meant: 'Llama' });
+  d = learnCorrection(d, { heard: 'lambda', meant: 'LM Studio' });
+  assert.deepEqual(d.replacements, [{ heard: ['lambda'], meant: 'LM Studio' }]);
+});
+
 await check('long replies are split into parts the server accepts', () => {
   const text = Array.from(
     { length: 40 },

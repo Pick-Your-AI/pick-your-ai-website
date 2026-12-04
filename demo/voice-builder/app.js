@@ -18,6 +18,8 @@ import { createCapacityMap } from './capacity-map.js';
 import { createCompare } from './compare.js';
 import {
   applyTurn,
+  openBuild,
+  shareOf,
   buildContext,
   context,
   initialState,
@@ -151,11 +153,15 @@ const snap = (s) => ({
   offTopic: s.offTopic,
   stalled: s.stalled,
   told: s.told,
+  assumed: s.assumed,
   profile: s.profile,
   muted: s.muted,
   literacy: s.literacy,
   detailOverride: s.detailOverride,
   past: s.past,
+  pastAssumed: s.pastAssumed,
+  pastDeclined: s.pastDeclined,
+  declined: s.declined,
   dep: s.dep ?? 0,
 });
 
@@ -671,20 +677,6 @@ function multiOf(g) {
   };
 }
 const SHARE_KEY = 'b';
-/** Only decided answers of known steps, as plain values: never anything said or typed. */
-function shareValues(values) {
-  return Object.fromEntries(
-    Object.entries(values ?? {}).filter(
-      ([k, v]) =>
-        SLOT(k.split('@')[0]) &&
-        v != null &&
-        v !== false &&
-        (typeof v === 'number' ||
-          typeof v === 'boolean' ||
-          (typeof v === 'string' && v.length <= 160 && /^[\w .:+@,/-]*$/.test(v))),
-    ),
-  );
-}
 const toB64 = (s) =>
   btoa(String.fromCharCode(...new TextEncoder().encode(s)))
     .replace(/\+/g, '-')
@@ -695,10 +687,10 @@ const fromB64 = (s) =>
     Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0)),
   );
 function shareView() {
-  const values = shareValues(state.values);
+  const { values, assumed, declined, dep } = shareOf(state);
   const count = Object.keys(values).length;
   if (!count) return null;
-  const url = `${location.origin}${location.pathname}#${SHARE_KEY}=${toB64(JSON.stringify({ v: 1, values, dep: state.dep ?? 0 }))}`;
+  const url = `${location.origin}${location.pathname}#${SHARE_KEY}=${toB64(JSON.stringify({ v: 1, values, assumed, declined, dep }))}`;
   const g = gaugeOf(state);
   const r = g.result;
   const round = (x, d = 1) =>
@@ -710,6 +702,8 @@ function shareView() {
       exported: new Date().toISOString(),
       link: url,
       values,
+      assumed,
+      declined,
       estimate: r
         ? {
             basis:
@@ -718,6 +712,11 @@ function shareView() {
             fits: r.fits,
             perStreamTokensPerSecond: round(r.perStreamTps),
             aggregateTokensPerSecond: round(r.aggregateTps),
+            // Load-model scope of the aggregate: percentile, busy streams and the
+            // busy-conditional rate (0 there means idle at that percentile, not no capacity).
+            percentile: r.percentile ?? null,
+            busyStreams: r.busyStreams ?? null,
+            aggregateTokensPerSecondWhenBusy: round(r.aggregateTpsBusy),
             memoryUsedGb: round(r.memory?.usedGb),
             memoryCapacityGb: round(r.memory?.capacityGb),
             limitedBy: r.bound ?? null,
@@ -725,6 +724,8 @@ function shareView() {
             measured: r.measured
               ? {
                   tokensPerSecond: r.measured.tps,
+                  match: r.measured.match,
+                  differs: r.measured.differs ?? [],
                   source: r.measured.url,
                   date: r.measured.date ?? null,
                 }
@@ -763,9 +764,9 @@ function openShared() {
     showError('That build link is damaged: starting with an empty build.');
     return false;
   }
-  const values = shareValues(data?.values);
-  if (!Object.keys(values).length) return false;
-  state = applyTurn({ ...state, values, dep: 0 }, []).state;
+  const next = openBuild(state, data);
+  if (!next) return false;
+  state = next;
   return true;
 }
 function labView() {
@@ -869,7 +870,7 @@ function peakView(c) {
     down = row(fewer.deployments?.find((m) => m.focused)?.result) ?? null;
   }
   return {
-    title: `${d.name}: ${d.users} users, ${d.profile?.label ?? 'chat'}; ${res.streams?.p95 ?? '?'} stream${res.streams?.p95 === 1 ? '' : 's'} at busy moments${res.slots ? ` for ${res.slots} slot${res.slots === 1 ? '' : 's'}` : ''}`,
+    title: `${d.name}: ${d.users} users, ${d.profile?.label ?? 'chat'}; ${res.streams?.p95 ?? '?'} stream${res.streams?.p95 === 1 ? '' : 's'} at busy moments${machines > 1 ? ` across ${machines} machines (${res.streams?.perMachine?.p95 ?? '?'} on the busiest)` : ''}${res.slots ? ` for ${res.slots} slot${res.slots === 1 ? '' : 's'}${machines > 1 ? ' per machine' : ''}` : ''}`,
     peak: row(res),
     down,
     note: `Busy moments: the 95th percentile of streams (load.js). Waits: the chance a request queues for a free slot. Reply: time to first token + a ${out}-token reply.${machines > 1 ? '' : ' One machine: no node to lose.'}`,

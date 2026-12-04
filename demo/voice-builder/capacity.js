@@ -12,9 +12,11 @@ import {
   decodeRate,
   defaultContextOf,
   defaultSlotsOf,
+  enginesFor,
   depthRates,
   formatOf,
   kvCacheGb,
+  kvIsLowerBound,
   kvOptionOf,
   kvOptionsOf,
   machineOf,
@@ -23,7 +25,7 @@ import {
   isPhone,
   runs,
 } from './estimator.js';
-import { measuredFor } from './measured.js';
+import { measuredForPlacement } from './measured.js';
 
 const A = catalog.assumptions;
 const MODELS = new Map(catalog.models.map((m) => [m.id, m]));
@@ -82,6 +84,7 @@ const EMPTY_MEMORY = {
   usedGb: null,
   freeGb: null,
   offloadedGb: null,
+  lowerBound: false,
 };
 
 function result(input, fields) {
@@ -120,6 +123,7 @@ function result(input, fields) {
     usdPerMillionTokens: null,
     hardwareUsd: null,
     hardwareUsdSource: null,
+    hardwareUsdStatus: 'unknown',
     hardwareUsdNote: null,
     engineDefaultParallel: null,
     engineSetting: null,
@@ -159,6 +163,7 @@ function termsOf(rate) {
     calibratedBy: rate.calibratedBy,
     stratum: rate.stratum,
     speedClass: rate.speedClass,
+    nearestClass: rate.nearestClass ?? null,
     confidence: rate.confidence,
     weightsReadGb: rate.weightsReadGb,
     kvReadGb: rate.kvReadGb,
@@ -170,6 +175,7 @@ function termsOf(rate) {
     layerUs: rate.layerUs,
     moeLayerUs: rate.moeLayerUs,
     blocks: rate.blocks,
+    moeBlocks: rate.moeBlocks,
     gpuPath: rate.gpuPath,
     plan: rate.plan,
     bound: rate.bound,
@@ -340,7 +346,7 @@ function capacityCore(input) {
   if (!artifact) {
     const fitting = [...model.artifacts]
       .sort((a, b) => b.gb - a.gb)
-      .filter((a) => !engine || runs(engine, formatOf(a), hw))
+      .filter((a) => !engine || runs(engine, a, hw))
       .map((a) => placeArtifact(model, a, hw, { ...opts, sessions: 1, speed: false }))
       .filter((p) => p.fit !== 'none' && !(p.ramGb > 0 && !offloadAllowed));
     const best = bestOf(fitting);
@@ -364,13 +370,18 @@ function capacityCore(input) {
     kvSetting: kv?.setting ?? null,
     speculative: speculativeOf(model, engine),
   };
-  if (engine && !runs(engine, format, hw))
+  if (engine && !runs(engine, artifact, hw)) {
+    // The format runs here, but this file's quantization needs another backend (NVFP4: CUDA).
+    const quant = runs(engine, format, hw);
     return fail(
       inp,
       'engine_incompatible',
-      `${engine.name} does not run ${format.toUpperCase()} files on ${hw.backend}`,
-      { ...shared, assumptions: used },
+      quant
+        ? `${engine.name} runs ${artifact.q} files only on ${artifact.backends.join(' or ')}, not on ${hw.backend}`
+        : `${engine.name} does not run ${format.toUpperCase()} files on ${hw.backend}`,
+      { ...shared, assumptions: quant ? [...used, 'artifactBackendsNote'] : used },
     );
+  }
 
   // Price and power belong to the build whether or not the model fits.
   const powerW = powerOf(hw);
@@ -381,6 +392,9 @@ function capacityCore(input) {
     electricityUsdPerHour: powerW != null ? (powerW / 1000) * A.electricityUsdPerKwh : null,
     hardwareUsd: priceOf(hw),
     hardwareUsdSource: hw.price?.source ?? null,
+    // Why there is no price: 'not_public' (publication established), 'not_verified' (the source
+    // was not read), 'not_applicable', or 'unknown' (catalog says nothing); null when priced.
+    hardwareUsdStatus: hw.price?.usd != null ? null : (hw.price?.status ?? 'unknown'),
     hardwareUsdNote: hw.price
       ? `${hw.price.basis}${hw.price.scope === 'gpu' && !/graphics card/.test(hw.price.basis) ? ' (graphics cards only)' : ''}, ${hw.price.date}`
       : null,
@@ -403,7 +417,9 @@ function capacityCore(input) {
     kvGb: kvKnown ? p.kvGb : null,
     overheadGb: A.engineOverheadGb * copies,
     usedGb: p.gpuGb,
-    freeGb: Math.max(0, p.poolGb - p.gpuGb),
+    // A lower bound on the cache leaves an upper bound on free memory: a number would overstate it.
+    lowerBound: kvIsLowerBound(model),
+    freeGb: kvIsLowerBound(model) ? null : Math.max(0, p.poolGb - p.gpuGb),
     offloadedGb: p.ramGb,
   });
   if (ramUnknown && (one.fit === 'none' || one.ramGb > 0))
@@ -439,9 +455,13 @@ function capacityCore(input) {
   const engineMax = (shared.batching ? (engine?.concurrency?.max ?? Infinity) : 1) * copies;
   const perMachine = Math.min(memMax, engineMax);
   const limitedBy = engineMax < memMax ? 'engine' : 'memory';
-  const maxConcurrency = perMachine * hw.machines;
-  const usable =
-    usablePerMachine(model, artifact, hw, opts, perMachine, minPerStreamTps) * hw.machines;
+  // A lower bound on the cache makes memory-derived session counts upper bounds: only a zero
+  // (the weights alone do not fit) is a fact; a positive count is not reported.
+  const lowerBound = kvIsLowerBound(model);
+  const maxConcurrency = lowerBound && perMachine > 0 ? null : perMachine * hw.machines;
+  const usable = lowerBound
+    ? null
+    : usablePerMachine(model, artifact, hw, opts, perMachine, minPerStreamTps) * hw.machines;
 
   // Speed at the requested load: sessions spread evenly over the machines. An engine that does
   // not batch serves one session at a time, so all sessions together get one session's speed.
@@ -503,14 +523,16 @@ function capacityCore(input) {
     measured:
       rate == null
         ? null
-        : measuredFor({
-            hwId: base.id,
-            gpus: base.gpusPerMachine ? 1 : (hw.gpus ?? 1),
-            modelId: model.id,
+        : measuredForPlacement({
+            base,
+            hw,
+            model,
             artifact,
-            engineId: engine?.id ?? null,
-            kvTokens: depth.shortTokens,
+            // The runtime behind the displayed speed: the chosen engine, else the winning one.
+            engineId: engine?.id ?? rate.calibratedBy ?? null,
+            kv,
             sessions,
+            kvTokens: depth.shortTokens,
           }),
     computeKnown: rate?.computeKnown ?? null,
     terms: termsOf(rate),
@@ -542,12 +564,36 @@ function capacityCore(input) {
     return fail(
       inp,
       'concurrency',
-      `${concurrency} sessions need ${gb(kvPer * concurrency)} GB of cache; ${maxConcurrency} fit`,
+      lowerBound
+        ? `${concurrency} sessions need at least ${gb(kvPer * concurrency)} GB of cache; the cache size is incomplete, so no session count is confirmed`
+        : `${concurrency} sessions need ${gb(kvPer * concurrency)} GB of cache; ${maxConcurrency} fit`,
       {
         ...fields,
         limitedBy: 'memory',
         perStreamTps: null,
         aggregateTps: null,
+        bound: null,
+        usdPerMillionTokens: null,
+      },
+    );
+  // The recurrent state is per session and not sized: the cache above is a lower bound, so the
+  // memory can prove a miss but not a fit.
+  if (kvIsLowerBound(model))
+    return fail(
+      inp,
+      'kv_unknown',
+      'Memory for the recurrent state of each session is not confirmed for this model; the cache counted is a lower bound',
+      {
+        ...fields,
+        limitedBy: 'memory',
+        // The sessions that "fit" a lower bound are an upper bound, and nothing here runs.
+        maxConcurrency: null,
+        usableConcurrency: null,
+        perStreamTps: null,
+        aggregateTps: null,
+        aggregateTpsFull: null,
+        speed: null,
+        measured: null,
         bound: null,
         usdPerMillionTokens: null,
       },
@@ -595,6 +641,11 @@ function kvSuggestionOf(input, r, engine) {
   };
 }
 
+// Block drafters run only where the engine names their method (llama.cpp --spec-type
+// draft-dflash / draft-dspark, vLLM "method": "dflash" / "dspark"); a generic draft-model engine
+// (MLX, LM Studio) cannot drive them.
+const OWN_METHOD_DRAFTS = new Set(['dflash', 'dspark']);
+
 /**
  * Speculative decoding for a model on an engine: the model's own MTP layers or published draft
  * models (catalog models[].speculative, from config.json and the vendors' model cards), whether
@@ -606,10 +657,12 @@ export function speculativeOf(model, engine) {
   if (!s) return null;
   const methods = engine?.speculative?.methods ?? [];
   const drafts = s.drafts ?? [];
-  const usable = engine
-    ? (s.mtpLayers > 0 && methods.includes('mtp')) ||
-      drafts.some((d) => methods.includes(d.method) || methods.includes('draft'))
-    : null;
+  const runsDraft = (d) =>
+    methods.includes(d.method) || (methods.includes('draft') && !OWN_METHOD_DRAFTS.has(d.method));
+  const mtp = s.mtpLayers > 0 && methods.includes('mtp');
+  const usable = engine ? mtp || drafts.some(runsDraft) : null;
+  // The page documenting the method used: the engine's per-method source where it has one.
+  const method = mtp ? 'mtp' : drafts.find(runsDraft)?.method;
   const m = (s.measured ?? []).find((x) => engine && x.engine === engine.id) ?? null;
   return {
     mtpLayers: s.mtpLayers ?? 0,
@@ -617,7 +670,9 @@ export function speculativeOf(model, engine) {
     source: s.source,
     engineSupports: usable,
     engineSetting: usable ? (engine.speculative.setting ?? null) : null,
-    engineSource: usable ? (engine.speculative.source ?? null) : null,
+    engineSource: usable
+      ? (engine.speculative.methodSources?.[method] ?? engine.speculative.source ?? null)
+      : null,
     measured: m
       ? {
           speedup: m.speedup,
@@ -666,32 +721,20 @@ export function suggestedCountOf(input) {
 const RENTAL_GPUS = new Map((catalog.rentalGpus ?? []).map((g) => [g.gpu, g]));
 
 /**
- * Estimated decode speed of a model on `count` rented GPUs of one kind (QA wow10): the GPU's
- * published memory bandwidth (catalog `rentalGpus`, or the catalog machine with that card,
- * `hwId`, whose measured calibration then applies) through the estimator's decode formula at a
- * conversation's start, with the fastest engine that runs the file. Several GPUs count as one
- * pool with their bandwidth added and no link cost (`rentalSpeedNote`), so the figure is an
- * upper bound and its confidence 'low'. `confidence` is never above the bandwidth's own (low
- * where the provider does not state the card's form factor). null when the bandwidth is not in
- * the catalog, the model's cache size is unknown, or the version does not fit.
+ * The machine one rented instance of `count` GPUs of one kind is (QA wow10): the GPU's published
+ * memory bandwidth (catalog `rentalGpus`; else the catalog machine with that card) added over the
+ * GPUs, no link cost. A rented card the catalog has as a machine (`hwId`) lends its speed class
+ * and tensor rate; bandwidth and memory stay the rented card's. null when the bandwidth or
+ * backend is not known.
  */
-export function rentalSpeedOf({
-  modelId,
-  artifact,
-  gpu,
-  hwId = null,
-  vramGb,
-  count = 1,
-  sessions = 1,
-  contextTokens = A.defaultContextTokens,
-}) {
-  const model = MODELS.get(modelId);
+export function rentalMachineOf({ gpu, hwId = null, vramGb, count = 1 }) {
   const base = hwId ? HARDWARE.get(hwId) : null;
   const card = RENTAL_GPUS.get(gpu);
-  const perGpuGBs = base?.gpuBandwidthGBs ?? card?.bandwidthGBs ?? null;
-  if (!model?.kv || !artifact || !(perGpuGBs > 0) || !(vramGb > 0)) return null;
+  const perGpuGBs = card?.bandwidthGBs ?? base?.gpuBandwidthGBs ?? null;
+  if (!(perGpuGBs > 0) || !(vramGb > 0)) return null;
   const n = Math.max(1, Math.floor(count));
-  const backend = base ? backendsOf(base) : [card.backend];
+  const backend = base ? backendsOf(base) : card?.backend ? [card.backend] : null;
+  if (!backend) return null;
   const hw = {
     id: `rental:${gpu}`,
     short: base?.short ?? gpu,
@@ -707,12 +750,56 @@ export function rentalSpeedOf({
     ramGb: null,
     engineId: null,
   };
+  return { hw, base, card, perGpuGBs, n };
+}
+
+/**
+ * Is there an engine that runs this file on this rented card? A rental is quoted (fit, speed,
+ * price per token) only for a file some engine can run there: an MLX file never on an NVIDIA
+ * card, an NVFP4 file only where CUDA is.
+ */
+export function rentalRuns({ gpu, hwId = null, vramGb, artifact }) {
+  const m = rentalMachineOf({ gpu, hwId, vramGb });
+  return m != null && enginesFor(m.hw, artifact, null).length > 0;
+}
+
+/**
+ * Estimated decode speed of a model on one rented instance of `count` GPUs of one kind (QA
+ * wow10): the machine's bandwidth through the estimator's decode formula at a conversation's
+ * start, with the fastest engine that runs the file; null when none does (never the physical
+ * ceiling), when the bandwidth is not in the catalog, the model's cache size is unknown, or the
+ * version does not fit. Several GPUs count as one pool with no link cost (`rentalSpeedNote`), so
+ * the figure is an upper bound. `confidence` is the weakest of the rate's own, the card's
+ * bandwidth (low where the provider does not state the card's form factor) and 'low' for a pool
+ * of several GPUs.
+ */
+export function rentalSpeedOf({
+  modelId,
+  artifact,
+  gpu,
+  hwId = null,
+  vramGb,
+  count = 1,
+  sessions = 1,
+  contextTokens = A.defaultContextTokens,
+}) {
+  const model = MODELS.get(modelId);
+  const m = rentalMachineOf({ gpu, hwId, vramGb, count });
+  if (!model?.kv || !artifact || !m) return null;
+  const { hw, base, card, perGpuGBs, n } = m;
+  if (enginesFor(hw, artifact, null).length === 0) return null;
   const p = placeArtifact(model, artifact, hw, { contextTokens, sessions, speed: false });
   if (p.fit !== 'gpu') return null;
   const rate = decodeRate(model, p, hw);
   if (!rate) return null;
-  // A catalog machine with this card: its class calibration's confidence; else the bandwidth's.
-  const confidence = n > 1 ? 'low' : base ? rate.confidence : (card?.confidence ?? 'low');
+  const RANK = { low: 0, medium: 1, high: 2 };
+  const confidence = [
+    rate.confidence,
+    card?.confidence ?? (base ? null : 'low'),
+    n > 1 ? 'low' : null,
+  ]
+    .filter(Boolean)
+    .reduce((a, b) => (RANK[b] < RANK[a] ? b : a));
   return {
     perStreamTps: rate.perStream,
     aggregateTps: rate.aggregate,
@@ -721,8 +808,8 @@ export function rentalSpeedOf({
     bandwidthGBs: perGpuGBs,
     confidence,
     note: card?.note ?? null,
-    source: base ? null : (card?.source ?? null),
-    checked: base ? null : (card?.checked ?? null),
+    source: card?.source ?? null,
+    checked: card?.checked ?? null,
     fromHardware: base?.id ?? null,
     terms: termsOf(rate),
     estimate: true,
@@ -792,6 +879,7 @@ export function solve({
     Object.assign([], { reasonCode, reason, closest });
   const model = MODELS.get(modelId);
   if (!model) return none('unknown_model', `No model "${modelId}" in the catalog`);
+  const lowerBound = kvIsLowerBound(model);
   if (model.contextMax && contextTokens > model.contextMax)
     return none(
       'context_too_long',
@@ -801,11 +889,14 @@ export function solve({
   const out = [];
   let anyEngine = false;
   let anyFits = false;
+  let unconfirmed = false;
   let closest = null;
   // Diagnostics for an empty answer: any engine at all, any build holding one session, and the
   // build serving the most sessions at the required speed (`copies` identical machines).
   const note = (r, hwId, ram, copies = 1) => {
     if (r.reasonCode === 'engine_incompatible') return;
+    // A lower bound proves only misses: a build that is not a plain too-big miss is unconfirmed.
+    if (lowerBound && r.reasonCode !== 'too_big') unconfirmed = true;
     anyEngine = true;
     if (r.maxConcurrency > 0) anyFits = true;
     const sessions = (r.usableConcurrency ?? 0) * copies;
@@ -821,7 +912,9 @@ export function solve({
   };
   const consider = (r, hwId, ram) => {
     note(r, hwId, ram);
-    if (!r.fits || !(r.perStreamTps >= minPerStreamTps)) return false;
+    // The speed must hold at full context for every requested session, not just at the start.
+    if (!r.fits || !(r.perStreamTps >= minPerStreamTps) || !(r.usableConcurrency >= concurrency))
+      return false;
     out.push({ hwId, count: r.count, recipe: r.recipe, engineId: r.engineId, ram, result: r });
     return true;
   };
@@ -831,7 +924,7 @@ export function solve({
     for (const artifact of model.artifacts) {
       const recipe = artifactKey(model, artifact);
       for (const engine of ENGINES) {
-        if (!runs(engine, formatOf(artifact), machineOf(base))) continue;
+        if (!runs(engine, artifact, machineOf(base))) continue;
         const common = {
           modelId,
           recipe,
@@ -864,6 +957,11 @@ export function solve({
     }
   }
   if (out.length) return out.sort(byCost).slice(0, limit);
+  if (unconfirmed)
+    return none(
+      'size_unconfirmed',
+      `No machine can be confirmed for ${model.l1} ${model.l2}: its cache size is incomplete`,
+    );
   if (!anyEngine)
     return none('no_engine', 'No engine in the catalog runs this model on these machines');
   if (!anyFits)

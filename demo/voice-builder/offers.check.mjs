@@ -12,6 +12,7 @@ import {
   checklistFor,
   coloLine,
   complianceFor,
+  contextFit,
   costPerMtok,
   economicsFor,
   endpointsFor,
@@ -49,6 +50,8 @@ import plansFile from './offers/plans.json' with { type: 'json' };
 import apiFile from './offers/api.json' with { type: 'json' };
 import endpointsFile from './offers/endpoints.json' with { type: 'json' };
 import rentalsFile from './offers/rentals.json' with { type: 'json' };
+import catalogFile from './catalog.json' with { type: 'json' };
+import { GPU_CLASSES, labelVramGb } from './offers/sources.js';
 import teamAdminFile from './offers/team-admin.json' with { type: 'json' };
 import complianceFile from './offers/compliance.json' with { type: 'json' };
 import onpremFile from './offers/onprem.json' with { type: 'json' };
@@ -467,6 +470,33 @@ check('API: long-context band applies to the whole request above the threshold',
     outputTokens: 10,
   });
   assert.equal(big.fits, false);
+});
+
+check('API: economics use the long-context rates for a prompt above the threshold', () => {
+  const haiku = 'anthropic:claude-haiku-5-5';
+  const lc = apiFile.models.find((m) => m.id === haiku).longContext;
+  const above = lc.compare === 'gte' ? lc.thresholdInputTokens : lc.thresholdInputTokens + 1;
+  const below = above - 1;
+  const outputTokens = 500;
+  const requestsPerDay = 100;
+  const outputMtok = (requestsPerDay * 30 * outputTokens) / 1e6;
+  const scenarioAt = (inputTokens) => ({ requestsPerDay, inputTokens, outputTokens });
+  const cand = { kind: 'api', id: haiku };
+  // The unit cost is the quote's monthly total over the output volume, on each side of the line.
+  for (const [inputTokens, band] of [
+    [above, 'long_context'],
+    [below, 'standard'],
+  ]) {
+    const q = apiQuote({ modelId: haiku, requestsPerDay, inputTokens, outputTokens });
+    assert.equal(q.band, band);
+    const e = economicsFor(cand, { scenario: scenarioAt(inputTokens), reference: cand });
+    assert.ok(Math.abs(e.perMtok.amount - q.monthly.amount / outputMtok) < 0.01, band);
+    assert.ok(Math.abs(e.reference.perMtok.amount - q.monthly.amount / outputMtok) < 0.01, band);
+  }
+  const perMtokAt = (n) => economicsFor(cand, { scenario: scenarioAt(n) }).perMtok.amount;
+  assert.ok(perMtokAt(above) > perMtokAt(below));
+  assert.equal(apiRates(haiku, above).output.value, lc.output.value);
+  assert.notEqual(apiRates(haiku, below).output.value, lc.output.value);
 });
 
 check('API: unknown rates propagate as a partial subtotal, never 0', () => {
@@ -1071,6 +1101,38 @@ check('teamPlansFor: unclear answers are listed apart as not_confirmed, in order
   assert.equal(eu.get('workspace-business-standard').meets.residency_eu, 'not_confirmed');
   // Missing facts are unknown, never 'no'.
   assert.equal(eu.get('claude-team-standard').meets.residency_eu, 'not_confirmed');
+});
+
+check('teamPlansFor: boundary, free-only and task coverage are evaluated per plan', () => {
+  const by = (args) => new Map(teamPlansFor({ seats: 25, ...args }).map((p) => [p.id, p]));
+  const docs = by({ needs: 'documents' });
+  // Sales-led plans no longer hide an unconfirmed task: Workspace Enterprise is not eligible.
+  assert.equal(docs.get('workspace-enterprise').eligibility, 'not_confirmed');
+  assert.equal(docs.get('workspace-enterprise').needs[0].status, 'unknown');
+  assert.match(docs.get('workspace-enterprise').why, /reading your files/);
+  assert.equal(docs.get('mistral-team').eligibility, 'eligible');
+  assert.equal(docs.get('mistral-team').needs[0].status, 'sourced');
+  const nt = by({ dataBoundary: 'no_training' });
+  assert.equal(nt.get('grok-business').eligibility, 'not_confirmed');
+  assert.equal(nt.get('mistral-team').eligibility, 'eligible');
+  const dev = by({ dataBoundary: 'device_only' });
+  assert.equal(dev.get('mistral-team').eligibility, 'excluded');
+  assert.match(dev.get('mistral-team').why, /leave this device/);
+  const free = by({ spendPreference: 'free' });
+  assert.equal(free.get('mistral-team').eligibility, 'excluded');
+  assert.equal(free.get('mistral-team').why, 'paid plan');
+  assert.match(free.get('grok-business').why, /sales-led/);
+});
+
+check('contextFit: unknown limit or request size is null, never a pass', () => {
+  assert.equal(contextFit({ value: 10 }, 5, 5), true);
+  assert.equal(contextFit({ value: 10 }, 5, 6), false);
+  assert.equal(contextFit({ value: null }, 5, 5), null);
+  assert.equal(contextFit({ value: 10 }, undefined, 5), null);
+  assert.equal(
+    apiQuote({ modelId: 'cohere:command-r7b', inputTokens: 200000, outputTokens: 500 }).fits,
+    false,
+  );
 });
 
 check('teamPlansFor: seat min/max are enforced; seats and peak stay separate', () => {
@@ -1904,6 +1966,50 @@ check(
     assert.ok(own.economics.perMtok.unknowns.includes('hours a month'), 'no hours: unknown, not 0');
   },
 );
+
+check('endpoints join the catalog by upstream repo: new models show their existing rows', () => {
+  const expected = {
+    glm53f: 25,
+    ink2mini: 3,
+    nemolight: 5,
+    mmflash: 10,
+    kimi31: 21,
+    dspro: 10,
+    mistral1t: 1,
+    lfm3: 1,
+  };
+  for (const [id, n] of Object.entries(expected)) {
+    const repo = catalogFile.models.find((m) => m.id === id).repo;
+    const byCatalog = endpointsFor({ openModelId: id });
+    assert.equal(byCatalog.length, n, id);
+    assert.deepEqual(
+      byCatalog.map((e) => e.endpointId),
+      endpointsFor({ openModelId: repo.toUpperCase() }).map((e) => e.endpointId),
+      id,
+    );
+    for (const e of byCatalog) assert.equal(e.model.catalogId, id);
+  }
+  const hosted = endpointsFor({ openModelId: 'glm53f' })[0];
+  assert.equal(hosted.model.hfId, 'zai-org/GLM-5.3-Flash');
+  assert.ok(hosted.price.out > 0);
+  // A sibling repo is not joined: GLM-5.3 (not Flash) keeps its own rows.
+  assert.equal(
+    endpointsFor({ openModelId: 'glm-5.3' }).some((e) => e.model.catalogId === 'glm53f'),
+    false,
+  );
+  assert.equal(openModels().find((m) => m.hfId === 'zai-org/GLM-5.3-Flash').catalogId, 'glm53f');
+});
+
+check('rental GPU classifiers reach every catalog rental GPU; binary units convert', () => {
+  const classOf = (t) => GPU_CLASSES.find(([re]) => re.test(t.toLowerCase()))?.[1];
+  assert.equal(classOf('AMD Instinct MI355X'), 'mi355x-288gb');
+  assert.equal(classOf('NVIDIA Rubin'), 'rubin-288gb');
+  assert.equal(classOf('MI350X'), 'mi350x-288gb');
+  assert.equal(classOf('MI300X'), 'mi300x-192gb');
+  assert.equal(labelVramGb('H100 80 GiB'), 85.9);
+  assert.equal(labelVramGb('H100 80 GB'), 80);
+  assert.equal(labelVramGb('H100'), null);
+});
 
 let failed = 0;
 for (const [name, fn] of checks) {

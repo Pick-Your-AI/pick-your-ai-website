@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import catalog from '../catalog.json' with { type: 'json' };
-import { mergeRentals } from './sources.js';
+import { GPU_CLASSES, labelVramGb, mergeRentals } from './sources.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argFrom = process.argv.indexOf('--from');
@@ -1425,35 +1425,16 @@ function buildEndpoints() {
 }
 
 // ---------------------------------------------------------------- GPU rentals
-const GPU_CLASSES = [
-  [/gb200/, 'gb200', 'GB200', 192],
-  [/gh200/, 'gh200-96gb', 'GH200 96GB', 96],
-  [/b300/, 'b300', 'B300', 288],
-  [/b200/, 'b200', 'B200', 180],
-  [/h200.*nvl/, 'h200-nvl-143gb', 'H200 NVL 143GB', 143],
-  [/h200/, 'h200-141gb', 'H200 141GB', 141],
-  [/h100.*nvl/, 'h100-nvl-94gb', 'H100 NVL 94GB', 94],
-  [/h100/, 'h100-80gb', 'H100 80GB', 80],
-  [/a100.*40/, 'a100-40gb', 'A100 40GB', 40],
-  [/a100/, 'a100-80gb', 'A100 80GB', 80],
-  [/l40s/, 'l40s-48gb', 'L40S 48GB', 48],
-  [/l40/, 'l40-48gb', 'L40 48GB', 48],
-  [/\bl4\b/, 'l4-24gb', 'L4 24GB', 24],
-  [/rtx ?pro ?6000|rtxpro6000/, 'rtx-pro-6000-96gb', 'RTX PRO 6000 96GB', 96],
-  [/6000 ?ada/, 'rtx-6000-ada-48gb', 'RTX 6000 Ada 48GB', 48],
-  [/a6000/, 'rtx-a6000-48gb', 'RTX A6000 48GB', 48],
-  [/5090/, 'rtx-5090-32gb', 'RTX 5090 32GB', 32],
-  [/4090/, 'rtx-4090-24gb', 'RTX 4090 24GB', 24],
-  [/3090/, 'rtx-3090-24gb', 'RTX 3090 24GB', 24],
-  [/mi300x/, 'mi300x-192gb', 'MI300X 192GB', 192],
-  [/mi350x/, 'mi350x-288gb', 'MI350X 288GB', 288],
-  [/\ba10\b/, 'a10-24gb', 'A10 24GB', 24],
-  [/v100/, 'v100-16gb', 'V100 16GB', 16],
-];
+// Rented GPU kinds the catalog has as a machine: rentals take its speed class (calibration) and
+// tensor rate; per-GPU bandwidth and memory stay the catalog rentalGpus / this table's (the
+// servers are 8-GPU systems). MI350X has no catalog machine (the catalog's is the MI355X).
 const CATALOG_HW = {
   'rtx-5090-32gb': ['desktop5090'],
   'rtx-4090-24gb': ['desktop4090'],
   'rtx-pro-6000-96gb': ['pro6000', 'rtxproserver'],
+  'h200-141gb': ['hgxh200'],
+  b200: ['dgxb200'],
+  b300: ['dgxb300'],
 };
 
 function gpuClass(text) {
@@ -1590,7 +1571,7 @@ function buildRentals() {
         sku: row.instance_type ?? row.gpu,
         gpu: cls.gpu,
         gpuLabel: row.gpu,
-        vramGb: num(row.vram_gb) ?? num(Number(/(\d+)\s*gi?b/i.exec(row.gpu)?.[1])) ?? cls.vramGb,
+        vramGb: num(row.vram_gb) ?? labelVramGb(row.gpu) ?? cls.vramGb,
         gpusPerUnit,
         minGpus,
         billing,

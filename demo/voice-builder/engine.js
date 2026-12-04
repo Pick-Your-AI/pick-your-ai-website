@@ -28,6 +28,7 @@ import {
 } from './domain.js';
 import {
   MAX_MEMBERS,
+  keyFor,
   embed,
   isMemberSlot,
   memberIndex,
@@ -74,6 +75,8 @@ const PROGRESS = new Set([
 export const initialState = () => ({
   values: {}, // slot id → value
   past: [], // earlier values, for undo
+  pastAssumed: [], // the assumed marks of each earlier value set, same length as past
+  pastDeclined: [], // the refused files of each earlier value set, same length as past
   focus: null, // slot the user asked to revisit
   inspect: null, // { slot, value } for "tell me more"
   explain: null, // { id } of the concept in the Explain panel; { id: null } is the index of concepts
@@ -89,6 +92,8 @@ export const initialState = () => ({
   muted: false,
   stalled: 0, // consecutive turns that changed nothing (the loop breaker, conversation.stall)
   told: [], // lines said once per conversation (conversation.once)
+  assumed: {}, // slot id → the value chosen as an example for a bare name ("a MacBook"), not stated
+  declined: {}, // slot id of a member (`recipe@1`) → the preference whose named file was refused there
 });
 
 export const detailOf = (state) =>
@@ -120,6 +125,7 @@ const talkOf = (state) => {
     stalled,
     stuck: stalled >= CONVERSATION.stall.rephrase,
     restart: stalled >= CONVERSATION.stall.restart,
+    assumed: state.assumed ?? {},
   };
 };
 
@@ -192,7 +198,15 @@ export function viewModel(state) {
   for (const slot of SLOTS) {
     if (c.values[slot.id] == null || c.values[slot.id] === false || !slot.relevant(c)) continue;
     const pill = slot.pill(c);
-    if (pill) left.push({ key: slot.id, ...pill, action: `clear:${slot.id}` });
+    if (pill)
+      left.push({
+        key: slot.id,
+        ...pill,
+        ...(String(state.assumed?.[slot.id]) === String(c.values[slot.id])
+          ? { assumed: true }
+          : {}),
+        action: `clear:${slot.id}`,
+      });
   }
 
   const sections = [];
@@ -903,8 +917,30 @@ export function resolveAnswers(state, answers, request, partial) {
         const value = slot.range
           ? statedNumber(slot.range, mapped.value, request.text)
           : mapped.value;
-        if (String(value) !== String(view.values[slot.id])) {
-          actions.push({ type: 'set', slot: slot.id, value });
+        const bare = slot.assumedWhenBare?.find(
+          (x) =>
+            String(x.value) === String(value) &&
+            x.named.test(request.text) &&
+            !x.unless.test(request.text),
+        );
+        // Saying the machine again outright confirms an assumed one: a decision, not a no-op.
+        const confirms =
+          !bare &&
+          view.assumed?.[slot.id] != null &&
+          String(view.assumed[slot.id]) === String(value);
+        if (String(value) !== String(view.values[slot.id]) || confirms) {
+          // A file format said outright ("the four-bit MLX file") is a request for that file, not
+          // only for its precision: refused where it cannot run, never swapped for another.
+          const format = slot.derive ? findOption(slot, context(view), value)?.item?.format : null;
+          const formatNamed =
+            format != null && new RegExp(`\\b${format}\\b`, 'i').test(request.text);
+          actions.push({
+            type: 'set',
+            slot: slot.id,
+            value,
+            ...(bare ? { assumed: bare.say } : {}),
+            ...(formatNamed ? { formatNamed: true } : {}),
+          });
           setSlots.add(slot.id);
         }
       }
@@ -1098,6 +1134,19 @@ export function resolveAnswers(state, answers, request, partial) {
     if (focus && inspected && inspected.slot === focus.value) {
       if ((inspectAnswer ?? explainAnswer).p >= focus.p) focus = null;
       else inspected = null;
+    }
+    // 11. A topic step (`mentionSelects`) that is still open is chosen when one of its options is
+    //     asked about: "What Qwen models are there?" opens the Qwen models, not the family's card.
+    //     Once the step is answered, or hidden by a later choice, asking about an option opens it.
+    if (inspected && SLOT(inspected.slot).mentionSelects) {
+      const slot = SLOT(inspected.slot);
+      if (slot.relevant(context(view)) && view.values[slot.id] == null) {
+        if (!setSlots.has(slot.id)) {
+          actions.push({ type: 'set', slot: slot.id, value: inspected.value });
+          setSlots.add(slot.id);
+        }
+        inspected = null;
+      }
     }
     // 3. Asking about an option, or comparing it, is not choosing it.
     const askedAbout = (a) =>
@@ -1379,9 +1428,14 @@ function invalidate(next, events) {
 const matches = (option, match) =>
   Object.entries(match ?? {}).every(([k, v]) => String(option.item?.[k]) === String(v));
 
+/** The owner an answer belongs to (a model's family), per the step's `belongsTo`; null if none. */
+const ownerOf = (slot, c, value) =>
+  slot.belongsTo ? (findOption(slot, c, value)?.item?.[slot.belongsTo.field] ?? null) : null;
+
 /**
  * Stated preferences fill later steps ("full precision" before any version is on screen): a slot
- * with `derive` takes the first enabled option matching the preference option's `match` fields.
+ * with `derive` takes an enabled option matching the preference option's `match` fields, the one
+ * its `derive.prefer` conditions favour (domain.js derivePick).
  * The speaker hears why when the preference was just stated or the step just became relevant.
  */
 function derive(prev, next, events, explicit) {
@@ -1402,7 +1456,21 @@ function derive(prev, next, events, explicit) {
     const c = context(next);
     const prefSlot = SLOT(slot.derive.preference);
     const pref = next.values[prefSlot.id];
+    // A file the speaker named that cannot run here stays refused (`declined`) until another
+    // answer replaces the preference or the step is decided: no later turn swaps in another file.
+    const dk = keyFor(slot.id, memberOf(next));
+    const declinedFor = next.declined?.[dk];
+    const named = events.find((e) => e.refused === slot.id && e.formatNamed);
+    if (
+      declinedFor !== undefined &&
+      !named &&
+      (pref == null || String(declinedFor) !== String(pref) || next.values[slot.id] != null)
+    ) {
+      next.declined = { ...next.declined };
+      delete next.declined[dk];
+    }
     if (pref == null || !slot.relevant(c)) continue;
+    if (named) next.declined = { ...next.declined, [dk]: String(pref) };
     const prefOption = findOption(prefSlot, c, pref);
     const match = prefOption?.[slot.derive.match];
     const current = next.values[slot.id];
@@ -1416,10 +1484,28 @@ function derive(prev, next, events, explicit) {
     if (current != null && !prefChanged) continue;
     const notify = prefChanged || !slot.relevant(context(prev));
     const candidates = slot.options(c).filter((o) => matches(o, match));
-    const pick = candidates.find((o) => !o.disabled);
-    if (pick) {
+    const pick = slot.derivePick(
+      c,
+      candidates.filter((o) => !o.disabled),
+    );
+    if (!named && next.declined?.[dk] !== undefined) continue;
+    if (pick && named) {
+      // The file asked for cannot run here: say so (the refusal stays) and offer the other.
+      events.push({
+        type: 'note',
+        text: phrases.say('reply.format_alternative', {
+          ...c,
+          because: prefOption.spoken,
+          alternative: pick.spoken ?? pick.label,
+        }),
+      });
+    } else if (pick) {
       if (String(pick.value) === String(current)) continue;
       next.values[slot.id] = pick.value;
+      // The preference answers the step: a reading of it refused this turn ("the 4-bit MLX one"
+      // on an NVIDIA card, for "the 4-bit version") is moot, so its note is not said.
+      const refused = events.findIndex((e) => e.refused === slot.id);
+      if (refused >= 0) events.splice(refused, 1);
       events.push({
         type: 'derived',
         slot: slot.id,
@@ -1435,6 +1521,153 @@ function derive(prev, next, events, explicit) {
         });
     }
   }
+}
+
+/**
+ * The answers of a shared or imported build that the steps actually accept: each value must be
+ * one of its step's options for the answers kept so far (a version only where its machine and
+ * engine allow it, a number inside its range), the step must be relevant, and the option enabled.
+ * Passes repeat until nothing more is accepted, so a step is judged after the answers it depends
+ * on whatever their order. Answers of every member model are checked in their own projection.
+ * Anything else (unknown steps, free text, values the catalog does not offer) is dropped.
+ */
+export function sharedBuild(full) {
+  const input = full ?? {};
+  let out = {};
+  const map = {}; // member index in the input → index in the result
+  let last = 0;
+  for (const k of membersOf(input)) {
+    if (k !== 0 && last + 1 >= MAX_MEMBERS) break; // at most the group's maximum
+    const wanted = project(input, k);
+    const kept = {};
+    const banned = new Set();
+    for (let changed = true; changed;) {
+      changed = false;
+      for (let progress = true; progress;) {
+        progress = false;
+        for (const slot of SLOTS) {
+          const v = wanted[slot.id];
+          if (kept[slot.id] !== undefined || banned.has(slot.id) || v == null || v === false)
+            continue;
+          if (!(typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string')) continue;
+          if (typeof v === 'string' && v.length > 160) continue;
+          // An answer is judged with itself present, as it is in a live build: a step that is
+          // relevant because it was answered (`needs`) needs no replay of the interview. Only a
+          // value the step offers is ever put into a context: an unknown one is rejected first.
+          const base = makeContext({ ...kept });
+          let value = sharedValue(slot, base, v);
+          if (value === undefined && !slot.finalValue) {
+            const known = findOption(slot, base, v);
+            if (known && !known.disabled && known.value !== false && known.value != null)
+              value = sharedValue(
+                slot,
+                makeContext({ ...kept, [slot.id]: known.value }),
+                known.value,
+              );
+          }
+          if (value === undefined) continue;
+          kept[slot.id] = value;
+          progress = true;
+        }
+      }
+      // Dependent rules, judged against the final projection: an answer accepted early stays only
+      // if its step still takes it once every other answer is in place (a model of another family).
+      const c = makeContext({ ...kept });
+      for (const slot of SLOTS) {
+        if (kept[slot.id] === undefined) continue;
+        const owner = ownerOf(slot, c, kept[slot.id]);
+        const link = slot.belongsTo;
+        const foreign =
+          link &&
+          kept[link.slot] != null &&
+          owner != null &&
+          String(owner) !== String(kept[link.slot]);
+        if (foreign || sharedValue(slot, c, kept[slot.id]) === undefined) {
+          delete kept[slot.id];
+          banned.add(slot.id);
+          changed = true;
+        }
+      }
+    }
+    // Members that hold no answer of their own (a model added and never answered) leave no gap.
+    if (k !== 0 && !Object.keys(kept).some(isMemberSlot)) continue;
+    const target = k === 0 ? 0 : ++last;
+    map[k] = target;
+    out = embed(out, target, kept);
+  }
+  return { values: out, map };
+}
+
+export const validShared = (full) => sharedBuild(full).values;
+
+/** The canonical value a step takes for `v` (never the raw string), or undefined. */
+function sharedValue(slot, c, v) {
+  if (slot.finalValue) {
+    const value = slot.finalValue(v);
+    return value !== undefined && c.values.route === 'hybrid' ? value : undefined;
+  }
+  if (!slot.static && !slot.relevant(c)) return undefined;
+  const opt = findOption(slot, c, v);
+  if (!opt || opt.disabled) return undefined;
+  if (opt.value === false || opt.value == null) return undefined;
+  return opt.value;
+}
+
+/**
+ * The assumed-hardware marks of a build that still describe its answers: the step's value is the
+ * one a bare name stands for. Anything else is a stated answer.
+ */
+export function validAssumed(assumed, values) {
+  const out = {};
+  for (const [id, v] of Object.entries(assumed ?? {})) {
+    const slot = SLOT(id);
+    if (
+      slot?.assumedWhenBare?.some((x) => String(x.value) === String(v)) &&
+      String(values?.[id]) === String(v)
+    )
+      out[id] = values[id];
+  }
+  return out;
+}
+
+/**
+ * The refused files of a build that still hold: the step belongs to a model that is kept, it is
+ * still undecided there, and the preference it was refused for is still that model's answer.
+ * `map` carries the model numbers of the input to those of `values`.
+ */
+export function validDeclined(declined, values, map = { 0: 0 }) {
+  const out = {};
+  for (const [key, v] of Object.entries(declined ?? {})) {
+    const { id, k } = splitKey(key);
+    const slot = SLOT(id);
+    const target = map[k];
+    if (!slot?.derive || target === undefined || typeof v !== 'string') continue;
+    const view = project(values, target);
+    if (view[id] == null && String(view[slot.derive.preference]) === v) out[keyFor(id, target)] = v;
+  }
+  return out;
+}
+
+/** What a share link and the exported JSON carry: accepted answers, assumed ones, refused files. */
+export function shareOf(state) {
+  const { values, map } = sharedBuild(state.values);
+  return {
+    values,
+    assumed: validAssumed(state.assumed, values),
+    declined: validDeclined(state.declined, values, map),
+    // The member in view, under the numbers `values` now carries (members are renumbered).
+    dep: map[memberOf(state)] ?? 0,
+  };
+}
+
+/** A shared build opened as a new turn through the engine's own checks; null when nothing holds. */
+export function openBuild(state, data) {
+  const { values, map } = sharedBuild(data?.values);
+  if (!Object.keys(values).length) return null;
+  const assumed = validAssumed(data?.assumed, values);
+  const declined = validDeclined(data?.declined, values, map);
+  const dep = Number.isInteger(data?.dep) ? (map[data.dep] ?? 0) : 0;
+  return applyTurn({ ...state, values, assumed, declined, dep }, []).state;
 }
 
 export function applyTurn(state, actions) {
@@ -1488,6 +1721,13 @@ export function applyTurn(state, actions) {
           next.dep = k;
           next.values = project(full, k);
           next.past = next.past.slice(0, -1);
+          const pa = next.pastAssumed ?? [];
+          const pd = next.pastDeclined ?? [];
+          const parallel = pa.length === next.past.length + 1 && pd.length === next.past.length + 1;
+          next.assumed = parallel ? pa.at(-1) : {};
+          next.declined = parallel ? pd.at(-1) : {};
+          next.pastAssumed = parallel ? pa.slice(0, -1) : [];
+          next.pastDeclined = parallel ? pd.slice(0, -1) : [];
           events.push(a);
         } else events.push({ type: 'note', text: phrases.say('reply.nothing_to_undo') });
         next.focus = next.inspect = next.compare = null;
@@ -1511,7 +1751,12 @@ export function applyTurn(state, actions) {
           continue;
         }
         if (opt.disabled) {
-          events.push({ type: 'note', text: opt.disabled });
+          events.push({
+            type: 'note',
+            text: opt.disabled,
+            refused: a.slot,
+            ...(a.formatNamed ? { formatNamed: true } : {}),
+          });
           continue;
         }
         // Already set to this value in this turn (e.g. an alias resolving to the value just set).
@@ -1528,6 +1773,14 @@ export function applyTurn(state, actions) {
         if (!opt.transient) {
           next.values[a.slot] = opt.value;
           touched.add(a.slot);
+          // A bare name ("a MacBook") picks an example machine, said so and marked until stated.
+          if (a.assumed) {
+            next.assumed = { ...next.assumed, [a.slot]: opt.value };
+            events.push({ type: 'note', text: phrases.say(a.assumed) });
+          } else if (next.assumed?.[a.slot] != null) {
+            next.assumed = { ...next.assumed };
+            delete next.assumed[a.slot];
+          }
           events.push({
             type: 'set',
             slot: a.slot,
@@ -1635,6 +1888,8 @@ export function applyTurn(state, actions) {
         const name = c.members.find((m) => m.index === a.member)?.name ?? null;
         const k = cur === a.member ? Math.max(0, cur - 1) : cur > a.member ? cur - 1 : cur;
         next.full = removeMember(full, a.member);
+        // A refused file belongs to its model: later models move up with theirs.
+        next.declined = removeMember(next.declined ?? {}, a.member);
         next.dep = k;
         next.values = project(next.full, k);
         next.focus = next.inspect = next.compare = null;
@@ -1674,7 +1929,7 @@ export function applyTurn(state, actions) {
     const v = next.values[slot.id];
     const owner = link && next.values[link.slot];
     if (!link || v == null || owner == null || !touched.has(link.slot)) continue;
-    const own = findOption(slot, context(next), v)?.item?.[link.field];
+    const own = ownerOf(slot, context(next), v);
     if (own == null || String(own) === String(owner)) continue;
     if (explicit.has(slot.id)) next.values[link.slot] = own;
     else {
@@ -1726,8 +1981,17 @@ export function applyTurn(state, actions) {
   delete next.full;
   if (!next.dep) delete next.dep;
   const changed = JSON.stringify(next.values) !== before;
-  if (changed && !events.some((e) => e.type === 'undo' || e.type === 'reset'))
+  // A decision is more than values: which answers were only assumed and which files were refused.
+  const provenance = (s) => JSON.stringify([s.assumed ?? {}, s.declined ?? {}]);
+  if (
+    (changed || provenance(next) !== provenance(state)) &&
+    !events.some((e) => e.type === 'undo' || e.type === 'reset')
+  ) {
     next.past = [...state.past, JSON.parse(before)].slice(-20);
+    // Provenance travels with the values it describes, so undo restores both.
+    next.pastAssumed = [...(state.pastAssumed ?? []), state.assumed ?? {}].slice(-20);
+    next.pastDeclined = [...(state.pastDeclined ?? []), state.declined ?? {}].slice(-20);
+  }
   // Revisit / inspect / compare views are transient: any decision that changes the build closes them.
   if (changed && !navigated) next.focus = next.inspect = next.compare = next.explain = null;
   // Loop breaker: turns in a row that changed nothing (no decision, no view, no answer to a

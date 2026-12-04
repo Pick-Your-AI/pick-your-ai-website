@@ -19,7 +19,7 @@ import { DEFS, staticSvg } from './bench/build.js';
 import { iconSvg } from './icons.js';
 import { CURRENCIES, formatMoney, formatRate, regionGroups, resolvePrice } from './electricity.js';
 import { makeContext } from './domain.js';
-import { economicsFor } from './offers.js';
+import { economicsFor, priceGapWords } from './offers.js';
 import addOptions from './compare.json' with { type: 'json' };
 import { fmtMeasured, measuredHtml, measuredNear, mixGauge, ttftText } from './gauge.js';
 import {
@@ -104,7 +104,9 @@ export function routeGroups(you, shown = new Set()) {
       (x) => x && x.eligibility !== 'excluded',
     );
     const picked = new Map();
-    const take = (x) => x && !picked.has(x.key) && picked.set(x.key, x);
+    // An unconfirmed option is offered (inspection stays allowed) but never promoted up front.
+    const confirmed = (x) => x.eligibility !== 'not_confirmed';
+    const take = (x) => x && (x.have || confirmed(x)) && !picked.has(x.key) && picked.set(x.key, x);
     all.filter((x) => x.have).forEach(take);
     for (const id of g.first) take(all.find((x) => String(x.id) === id));
     if (you.route === g.route)
@@ -114,12 +116,14 @@ export function routeGroups(you, shown = new Set()) {
     for (const x of all) {
       if (picked.size >= g.show) break;
       const v = x.vendor ?? x.title;
-      if (vendors.has(v)) continue;
+      if (vendors.has(v) || !confirmed(x)) continue;
       vendors.add(v);
       take(x);
     }
     const up = [...picked.values()].filter((x) => !shown.has(x.key));
-    const rest = all.filter((x) => !picked.has(x.key) && !shown.has(x.key));
+    const rest = all
+      .filter((x) => !picked.has(x.key) && !shown.has(x.key))
+      .sort((a, b) => Number(!confirmed(a)) - Number(!confirmed(b)));
     return { ...g, up, rest };
   });
 }
@@ -198,7 +202,7 @@ export function measure(c) {
 
 /** A difference as words, never colour alone: "+42% faster", "2.1× more", "same". */
 function delta(x, base, { more, less, better = 'higher' }) {
-  if (x == null || base == null || base === 0) return '';
+  if (x == null || base == null || base === 0 || x === 0) return '';
   const ratio = x / base;
   if (Math.abs(ratio - 1) < 0.01) return '<span class="cmp-d" data-tone="same">same</span>';
   const up = ratio > 1;
@@ -242,7 +246,6 @@ const fig = (value, unit) =>
 const unknown = (text = 'unknown') => `<span class="cmp-u">${esc(text)}</span>`;
 const small = (html) => (html ? `<small>${html}</small>` : '');
 const maxOf = (xs) => Math.max(0, ...xs.filter((x) => x != null && Number.isFinite(x)));
-/** The catalog's words for a machine's price and when it was checked. */
 const priceNote = (m) => (m.hw?.price ? `${m.hw.price.basis}, ${m.hw.price.date}` : '');
 
 /**
@@ -277,15 +280,22 @@ const SECTIONS = [
         unit: '',
         est: true,
         cell: (m, y, s) =>
-          m.r.fits && m.r.aggregateTps != null
-            ? `<span class="cmp-line">${fig(tps(m.r.aggregateTps), 'tok/s')}${y === m ? '' : delta(m.r.aggregateTps, y.r.aggregateTps, DIFF.speed)}</span>` +
-              bar(m.r.aggregateTps, s.aggregate, y.r.aggregateTps) +
+          m.r.fits && m.r.aggregateTps === 0 && m.r.busyStreams === 0
+            ? `<span class="cmp-line">${fig(`idle at p${Math.round((m.r.percentile ?? 0.95) * 100)}`)}</span>` +
               small(
-                m.r.busyStreams != null
-                  ? `${num(m.concurrency)} busy at once (p${Math.round((m.r.percentile ?? 0.95) * 100)})`
-                  : `${num(m.concurrency)} at once`,
+                m.r.aggregateTpsBusy != null
+                  ? `${tps(m.r.aggregateTpsBusy)} tok/s while at least one stream is busy`
+                  : '',
               )
-            : null,
+            : m.r.fits && m.r.aggregateTps != null
+              ? `<span class="cmp-line">${fig(tps(m.r.aggregateTps), 'tok/s')}${y === m ? '' : delta(m.r.aggregateTps, y.r.aggregateTps, DIFF.speed)}</span>` +
+                bar(m.r.aggregateTps, s.aggregate, y.r.aggregateTps) +
+                small(
+                  m.r.busyStreams != null
+                    ? `${num(m.concurrency)} busy at once (p${Math.round((m.r.percentile ?? 0.95) * 100)})`
+                    : `${num(m.concurrency)} at once`,
+                )
+              : null,
       },
       {
         key: 'ttft',
@@ -360,7 +370,7 @@ const SECTIONS = [
           const mem = m.r.memory;
           if (mem.usedGb == null || mem.capacityGb == null) return unknown();
           return (
-            `<span class="cmp-line">${fig(gbText(mem.usedGb), `of ${gbText(mem.capacityGb)} GB`)}</span>` +
+            `<span class="cmp-line">${fig(`${mem.lowerBound ? 'at least ' : ''}${gbText(mem.usedGb)}`, `of ${gbText(mem.capacityGb)} GB`)}</span>` +
             bar(mem.usedGb, s.capacity, y.r.memory.usedGb, mem.capacityGb) +
             (mem.offloadedGb > 0
               ? small(`+ ${gbText(mem.offloadedGb)} GB spills to system RAM (slower)`)
@@ -425,11 +435,17 @@ const SECTIONS = [
               small(
                 `${esc(priceNote(m))}${m.r.hardwareUsdSource ? ` · <a href="${esc(m.r.hardwareUsdSource)}" target="_blank" rel="noopener">source</a>` : ''}`,
               )
-            : unknown('price not public') + small(esc(priceNote(m).replace(/^not public: /, ''))),
+            : unknown(priceGapWords(m.r.hardwareUsdStatus)) +
+              small(esc(priceNote(m).replace(/^not public: /, ''))),
       },
     ],
   },
 ];
+/** One comparison row's cell for a column (checks drive the rendered text through it). */
+export const cellOf = (key, m, y, s) =>
+  SECTIONS.flatMap((x) => x.rows)
+    .find((row) => row.key === key)
+    ?.cell(m, y, s) ?? null;
 
 // ---------- candidates of any route ----------
 // Plans, API quotes, provider endpoints, rentals and local builds in one table: the common rows
@@ -547,7 +563,7 @@ export function localCandidate(c, m, price, scenario = null, given = null) {
               ]
             : [],
         }
-      : { amount: null, currency: 'USD', basis: 'price not public', sources: [] };
+      : { amount: null, currency: 'USD', basis: priceGapWords(r.hardwareUsdStatus), sources: [] };
   const facts = [
     r.fits && r.perStreamTps != null
       ? est('tps', 'Per session', tps(r.perStreamTps), 'tok/s', 'speed')
@@ -589,7 +605,7 @@ export function localCandidate(c, m, price, scenario = null, given = null) {
       'memory',
       'Memory used',
       r.memory?.usedGb != null && r.memory?.capacityGb != null
-        ? `${gbText(r.memory.usedGb)} of ${gbText(r.memory.capacityGb)}`
+        ? `${r.memory.lowerBound ? 'at least ' : ''}${gbText(r.memory.usedGb)} of ${gbText(r.memory.capacityGb)}`
         : null,
       'GB',
     ),
@@ -923,7 +939,7 @@ export function createCompare(
     `<ul class="cmp-add-list">${list
       .map(
         (x) =>
-          `<li><button type="button" data-addc="${esc(x.key)}">${esc(x.title)}<small>${esc([kind && KIND_WORD[x.kind], subtitleOf(x)].filter(Boolean).join(' · '))}</small></button></li>`,
+          `<li><button type="button" data-addc="${esc(x.key)}">${esc(x.title)}<small>${esc([kind && KIND_WORD[x.kind], subtitleOf(x), x.eligibility === 'not_confirmed' ? `not confirmed${x.reasonText ? `: ${x.reasonText}` : ''}` : null].filter(Boolean).join(' · '))}</small></button></li>`,
       )
       .join('')}</ul>`;
 
@@ -2272,7 +2288,12 @@ export function createCompare(
     }
     if (b.dataset.switch != null) {
       const e2 = entries[Number(b.dataset.switch)];
-      return onSwitch(e2.actions ?? [findCand(current(), e2)?.action].filter(Boolean));
+      if (e2.actions) return onSwitch(e2.actions);
+      // A candidate of another route: the route changes first, or its slot action is not relevant.
+      const you = current();
+      const cand = findCand(you, e2);
+      const route = cand?.route && cand.route !== you.route ? `set:route:${cand.route}` : null;
+      return onSwitch([route, cand?.action].filter(Boolean));
     }
     if (b.dataset.sheet != null) {
       const you = current();
