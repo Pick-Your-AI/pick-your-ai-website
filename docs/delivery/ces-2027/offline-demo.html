@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>One GPU, two unknowns — offline demo card</title>
+    <style>
+      :root {
+        color-scheme: light;
+        color: #192c2a;
+        background: #fff;
+        font:
+          110%/1.5 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 50rem;
+        padding: 1rem;
+        margin: auto;
+      }
+      h1 {
+        line-height: 1.12;
+        font-size: clamp(2rem, 7vw, 3.7rem);
+        margin: 0.3em 0;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 1em 0 0.25em;
+      }
+      p {
+        margin: 0.4em 0 0.8em;
+      }
+      .label {
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-weight: 700;
+      }
+      section {
+        border-top: 2px solid #386a61;
+        padding-top: 0.25em;
+      }
+      strong {
+        color: #183e37;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+      footer {
+        margin-top: 1em;
+        font-size: 0.88rem;
+      }
+      @media print {
+        body {
+          padding: 0;
+        }
+        :root {
+          font-size: 11pt;
+        }
+        h1 {
+          font-size: 24pt;
+        }
+        section {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="label">Offline presenter card · synthetic fixture · not a quote</p>
+      <h1>One GPU, two unknowns</h1>
+      <p>
+        Use this card if the network or kiosk fails. Read the three sections in order. This page is
+        a static fallback, not a running evaluator.
+      </p>
+      <section>
+        <h2>1. Choose the workload <small>(0–20 seconds)</small></h2>
+        <p>
+          “We need a customer-support chat system. In the builder, we start from
+          <strong>Self-hosted open model on one GPU (demo)</strong>. It pairs Demo Open 8B with Demo
+          Serve and one Demo C24 GPU. The request asks for a 4,096-token context. These parts are
+          fictional, so this is a decision exercise, not a hardware recommendation.”
+        </p>
+      </section>
+      <section>
+        <h2>2. Read the result <small>(20–45 seconds)</small></h2>
+        <p>
+          “The summary reports <strong>19 pass, 0 fail, 2 unknown and 24 not applicable</strong>.
+          Zero failures does not mean the build fits. The two unknowns concern total accelerator
+          memory and the peak on an individual device. We need a calibrated estimate for this
+          workload before we can claim it fits. Readiness is <strong>Blocked</strong>.”
+        </p>
+      </section>
+      <section>
+        <h2>3. Explain the cost <small>(45–75 seconds)</small></h2>
+        <p>
+          “For this starter, the illustrative total is <strong>USD 793.00 per 30 days</strong>. The
+          compute line alone is 720 GPU-hours at USD 1.10 per hour, or USD 792.00. Those are fixture
+          rates, not a vendor offer. A price on screen does not resolve the two missing memory
+          checks. The useful takeaway is knowing what evidence to ask for next.”
+        </p>
+      </section>
+      <footer>
+        <h2>Rehearsal reference</h2>
+        <p>
+          Fixture build <code>9d0558bb1be3c2633d94bebb3dcaf030e5957419</code>; snapshot
+          <code>catalog.demo.1</code>; pricebook <code>prices.demo.1</code>. To compare on the
+          matching build: open <code>/templates</code>, focus “Use this build” on the named starter,
+          press Enter, then open <code>/summary</code>.
+        </p>
+        <p>
+          On the day: verify the build and data mode before quoting any display value. If they
+          differ, use this dated card as an example only. No venue Wi-Fi, external fonts, script or
+          account is needed to open a downloaded copy. No real prices, calibrated capacity result,
+          event approval or physical-device rehearsal is asserted.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
