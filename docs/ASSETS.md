@@ -18,15 +18,12 @@ All AI-generated raster images on the site were created with **OpenAI Codex** (`
 
 ## Landing scene
 
-The home page's opening is a live WebGL2 scene (`src/features/landing/`), not a video. Two kinds of image feed it:
+The home page's opening is a live WebGL2 scene (`src/features/landing/`), not a video. It draws the cloud from code alone (no textures); one kind of image stands in for it:
 
-| File                                                                            | Made by                                                                                                                                                                                                                                                                                           | Used on                                                                                                                     |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `src/assets/landing/marble-wrap.webp` (1536×640), `marble-top.webp` (1024×1024) | Generated locally with **Stable Diffusion XL 1.0** (`stabilityai/stable-diffusion-xl-base-1.0`, fp16, diffusers 0.41.0), licence CreativeML Open RAIL++-M, which permits commercial use within its use-based restrictions. Two of thirteen candidates chosen; re-encoded to WebP, no other edits. | The block's sides (one slab unrolled round them, so the veins continue round the corners) and its top (decorative textures) |
-| `src/assets/landing/block-1920.avif`, `block-960.avif`, `block-portrait.avif`   | Screenshots of the live scene's first frame (Chromium, 1920×1080 and 720×1280, everything but the canvas hidden), encoded to AVIF                                                                                                                                                                 | The fallback where the scene cannot run (no WebGL2) (decorative, `alt=""`)                                                  |
+| File                                                                          | Made by                                                                                                                                       | Used on                                                                    |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `src/assets/landing/cloud-1920.avif`, `cloud-960.avif`, `cloud-portrait.avif` | Screenshots of the live scene at rest after its arrival (Chromium, 1920×1080 and 720×1280, everything but the canvas hidden), encoded to AVIF | The fallback where the scene cannot run (no WebGL2) (decorative, `alt=""`) |
 
-- **Exact prompt, negative prompt, seeds, steps and guidance**: [`docs/assets/landing-marble-provenance.json`](assets/landing-marble-provenance.json).
-- The marble is generated to look like the Phantom White stone type; it is not a photograph of any real slab, and no supplier's photographs were used.
 - To redo the stills after changing the scene, capture the canvas at those two sizes with the copy, header and banner hidden.
 
 ## Fonts

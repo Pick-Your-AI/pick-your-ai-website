@@ -57,7 +57,7 @@ html[data-story] .site-header {
 html[data-story] .site-header .nav-link {
   color: #e3ded4;
 }
-/* Once the story moves, bright stone and points can pass behind the nav: the veil turns solid. */
+/* Once the story moves, bright points can pass behind the nav: the veil turns solid. */
 html[data-story='moving'] .site-header {
   /* Near-opaque, not a backdrop blur: switching a blur on at the first scroll stalled the GPU. */
   background-color: rgb(10 11 13 / 0.9);
@@ -78,7 +78,7 @@ html[data-story] .site-header .header-build {
     border-color 0.3s ease;
 }
 
-/* The picture: a still of the block first (the first paint), the live scene over it once it draws. */
+/* The picture: the live scene once it draws; a still of the cloud only where it cannot run. */
 .story-still,
 .story-canvas {
   position: absolute;
@@ -100,7 +100,7 @@ html[data-story] .site-header .header-build {
   opacity: 1;
 }
 
-/* Legibility: a pool of shade under the copy, nothing over the stone itself. */
+/* Legibility: a pool of shade under the copy (the scene also dims the points behind it). */
 .story-scrim {
   position: absolute;
   inset: 0;
@@ -204,57 +204,23 @@ html[data-story] .site-header .header-build {
   outline-offset: 3px;
 }
 
-/* The carving hint, under the block; the Strike button is its keyboard equivalent. */
-.story-hint {
+/* Pause, at the bottom edge; the cloud's flow is the only motion it needs to stop (WCAG 2.2.2). */
+.story-pause {
   position: absolute;
   right: var(--story-gutter);
   bottom: 28px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  color: var(--story-soft);
-  transition:
-    opacity 0.4s ease,
-    visibility 0s linear 0.4s;
-}
-.story-hint[hidden] {
-  display: none;
-}
-/* The hint sits over the floor's reflection, which can be bright: its own dark pill keeps it legible. */
-.story-strike,
-.story-pause {
-  flex: none;
-}
-/* The carving parts fade with the whole block; Pause stays while anything can move. */
-.story-hint > span,
-.story-strike {
-  transition:
-    opacity 0.4s ease,
-    visibility 0s linear 0.4s;
-}
-.story-hint > span {
-  white-space: nowrap;
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: rgb(10 11 13 / 0.88);
-  color: #e6e1d7;
-}
-.story-strike,
-.story-pause {
   min-height: 32px;
   padding: 6px 14px;
   border: 1px solid rgb(244 241 234 / 0.3);
   border-radius: 999px;
-  /* Dark, like the hint: both sit over the floor's reflection. */
+  /* A dark pill: it can sit over bright points. */
   background: rgb(10 11 13 / 0.9);
   color: var(--story-ivory);
-  font: inherit;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
-.story-strike:hover,
 .story-pause:hover {
   border-color: rgb(244 241 234 / 0.75);
   background: rgb(30 32 36 / 0.9);
@@ -313,7 +279,7 @@ html[data-story] .site-header .header-build {
     --story-gutter: 20px;
   }
 }
-/* Upright screens: the block rides high (marble.ts), the copy sits on the floor below it. */
+/* Upright screens: the cloud floats high (cloud.ts), the copy sits below it. */
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
   .story-hero,
   .story-chapter {
@@ -329,45 +295,13 @@ html[data-story] .site-header .header-build {
       transparent 62%
     );
   }
-  .story-hint {
-    left: var(--story-gutter);
+  .story-pause {
     right: var(--story-gutter);
     bottom: 20px;
   }
-  /* The hint row takes the bottom edge here; the cue would cross it. */
+  /* Pause takes the bottom edge here; the cue would cross it. */
   .story-cue {
     display: none;
-  }
-}
-/* Narrow screens: the hint keeps one line and Strike stays inside the gutter. */
-.story-hint-short {
-  display: none;
-}
-@media (max-width: 480px) {
-  .story-hint {
-    gap: 8px;
-  }
-  .story-strike,
-  .story-pause {
-    padding-inline: 11px;
-  }
-  .story-hint-long {
-    display: none;
-  }
-  .story-hint-short {
-    display: inline;
-  }
-}
-/* Touch screens tap; pointers drag. */
-.story-hint-tap {
-  display: none;
-}
-@media (hover: none) {
-  .story-hint-drag {
-    display: none;
-  }
-  .story-hint-tap {
-    display: inline;
   }
 }
 

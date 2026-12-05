@@ -100,4 +100,4 @@ The draft proposal is available at `/ascii-study`. Its paper/ink layout and moti
 
 ## Landing story
 
-The home page opens on a live marble scene (`src/features/landing/`; design and reference study in `design/LANDING_STORY.md`). Its stage is a dark studio in both themes and keeps the dark theme's accent. While the stage is behind them, the demo banner and the header turn into a dark veil; `<html data-story>` scopes those rules in `src/features/landing/landing.css`. The sections after the story keep the mock's design.
+The home page opens on a live cloud of mint light (`src/features/landing/`; design and reference study in `design/LANDING_STORY.md`). Its stage is a dark studio in both themes and keeps the dark theme's accent. While the stage is behind them, the demo banner and the header turn into a dark veil; `<html data-story>` scopes those rules in `src/features/landing/landing.css`. The sections after the story keep the mock's design.

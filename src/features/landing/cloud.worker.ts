@@ -1,10 +1,10 @@
 /// <reference lib="webworker" />
 /*
- * The marble scene's worker: owns the OffscreenCanvas, the WebGL2 context and the draw loop
+ * The cloud scene's worker: owns the OffscreenCanvas, the WebGL2 context and the draw loop
  * (scene-host.ts explains why).
  */
-import { MarbleScene } from './marble';
-import { SceneLoop, loadFaces, type HostMessage, type WorkerMessage } from './scene-host';
+import { CloudScene } from './cloud';
+import { SceneLoop, type HostMessage, type WorkerMessage } from './scene-host';
 
 const post = (m: WorkerMessage) => self.postMessage(m);
 const raf = (cb: (now: number) => void): number =>
@@ -28,15 +28,6 @@ function handle(m: HostMessage) {
     case 'resize':
       loop.resize(...m.size);
       break;
-    case 'strikeAt':
-      post({ type: 'reply', id: m.id, value: loop.strikeAt(m.x, m.y) });
-      break;
-    case 'strikeSomewhere':
-      post({ type: 'reply', id: m.id, value: loop.strikeSomewhere() });
-      break;
-    case 'hover':
-      post({ type: 'reply', id: m.id, value: loop.hover(m.x, m.y) });
-      break;
     case 'pointer':
       loop.pointer(m.x, m.y, m.on);
       break;
@@ -57,8 +48,7 @@ self.onmessage = async (e: MessageEvent<HostMessage>) => {
     return;
   }
   try {
-    const faces = loadFaces(m.faces).then(([wrap, top]) => ({ wrap, top }));
-    const scene = await MarbleScene.create(m.canvas, faces, m.reduced);
+    const scene = await CloudScene.create(m.canvas, m.reduced);
     loop = new SceneLoop(scene, raf, caf);
     scene.setState(m.state);
     loop.resize(...m.size);

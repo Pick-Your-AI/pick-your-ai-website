@@ -1,31 +1,28 @@
 /*
- * Runs the marble scene off the main thread where the browser allows it: the canvas is handed to a
- * worker (OffscreenCanvas), which creates the WebGL2 context, compiles the shaders, bakes the
- * fields and draws, so none of that blocks scrolling, typing or the page's first seconds. Elsewhere
- * the same loop runs on the main thread. LandingStory talks to either through SceneHost.
+ * Runs the cloud scene off the main thread where the browser allows it: the canvas is handed to a
+ * worker (OffscreenCanvas), which creates the WebGL2 context, compiles the shaders, seeds the points
+ * and draws, so none of that blocks scrolling, typing or the page's first seconds. Elsewhere the
+ * same loop runs on the main thread. LandingStory talks to either through SceneHost.
  */
-import type { MarbleScene, SceneState } from './marble';
+import type { CloudScene, SceneState } from './cloud';
 
 export interface SceneHost {
   setState(state: SceneState): void;
   resize(cssW: number, cssH: number, dpr: number): void;
-  /** Strike the stone under a pixel; resolves to whether any stone was there. */
-  strikeAt(x: number, y: number): Promise<boolean>;
-  /** Strike somewhere on the visible stone (the keyboard's way). */
-  strikeSomewhere(): Promise<boolean>;
-  /** Is there stone under this pixel (for the cursor)? */
-  hover(x: number, y: number): Promise<boolean>;
   /** The pointer over the stage (CSS px), or gone (on = false): the cloud parts round it. */
   pointer(x: number, y: number, on: boolean): void;
   /** Reduced motion switched on or off. */
   setReduced(reduced: boolean): void;
-  /** The marble's veins flow (not paused, on screen) or hold still. */
+  /** The cloud flows (not paused, on screen) or holds still. */
   setFlow(on: boolean): void;
   dispose(): void;
 }
 
-/** The draw loop, the same in a worker and on the main thread. Frames are drawn on demand. */
-export class SceneLoop {
+/**
+ * The draw loop, the same in a worker and on the main thread. Frames are drawn on demand. On the
+ * main thread it is the host itself.
+ */
+export class SceneLoop implements SceneHost {
   private raf = 0;
   private last = 0;
   private slow = 0;
@@ -35,7 +32,7 @@ export class SceneLoop {
   private dpr = 1;
 
   constructor(
-    private scene: MarbleScene,
+    private scene: CloudScene,
     private schedule: (cb: (now: number) => void) => number,
     private cancel: (id: number) => void,
   ) {}
@@ -49,27 +46,6 @@ export class SceneLoop {
     this.dpr = dpr;
     this.scene.resize(w, h, dpr);
     this.wake();
-  }
-  strikeAt(x: number, y: number): boolean {
-    const p = this.scene.pick(x, y, this.w, this.h);
-    const ok = !!p && this.scene.strike(p);
-    if (ok) this.wake();
-    return ok;
-  }
-  strikeSomewhere(): boolean {
-    // A few tries to land on stone that is still there, mostly towards the middle.
-    for (let i = 0; i < 12; i++) {
-      const r = () => (Math.random() + Math.random() - 1) * 0.8;
-      const p = this.scene.aimPoint(r(), r() * 1.1, this.w, this.h);
-      if (p && this.scene.strike(p)) {
-        this.wake();
-        return true;
-      }
-    }
-    return false;
-  }
-  hover(x: number, y: number): boolean {
-    return !!this.scene.pick(x, y, this.w, this.h);
   }
   pointer(x: number, y: number, on: boolean) {
     this.scene.pointer(x, y, on, this.w, this.h);
@@ -97,7 +73,7 @@ export class SceneLoop {
     const changed = this.scene.takeDirty();
     const flowing = this.scene.flowing;
     // Flow alone is slow: 30 frames a second are plenty and spare the battery. Anything else
-    // (scroll, strikes, the cloud's motion) draws every frame.
+    // (scroll, the flock's swing, the pointer) draws every frame.
     if (!moving && !changed && flowing && now - this.drawn < this.scene.flowInterval) {
       this.raf = this.schedule(this.frame);
       return;
@@ -108,13 +84,10 @@ export class SceneLoop {
     // Back off resolution on a device that cannot keep up; never below 1.
     if (performance.now() - t0 > 24) this.slow++;
     else this.slow = Math.max(0, this.slow - 1);
-    if (this.slow > 8) {
+    if (this.slow > 8 && this.dpr > 1) {
       this.slow = 0;
-      // First give up supersampling, then resolution (never below 1).
-      if (!this.scene.dropSupersampling(this.w, this.h, this.dpr) && this.dpr > 1) {
-        this.dpr = Math.max(1, this.dpr - 0.25);
-        this.scene.resize(this.w, this.h, this.dpr);
-      }
+      this.dpr = Math.max(1, this.dpr - 0.25);
+      this.scene.resize(this.w, this.h, this.dpr);
     }
     if (moving || flowing) this.raf = this.schedule(this.frame);
   };
@@ -128,35 +101,17 @@ export type HostMessage =
   | {
       type: 'init';
       canvas: OffscreenCanvas;
-      faces: [string, string];
       reduced: boolean;
       size: [number, number, number];
       state: SceneState;
     }
   | { type: 'state'; state: SceneState }
   | { type: 'resize'; size: [number, number, number] }
-  | { type: 'strikeAt'; id: number; x: number; y: number }
-  | { type: 'strikeSomewhere'; id: number }
-  | { type: 'hover'; id: number; x: number; y: number }
   | { type: 'pointer'; x: number; y: number; on: boolean }
   | { type: 'reduced'; reduced: boolean }
   | { type: 'flow'; on: boolean };
 
-export type WorkerMessage =
-  | { type: 'ready' }
-  | { type: 'failed'; error: string }
-  | { type: 'reply'; id: number; value: boolean };
-
-async function loadBitmap(url: string): Promise<ImageBitmap> {
-  const res = await fetch(url);
-  return createImageBitmap(await res.blob());
-}
-function loadImage(src: string): Promise<HTMLImageElement> {
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = src;
-  return img.decode().then(() => img);
-}
+export type WorkerMessage = { type: 'ready' } | { type: 'failed'; error: string };
 
 /**
  * Can this browser hand a canvas to a worker? Not probed with a WebGL context: creating one on the
@@ -169,37 +124,12 @@ const canOffscreen = () =>
   'transferControlToOffscreen' in HTMLCanvasElement.prototype;
 
 class WorkerHost implements SceneHost {
-  private next = 1;
-  private pending = new Map<number, (v: boolean) => void>();
-  constructor(private worker: Worker) {
-    worker.addEventListener('message', (e: MessageEvent<WorkerMessage>) => {
-      const m = e.data;
-      if (m.type !== 'reply') return;
-      this.pending.get(m.id)?.(m.value);
-      this.pending.delete(m.id);
-    });
-  }
-  private ask(msg: { type: 'strikeAt' | 'strikeSomewhere' | 'hover'; x?: number; y?: number }) {
-    const id = this.next++;
-    return new Promise<boolean>((resolve) => {
-      this.pending.set(id, resolve);
-      this.worker.postMessage({ ...msg, id });
-    });
-  }
+  constructor(private worker: Worker) {}
   setState(state: SceneState) {
     this.worker.postMessage({ type: 'state', state } satisfies HostMessage);
   }
   resize(w: number, h: number, dpr: number) {
     this.worker.postMessage({ type: 'resize', size: [w, h, dpr] } satisfies HostMessage);
-  }
-  strikeAt(x: number, y: number) {
-    return this.ask({ type: 'strikeAt', x, y });
-  }
-  strikeSomewhere() {
-    return this.ask({ type: 'strikeSomewhere' });
-  }
-  hover(x: number, y: number) {
-    return this.ask({ type: 'hover', x, y });
   }
   pointer(x: number, y: number, on: boolean) {
     this.worker.postMessage({ type: 'pointer', x, y, on } satisfies HostMessage);
@@ -212,58 +142,24 @@ class WorkerHost implements SceneHost {
   }
   dispose() {
     this.worker.terminate();
-    for (const resolve of this.pending.values()) resolve(false);
-    this.pending.clear();
-  }
-}
-
-class LocalHost implements SceneHost {
-  constructor(private loop: SceneLoop) {}
-  setState(state: SceneState) {
-    this.loop.setState(state);
-  }
-  resize(w: number, h: number, dpr: number) {
-    this.loop.resize(w, h, dpr);
-  }
-  strikeAt(x: number, y: number) {
-    return Promise.resolve(this.loop.strikeAt(x, y));
-  }
-  strikeSomewhere() {
-    return Promise.resolve(this.loop.strikeSomewhere());
-  }
-  hover(x: number, y: number) {
-    return Promise.resolve(this.loop.hover(x, y));
-  }
-  pointer(x: number, y: number, on: boolean) {
-    this.loop.pointer(x, y, on);
-  }
-  setReduced(reduced: boolean) {
-    this.loop.setReduced(reduced);
-  }
-  setFlow(on: boolean) {
-    this.loop.setFlow(on);
-  }
-  dispose() {
-    this.loop.dispose();
   }
 }
 
 /** Starts the scene on `canvas`; rejects if WebGL2 is unavailable or the shaders fail. */
 export async function startScene(opts: {
   canvas: HTMLCanvasElement;
-  faces: [string, string];
   reduced: boolean;
   size: [number, number, number];
   state: SceneState;
 }): Promise<SceneHost> {
   if (canOffscreen()) {
-    const worker = new Worker(new URL('./marble.worker.ts', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./cloud.worker.ts', import.meta.url), { type: 'module' });
     const offscreen = opts.canvas.transferControlToOffscreen();
+    // The executor form: Promise.withResolvers is not in the ES2023 library this app targets.
     await new Promise<void>((resolve, reject) => {
       const onMessage = (e: MessageEvent<WorkerMessage>) => {
         if (e.data.type === 'ready') resolve();
-        else if (e.data.type === 'failed') reject(new Error(e.data.error));
-        else return;
+        else reject(new Error(e.data.error));
         worker.removeEventListener('message', onMessage);
       };
       worker.addEventListener('message', onMessage);
@@ -272,7 +168,6 @@ export async function startScene(opts: {
         {
           type: 'init',
           canvas: offscreen,
-          faces: opts.faces,
           reduced: opts.reduced,
           size: opts.size,
           state: opts.state,
@@ -285,12 +180,10 @@ export async function startScene(opts: {
     });
     return new WorkerHost(worker);
   }
-  const faces = Promise.all(opts.faces.map(loadImage)).then(([wrap, top]) => ({
-    wrap: wrap!,
-    top: top!,
-  }));
-  const { MarbleScene } = await import('./marble');
-  const scene = await MarbleScene.create(opts.canvas, faces, opts.reduced);
+  // Split out on purpose: the renderer stays out of the page's chunks, and only browsers that
+  // cannot run it in a worker load it here.
+  const { CloudScene } = await import('./cloud');
+  const scene = await CloudScene.create(opts.canvas, opts.reduced);
   const loop = new SceneLoop(
     scene,
     (cb) => requestAnimationFrame(cb),
@@ -298,9 +191,5 @@ export async function startScene(opts: {
   );
   scene.setState(opts.state);
   loop.resize(...opts.size);
-  return new LocalHost(loop);
+  return loop;
 }
-
-/** For the worker: load the marble (the wrap, then the top) as bitmaps. */
-export const loadFaces = (urls: [string, string]) =>
-  Promise.all([loadBitmap(urls[0]), loadBitmap(urls[1])]);
