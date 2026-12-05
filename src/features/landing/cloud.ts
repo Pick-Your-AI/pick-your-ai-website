@@ -1,8 +1,8 @@
 /*
  * The live hero: a cloud of mint light. About 91,000 Gaussian points move as one flock, carried by
  * a slow fractal Brownian motion (fBm) field, coloured from deep teal through mint and aqua to cool
- * white in bands that drift with the same field. Scroll blows the cloud wide, takes it apart into
- * seven layers and puts it back together (see timeline.ts); the pointer parts it.
+ * white in bands that drift with the same field. It opens the page while the marble loads
+ * (stage.ts) and swirls with scroll (see timeline.ts); the pointer parts it.
  *
  * - The points (splat-gen.ts) are drawn as Gaussian point sprites. Each one works out its place in
  *   the vertex shader from the story's state, with no simulation state: a scroll position always
@@ -14,11 +14,11 @@
  * Frames are drawn on demand: on scroll, while the flock coasts to rest after the last scroll or
  * touch (COAST), and at a capped rate while the flow runs (not paused, on screen, motion allowed).
  */
-import { SHELL_HALF, SPLAT_FLOATS, generateSplats } from './splat-gen';
+import { BLOCK_HALF, SPLAT_FLOATS } from './splat-gen';
 
 type Vec3 = [number, number, number];
 
-const B = SHELL_HALF;
+const B = BLOCK_HALF;
 /** The flow's noise: cells per side of its tiling 3D texture. */
 const FLOW_CELLS = 32;
 /**
@@ -39,17 +39,11 @@ function flockCentre(orbit: number, live: number): Vec3 {
 }
 
 /** What the story asks the scene to show; all 0 – 1 except the camera. */
-export interface SceneState {
+export interface CloudState {
   /** Arrival: 0 a seed of light at the heart, 1 the cloud is out. 1 throughout the story. */
   burst: number;
-  /** How far the cloud has blown wide ("There's a lot of AI"). */
-  spread: number;
   /** How far the flock has swirled: its phase, keyed to scroll. */
   orbit: number;
-  /** How far the points have sorted into seven layers ("We take it apart"). */
-  layers: number;
-  /** How far the layers have come back together into the cloud ("You put it back together"). */
-  gather: number;
   /** Camera: angle round the cloud (radians), distance (m), eye and target heights (m). */
   yaw: number;
   distance: number;
@@ -139,11 +133,13 @@ in vec3 aNormal;
 in float aSeed;
 uniform mat4 uViewProj;
 uniform vec3 uFwd;
-uniform float uPixel, uBurst, uSpread, uOrbit, uLayers, uGather;
+uniform float uPixel, uBurst, uOrbit;
 // Life: the flock's live swing, how alive it is now (0 at rest), and a clock for sparks' twinkle.
 uniform float uLive, uLife, uPhase;
 uniform vec3 uPointer;
 uniform float uPointerOn, uHalo;
+// The whole cloud's opacity: 1, falling to 0 as it hands over to the stone.
+uniform float uFade;
 // Where the copy sits, in normalised device coordinates: points over it dim, so it stays legible.
 // xy the direction towards the copy, z where dimming starts along it, w where it is full.
 uniform vec4 uCopy;
@@ -185,27 +181,10 @@ void main() {
   vec3 body = rotY(q, swirl);
   // Its lower edge frays.
   body.xz += (vec2(noise(aRest * 5.0 + 11.0), noise(aRest * 5.0 + 23.0)) - 0.5) * 0.3 * (1.0 - base);
-
-  // Each point moves on its own schedule within a shared one, so the cloud streams, not slides.
-  float lag = fract(aSeed * 23.7) * 0.35;
-  float wide = smoothstep(lag, lag + 0.65, uSpread);
-  float sorted = smoothstep(lag, lag + 0.65, uLayers);
-  float home = smoothstep(lag, lag + 0.65, uGather);
-  // Blown wide: out along its own line from the heart, scattered.
-  vec3 p = body * (1.0 + 0.75 * wide) + curl * 1.6 * wide;
-  // Taken apart: seven layers, one above the other, each a flattened slice of the flock turning
-  // at its own pace.
-  float k = floor(fract(aSeed * 91.7) * 7.0) - 3.0;
-  vec3 slice = rotY(vec3(body.x, 0.0, body.z) * 1.05, uOrbit * (0.5 + 0.18 * k) + k * 0.9);
-  slice.y = k * 0.62 + body.y * 0.05;
-  p = mix(p, slice, sorted);
-  // Put back together: home to its place in the flock.
-  p = mix(p, body, home);
-  float apart = sorted * (1.0 - home);
+  vec3 p = body;
   vec3 cloud = heart + p;
-  // The fBm carries the cloud: a slow drift, also while nothing else moves (less across the
-  // layers, so they stay distinct).
-  cloud += flowWarp(cloud * 0.6 + vec3(0.0, uFlow * 3.0, 0.0)) * 0.36 * (1.0 - 0.6 * apart);
+  // The fBm carries the cloud: a slow drift, also while nothing else moves.
+  cloud += flowWarp(cloud * 0.6 + vec3(0.0, uFlow * 3.0, 0.0)) * 0.36;
   // A hand in the flock: along the pointer's line of sight the points part round it and curl
   // past it (measured across the view, so the near and far sides of the cloud both open), and
   // brighten.
@@ -253,6 +232,7 @@ void main() {
     cover = 0.0;
   }
   vec4 clip = uViewProj * vec4(pos, 1.0);
+  alpha *= uFade;
   alpha *= 1.0 - 0.92 * smoothstep(uCopy.z, uCopy.w, dot(clip.xy / clip.w, uCopy.xy));
   gl_Position = clip;
   gl_PointSize = clamp(size * uPixel / clip.w, 1.0, uHalo > 0.5 ? 160.0 : 48.0);
@@ -352,12 +332,9 @@ export class CloudScene {
   private vp = new Float32Array(16);
   private width = 1;
   private height = 1;
-  private state: SceneState = {
+  private state: CloudState = {
     burst: 1,
-    spread: 0,
     orbit: 0,
-    layers: 0,
-    gather: 0,
     yaw: 0.62,
     distance: 15.0,
     eyeY: 1.85,
@@ -376,16 +353,17 @@ export class CloudScene {
   private pointerOn = false;
   private pointerAmount = 0;
 
-  /** Builds the scene; the shaders compile in the background where the driver allows. */
+  /**
+   * Builds the scene in the stage's context (stage.ts); its two small programs compile fast, so it
+   * is up long before the stone. `splats` are shared with the stone (the same seeds).
+   */
   static async create(
+    gl: WebGL2RenderingContext,
     canvas: HTMLCanvasElement | OffscreenCanvas,
+    splats: Float32Array,
     reduced: boolean,
   ): Promise<CloudScene> {
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
-    if (!gl) throw new Error('WebGL2 unavailable');
     const progs = [compile(gl, VERT, FRAG), compile(gl, SVERT, SFRAG)];
-    // The CPU work overlaps the driver's compile.
-    const splats = generateSplats();
     await compiled(gl, progs);
     const [prog, sprog] = progs.map((p) => linked(gl, p)) as [WebGLProgram, WebGLProgram];
     return new CloudScene(gl, canvas, prog, sprog, splats, reduced);
@@ -463,18 +441,14 @@ export class CloudScene {
   }
 
   /** Set the story's state; returns true if it changed (and a frame is needed). */
-  setState(next: SceneState): boolean {
+  setState(next: CloudState): boolean {
     const s = this.state;
-    const changed = (Object.keys(next) as (keyof SceneState)[]).some(
+    const changed = (Object.keys(next) as (keyof CloudState)[]).some(
       (k) => Math.abs(next[k] - s[k]) > 1e-5,
     );
     if (!changed) return false;
     // Real movement drives the flock; the scroll's last tiny catch-up steps do not.
-    const moved =
-      Math.abs(next.spread - s.spread) +
-      Math.abs(next.orbit - s.orbit) +
-      Math.abs(next.layers - s.layers) +
-      Math.abs(next.gather - s.gather);
+    const moved = Math.abs(next.orbit - s.orbit);
     if (!this.reduced && moved > 1e-3) this.drive = 1;
     this.stateDirty = true;
     this.state = { ...next };
@@ -628,39 +602,31 @@ export class CloudScene {
     return busy;
   }
 
-  render() {
+  /**
+   * Draw the cloud. `fade` < 1: it is handing over to the stone, drawn over it, so the studio
+   * behind is left to the stone and the points fade out.
+   */
+  render(fade = 1) {
     const gl = this.gl;
     const s = this.state;
     gl.viewport(0, 0, this.width, this.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
     const heart = flockCentre(s.orbit, this.liveSwing());
     const out = this.cloudOut();
 
-    gl.disable(gl.BLEND);
-    gl.useProgram(this.prog);
-    gl.uniform3fv(this.u.uEye!, this.eye);
-    gl.uniform3fv(this.u.uRight!, this.right);
-    gl.uniform3fv(this.u.uUp!, this.up);
-    gl.uniform3fv(this.u.uFwd!, this.fwd);
-    gl.uniform2f(this.u.uTan!, this.tanY * this.aspect, this.tanY);
-    gl.uniform2f(this.u.uShift!, this.shift[0], this.shift[1]);
-    gl.uniform1f(this.u.uGlow!, this.reduced ? out * 0.6 : out);
-    gl.uniform3fv(this.u.uGlowPos!, heart);
-    gl.bindVertexArray(this.quad);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // The light: halos first, then the points over them.
+    if (fade >= 1) this.drawStudio(heart, out);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.sprog);
+    gl.uniform1f(this.su.uFade!, fade);
+    // The light: halos first, then the points over them.
     const su = this.su;
     gl.uniformMatrix4fv(su.uViewProj!, false, this.vp);
     gl.uniform3fv(su.uFwd!, this.fwd);
     gl.uniform1f(su.uPixel!, this.height / (2 * this.tanY));
     gl.uniform1f(su.uBurst!, s.burst);
-    gl.uniform1f(su.uSpread!, s.spread);
     gl.uniform1f(su.uOrbit!, s.orbit);
-    gl.uniform1f(su.uLayers!, s.layers);
-    gl.uniform1f(su.uGather!, s.gather);
     gl.uniform1f(su.uLive!, this.liveSwing());
     gl.uniform1f(su.uLife!, this.energy * this.energy);
     gl.uniform1f(su.uPhase!, this.phase);
@@ -678,6 +644,24 @@ export class CloudScene {
     gl.uniform1f(su.uHalo!, 0);
     gl.drawArrays(gl.POINTS, 0, this.splats);
     gl.bindVertexArray(null);
+    gl.depthMask(true);
+  }
+
+  /** The dark studio behind the cloud, the air round its heart lit a little. */
+  private drawStudio(heart: Vec3, out: number) {
+    const gl = this.gl;
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.prog);
+    gl.uniform3fv(this.u.uEye!, this.eye);
+    gl.uniform3fv(this.u.uRight!, this.right);
+    gl.uniform3fv(this.u.uUp!, this.up);
+    gl.uniform3fv(this.u.uFwd!, this.fwd);
+    gl.uniform2f(this.u.uTan!, this.tanY * this.aspect, this.tanY);
+    gl.uniform2f(this.u.uShift!, this.shift[0], this.shift[1]);
+    gl.uniform1f(this.u.uGlow!, this.reduced ? out * 0.6 : out);
+    gl.uniform3fv(this.u.uGlowPos!, heart);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   dispose() {

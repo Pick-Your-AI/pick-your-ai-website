@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SHELL_HALF, SPLAT_FLOATS, generateSplats } from '../../src/features/landing/splat-gen';
+import {
+  BLOCK_HALF,
+  SPLAT_FLOATS,
+  breakTime,
+  generateSplats,
+  returnTime,
+} from '../../src/features/landing/splat-gen';
 import {
   CHAPTER_WINDOWS,
   STORY_LENGTH,
@@ -11,43 +17,38 @@ import {
 
 const samples = (step = 0.01) =>
   Array.from({ length: Math.round(STORY_LENGTH / step) + 1 }, (_, i) => i * step);
+const whole = (u: number) => {
+  const s = sceneAt(u);
+  return s.dissolve === 0 || s.reform >= 1.05;
+};
 
 describe('landing story timeline', () => {
-  it('opens on the cloud, out and gathered, with the hero fully shown', () => {
+  it('opens on the whole block, with the hero fully shown', () => {
     const f = storyFrame(0, false);
-    expect(f.scene).toMatchObject({ burst: 1, spread: 0, layers: 0, gather: 0 });
+    expect(whole(0)).toBe(true);
     expect(f.hero.opacity).toBe(1);
     expect(f.hero.blur).toBe(0);
     expect(f.active).toBe(-1);
   });
 
-  it('blows the cloud wide, takes it apart and puts it back, never backwards', () => {
+  it('takes the block apart and puts it back, never backwards, and ends whole', () => {
     let prev = sceneAt(0);
     for (const u of samples()) {
       const s = sceneAt(u);
-      for (const k of ['spread', 'orbit', 'layers', 'gather'] as const)
-        expect(s[k], `${k} at u=${u}`).toBeGreaterThanOrEqual(prev[k]);
-      // It never comes back together before it has been taken apart.
-      if (s.gather > 0) expect(s.layers, `u=${u}`).toBe(1);
+      expect(s.dissolve, `u=${u}`).toBeGreaterThanOrEqual(prev.dissolve);
+      expect(s.reform, `u=${u}`).toBeGreaterThanOrEqual(prev.reform);
+      // It never starts coming back before it has come apart.
+      if (s.reform > 0) expect(s.dissolve, `u=${u}`).toBe(1.05);
       prev = s;
     }
-    expect(sceneAt(STORY_LENGTH).gather).toBe(1);
+    expect(whole(STORY_LENGTH)).toBe(true);
   });
 
   it('moves the scene and the hero continuously with scroll', () => {
     let prev = storyFrame(0, false);
     for (const u of samples(0.001).slice(1)) {
       const f = storyFrame(u, false);
-      for (const k of [
-        'spread',
-        'orbit',
-        'layers',
-        'gather',
-        'yaw',
-        'distance',
-        'eyeY',
-        'targetY',
-      ] as const)
+      for (const k of ['dissolve', 'orbit', 'reform', 'yaw', 'distance'] as const)
         expect(Math.abs(f.scene[k] - prev.scene[k]), `${k} at u=${u}`).toBeLessThan(0.01);
       expect(Math.abs(f.hero.opacity - prev.hero.opacity), `hero at u=${u}`).toBeLessThan(0.01);
       prev = f;
@@ -56,14 +57,14 @@ describe('landing story timeline', () => {
 
   it('shows each chapter over its part of the story', () => {
     const at = (i: number) => sceneAt(chapterRestPoint(i));
-    // 1: wide. 2: in seven layers. 3: coming back together. 4: whole again.
-    expect(at(0).spread).toBeGreaterThan(0.8);
-    expect(at(0).layers).toBe(0);
-    expect(at(1).layers).toBe(1);
-    expect(at(1).gather).toBe(0);
-    expect(at(2).gather).toBeGreaterThan(0);
-    expect(at(2).gather).toBeLessThan(1);
-    expect(at(3).gather).toBe(1);
+    // 1: coming apart. 2: apart. 3: coming back together. 4: whole again.
+    expect(at(0).dissolve).toBeGreaterThan(0);
+    expect(at(0).dissolve).toBeLessThan(1.05);
+    expect(at(1).dissolve).toBe(1.05);
+    expect(at(1).reform).toBe(0);
+    expect(at(2).reform).toBeGreaterThan(0);
+    expect(at(2).reform).toBeLessThan(1.05);
+    expect(at(3).reform).toBe(1.05);
   });
 
   it('never shows two chapters at once and never shows the hero over a chapter', () => {
@@ -106,9 +107,9 @@ describe('landing story timeline', () => {
           expect(c.blur).toBe(0);
           expect([0, 1]).toContain(c.opacity);
         }
-        states.add(`${f.scene.spread}/${f.scene.layers}/${f.scene.gather}`);
+        states.add(`${f.scene.dissolve}/${f.scene.reform}`);
       }
-      expect([...states]).toEqual(['0/0/0', '1/1/0', '1/1/1']);
+      expect([...states]).toEqual(['0/0', '1.05/0', '1.05/1.05']);
     });
 
     it('always has copy on screen: the hero, then one chapter after another', () => {
@@ -127,19 +128,19 @@ describe('landing story timeline', () => {
   });
 });
 
-describe("the cloud's points", () => {
+describe('the block as splats', () => {
   const data = generateSplats();
   const count = data.length / SPLAT_FLOATS;
-  const [hx, hy, hz] = SHELL_HALF;
+  const [hx, hy, hz] = BLOCK_HALF;
 
-  it('are deterministic, and dense enough to read as a cloud', () => {
+  it('is deterministic, and dense enough to read as stone', () => {
     expect(generateSplats()).toEqual(data);
     expect(count).toBeGreaterThan(50_000);
   });
 
-  it('are seeded on the shell that gives the flock its body, each facing out', () => {
+  it('puts every splat on a visible face of the block, facing out', () => {
     for (let i = 0; i < count; i += 97) {
-      const [x, y, z, nx, ny, nz, seed] = data.subarray(i * SPLAT_FLOATS, (i + 1) * SPLAT_FLOATS);
+      const [x, y, z, nx, ny, nz] = data.subarray(i * SPLAT_FLOATS, i * SPLAT_FLOATS + 6);
       expect(Math.abs(x!)).toBeLessThanOrEqual(hx + 1e-4);
       expect(y!).toBeGreaterThanOrEqual(0);
       expect(y!).toBeLessThanOrEqual(2 * hy + 1e-4);
@@ -149,8 +150,23 @@ describe("the cloud's points", () => {
       if (ny) expect(y!).toBeCloseTo(2 * hy, 4);
       if (nz) expect(z! * nz).toBeCloseTo(hz, 4);
       expect(Math.hypot(nx!, ny!, nz!)).toBeCloseTo(1, 5);
-      expect(seed!).toBeGreaterThanOrEqual(0);
-      expect(seed!).toBeLessThan(1);
+    }
+  });
+
+  it('breaks the top away first and brings the bottom back first', () => {
+    const avg = (f: (x: number, y: number, z: number) => number, y: number) => {
+      let s = 0;
+      for (let i = 0; i < 200; i++)
+        s += f(((i * 37) % 300) / 100 - 1.5, y, ((i * 53) % 260) / 100 - 1.3);
+      return s / 200;
+    };
+    expect(avg(breakTime, 3.9)).toBeLessThan(avg(breakTime, 0.1));
+    expect(avg(returnTime, 0.1)).toBeLessThan(avg(returnTime, 3.9));
+    for (const y of [0, 1, 2, 3, 4]) {
+      expect(breakTime(0.3, y, -0.2)).toBeGreaterThanOrEqual(0);
+      expect(breakTime(0.3, y, -0.2)).toBeLessThanOrEqual(1);
+      expect(returnTime(0.3, y, -0.2)).toBeGreaterThanOrEqual(0);
+      expect(returnTime(0.3, y, -0.2)).toBeLessThanOrEqual(1);
     }
   });
 });

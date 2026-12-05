@@ -1,21 +1,25 @@
 /*
- * The home page's opening: a pinned stage holding a live cloud of mint light (cloud.ts). Scrolling
- * blows it wide, takes it apart into seven layers and puts it back together (timeline.ts); the
- * pointer parts it. The renderer loads right after the first frame and draws in a worker where the
- * browser allows (scene-host.ts); wherever WebGL2 is missing, a still of the cloud stands in.
+ * The home page's opening: a pinned stage holding a live block of polished marble (marble.ts).
+ * Scrolling takes it apart into a cloud of Gaussian points and puts it back together (timeline.ts);
+ * dragging across it (or pressing Strike) chisels it. The renderer and the marble textures load
+ * right after the first frame, and draw in a worker where the browser allows (scene-host.ts); until the scene
+ * draws, and wherever WebGL2 is missing, a still of the same block stands in.
  *
  * All copy stays in the document in reading order. The canvas and the still are decorative and
- * hidden from assistive technology.
+ * hidden from assistive technology; the Strike button does everything the pointer does.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useBuilder } from '../../app/builder-context';
 import { Icon } from '../../components/icon';
-import stillLarge from '../../assets/landing/cloud-1920.avif';
-import stillSmall from '../../assets/landing/cloud-960.avif';
-import stillPortrait from '../../assets/landing/cloud-portrait.avif';
+import stillLarge from '../../assets/landing/block-1920.avif';
+import stillSmall from '../../assets/landing/block-960.avif';
+import stillPortrait from '../../assets/landing/block-portrait.avif';
+import wrapUrl from '../../assets/landing/marble-wrap.webp';
+import topUrl from '../../assets/landing/marble-top.webp';
 import {
   CHAPTER_WINDOWS,
+  cloudAt,
   STORY_LENGTH,
   chapterRestPoint,
   smoothstep,
@@ -23,7 +27,7 @@ import {
   wordReveal,
   type StoryFrame,
 } from './timeline';
-import type { SceneState } from './cloud';
+import type { StageState } from './stage';
 import type { SceneHost } from './scene-host';
 import './landing.css';
 
@@ -79,8 +83,9 @@ export default function LandingStory() {
   const storyRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const strikeRef = useRef<() => void>(() => undefined);
   const flowRef = useRef<(paused: boolean) => void>(() => undefined);
-  // The cloud flows until paused (WCAG 2.2.2); nothing flows, and there is no control, under
+  // The veins flow until paused (WCAG 2.2.2); nothing flows, and there is no control, under
   // reduced motion.
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(
@@ -114,11 +119,15 @@ export default function LandingStory() {
     let stageW = 1;
     let stageH = 1;
     let keyboard = false;
+    let drag: { x: number; y: number; t: number } | null = null;
     let dpr = 1;
 
     const q = <T extends HTMLElement>(sel: string) => stage.querySelector<T>(sel)!;
     const hero = q('.story-hero');
     const cue = q('.story-cue');
+    const carving = Array.from(
+      stage.querySelectorAll<HTMLElement>('.story-hint > span, .story-strike'),
+    );
     const chapters = Array.from(stage.querySelectorAll<HTMLElement>('.story-chapter')).map(
       (el) => ({
         el,
@@ -165,19 +174,24 @@ export default function LandingStory() {
     };
 
     let frame: StoryFrame = storyFrame(scrollU(), reduced);
-    // Arrival: once the scene can draw, the cloud bursts out of a seed of light at its heart (about
-    // 2.4 s, under the 5 s WCAG 2.2.2 allows). Skipped under reduced motion and mid-story.
-    let introStart = -1;
-    let intro = 1;
-    const INTRO_MS = 2400;
-    // Eased in and out: the seed glows while the canvas fades in, bursts, then settles.
-    const arriving = (s: SceneState): SceneState =>
-      intro >= 1 ? s : { ...s, burst: intro * intro * (3 - 2 * intro) };
+    // The stage opens on the cloud and brings the marble in behind it (stage.ts); carving waits
+    // until the stone is whole.
+    let stoneReady = false;
+    const stageState = (f: StoryFrame, u: number): StageState => ({
+      stone: f.scene,
+      cloud: cloudAt(u),
+    });
     const apply = (f: StoryFrame) => {
-      frame = { ...f, scene: arriving(f.scene) };
+      frame = f;
       setStyle(hero, f.hero.opacity, f.hero.blur, f.hero.y);
       hero.style.pointerEvents = f.hero.opacity > 0.5 ? '' : 'none';
       cue.style.opacity = f.cue.toFixed(3);
+      // The carving hint belongs to the whole block: hidden while it is apart (Pause stays).
+      const whole = stoneReady && (frame.scene.dissolve < 0.02 || frame.scene.reform > 1.04);
+      for (const el of carving) {
+        el.style.opacity = whole ? '1' : '0';
+        el.style.visibility = whole ? '' : 'hidden';
+      }
       f.chapters.forEach((c, i) => {
         const chapter = chapters[i];
         if (!chapter) return;
@@ -186,9 +200,13 @@ export default function LandingStory() {
         if (c.opacity <= 0.002) return;
         chapter.words.forEach((w, j) => {
           const r = reduced ? (c.enter > 0 ? 1 : 0) : wordReveal(c.enter, j, chapter.words.length);
+          const moving = !reduced && r < 0.995;
+          // (The same text-shadow blur as setStyle: no CSS filter anywhere on the copy.)
           w.style.opacity = r.toFixed(3);
-          w.style.filter = !reduced && r < 0.995 ? `blur(${px((1 - r) * 10)})` : '';
-          w.style.transform = !reduced && r < 0.995 ? `translate3d(0, ${(1 - r) * 0.32}em, 0)` : '';
+          w.classList.toggle('story-soft', moving);
+          if (moving) w.style.setProperty('--story-blur', px((1 - r) * 14));
+          else w.style.removeProperty('--story-blur');
+          w.style.transform = moving ? `translate3d(0, ${(1 - r) * 0.32}em, 0)` : '';
         });
         const body = reduced ? (c.enter > 0 ? 1 : 0) : smoothstep(0.35, 1, c.enter);
         for (const el of chapter.rest) {
@@ -209,12 +227,11 @@ export default function LandingStory() {
         shown += (target - shown) * (1 - Math.exp(-dt / 0.11));
         if (Math.abs(target - shown) < 1e-4) shown = target;
       }
-      if (introStart >= 0 && intro < 1) intro = Math.min(1, (now - introStart) / INTRO_MS);
       apply(storyFrame(shown, reduced));
       markHeader();
-      // The scene draws itself (scene-host.ts); it only needs to know where the story is.
-      scene?.setState(frame.scene);
-      if (shown !== target || intro < 1) raf = requestAnimationFrame(tick);
+      // The stage draws itself (scene-host.ts); it only needs to know where the story is.
+      scene?.setState(stageState(frame, shown));
+      if (shown !== target) raf = requestAnimationFrame(tick);
     };
     const wake = () => {
       if (raf || disposed) return;
@@ -239,23 +256,61 @@ export default function LandingStory() {
       const f = storyFrame(scrollU(), reduced);
       if (chapter && f.active !== index) scrollToU(chapterRestPoint(index));
       // (Pause works from anywhere in the story: focusing it moves nothing.)
-      else if (e.target.closest('.story-hero') && f.hero.opacity < 0.9) scrollToU(0);
+      else if (e.target.closest('.story-hero, .story-hint > .story-strike') && f.hero.opacity < 0.9)
+        scrollToU(0);
     };
 
-    // A hand in the cloud: the points part round the pointer (or a finger) and brighten.
-    const onMove = (e: PointerEvent) => {
+    // -- the chisel -------------------------------------------------------------------------------
+    const local = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      scene?.pointer(e.clientX - rect.left, e.clientY - rect.top, true);
+      return [e.clientX - rect.left, e.clientY - rect.top] as const;
+    };
+    const carved = (ok: boolean) => {
+      if (ok) stage.dataset.carved = 'true';
+      return ok;
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!scene || e.button !== 0) return;
+      const [x, y] = local(e);
+      // Capture at once (a drag can start on stone); the strike itself is answered asynchronously.
+      canvas.setPointerCapture(e.pointerId);
+      drag = { x, y, t: performance.now() };
+      void scene.strikeAt(x, y).then(carved);
+    };
+    let hovering = false;
+    const onMove = (e: PointerEvent) => {
+      if (!scene) return;
+      const [x, y] = local(e);
+      scene.pointer(x, y, true);
+      if (e.pointerType === 'mouse' && !hovering) {
+        hovering = true;
+        void scene.hover(x, y).then((over) => {
+          hovering = false;
+          canvas.style.cursor = over ? 'crosshair' : '';
+        });
+      }
+      if (!drag) return;
+      const now = performance.now();
+      // A stroke is a row of strikes, one per ~20 px and no faster than ~22 a second.
+      if (Math.hypot(x - drag.x, y - drag.y) < 20 || now - drag.t < 45) return;
+      void scene.strikeAt(x, y).then(carved);
+      drag = { x, y, t: now };
+    };
+    const onUp = () => {
+      drag = null;
     };
     const onLeave = () => {
       scene?.pointer(0, 0, false);
+    };
+    strikeRef.current = () => {
+      void scene?.strikeSomewhere().then(carved);
     };
 
     const onResize = () => {
       measure();
       wake();
     };
-    // The cloud flows while not paused, not reduced, and the story is on screen.
+    // The veins flow while not paused, not reduced, and the story is on screen.
     let flowPaused = false;
     let onScreen = true;
     const syncFlow = () => scene?.setFlow(!flowPaused && !reduced && onScreen);
@@ -267,8 +322,10 @@ export default function LandingStory() {
       reduced = reducedQuery.matches;
       // The Pause button goes away under reduced motion: keep keyboard focus in the story.
       if (reduced && document.activeElement?.classList.contains('story-pause')) {
-        stage.tabIndex = -1;
-        stage.focus({ preventScroll: true });
+        const strike = stage.querySelector<HTMLElement>('.story-strike');
+        const target = strike && strike.style.visibility !== 'hidden' ? strike : stage;
+        if (target === stage) stage.tabIndex = -1;
+        target.focus({ preventScroll: true });
       }
       setStill(reduced);
       scene?.setReduced(reduced);
@@ -286,28 +343,32 @@ export default function LandingStory() {
 
     const boot = async () => {
       try {
-        // Split out on purpose: the renderer loads after first paint.
+        // Split out on purpose: the renderer and the marble load after first paint.
         const { startScene } = await import('./scene-host');
         dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-        if (!reduced && scrollU() < 0.05) {
-          intro = 0; // the scene's first frame is the seed of light
-          apply(storyFrame(scrollU(), reduced));
-        }
+        const u = scrollU();
         const host = await startScene({
           canvas,
+          faces: [wrapUrl, topUrl],
           reduced,
           size: [stageW, stageH, dpr],
-          state: arriving(storyFrame(scrollU(), reduced).scene),
+          state: stageState(storyFrame(u, reduced), u),
+          onStone: (ok) => {
+            if (!ok || disposed) return; // no marble: the cloud stays, without carving
+            stoneReady = true;
+            stage.dataset.scene = 'ready';
+            apply(storyFrame(scrollU(), reduced));
+          },
         });
         if (disposed) {
           host.dispose();
           return;
         }
         scene = host;
-        stage.dataset.scene = 'ready';
+        // The cloud is up: the canvas fades in over the studio.
+        stage.dataset.scene = 'cloud';
         setReady(true);
         syncFlow();
-        if (intro < 1) introStart = performance.now();
         wake();
       } catch (error) {
         scene = null;
@@ -320,20 +381,41 @@ export default function LandingStory() {
     measure();
     apply(storyFrame(scrollU(), reduced));
     markHeader();
-    // Right after the first frame (not at idle): the scene's heavy work runs in a worker.
+    // After the page's first paint: creating the WebGL context wakes the GPU process, and doing that
+    // while the copy is still being painted delayed that paint (and froze the first frames) in a
+    // cold browser. Everything heavy after that runs in a worker.
     let bootTimer = 0;
-    const bootFrame = requestAnimationFrame(() => {
-      bootTimer = window.setTimeout(() => void boot(), 0);
-    });
+    let bootFrame = 0;
+    let painted: PerformanceObserver | null = null;
+    const startBoot = () => {
+      painted?.disconnect();
+      painted = null;
+      if (bootFrame || disposed) return;
+      bootFrame = requestAnimationFrame(() => {
+        bootTimer = window.setTimeout(() => void boot(), 0);
+      });
+    };
+    if (
+      typeof PerformanceObserver !== 'undefined' &&
+      PerformanceObserver.supportedEntryTypes?.includes('paint')
+    ) {
+      painted = new PerformanceObserver((list) => {
+        if (list.getEntriesByName('first-contentful-paint').length) startBoot();
+      });
+      painted.observe({ type: 'paint', buffered: true });
+      bootTimer = window.setTimeout(startBoot, 1500); // in case a paint entry never comes
+    } else startBoot();
 
     window.addEventListener('scroll', wake, { passive: true });
     window.addEventListener('resize', onResize);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointerdown', onPointerDownAny, true);
     story.addEventListener('focusin', onFocusIn);
+    canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
     canvas.addEventListener('pointerleave', onLeave);
-    canvas.addEventListener('pointercancel', onLeave);
     reducedQuery.addEventListener('change', onReduced);
     visibility.observe(story);
     void document.fonts?.ready.then(() => {
@@ -346,19 +428,23 @@ export default function LandingStory() {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(bootFrame);
       clearTimeout(bootTimer);
+      painted?.disconnect();
       window.removeEventListener('scroll', wake);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('pointerdown', onPointerDownAny, true);
       story.removeEventListener('focusin', onFocusIn);
+      canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('pointerleave', onLeave);
-      canvas.removeEventListener('pointercancel', onLeave);
       reducedQuery.removeEventListener('change', onReduced);
       visibility.disconnect();
       chromeSize.disconnect();
       delete root.dataset.story;
       scene?.dispose();
+      strikeRef.current = () => undefined;
       flowRef.current = () => undefined;
     };
   }, []);
@@ -371,7 +457,7 @@ export default function LandingStory() {
       style={{ '--story-span': STORY_LENGTH + 1 } as CSSProperties}
     >
       <div ref={stageRef} className="story-stage" data-scene="loading">
-        {/* Only where the scene cannot run: a still of the cloud (upright screens framed apart). */}
+        {/* Only where the scene cannot run: a still of its first frame (upright screens framed apart). */}
         {failed ? (
           <picture>
             <source media="(max-aspect-ratio: 4/5)" srcSet={stillPortrait} />
@@ -437,19 +523,33 @@ export default function LandingStory() {
           </div>
         ))}
 
-        {ready && !still ? (
-          <button
-            className="story-pause"
-            type="button"
-            aria-label={paused ? "Play the cloud's motion" : "Pause the cloud's motion"}
-            onClick={() => {
-              flowRef.current(!paused);
-              setPaused(!paused);
-            }}
-          >
-            {paused ? 'Play' : 'Pause'}
+        <div className="story-hint" hidden={!ready}>
+          {/* One of these shows: pointer or touch, and a shorter line on narrow screens. */}
+          <span className="story-hint-drag">
+            <span className="story-hint-long">Drag across the stone to carve it.</span>
+            <span className="story-hint-short">Drag to carve.</span>
+          </span>
+          <span className="story-hint-tap">
+            <span className="story-hint-long">Tap the stone to carve it.</span>
+            <span className="story-hint-short">Tap to carve.</span>
+          </span>
+          <button className="story-strike" type="button" onClick={() => strikeRef.current()}>
+            Strike
           </button>
-        ) : null}
+          {still ? null : (
+            <button
+              className="story-pause"
+              type="button"
+              aria-label={paused ? "Play the marble's motion" : "Pause the marble's motion"}
+              onClick={() => {
+                flowRef.current(!paused);
+                setPaused(!paused);
+              }}
+            >
+              {paused ? 'Play' : 'Pause'}
+            </button>
+          )}
+        </div>
 
         <div className="story-cue" aria-hidden="true">
           <span>Scroll</span>

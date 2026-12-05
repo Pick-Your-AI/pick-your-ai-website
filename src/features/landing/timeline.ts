@@ -1,26 +1,26 @@
 /*
  * The landing story's choreography: one pure function from scroll position to everything the stage
  * shows. Scroll is measured in viewport heights from the top of the story (`u`); the stage stays
- * pinned for STORY_LENGTH of them. The picture is the live cloud of mint light (cloud.ts):
+ * pinned for STORY_LENGTH of them. The picture is the live marble scene (marble.ts):
  *
- *   hero       the cloud, drifting                                      "Find AI that fits you."
- *   chapter 1  the cloud blows wide                                     "There's a lot of AI."
- *   chapter 2  its points sort into seven layers, each turning          "We take it apart."
- *   chapter 3  the layers close back into the cloud                     "You put it back together."
- *   chapter 4  the call to action beside the whole cloud
+ *   hero       a polished block of marble                              "Find AI that fits you."
+ *   chapter 1  the block starts to come apart, top first               "There's a lot of AI."
+ *   chapter 2  the block is a cloud of points, turning slowly          "We take it apart."
+ *   chapter 3  the points fly home and the block re-forms, bottom up   "You put it back together."
+ *   chapter 4  the call to action beside the whole block
  *
- * The camera walks round the cloud the whole way. Reduced motion keeps the same order but cuts
- * between three still states: the cloud, the layers, the cloud again.
+ * The camera walks round the block the whole way. Reduced motion keeps the same order but cuts
+ * between three still states: whole, apart, whole again.
  */
-import type { SceneState } from './cloud';
+import type { CloudState } from './cloud';
+import type { SceneState } from './marble';
 
 export const STORY_LENGTH = 6;
 
-/** Scroll spans (in u) for the scene's movements. */
-export const SPREAD: readonly [number, number] = [0.5, 1.4];
-export const ORBIT: readonly [number, number] = [1.4, 3.5];
-export const LAYERS: readonly [number, number] = [1.7, 2.5];
-export const GATHER: readonly [number, number] = [3.3, 4.6];
+/** Scroll spans (in u) for the scene's three movements. */
+export const DISSOLVE: readonly [number, number] = [0.9, 2.0];
+export const ORBIT: readonly [number, number] = [1.8, 3.5];
+export const REFORM: readonly [number, number] = [3.35, 4.7];
 
 /** Where each chapter's copy is readable, as [enter start, fully in, exit start, fully out] in u. */
 export const CHAPTER_WINDOWS: readonly (readonly [number, number, number, number])[] = [
@@ -67,29 +67,43 @@ const ease = (a: number, b: number, x: number) => {
   return 0.5 - 0.5 * Math.cos(Math.PI * t);
 };
 
+type Camera = Pick<SceneState, 'yaw' | 'distance' | 'eyeY' | 'targetY'>;
+
+/** The camera at scroll position u, framing a block `apart` (0 whole, 1 a cloud). */
+function camera(u: number, apart: number): Camera {
+  // The camera walks round the block.
+  const walk = ease(0.3, 5.2, u);
+  return {
+    // A quarter turn: the story ends on the block's next corner, as it began on this one.
+    yaw: 0.62 + (Math.PI / 2) * walk,
+    // Stepping back while it is apart, and looking a little higher, so the cloud stays in frame.
+    distance: 13.4 + 1.2 * apart,
+    eyeY: 1.35 + 0.5 * apart,
+    targetY: 2.0 + 0.4 * apart,
+  };
+}
+
 /** The scene at scroll position u. */
 export function sceneAt(u: number): SceneState {
-  // The camera walks round the cloud.
-  const walk = ease(0.3, 5.2, u);
-  const spread = ease(SPREAD[0], SPREAD[1], u);
-  const layers = ease(LAYERS[0], LAYERS[1], u);
-  const gather = ease(GATHER[0], GATHER[1], u);
-  const apart = spread * (1 - gather);
-  const stacked = layers * (1 - gather);
+  const apart = smoothstep(DISSOLVE[0], DISSOLVE[1], u) * (1 - smoothstep(REFORM[0], REFORM[1], u));
   return {
-    burst: 1,
-    spread,
+    dissolve: 1.05 * ease(DISSOLVE[0], DISSOLVE[1], u),
     orbit: ease(ORBIT[0], ORBIT[1], u),
-    layers,
-    gather,
-    // A quarter turn: the story ends on the cloud's other side, as it began on this one.
-    yaw: 0.62 + (Math.PI / 2) * walk,
-    // Stepping back while it is wide, so it stays in frame, and looking down on the layers, so
-    // each reads as a ring.
-    distance: 15.0 + 1.6 * apart,
-    eyeY: 1.85 + 0.5 * apart + 3.2 * stacked,
-    targetY: 2.4 + 0.3 * apart + 0.3 * stacked,
+    reform: 1.05 * ease(REFORM[0], REFORM[1], u),
+    spread: 1,
+    ...camera(u, apart),
   };
+}
+
+/**
+ * The opening cloud at scroll position u (cloud.ts). It is on screen while the marble loads
+ * (stage.ts); if the visitor scrolls before then, it swirls as the stone's own cloud will (it does
+ * not blow wide: the stone's cloud never does, and the two are cross-faded when the stone takes
+ * over mid-story). It is framed as the stone's camera frames the stone's cloud, so the cloud is
+ * where the block will be (stage.ts eases the camera in as the block assembles).
+ */
+export function cloudAt(u: number): CloudState {
+  return { burst: 1, orbit: ease(ORBIT[0], ORBIT[1], u), ...camera(u, 1) };
 }
 
 /** The scroll offset (in u) at which a chapter's copy is fully shown: where keyboard focus lands. */
@@ -122,7 +136,7 @@ function chapterText(
   }
   const enter = span(w[0], w[1], u);
   const exit = smoothstep(w[2], w[3], u);
-  // The copy only fades on the way out; on the way in its words do the work (wordReveal).
+  // The block only fades on the way out; on the way in its words do the work (wordReveal).
   return { enter, opacity: (enter > 0 ? 1 : 0) * (1 - exit), blur: exit * 6, y: -exit * 24 };
 }
 
@@ -137,13 +151,12 @@ export function storyFrame(uRaw: number, reduced: boolean): StoryFrame {
   });
 
   if (reduced) {
-    // Three still states, each held while its chapters are on screen: the cloud, the layers (as
-    // chapter 2 shows them), the cloud again.
+    // Three still states, each held while its chapters are on screen.
     const at =
       u < CHAPTER_WINDOWS[1]![0]
         ? 0
         : u < CHAPTER_WINDOWS[2]![0]
-          ? chapterRestPoint(1)
+          ? (ORBIT[0] + ORBIT[1]) / 2
           : STORY_LENGTH;
     return {
       scene: sceneAt(at),

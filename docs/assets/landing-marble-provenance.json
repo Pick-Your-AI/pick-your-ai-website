@@ -1,0 +1,27 @@
+{
+  "tool": "diffusers 0.41.0, StableDiffusionXLPipeline, local GPU (RTX 4070 Ti), fp16",
+  "model": "stabilityai/stable-diffusion-xl-base-1.0 (fp16)",
+  "license": "CreativeML Open RAIL++-M (commercial use permitted under its use-based restrictions)",
+  "prompt": "flat orthographic scan of a polished Phantom White marble slab surface, brilliant white marble with bold jet black diagonal wavy bands like folded geological strata, crisp high contrast edges, thin white quartz veins through the black bands, grey feathering at band edges, fine hairline veins, photographic, ultra detailed, 8k texture, even diffuse lighting, fills the frame",
+  "negative_prompt": "perspective, shadow, vignette, glare, reflection, frame, border, text, watermark, logo, blurry, low contrast, cartoon, painting, tiles, grout",
+  "steps": 40,
+  "guidance_scale": 6.0,
+  "post_processing": "none; re-encoded from the generated PNG to WebP quality 88",
+  "files": [
+    {
+      "file": "src/assets/landing/marble-wrap.webp",
+      "seed": 103,
+      "size": [1536, 640],
+      "generated_utc": "2026-12-04T09:15:30Z",
+      "role": "the four sides, unrolled (front, right, back)"
+    },
+    {
+      "file": "src/assets/landing/marble-top.webp",
+      "seed": 39,
+      "size": [1024, 1024],
+      "generated_utc": "2026-12-04T08:40:19Z",
+      "role": "the top face"
+    }
+  ],
+  "candidates_generated": 13
+}
