@@ -143,8 +143,7 @@ export default function LegalPage() {
               GitHub by the organization&apos;s maintainers, not by the bot.
             </li>
             <li>
-              Use of the server and the bot is subject to Discord&apos;s Terms of Service and
-              the{' '}
+              Use of the server and the bot is subject to Discord&apos;s Terms of Service and the{' '}
               <a className="text-link" href={`${ORG_REPO}/blob/main/CODE_OF_CONDUCT.md`}>
                 Pick Your AI Code of Conduct
               </a>
