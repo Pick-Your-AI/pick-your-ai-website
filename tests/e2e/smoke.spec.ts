@@ -150,9 +150,14 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
     'My Builds',
     'Methodology',
     'About',
+    'Voice Demo',
   ]) {
     await expect(header.getByRole('link', { name: label })).toBeVisible();
   }
+  await expect(header.getByRole('link', { name: 'Voice Demo' })).toHaveAttribute(
+    'href',
+    'https://voicedemo.pickyour.ai',
+  );
   await expect(header.locator('.header-build')).toContainText('Your stack');
   await expect(page.locator('footer .footer-bottom')).toContainText('DEMONSTRATION ONLY');
   // The mock's design system is loaded (semantic classes, not utility classes).
