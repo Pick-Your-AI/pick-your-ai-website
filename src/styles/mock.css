@@ -3656,6 +3656,8 @@ html.light .choice-cell {
     left: 0;
     right: 0;
     height: auto;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
     margin: 0;
     background: #101d28;
     border-bottom: 1px solid #39524c;
