@@ -66,7 +66,7 @@ test('Save a copy opens the builder with a visible local failure and an export',
 }, testInfo) => {
   await page.goto('/templates');
   await page
-    .getByRole('button', { name: /Use this starter|Start with/i })
+    .getByRole('button', { name: /^Use this build/ })
     .first()
     .click();
   await expect(page).toHaveURL(/\/builder$/);
