@@ -70,7 +70,19 @@ test('Save a copy opens the builder with a visible local failure and an export',
     .first()
     .click();
   await expect(page).toHaveURL(/\/builder$/);
-  await page.goto('/builds');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const id = localStorage.getItem('pyai.currentBuildId');
+        const raw = id && localStorage.getItem(`pyai.build.${id}`);
+        return raw ? JSON.parse(raw).build.selections.length : 0;
+      }),
+    )
+    .toBeGreaterThanOrEqual(2);
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'My Builds' })
+    .click();
   await expect(page.getByRole('button', { name: 'Save a copy', exact: true })).toBeVisible();
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
