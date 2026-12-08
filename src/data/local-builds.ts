@@ -4,7 +4,7 @@
  * not silently dropped or "repaired".
  */
 import type { BuildSnapshot } from '../contracts';
-import { validateContract, validatorsReady } from '../contracts';
+import { isComponentKind, validateContract, validatorsReady } from '../contracts';
 import { DataError } from './errors';
 import type { BuildRepository, SavedBuildSummary, StoredBuild } from './types';
 
@@ -41,7 +41,7 @@ export function defaultStorage(): KeyValueStorage {
 
 /** Drafts with fewer than two selections are not yet schema-valid snapshots; validate the rest. */
 export function validateDraftBuild(build: unknown): string | null {
-  if (!build || typeof build !== 'object') return 'not an object';
+  if (!build || typeof build !== 'object' || Array.isArray(build)) return 'not an object';
   const b = build as BuildSnapshot;
   const candidate =
     Array.isArray(b.selections) && b.selections.length < 2
@@ -79,10 +79,16 @@ export function parseStoredBuild(raw: string): StoredBuild {
   } catch (cause) {
     throw new DataError('malformed', 'Saved build is not valid JSON.', { cause });
   }
+  return validateStoredBuildRecord(data);
+}
+
+/** Validate the complete browser envelope before a consumer can use its history. */
+function validateStoredBuildRecord(data: unknown): StoredBuild {
   const d = data as Partial<StoredBuild>;
   if (
     !d ||
     typeof d !== 'object' ||
+    Array.isArray(d) ||
     !d.build ||
     !Array.isArray(d.revisions) ||
     !Array.isArray(d.changes)
@@ -94,6 +100,30 @@ export function parseStoredBuild(raw: string): StoredBuild {
     throw new DataError('malformed', `Saved build is invalid: ${problem}`, {
       contract: 'BuildSnapshot',
     });
+  for (const revision of d.revisions) {
+    if (validateDraftBuild(revision) || revision.id !== d.build.id) {
+      throw new DataError('malformed', 'Saved build revision history is invalid.', {
+        contract: 'BuildSnapshot',
+      });
+    }
+  }
+  for (const change of d.changes) {
+    if (
+      !change ||
+      typeof change !== 'object' ||
+      Array.isArray(change) ||
+      !Number.isInteger(change.revision) ||
+      change.revision < 1 ||
+      typeof change.at !== 'string' ||
+      typeof change.summary !== 'string' ||
+      !Array.isArray(change.changedKinds) ||
+      !Array.from(change.changedKinds).every(
+        (kind) => typeof kind === 'string' && isComponentKind(kind),
+      )
+    ) {
+      throw new DataError('malformed', 'Saved build change history is invalid.');
+    }
+  }
   return d as StoredBuild;
 }
 
@@ -153,6 +183,7 @@ export class LocalBuildRepository implements BuildRepository {
 
   async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
     await validatorsReady;
+    validateStoredBuildRecord(stored);
     const id = stored.build.id;
     const raw = this.storage.getItem(PREFIX + id);
     if (raw && expectedRevision !== null) {
@@ -165,8 +196,6 @@ export class LocalBuildRepository implements BuildRepository {
         );
       }
     }
-    const problem = validateDraftBuild(stored.build);
-    if (problem) throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
     try {
       this.storage.setItem(PREFIX + id, JSON.stringify(stored));
     } catch (cause) {
