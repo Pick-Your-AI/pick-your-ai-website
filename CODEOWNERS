@@ -5,3 +5,9 @@
 # Vendored research contract: change only through `npm run contracts:update` at a reviewed upstream SHA.
 /contracts/           @CompleteDotTech @BunsDev
 /.github/workflows/   @CompleteDotTech @BunsDev
+
+# Vocabulary foundation, glossary, roadmap, and agent instructions (branch-protection enforcement is configured separately).
+/INDEX.md             @Pick-Your-AI/lead-maintainers-main-website
+/GLOSSARY.md          @Pick-Your-AI/lead-maintainers-main-website
+/ROADMAP.md           @Pick-Your-AI/lead-maintainers-main-website
+/AGENTS.md            @Pick-Your-AI/lead-maintainers-main-website
