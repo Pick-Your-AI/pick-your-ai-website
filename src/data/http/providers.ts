@@ -14,11 +14,12 @@
  */
 import type { BuildSnapshot, CatalogSnapshot, ComponentKind, ContractName } from '../../contracts';
 import { BASELINE_GRAPH, BASELINE_RULESET } from '../../contracts';
-import { DataError } from '../errors';
+import { DataError, isDataError } from '../errors';
 import { LocalBuildRepository } from '../local-builds';
 import { ProvenanceEvidenceProvider } from '../shared';
 import type {
   BuildRepository,
+  BuildSaveResult,
   CatalogRepository,
   CompatibilityEvaluator,
   CompatibleOption,
@@ -256,9 +257,22 @@ export class HttpResourceEstimateProvider implements ResourceEstimateProvider {
 export class HttpBuildRepository implements BuildRepository {
   private readonly client: ContractHttpClient;
   private readonly local: LocalBuildRepository;
+  private readonly cacheWrites = new Map<string, Promise<void>>();
+  private readonly forgotten = new Map<string, number>();
   constructor(client: ContractHttpClient, local = new LocalBuildRepository()) {
     this.client = client;
     this.local = local;
+  }
+  private async withCache(buildId: string, operation: () => Promise<void>): Promise<void> {
+    const previous = this.cacheWrites.get(buildId) ?? Promise.resolve();
+    // A failed cache operation must not prevent subsequent recovery or Forget.
+    const pending = previous.then(operation, operation);
+    this.cacheWrites.set(buildId, pending);
+    try {
+      await pending;
+    } finally {
+      if (this.cacheWrites.get(buildId) === pending) this.cacheWrites.delete(buildId);
+    }
   }
   list(): Promise<SavedBuildSummary[]> {
     // v1 has no list endpoint; the browser keeps an index of builds it created.
@@ -269,9 +283,10 @@ export class HttpBuildRepository implements BuildRepository {
     requireArtifactId('BuildSnapshot', value, buildId);
     return { build: value, revisions: [value], changes: [] };
   }
-  async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
+  async save(stored: StoredBuild, expectedRevision: number | null): Promise<BuildSaveResult> {
     const b = stored.build;
     const { id, revision } = b;
+    const generation = this.forgotten.get(id);
     // A saved revision must permit an exact +1 step in JavaScript. Capture the
     // submitted identity before awaiting so caller mutation cannot retarget it.
     const nextRevision = expectedRevision === null ? 1 : expectedRevision + 1;
@@ -303,12 +318,43 @@ export class HttpBuildRepository implements BuildRepository {
         contract: 'BuildSnapshot',
       });
     }
-    const saved = { ...stored, build: value };
-    await this.local.save(saved, null);
+    // A previous acknowledgement may carry diagnostics that must not be persisted.
+    const saved = { build: value, revisions: stored.revisions, changes: stored.changes };
+    try {
+      await this.withCache(id, async () => {
+        if (this.forgotten.get(id) !== generation) return;
+        for (;;) {
+          let cachedRevision = 0;
+          try {
+            cachedRevision = (await this.local.get(id)).build.revision;
+          } catch (error) {
+            if (!isDataError(error) || error.kind !== 'not_found') throw error;
+          }
+          if (cachedRevision > revision) return;
+          try {
+            await this.local.save(saved, cachedRevision);
+            return;
+          } catch (error) {
+            // Re-read if another repository instance changed the head while we awaited it.
+            if (!isDataError(error) || error.kind !== 'conflict') throw error;
+          }
+        }
+      });
+    } catch {
+      // Only browser bookkeeping is caught: HTTP and response validation errors still reject.
+      return {
+        ...saved,
+        cacheWarning: `Revision ${revision} was saved to the API, but this browser could not update its local copy or list. Export the build before leaving this page.`,
+      };
+    }
     return saved;
   }
   remove(buildId: string): Promise<void> {
-    return this.local.remove(buildId); // v1 has no delete; forget locally only.
+    // v1 has no DELETE: forget the browser copy and fence older in-flight acknowledgements.
+    return this.withCache(buildId, async () => {
+      await this.local.remove(buildId);
+      this.forgotten.set(buildId, (this.forgotten.get(buildId) ?? 0) + 1);
+    });
   }
 }
 

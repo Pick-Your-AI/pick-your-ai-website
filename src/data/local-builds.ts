@@ -27,16 +27,25 @@ function memoryStorage(): KeyValueStorage {
 }
 
 export function defaultStorage(): KeyValueStorage {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('pyai.probe', '1');
-      localStorage.removeItem('pyai.probe');
-      return localStorage;
+  // Only non-browser consumers get an intentional, per-instance ephemeral store.
+  if (typeof window === 'undefined') return memoryStorage();
+
+  // Resolve storage for each operation so denial can recover in this instance.
+  // Do not probe with writes: readable records must survive write restrictions.
+  const withBrowserStorage = <T>(operation: (storage: Storage) => T): T => {
+    try {
+      const storage = window.localStorage;
+      if (storage) return operation(storage);
+    } catch (cause) {
+      throw new DataError('unsupported', 'Browser storage is unavailable.', { cause });
     }
-  } catch {
-    /* private mode or disabled storage */
-  }
-  return memoryStorage();
+    throw new DataError('unsupported', 'Browser storage is unavailable.');
+  };
+  return {
+    getItem: (key) => withBrowserStorage((storage) => storage.getItem(key)),
+    setItem: (key, value) => withBrowserStorage((storage) => storage.setItem(key, value)),
+    removeItem: (key) => withBrowserStorage((storage) => storage.removeItem(key)),
+  };
 }
 
 /** Drafts with fewer than two selections are not yet schema-valid snapshots; validate the rest. */
@@ -97,6 +106,17 @@ export function parseStoredBuild(raw: string): StoredBuild {
   return d as StoredBuild;
 }
 
+/** A valid snapshot under another browser key is still an unreadable record. */
+function parseStoredBuildForId(raw: string, buildId: string): StoredBuild {
+  const stored = parseStoredBuild(raw);
+  if (stored.build.id !== buildId) {
+    throw new DataError('malformed', 'Saved build does not match its browser storage key.', {
+      contract: 'BuildSnapshot',
+    });
+  }
+  return stored;
+}
+
 export class LocalBuildRepository implements BuildRepository {
   private readonly storage: KeyValueStorage;
   constructor(storage: KeyValueStorage = defaultStorage()) {
@@ -104,12 +124,23 @@ export class LocalBuildRepository implements BuildRepository {
   }
 
   private index(): string[] {
+    let raw: string | null;
     try {
-      const parsed = JSON.parse(this.storage.getItem(INDEX_KEY) ?? '[]');
-      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
-    } catch {
-      return [];
+      raw = this.storage.getItem(INDEX_KEY);
+    } catch (cause) {
+      throw new DataError('unsupported', 'Browser storage is unavailable.', { cause });
     }
+    if (raw === null) return [];
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (cause) {
+      throw new DataError('malformed', 'Saved build index is not valid JSON.', { cause });
+    }
+    if (!Array.isArray(parsed) || !parsed.every((id) => typeof id === 'string')) {
+      throw new DataError('malformed', 'Saved build index must be a list of build IDs.');
+    }
+    return parsed;
   }
 
   private writeIndex(ids: string[]) {
@@ -121,9 +152,9 @@ export class LocalBuildRepository implements BuildRepository {
     const out: SavedBuildSummary[] = [];
     for (const id of this.index()) {
       const raw = this.storage.getItem(PREFIX + id);
-      if (!raw) continue;
+      if (raw === null) continue;
       try {
-        const { build } = parseStoredBuild(raw);
+        const { build } = parseStoredBuildForId(raw, id);
         out.push({
           id: build.id,
           name: build.name,
@@ -147,17 +178,19 @@ export class LocalBuildRepository implements BuildRepository {
   async get(buildId: string): Promise<StoredBuild> {
     await validatorsReady;
     const raw = this.storage.getItem(PREFIX + buildId);
-    if (!raw) throw new DataError('not_found', `No saved build ${buildId} in this browser.`);
-    return parseStoredBuild(raw);
+    if (raw === null)
+      throw new DataError('not_found', `No saved build ${buildId} in this browser.`);
+    return parseStoredBuildForId(raw, buildId);
   }
 
   async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
     await validatorsReady;
     const id = stored.build.id;
     const raw = this.storage.getItem(PREFIX + id);
-    if (raw && expectedRevision !== null) {
-      const current = parseStoredBuild(raw).build.revision;
-      if (current !== expectedRevision) {
+    if (raw !== null) {
+      // Even unconditional saves must preserve malformed or foreign existing records.
+      const current = parseStoredBuildForId(raw, id).build.revision;
+      if (expectedRevision !== null && current !== expectedRevision) {
         throw new DataError(
           'conflict',
           `This build was changed in another tab (revision ${current}); reload it before saving.`,
@@ -167,17 +200,20 @@ export class LocalBuildRepository implements BuildRepository {
     }
     const problem = validateDraftBuild(stored.build);
     if (problem) throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
+    // An unreadable index is not an empty one. Resolve it before changing any record.
+    const index = this.index();
     try {
       this.storage.setItem(PREFIX + id, JSON.stringify(stored));
     } catch (cause) {
       throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
     }
-    this.writeIndex([id, ...this.index()]);
+    this.writeIndex([id, ...index]);
     return stored;
   }
 
   async remove(buildId: string): Promise<void> {
+    const index = this.index();
     this.storage.removeItem(PREFIX + buildId);
-    this.writeIndex(this.index().filter((x) => x !== buildId));
+    this.writeIndex(index.filter((x) => x !== buildId));
   }
 }

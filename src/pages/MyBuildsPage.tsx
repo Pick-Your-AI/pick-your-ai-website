@@ -78,6 +78,10 @@ export default function MyBuildsPage() {
   const [sort, setSort] = useState<SortKey>('updated');
   const [importError, setImportError] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
+  // Keep every acknowledged copy recoverable even if it never enters the browser index.
+  const [recoveryCopies, setRecoveryCopies] = useState<{ build: BuildSnapshot; warning: string }[]>(
+    [],
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const analysis = useBuildAnalysis(draft?.build ?? null);
   const invalidate = useCallback(
@@ -140,7 +144,8 @@ export default function MyBuildsPage() {
   const saveCopy = () => {
     if (!draft) return;
     startNew(draft.build, `${draft.build.name} (copy)`);
-    toast('Saved a copy of your current build.');
+    // The builder owns the asynchronous save status and export of this current copy.
+    void navigate('/builder');
   };
 
   const duplicate = async (summary: SavedBuildSummary) => {
@@ -155,9 +160,17 @@ export default function MyBuildsPage() {
       created_at: now,
       updated_at: now,
     };
-    await builds.save(createDraft(copy), null);
+    const acknowledged = await builds.save(createDraft(copy), null);
+    if (acknowledged.cacheWarning) {
+      const recovery = { build: acknowledged.build, warning: acknowledged.cacheWarning };
+      setRecoveryCopies((copies) => [...copies, recovery]);
+    }
     await invalidate();
-    toast('Build duplicated.');
+    toast(
+      acknowledged.cacheWarning
+        ? 'Copy saved to the API. Export its recovery copy below before leaving this page.'
+        : 'Build duplicated.',
+    );
   };
 
   const exportOne = async (summary: SavedBuildSummary) => {
@@ -261,6 +274,29 @@ export default function MyBuildsPage() {
             storage. They are not synchronized or backed up. Export JSON to keep a portable copy.
           </span>
         </div>
+
+        {recoveryCopies.map(({ build, warning }) => (
+          <div className="local-note" key={build.id}>
+            <div>
+              <p role="status">
+                <strong>{build.name}</strong>: {warning}
+              </p>
+              <p>Build ID: {build.id}</p>
+              <button
+                className="btn btn-outline btn-small"
+                type="button"
+                onClick={() =>
+                  download(
+                    exportFileName(build),
+                    JSON.stringify(exportBuild(build, mode), null, 2) + '\n',
+                  )
+                }
+              >
+                Export recovery JSON for {build.name}
+              </button>
+            </div>
+          </div>
+        ))}
 
         {importError ? (
           <p className="notice-error" role="alert">
