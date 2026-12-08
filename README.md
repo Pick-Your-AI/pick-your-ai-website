@@ -77,6 +77,21 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for scripts and workflow, and
 
 Some documents are added by later PRs; see `CHANGELOG.md`.
 
+### Public AI-reader guidance
+
+[`public/llms.txt`](public/llms.txt) and
+[`public/llms-full.txt`](public/llms-full.txt) are maintained source guides copied
+by the static build to `/llms.txt` and `/llms-full.txt`. They link existing entry
+points, pinned contracts and vocabulary, and explain fixture limitations and
+untrusted external text. Refresh both files when those references or publication
+status change. Verify that `dist/` and the locally served responses match the
+source text; deployment remains the normal operations-owned process.
+
+These guides are not generated catalog exports. The eligible release inputs,
+actual JSON export paths and pipeline generation requested in
+[Data Quality #9](https://github.com/Pick-Your-AI/pick-your-ai-data-quality/issues/9)
+remain separate work, as do shared prompt adoption and consumer-side tests.
+
 ### What this repo contains
 
 This repository is the website frontend and build tooling for PickYour.AI. It
