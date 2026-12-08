@@ -73,3 +73,12 @@ The CSP blocks both, which is intended (no third-party trackers), but they show 
 
 - mod_rewrite, mod_headers and mod_expires all work from `.htaccess` in the addon docroot (tested with a probe directory, since removed).
 - PHP 8.3, python3, rsync 3.1.3 and git are present. Node is not. Login shell is bash. Quota is 75 GB / 250k inodes.
+
+## Companion subdomain: `voicedemo.pickyour.ai`
+
+Owned by [`Pick-Your-AI/pick-your-ai-voice-builder`](https://github.com/Pick-Your-AI/pick-your-ai-voice-builder) (runbook: `docs/DEPLOYMENT.md` in that repository). Linked from the main navigation as **Voice Demo**.
+
+- **DNS (live, added 2026-12-07):** `voicedemo.pickyour.ai` `A` → `107.180.118.46` (Proxied, record `effa541308cada918872dc706ec1f8cf`). Previously absent.
+- **Origin (live, verified 2026-12-07):** GoDaddy cPanel subdomain docroot `/home/ofufzq652wn5/public_html/voicedemo.pickyour.ai` (isolated releases in `~/voicedemo-releases/`; never touches `~/public_html/pickyour.ai` or `~/pickyour-releases/`).
+- **TLS (live, verified 2026-12-07):** Cloudflare Universal SSL (`*.pickyour.ai`) at the edge; cPanel AutoSSL Let's Encrypt on the origin under **Full (strict)**.
+- **Edge API & Access (pending account-level Cloudflare permissions):** Cloudflare Worker `pickyour-voicedemo-api` mounted on `voicedemo.pickyour.ai/api/*`, protected by a Cloudflare Access self-hosted application (Email One-Time Pin reusable policy).

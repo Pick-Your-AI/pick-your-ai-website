@@ -186,6 +186,7 @@ button:disabled {
   color: #a5b2bd;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   height: 100%;
@@ -256,11 +257,10 @@ button:disabled {
   display: none;
 }
 /*
- * The full navigation needs ~424 px and the actions ~186 px; with the brand and gaps the header
- * overflowed the document by 32 px between 761 and 820 px, so the page scrolled sideways on a
- * tablet-portrait screen. Collapse to the menu button from 820 px down instead of 760.
+ * The full navigation (including Voice Demo) needs ~510 px and the actions ~186 px; with the brand
+ * and gaps the header overflows below ~920 px. Collapse to the menu button from 920 px down.
  */
-@media (max-width: 820px) {
+@media (max-width: 920px) {
   .main-nav {
     display: none;
   }
@@ -1769,7 +1769,7 @@ html.light {
 }
 @media (max-width: 1250px) {
   .main-nav {
-    gap: 19px;
+    gap: 15px;
     margin-left: 0;
   }
   .header-inner {
@@ -3646,6 +3646,38 @@ html.light .choice-cell {
   .directory-layout {
     gap: 22px;
     grid-template-columns: 218px minmax(0, 1fr);
+  }
+}
+@media (max-width: 920px) {
+  .main-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: auto;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    margin: 0;
+    background: #101d28;
+    border-bottom: 1px solid #39524c;
+    box-shadow: 0 18px 35px #0007;
+    padding: 12px 20px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  html.light .main-nav {
+    background: #f4faf7;
+    border-bottom-color: #c2ddd4;
+  }
+  .main-nav.open {
+    display: flex;
+  }
+  .main-nav .nav-link {
+    height: 42px;
+    font-size: 13px;
+    padding: 0 8px;
   }
 }
 @media (max-width: 1000px) {

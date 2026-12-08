@@ -20,6 +20,7 @@ const NAV = [
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
+const VOICE_DEMO_URL = 'https://voicedemo.pickyour.ai';
 
 export function Brand({ className = 'brand' }: { className?: string }) {
   return (
@@ -112,6 +113,9 @@ function Header() {
               {n.label}
             </NavLink>
           ))}
+          <a href={VOICE_DEMO_URL} className="nav-link">
+            Voice Demo
+          </a>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
