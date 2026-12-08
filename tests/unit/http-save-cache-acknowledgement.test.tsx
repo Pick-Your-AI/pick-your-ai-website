@@ -375,7 +375,7 @@ it('routes Save a copy to its visible acknowledgement warning and working export
   h.controls.afterAccept = async () => {
     h.failOnce('set', indexKey);
   };
-  fireEvent.click(screen.getByRole('button', { name: 'Save a copy', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: /^Save a copy$/ }));
   await waitFor(() => expect(ui.current().saveState.status).toBe('saved'));
   expect(h.requests).toHaveLength(1);
   expect(ui.current().saveState.warning).toEqual(expect.any(String));
@@ -400,7 +400,7 @@ it('routes a local Save a copy failure to an explicit unsaved error without a su
   const h = await service();
   const ui = await show(h.local, 'builds-route');
   h.failOnce('set', indexKey);
-  fireEvent.click(screen.getByRole('button', { name: 'Save a copy', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: /^Save a copy$/ }));
   await waitFor(() => expect(ui.current().saveState.status).toBe('error'));
   expect(
     screen.getAllByRole('status').some((node) => node.textContent?.includes('Not saved:')),

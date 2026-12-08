@@ -9,6 +9,13 @@ const id = 'build.synthetic-independent';
 const index = 'pyai.builds.index';
 const body = `pyai.build.${id}`;
 const snapshot = (revision: number) => ({ ...apiChat(), id, revision });
+function deferred() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 function storageHarness() {
   const rows = new Map<string, string>();
   const faults = { failIndexWrite: false };
@@ -28,8 +35,8 @@ function storageHarness() {
 async function delayedService() {
   const h = storageHarness();
   await h.local.save(createDraft(snapshot(1)), null);
-  const accepted = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
+  const accepted = deferred();
+  const released = deferred();
   let head = 1;
   const repo = new HttpBuildRepository(
     new ContractHttpClient({
@@ -98,8 +105,8 @@ describe('browser cache ordering and Forget (synthetic only)', () => {
 
   it('serializes Forget after a cache save that has already started', async () => {
     const h = await delayedService();
-    const entered = Promise.withResolvers<void>();
-    const resume = Promise.withResolvers<void>();
+    const entered = deferred();
+    const resume = deferred();
     const save = h.local.save.bind(h.local);
     vi.spyOn(h.local, 'save').mockImplementationOnce(async (stored, expected) => {
       entered.resolve();
