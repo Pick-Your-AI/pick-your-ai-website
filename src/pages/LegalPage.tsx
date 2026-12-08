@@ -6,13 +6,15 @@ import { PageHeader } from '../components/layout';
 import { Notice } from '../components/feedback';
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const ORG_URL = 'https://github.com/Pick-Your-AI';
+const ORG_REPO = 'https://github.com/Pick-Your-AI/.github';
 
 export default function LegalPage() {
   return (
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the PickYour.AI preview. Last updated{' '}
-        <time dateTime="2026-11-07">2026-11-07</time>.
+        <time dateTime="2026-12-04">2026-12-04</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -86,8 +88,76 @@ export default function LegalPage() {
           </ul>
         </section>
 
+        <section className="method-chapter" aria-labelledby="discord-bot">
+          <div className="chapter-index">03 / DISCORD BOT</div>
+          <h2 id="discord-bot">Pick Your AI Sync (Discord bot)</h2>
+          <p>
+            Pick Your AI Sync runs only in the Pick Your AI Discord server. It keeps the
+            server&apos;s roles, categories and channels in step with the teams of the{' '}
+            <a className="text-link" href={ORG_URL}>
+              Pick-Your-AI GitHub organization
+            </a>
+            , and grants contributors access as they join teams. It cannot be added to other
+            servers.
+          </p>
+
+          <h3 id="discord-bot-privacy">Bot privacy</h3>
+          <ul className="legal-list">
+            <li>
+              <strong>What it uses.</strong> Your Discord user ID, username and server roles, your
+              GitHub username and the organization teams you belong to, and the link between your
+              Discord and GitHub accounts.
+            </li>
+            <li>
+              <strong>What it does not read.</strong> The bot does not read message content, direct
+              messages, voice, or your other Discord servers. It reads only the pinned status posts
+              it wrote itself.
+            </li>
+            <li>
+              <strong>How links are made.</strong> A Discord account is linked to a GitHub username
+              only when it was given by you, or confirmed by you or an organization maintainer. An
+              unconfirmed link never grants access.
+            </li>
+            <li>
+              <strong>What it posts.</strong> Each team channel may have one pinned post listing the
+              GitHub usernames of team members who are not in the server or not linked yet. It never
+              posts Discord usernames, real names or contact details, and it does not ping anyone.
+            </li>
+            <li>
+              <strong>Where data is kept.</strong> Links are stored as an encrypted GitHub Actions
+              secret and in maintainers&apos; private configuration, never in a public repository.
+              Run logs record counts, not names. Data is not sold, shared for advertising or used to
+              train models.
+            </li>
+            <li>
+              <strong>Removal.</strong> When you leave a GitHub team the bot removes the matching
+              role. To have your link deleted, message an organization maintainer in Discord. The
+              bot only manages roles it created for GitHub teams; other roles are left alone.
+            </li>
+          </ul>
+
+          <h3 id="discord-bot-terms">Bot terms</h3>
+          <ul className="legal-list">
+            <li>
+              Roles and channel access mirror GitHub team membership. Team membership is decided on
+              GitHub by the organization&apos;s maintainers, not by the bot.
+            </li>
+            <li>
+              Use of the server and the bot is subject to Discord&apos;s Terms of Service and the{' '}
+              <a className="text-link" href={`${ORG_REPO}/blob/main/CODE_OF_CONDUCT.md`}>
+                Pick Your AI Code of Conduct
+              </a>
+              .
+            </li>
+            <li>
+              The bot is provided <strong>as is, without warranty</strong>, may change or stop at
+              any time, and is not for use outside the Pick Your AI server.
+            </li>
+          </ul>
+        </section>
+
         <section className="method-chapter" aria-labelledby="contact">
-          <div className="chapter-index">03 / CONTACT</div>
+          <div className="chapter-index">04 / CONTACT</div>
           <h2 id="contact">Contact</h2>
           <p>
             For questions about this notice, open an issue on{' '}
