@@ -86,22 +86,22 @@ The CSP blocks both, which is intended (no third-party trackers), but they show 
 
 ## Companion subdomain: `leaderboard.pickyour.ai`
 
-Owned by [`Pick-Your-AI/pick-your-ai-leaderboard`](https://github.com/Pick-Your-AI/pick-your-ai-leaderboard) (runbook: `docs/DEPLOYMENT.md`; topology and 32 KB vs. 48 KiB URI capacity ADR: `docs/hosting-architecture.md`).
+Owned by [`Pick-Your-AI/pick-your-ai-leaderboard`](https://github.com/Pick-Your-AI/pick-your-ai-leaderboard) (runbook: `docs/DEPLOYMENT.md`; topology and 32 KiB vs. 48 KiB URI capacity ADR: `docs/hosting-architecture.md`).
 
-- **DNS change record (prepared and `--dry-run` verified 2026-12-08; live apply pending Cloudflare zone/account credentials for "Andrew@peltekci.com's Account"):**
+- **DNS change record (prepared and `--dry-run` verified 2026-12-08; live apply pending Cloudflare zone/account credentials for the domain owner's Cloudflare account):**
 
 | State | Name | Type | Content | Proxy | Record ID / Verification |
 | --- | --- | --- | --- | --- | --- |
 | Before (verified 2026-12-08) | `leaderboard.pickyour.ai` | _(absent)_ | _(none)_ | _(none)_ | `dig leaderboard.pickyour.ai` → `NXDOMAIN` |
 | After (planned, `--dry-run` verified 2026-12-08) | `leaderboard.pickyour.ai` | `A` | `107.180.118.46` (GoDaddy origin) | Proxied | Pending live `cf dns records create` (record ID & live `dig`/TLS check to be filled upon apply) |
 
-  Prepared command (previewed with `--dry-run` on 2026-12-08; run once authenticated to "Andrew@peltekci.com's Account" via `cf auth login` or `CLOUDFLARE_API_TOKEN`):
+  Prepared command (previewed with `--dry-run` on 2026-12-08; run once authenticated to the domain owner's Cloudflare account via `cf auth login` or `CLOUDFLARE_API_TOKEN`):
 
   ```sh
   .codex/cloudflare-cli/cf dns records create -z pickyour.ai \
     --body '{"type":"A","name":"leaderboard","content":"107.180.118.46","proxied":true}'
   ```
 
-- **Origin (static SPA):** GoDaddy cPanel subdomain docroot `/home/ofufzq652wn5/public_html/leaderboard.pickyour.ai` (isolated releases in `~/leaderboard-releases/`; never touches `~/public_html/pickyour.ai`, `~/pickyour-releases/`, `~/public_html/voicedemo.pickyour.ai`, or `~/voicedemo-releases/`).
+- **Origin (static SPA):** GoDaddy cPanel subdomain docroot `~/public_html/leaderboard.pickyour.ai` (isolated releases in `~/leaderboard-releases/`; never touches `~/public_html/pickyour.ai`, `~/pickyour-releases/`, `~/public_html/voicedemo.pickyour.ai`, or `~/voicedemo-releases/`).
 - **TLS:** Cloudflare Universal SSL (`*.pickyour.ai`) covers the edge; cPanel AutoSSL (Let's Encrypt) covers the origin under **Full (strict)** once the cPanel subdomain and DNS record are live.
-- **Edge Proxy Worker (ready in `edge-proxy/`, `cf deploy --dry-run` verified 2026-12-08; live deploy pending Cloudflare account permissions and backend origin provisioning):** Cloudflare Worker `pickyour-leaderboard-edge` (`workersDev: false`, `previewUrls: false`) mounted on `leaderboard.pickyour.ai/api/v1*`, `leaderboard.pickyour.ai/controls/*`, and `leaderboard.pickyour.ai/webhooks/github`, forwarding to private `BACKEND_ORIGIN` with `X-Edge-Origin-Secret`. Note: proxying through Cloudflare enforces Cloudflare's 32 KB URI ceiling vs. `apps/service`'s 48 KiB request-target contract; see the ADR in `pick-your-ai-leaderboard/docs/hosting-architecture.md` before final production cutover.
+- **Edge Proxy Worker (ready in `edge-proxy/`, `cf deploy --dry-run` verified 2026-12-08; live deploy pending Cloudflare account permissions and backend origin provisioning):** Cloudflare Worker `pickyour-leaderboard-edge` (`workersDev: false`, `previewUrls: false`) mounted on `leaderboard.pickyour.ai/api/v1*`, `leaderboard.pickyour.ai/controls/*`, and `leaderboard.pickyour.ai/webhooks/github`, forwarding to private `BACKEND_ORIGIN` with `X-Edge-Origin-Secret`. Note: proxying through Cloudflare enforces Cloudflare's 32 KiB (32,768-byte) URI ceiling vs. `apps/service`'s 48 KiB request-target contract; see the ADR in `pick-your-ai-leaderboard/docs/hosting-architecture.md` before final production cutover.
