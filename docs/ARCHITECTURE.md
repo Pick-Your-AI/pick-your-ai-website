@@ -58,6 +58,9 @@ The website does **not** own compatibility policy. `src/domain/evaluator.ts` int
 
 - **Server/data state** lives in TanStack Query. Catalog, graph, ruleset and pricebook use `staleTime: Infinity` because they are immutable. Build-derived queries are keyed by revision.
 - **Current draft** lives in `BuilderProvider` (React state). The `pyai.currentBuildId` key points at the draft in `LocalBuildRepository` (`pyai.build.<id>`, `pyai.builds.index`).
+- **Saved-build admission** binds each stored head to its requested browser key before reads, listing or revision checks. Foreign or malformed records remain untouched on save, including unconditional saves; My Builds retains their original identity as an unreadable entry. Unreadable indexes are reported instead of replaced with an empty list, and saves/removals read the index before mutating records.
+- **Save acknowledgements** advance the HTTP revision queue after response identity/revision validation even if browser bookkeeping fails. Transient `BuildSaveResult.cacheWarning` diagnostics are displayed in the builder and cleared after a successful cache update; acknowledged duplicates remain available for recovery JSON export on My Builds. HTTP failures and local-only storage failures still reject. Multi-key browser writes are not transactional.
+- **Browser storage availability** is resolved lazily per operation without probe writes or silent browser-memory fallback. Readable records remain available during write denial, and the same repository can recover when storage returns. Intentional per-instance memory storage is confined to environments without `window`.
 - **URL state** holds selection-page filters, sort, compatibility bucket and compare list (query string), compare targets (`?ids=`, `?builds=`, `?revisions=`) and share payloads (`/shared#b1.<base64url>`, never sent to the server).
 - **Theme** uses `pyai.theme`, applied before first paint by `public/theme-init.js`.
 

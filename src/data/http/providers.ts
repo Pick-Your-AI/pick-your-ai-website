@@ -19,6 +19,7 @@ import { LocalBuildRepository } from '../local-builds';
 import { ProvenanceEvidenceProvider } from '../shared';
 import type {
   BuildRepository,
+  BuildSaveResult,
   CatalogRepository,
   CompatibilityEvaluator,
   CompatibleOption,
@@ -269,7 +270,7 @@ export class HttpBuildRepository implements BuildRepository {
     requireArtifactId('BuildSnapshot', value, buildId);
     return { build: value, revisions: [value], changes: [] };
   }
-  async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
+  async save(stored: StoredBuild, expectedRevision: number | null): Promise<BuildSaveResult> {
     const b = stored.build;
     const { id, revision } = b;
     // A saved revision must permit an exact +1 step in JavaScript. Capture the
@@ -303,8 +304,17 @@ export class HttpBuildRepository implements BuildRepository {
         contract: 'BuildSnapshot',
       });
     }
-    const saved = { ...stored, build: value };
-    await this.local.save(saved, null);
+    // A previous acknowledgement may carry diagnostics that must not be persisted.
+    const saved = { build: value, revisions: stored.revisions, changes: stored.changes };
+    try {
+      await this.local.save(saved, null);
+    } catch {
+      // Only browser bookkeeping is caught: HTTP and response validation errors still reject.
+      return {
+        ...saved,
+        cacheWarning: `Revision ${revision} was saved to the API, but this browser could not update its local copy or list. Export the build before leaving this page.`,
+      };
+    }
     return saved;
   }
   remove(buildId: string): Promise<void> {

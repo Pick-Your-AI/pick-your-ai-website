@@ -567,9 +567,16 @@ export default function BuilderPage() {
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className={saveState?.status === 'error' ? 'pnotice pbox-save-error' : undefined}
+          className={
+            saveState?.status === 'error'
+              ? 'pnotice pbox-save-error'
+              : saveState?.warning
+                ? 'pnotice'
+                : undefined
+          }
         >
-          {saveState?.status === 'error' ? `Not saved: ${saveState.message}` : ''}
+          {saveState?.status === 'error' ? `Not saved: ${saveState.message} ` : ''}
+          {saveState?.warning}
         </div>
 
         <p className="sr-only" aria-live="polite" role="status">
