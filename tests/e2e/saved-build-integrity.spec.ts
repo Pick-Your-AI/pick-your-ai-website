@@ -60,3 +60,32 @@ test('initial browser storage denial reports an unsaved draft', async ({ page },
     fullPage: true,
   });
 });
+
+test('Save a copy opens the builder with a visible local failure and an export', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/templates');
+  await page
+    .getByRole('button', { name: /Use this starter|Start with/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/builder$/);
+  await page.goto('/builds');
+  await expect(page.getByRole('button', { name: 'Save a copy', exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'pyai.builds.index') {
+        throw new DOMException('Synthetic denied storage', 'QuotaExceededError');
+      }
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.getByRole('button', { name: 'Save a copy', exact: true }).click();
+  await expect(page).toHaveURL(/\/builder$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Not saved:' })).toBeVisible();
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export$/ }).click();
+  await (await downloaded).saveAs(testInfo.outputPath('synthetic-copy-export.json'));
+  await page.screenshot({ path: testInfo.outputPath('copy-save-error.png'), fullPage: true });
+});

@@ -144,7 +144,8 @@ export default function MyBuildsPage() {
   const saveCopy = () => {
     if (!draft) return;
     startNew(draft.build, `${draft.build.name} (copy)`);
-    toast('Saved a copy of your current build.');
+    // The builder owns the asynchronous save status and export of this current copy.
+    void navigate('/builder');
   };
 
   const duplicate = async (summary: SavedBuildSummary) => {

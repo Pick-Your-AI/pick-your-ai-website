@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuilderProvider, useBuilder } from '../../src/app/builder-context';
 import { DataContext } from '../../src/app/data-context';
@@ -105,14 +105,23 @@ async function service(initialRevision: number | null = 1) {
   return { ...faults, local, repo, heads, requests, controls };
 }
 
-async function show(repo: BuildRepository, page: boolean | 'builds' = false) {
+async function show(repo: BuildRepository, page: boolean | 'builds' | 'builds-route' = false) {
   const providers = createFixtureProviders({ now: () => NOW });
   providers.builds = repo;
   localStorage.setItem('pyai.currentBuildId', firstId);
   let api!: ReturnType<typeof useBuilder>;
   function Probe() {
     api = useBuilder();
-    return page === 'builds' ? <MyBuildsPage /> : page ? <BuilderPage /> : null;
+    return page === 'builds-route' ? (
+      <Routes>
+        <Route path="/" element={<MyBuildsPage />} />
+        <Route path="/builder" element={<BuilderPage />} />
+      </Routes>
+    ) : page === 'builds' ? (
+      <MyBuildsPage />
+    ) : page ? (
+      <BuilderPage />
+    ) : null;
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const view = render(
@@ -355,4 +364,46 @@ describe('remote acknowledgements survive browser cache failures', () => {
       expect((await local.get(firstId)).build.revision).toBe(1);
     },
   );
+});
+
+// Adapted from the independent #387 review's current-copy characterization.
+it('routes Save a copy to its visible acknowledgement warning and working export', async () => {
+  const h = await service();
+  const download = vi.spyOn(downloads, 'download').mockImplementation(() => {});
+  const ui = await show(h.repo, 'builds-route');
+  await screen.findByRole('button', { name: `Duplicate ${snapshot(1).name}` });
+  h.controls.afterAccept = async () => {
+    h.failOnce('set', indexKey);
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Save a copy', exact: true }));
+  await waitFor(() => expect(ui.current().saveState.status).toBe('saved'));
+  expect(h.requests).toHaveLength(1);
+  expect(ui.current().saveState.warning).toEqual(expect.any(String));
+  expect(
+    screen
+      .getAllByRole('status')
+      .some((node) => node.textContent?.includes(ui.current().saveState.warning ?? 'missing')),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Export$/ }));
+  await waitFor(() => expect(download).toHaveBeenCalled());
+  expect(
+    download.mock.calls.some(([, contents]) =>
+      contents.includes(ui.current().draft?.build.id ?? 'missing'),
+    ),
+  ).toBe(true);
+  expect(await h.repo.list()).not.toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: ui.current().draft?.build.id })]),
+  );
+});
+
+it('routes a local Save a copy failure to an explicit unsaved error without a success toast', async () => {
+  const h = await service();
+  const ui = await show(h.local, 'builds-route');
+  h.failOnce('set', indexKey);
+  fireEvent.click(screen.getByRole('button', { name: 'Save a copy', exact: true }));
+  await waitFor(() => expect(ui.current().saveState.status).toBe('error'));
+  expect(
+    screen.getAllByRole('status').some((node) => node.textContent?.includes('Not saved:')),
+  ).toBe(true);
+  expect(screen.queryByText('Saved a copy of your current build.')).not.toBeInTheDocument();
 });
