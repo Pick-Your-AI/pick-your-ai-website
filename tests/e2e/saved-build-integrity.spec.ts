@@ -79,10 +79,7 @@ test('Save a copy opens the builder with a visible local failure and an export',
       }),
     )
     .toBeGreaterThanOrEqual(2);
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'My Builds' })
-    .click();
+  await page.goto('/builds');
   await expect(page.getByRole('button', { name: 'Save a copy', exact: true })).toBeVisible();
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
