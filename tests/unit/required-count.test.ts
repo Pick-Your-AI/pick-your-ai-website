@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildContext, coverage, kindNeed } from '../../src/domain/activation';
+import { buildContext, coverage, kindNeed, primarySelection } from '../../src/domain/activation';
+import { setEnabled } from '../../src/domain/build';
 import { STARTERS } from '../../src/data/fixture/starters';
 import { nextAction } from '../../src/features/builder/analysis';
 import { BY_ID, apiChat, buildWith } from './scenarios';
@@ -76,5 +77,29 @@ describe('nextAction guidance', () => {
       ['deployment_mode', 'api'],
     ]);
     expect(nextAction(covOf(build), undefined, undefined)).not.toMatch(/workload/i);
+  });
+});
+
+describe('a required slot that is switched off', () => {
+  /*
+   * `primarySelection` filters on `enabled`, so a component the user turned off counts as missing
+   * while its row still exists. Routing to the catalog then does not help: `addOrReplace` keeps
+   * `enabled: false`. The guidance must ask for a re-enable instead.
+   */
+  it('is reported as missing, with its row still present', () => {
+    const chosen = apiChat();
+    const primary = primarySelection(chosen, 'workload');
+    expect(primary).toBeDefined();
+    const off = setEnabled(chosen, primary!.id, false);
+    const cov = covOf(off);
+    expect(cov.missing).toContain('workload');
+    expect(off.selections.some((s) => s.kind === 'workload' && !s.enabled)).toBe(true);
+  });
+
+  it('asks for a re-enable rather than sending the user to the catalog', () => {
+    const chosen = apiChat();
+    const primary = primarySelection(chosen, 'workload');
+    const off = setEnabled(chosen, primary!.id, false);
+    expect(nextAction(covOf(off), undefined, undefined, ['workload'])).toMatch(/Re-enable/i);
   });
 });

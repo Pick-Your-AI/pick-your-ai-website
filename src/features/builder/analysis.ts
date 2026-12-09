@@ -84,6 +84,11 @@ export function nextAction(
   coverage: Coverage,
   report: EvaluationReport | undefined,
   cost: CostEstimate | undefined,
+  /**
+   * Required kinds whose primary selection exists but is switched off. They appear in
+   * `coverage.missing`, yet the catalog cannot fix them, so they are handled before it.
+   */
+  disabledKinds: ComponentKind[] = [],
 ): string {
   const missing = coverage.missing[0];
   /*
@@ -92,6 +97,15 @@ export function nextAction(
    * different kind than the masthead's primary button. Both now read from coverage.
    * Say the action, not the tier code: "T0" is a contract identifier, not something to do.
    */
+  /*
+   * A kind can be "missing" while its row still exists: `coverage()` counts an enabled primary
+   * selection only (`primarySelection` filters on `enabled`), so a component the user turned off
+   * reads as missing. Sending them to the catalog in that state advertises a trip that will not
+   * satisfy the requirement, because re-selecting runs through `addOrReplace` and keeps
+   * `enabled: false`.
+   */
+  if (disabledKinds.length)
+    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} — it is turned off, so this build does not count it.`;
   if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;

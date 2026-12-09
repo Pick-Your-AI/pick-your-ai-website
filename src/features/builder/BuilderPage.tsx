@@ -337,12 +337,19 @@ export default function BuilderPage() {
    */
   const canExportProblem = canExport(build);
   /* The first required kind still unchosen, in tier order — what the primary button should open. */
-  const firstMissing = cov.missing[0];
+  /*
+   * A required kind whose primary selection is switched off counts as missing, but the catalog
+   * cannot fix it: re-selecting keeps `enabled: false`. Those are handled by re-enabling instead.
+   */
+  const disabledMissingKinds = cov.missing.filter((kind) =>
+    build.selections.some((sel) => sel.kind === kind && sel.role === 'primary' && !sel.enabled),
+  );
+  const firstMissing = cov.missing.find((kind) => !disabledMissingKinds.includes(kind));
   const firstMissingPath = firstMissing ? kindPath(firstMissing) : undefined;
   const firstMissingLabel = firstMissing
     ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
     : undefined;
-  const nextStep = nextAction(cov, report, total);
+  const nextStep = nextAction(cov, report, total, disabledMissingKinds);
   /*
    * A build that is merely missing a required pick is *incomplete*, not incompatible: the frozen
    * presence rule legitimately fails its existence assertion, so the raw finding is preserved and

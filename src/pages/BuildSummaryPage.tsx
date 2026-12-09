@@ -24,7 +24,13 @@ import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
 import { buildMarkdown, download } from '../features/builder/BuildToolbar';
 import { incompleteBuild } from '../features/builder/incomplete';
-import { costHeadline, flaggedFindings, formatMoney, overall } from '../features/builder/analysis';
+import {
+  costHeadline,
+  flaggedFindings,
+  formatMoney,
+  nextAction,
+  overall,
+} from '../features/builder/analysis';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
@@ -75,13 +81,21 @@ export default function BuildSummaryPage() {
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
   /*
-   * The same count the builder shows. `incomplete.total` counts the kinds the frozen presence rule
-   * asserts (four); coverage counts every kind the registry marks `activation: always` (five, since
-   * it includes the model provider). Two unlabelled totals for one word is what made the builder
-   * look inconsistent, so both surfaces now report the coverage figure.
+   * Coverage answers "what does this mode still need", which is the only thing guidance may name.
+   * The presence rule's own `remediation` lists four fixed kinds and omits the model provider, so
+   * following it left a build that coverage still called incomplete.
    */
   const cov = coverage(build, buildContext(build, byId));
-  const requiredDone = cov.needed.length - cov.missing.length;
+  const cost = analysis.costIsCurrent ? analysis.cost : undefined;
+  const disabledKinds = cov.missing.filter((kind) =>
+    build.selections.some((sel) => sel.kind === kind && sel.role === 'primary' && !sel.enabled),
+  );
+  /*
+   * No required count in this panel's sentence. The verdict comes from the frozen presence rule,
+   * which asserts four kinds; `coverage()` is mode-aware and can require eight. Printing a
+   * coverage-derived total beside a rule-derived verdict is the contradiction this change set out
+   * to remove, so the sentence states the verdict and the remediation below names the kinds.
+   */
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -182,7 +196,7 @@ export default function BuildSummaryPage() {
             {!report
               ? null
               : incomplete
-                ? ` — ${requiredDone} of ${cov.needed.length} required choices made`
+                ? ' — required choices are still open'
                 : outcome === 'fail'
                   ? ` — ${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                   : outcome === 'unknown'
@@ -193,7 +207,7 @@ export default function BuildSummaryPage() {
             {!report
               ? 'Add components and the published rules will be evaluated for this revision.'
               : incomplete
-                ? `${incomplete.remediation} Provisional inference from presence rules; the contract findings below are unchanged.`
+                ? `${nextAction(cov, report, cost, disabledKinds)} Provisional inference from presence rules; the contract findings below are unchanged.`
                 : outcome === 'fail'
                   ? 'This stack is not compatible as configured. Fixes are listed below.'
                   : outcome === 'unknown'

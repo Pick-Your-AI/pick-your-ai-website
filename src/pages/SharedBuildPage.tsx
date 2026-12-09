@@ -20,7 +20,7 @@ import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback'
 import { Icon } from '../components/icon';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
-import { costHeadline, flaggedFindings, overall } from '../features/builder/analysis';
+import { costHeadline, flaggedFindings, nextAction, overall } from '../features/builder/analysis';
 import { incompleteBuild } from '../features/builder/incomplete';
 
 const PREVIEW_NOTE = 'Shared builds are previews; there is no server-side sharing yet.';
@@ -176,9 +176,11 @@ function SharedPreview({
   const headline = costHeadline(analysis.costIsCurrent ? analysis.cost : undefined);
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
-  // One count, one source: coverage decides "required", exactly as it does on the builder.
   const cov = coverage(build, buildContext(build, catalog.byId));
-  const requiredDone = cov.needed.length - cov.missing.length;
+  const cost = analysis.costIsCurrent ? analysis.cost : undefined;
+  const disabledKinds = cov.missing.filter((kind) =>
+    build.selections.some((sel) => sel.kind === kind && sel.role === 'primary' && !sel.enabled),
+  );
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -249,7 +251,7 @@ function SharedPreview({
           {!report
             ? 'Evaluating this build…'
             : incomplete
-              ? `Incomplete — ${requiredDone} of ${cov.needed.length} required choices made`
+              ? 'Incomplete — required choices are still open'
               : outcome === 'fail'
                 ? `${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                 : outcome === 'unknown'
@@ -260,7 +262,7 @@ function SharedPreview({
           {!report
             ? 'The published rules are being evaluated against this site’s catalog.'
             : incomplete
-              ? `${incomplete.remediation} Provisional inference from presence rules; the contract findings below are unchanged.`
+              ? `${nextAction(cov, report, cost, disabledKinds)} Provisional inference from presence rules; the contract findings below are unchanged.`
               : outcome === 'fail'
                 ? 'This stack is not compatible as configured.'
                 : outcome === 'unknown'

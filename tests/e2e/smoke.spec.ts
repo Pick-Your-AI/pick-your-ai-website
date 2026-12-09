@@ -424,5 +424,8 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
   await expect(page.getByText(/Share link copied/)).toBeVisible();
   const url = await page.evaluate(() => navigator.clipboard.readText());
   await page.goto(url);
-  await expect(page.getByTestId('overall-status')).toContainText('2 of 5 required choices made');
+  // The read-only shared view states the verdict without a count of its own; the guidance names
+  // the next needed kind from coverage, which is how "a model provider" appears here.
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
+  await expect(page.getByTestId('overall-status')).toContainText('model provider');
 });
