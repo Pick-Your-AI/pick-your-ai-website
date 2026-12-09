@@ -1059,6 +1059,17 @@ html.light .detail-buy .status-bar.neutral {
   color: var(--muted);
 }
 
+/* ---------- light theme: mobile navigation panel ---------- */
+/* The mock's mobile menu panel is always dark (#101d28), but light-theme nav links are dark green,
+   so the expanded menu failed contrast in the light theme. Give the panel the light surface. */
+@media (max-width: 760px) {
+  html.light .main-nav {
+    background: var(--color-surface);
+    border-bottom-color: var(--color-border);
+    box-shadow: 0 18px 35px rgb(0 0 0 / 0.12);
+  }
+}
+
 /* ---------- brand mark and wordmark (brand kit decision 0002) ---------- */
 /* The header shows the kit's mark file; the mock's CSS "P" tile (.brand-mark) is retired. */
 .brand-logo {
