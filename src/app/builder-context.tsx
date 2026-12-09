@@ -237,10 +237,16 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
          * makes an import, a copy or a shared link reproduce the original: rebasing it would delete
          * the selections this deployment cannot resolve and swap out the build's artifact locks.
          */
-        const present = new Set(snapshot.items.map((i) => i.id));
-        const selections = (template?.selections ?? []).filter((s) =>
-          present.has(s.catalog_item_id),
-        );
+        const byItemId = new Map(snapshot.items.map((i) => [i.id, i]));
+        /*
+         * Re-pin the version as well as the id. A starter selection carries the fixture catalog's
+         * item version, so keeping it would leave the selection reading as drifted against the very
+         * snapshot it was just rebased onto.
+         */
+        const selections = (template?.selections ?? []).flatMap((s) => {
+          const item = byItemId.get(s.catalog_item_id);
+          return item ? [{ ...s, catalog_item_version: item.version }] : [];
+        });
         const kept = new Set(selections.map((s) => s.id));
         // Identity is always fresh; content and locks are the caller's choice of rebase or carry.
         const fresh: BuildSnapshot | null = template

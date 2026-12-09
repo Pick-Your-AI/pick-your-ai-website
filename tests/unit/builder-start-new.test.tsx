@@ -66,6 +66,24 @@ describe('startNew', () => {
     expect(build.locks).toEqual(source.locks);
   });
 
+  it('re-pins the item version when a starter is rebased', async () => {
+    const h = harness();
+    await waitFor(() => expect(h.result.current.ready).toBe(true));
+    // A fixture starter carries the fixture catalog's item version. Keeping it would leave every
+    // rebased selection reading as drifted against the snapshot it was just pinned to.
+    const starter = apiChat();
+    const stale = starter.selections.map((s) => ({ ...s, catalog_item_version: 'fixture-2020.1' }));
+
+    act(() =>
+      h.result.current.startNew({ ...starter, selections: stale }, 'Starter', { rebase: true }),
+    );
+    await waitFor(() => expect(h.result.current.draft?.build.name).toBe('Starter'));
+
+    const versions = h.result.current.draft!.build.selections.map((s) => s.catalog_item_version);
+    expect(versions).not.toContain('fixture-2020.1');
+    expect(versions.every((v) => v.length > 0)).toBe(true);
+  });
+
   it('rebases a built-in starter onto the catalog this deployment publishes', async () => {
     const h = harness();
     await waitFor(() => expect(h.result.current.ready).toBe(true));
