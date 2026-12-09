@@ -172,6 +172,8 @@
   color: var(--dim);
   /* Wraps rather than forcing the parts table wider than the viewport on a phone. */
   min-width: 0;
+  /* The revision marker stays on one line: "Draft · rev 1" broke after "rev". */
+  white-space: nowrap;
 }
 
 /* Status strip: worst outcome across the evaluation, plus live estimates (research §3.3, §3.4). */
@@ -190,6 +192,40 @@
  * whole parts table down by ~32 px on mobile. Reserve the taller state so the row count of the page
  * is stable while that async result arrives.
  */
+/*
+ * The one next step. Its own full-width row, because the status strip is a flex row whose stats
+ * squeeze a long sentence into 320px and clip it; guidance must never be clipped.
+ */
+.pnext {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  font-size: 12px;
+  line-height: 1.5;
+  flex-wrap: wrap;
+}
+.pnext-label {
+  flex: none;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+  font: 700 9px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.pnext-value {
+  flex: 1 1 240px;
+  min-width: 0;
+  color: var(--text);
+}
+.pnext-go {
+  flex: none;
+}
 @media (max-width: 700px) {
   .pstatus-main {
     min-height: calc(4 * 1.45em + 22px);

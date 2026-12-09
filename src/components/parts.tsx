@@ -239,7 +239,13 @@ export function MiniBuild({
       */}
       <p className="pbox-note pbox-note-reserved" data-testid="overall-status">
         {incomplete
-          ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made. ${incomplete.remediation} Provisional inference from presence rules; the contract finding is unchanged.`
+          ? /*
+             * The count comes from coverage, the same source as the "Required" row directly above,
+             * so the box cannot say 1/5 and "1 of 4" about the same build. The rule's own
+             * remediation named four kinds and omitted the model provider, so it is not repeated
+             * here; the builder's next-step line carries the specific guidance instead.
+             */
+            `Incomplete — ${required.done} of ${required.total} required choices made. Provisional inference from presence rules; the contract finding is unchanged.`
           : outcome === 'fail'
             ? 'Failing checks block this configuration.'
             : outcome === 'unknown'

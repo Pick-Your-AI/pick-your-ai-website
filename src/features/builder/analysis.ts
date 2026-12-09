@@ -87,7 +87,8 @@ export function nextAction(
   cost: CostEstimate | undefined,
 ): string {
   const missing = coverage.missing[0];
-  if (!build.selections.length) return 'Start with T0: choose the workload you want to support.';
+  // Say the action, not the tier code: "T0" is a contract identifier, not something to do.
+  if (!build.selections.length) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;
   if (coverage.dependsOnMode.length)

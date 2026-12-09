@@ -14,6 +14,7 @@ import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useBuildAnalysis, useCatalog, useRuleset } from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
+import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
 import { Icon } from '../components/icon';
@@ -175,6 +176,9 @@ function SharedPreview({
   const headline = costHeadline(analysis.costIsCurrent ? analysis.cost : undefined);
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
+  // One count, one source: coverage decides "required", exactly as it does on the builder.
+  const cov = coverage(build, buildContext(build, catalog.byId));
+  const requiredDone = cov.needed.length - cov.missing.length;
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -245,7 +249,7 @@ function SharedPreview({
           {!report
             ? 'Evaluating this build…'
             : incomplete
-              ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made`
+              ? `Incomplete — ${requiredDone} of ${cov.needed.length} required choices made`
               : outcome === 'fail'
                 ? `${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                 : outcome === 'unknown'

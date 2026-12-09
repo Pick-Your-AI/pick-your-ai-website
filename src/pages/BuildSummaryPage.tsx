@@ -10,6 +10,7 @@ import { Link } from 'react-router';
 import type { BuildSnapshot, CatalogItem, CostEstimate, Money } from '../contracts';
 import { KIND_LABELS, TIERS, TIER_LABELS, kindsInTier } from '../contracts';
 import { buildStaleness } from '../domain/freshness';
+import { buildContext, coverage } from '../domain/activation';
 import { useValidatorsReady } from '../app/validators';
 import { canExport, exportBuild, exportFileName } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
@@ -73,6 +74,14 @@ export default function BuildSummaryPage() {
   const resources = analysis.resources;
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
+  /*
+   * The same count the builder shows. `incomplete.total` counts the kinds the frozen presence rule
+   * asserts (four); coverage counts every kind the registry marks `activation: always` (five, since
+   * it includes the model provider). Two unlabelled totals for one word is what made the builder
+   * look inconsistent, so both surfaces now report the coverage figure.
+   */
+  const cov = coverage(build, buildContext(build, byId));
+  const requiredDone = cov.needed.length - cov.missing.length;
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -173,7 +182,7 @@ export default function BuildSummaryPage() {
             {!report
               ? null
               : incomplete
-                ? ` — ${incomplete.chosen} of ${incomplete.total} required choices made`
+                ? ` — ${requiredDone} of ${cov.needed.length} required choices made`
                 : outcome === 'fail'
                   ? ` — ${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                   : outcome === 'unknown'

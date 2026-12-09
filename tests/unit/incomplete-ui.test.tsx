@@ -50,7 +50,7 @@ describe('incomplete build wording', () => {
     show();
     const panel = await screen.findByTestId('overall-status');
     await waitFor(() => expect(panel).toHaveTextContent('Incomplete'));
-    expect(panel).toHaveTextContent('0 of 4 required choices made');
+    expect(panel).toHaveTextContent('0 of 5 required choices made');
     expect(panel).toHaveTextContent('Provisional inference');
     expect(panel).toHaveTextContent('Choose workload');
     // The frozen presence rule still fails; incompleteness is presentation only.
