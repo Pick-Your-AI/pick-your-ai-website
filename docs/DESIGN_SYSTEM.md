@@ -2,6 +2,11 @@
 
 ## Identity
 
+Pick Your AI's colours, type, logo and name are defined by the
+[brand kit](https://github.com/Pick-Your-AI/pick-your-ai-brand-kit) (decisions 0001–0005). The site
+was the kit's starting point: its navy and mint themes are the kit's interface tokens. This document
+covers how the site applies the kit.
+
 The site has its own original identity, defined by the approved design mock
 (`docs/design/pickyourai-complete.html`, kept in the repository verbatim as the reference): a deep navy "space"
 palette with a mint accent, Space Grotesk display type, DM Sans body text and IBM Plex Mono for
@@ -10,25 +15,31 @@ only from `research/pcpartpicker-ux-notes.md` as ADOPT/ADAPT items.
 
 ## Where the styles live
 
-| File                         | Purpose                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/styles/mock.css`        | The mock's stylesheet, ported verbatim, scoped so the theme class applies to `html`. **Do not hand-edit design rules here**; it is the fidelity reference. Rules for mock screens this app does not implement were moved out (see `mock-legacy.css`).                                                                                                                                             |
-| `src/styles/fonts.css`       | The four self-hosted `@font-face` declarations (Space Grotesk, DM Sans, IBM Plex Mono 400/600). No `unicode-range`: the files are already subset to the glyphs the UI renders, and a Google-style latin range would exclude `→ ≥ ≠ ≤ ⊆ ✓ ✕`.                                                                                                                                                      |
-| `src/styles/index.css`       | Imports `fonts.css` and `mock.css`, then adds only functional glue: accessibility helpers (`.sr-only`, focus ring), loading/error/notice states, form grid, `.badge*` / `.severity*` status chips, `.panel` and `.data-table` for summary pages, and the measured contrast patch.                                                                                                                 |
-| `src/styles/dense.css`       | The parts-register layer (builder, catalog, compare). **Imported by the modules that render it**, not by `index.css`, so the marketing pages do not download table CSS they cannot match.                                                                                                                                                                                                         |
-| `src/styles/mock-legacy.css` | **Not imported — ships nothing.** Mock rules for screens this app does not implement (the multi-step builder wizard, the old catalog directory and compare panels, the marketing build-section band). Kept as an unshipped reference instead of deleted; each rule was verified unreferenced across 444 route loads in both themes. Move a rule back into `mock.css` if the screen is ever built. |
-| `src/components/icon.tsx`    | The mock's 33-glyph inline sprite plus `<Icon name="…" />`. Inline on purpose: an external `<use href>` sprite is fetched before any icon can paint.                                                                                                                                                                                                                                              |
-| `src/components/parts.tsx`   | The shared parts-register primitives (`PartsHead`, the sortable table pieces, chips, findings) used by builder, catalog and compare.                                                                                                                                                                                                                                                              |
+| File                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/styles/brand/tokens.css` | **Vendored, unmodified** copy of the brand kit's `tokens/tokens.css` (version in its header line). Imported first by `index.css`, which maps the mock's custom properties onto it. Update it only through the kit's release pull requests.                                                                                                                                                        |
+| `src/styles/mock.css`         | The mock's stylesheet, ported verbatim, scoped so the theme class applies to `html`. **Do not hand-edit design rules here**; it is the fidelity reference. Rules for mock screens this app does not implement were moved out (see `mock-legacy.css`).                                                                                                                                             |
+| `src/styles/fonts.css`        | The four self-hosted `@font-face` declarations (Space Grotesk, DM Sans, IBM Plex Mono 400/600). No `unicode-range`: the files are already subset to the glyphs the UI renders, and a Google-style latin range would exclude `→ ≥ ≠ ≤ ⊆ ✓ ✕`.                                                                                                                                                      |
+| `src/styles/index.css`        | Imports `fonts.css` and `mock.css`, then adds only functional glue: accessibility helpers (`.sr-only`, focus ring), loading/error/notice states, form grid, `.badge*` / `.severity*` status chips, `.panel` and `.data-table` for summary pages, and the measured contrast patch.                                                                                                                 |
+| `src/styles/dense.css`        | The parts-register layer (builder, catalog, compare). **Imported by the modules that render it**, not by `index.css`, so the marketing pages do not download table CSS they cannot match.                                                                                                                                                                                                         |
+| `src/styles/mock-legacy.css`  | **Not imported — ships nothing.** Mock rules for screens this app does not implement (the multi-step builder wizard, the old catalog directory and compare panels, the marketing build-section band). Kept as an unshipped reference instead of deleted; each rule was verified unreferenced across 444 route loads in both themes. Move a rule back into `mock.css` if the screen is ever built. |
+| `src/components/icon.tsx`     | The mock's 33-glyph inline sprite plus `<Icon name="…" />`. Inline on purpose: an external `<use href>` sprite is fetched before any icon can paint.                                                                                                                                                                                                                                              |
+| `src/components/parts.tsx`    | The shared parts-register primitives (`PartsHead`, the sortable table pieces, chips, findings) used by builder, catalog and compare.                                                                                                                                                                                                                                                              |
 
 No utility framework is used: components carry the mock's semantic class names
 (`.hero`, `.parts-page`, `.pt`, `.pchip`, …), and Tailwind is not a dependency.
 
 ## Tokens (`mock.css`, `:root` / `html.light`)
 
+The mock's custom properties keep their names, but their values come from the brand kit tokens
+(`--bg` → `--color-bg`, `--accent` → `--color-accent`, … — the mapping block at the top of
+`index.css`; full table in the kit's `tokens/README.md`). New rules should use the kit's
+`--color-*`, `--font-*`, `--space-*` and `--radius-*` tokens directly.
+
 - Surfaces: `--bg #080e16`, `--bg2`, `--surface`, `--surface2`, `--surface3`; borders `--line`, `--line2`.
 - Text: `--text #eaf2f3`, `--muted #91a5b3`, `--dim` (lifted from `#627784` to `#809ba8` for AA — see below).
 - Accents: `--accent #69e5bd` (mint), `--accent2 #28b899`, plus `--orange`, `--red`, `--blue` for status.
-- Type: `--display` Space Grotesk, `--body` DM Sans, `--mono` IBM Plex Mono (loaded from Google Fonts in `index.html`).
+- Type: `--display` Space Grotesk, `--body` DM Sans, `--mono` IBM Plex Mono, self-hosted from `public/fonts/` through `src/styles/fonts.css` (no third-party font requests; brand kit decision 0003).
 - Shape: `--radius 12px`, `--shadow` for floating panels.
 - Theme: the `light` or `dark` class on `<html>`, applied before first paint by `public/theme-init.js` and toggled from the header. A click stores the choice in `pyai.theme`; until then the visitor's system setting decides (brand kit decision 0004; the mock itself is dark).
 - Motion: minimal (hover lifts, the `live-dot` pulse, the toast slide). Everything is disabled under `prefers-reduced-motion`.
