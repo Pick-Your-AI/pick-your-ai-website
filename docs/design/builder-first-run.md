@@ -87,6 +87,17 @@ The rendered comparisons — dark and light at 1440×900, and the full document 
 posted in the [pull request discussion](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/398)
 rather than committed here, so the images stay out of the tree.
 
+**How those images were produced**, since they are not shipped assets:
+
+- The "before" panels are screenshots of the built site (`npm run build`, served by
+  `vite preview`) at the commit they were taken from — not of production, and not a mock.
+- The "after" panels are the same stylesheet, tokens, header and fonts as the app, rendering the
+  entry state below; the page is generated for the screenshot and is not part of the build.
+- Both at device scale factor 1, 1440×900 and 390×844, with zero selections; the theme is chosen
+  the way `public/theme-init.js` chooses it, so each panel reflects a real visitor's first paint.
+- They were re-shot after rebasing onto the brand kit (#395), which is why the header shows the
+  kit's mark and the name reads "Pick Your AI".
+
 ### Entry state (zero selections)
 
 ```
@@ -100,9 +111,9 @@ T0 0/2   T1 0/3   T2 mode   T3 opt   T4 opt   T5 opt   T6 opt     <- LayerRail
 What are you building?
 Answer one question and we seed the first two layers. You can change anything after.
 
-  Customer support chat            3 of 5 chosen ->   Hosted model API, guardrail...
-  Answers over our own documents  4 of 5 chosen ->   Retrieval on a hosted model...
-  An agent that takes actions     4 of 5 chosen ->   Tools and memory, with guardrails...
+  Customer support chat            3 of 7 layers ->   Hosted model API, guardrail...
+  Answers over our own documents  4 of 7 layers ->   Retrieval on a hosted model...
+  An agent that takes actions     4 of 7 layers ->   Tools and memory, with guardrails...
 
 [ Start with my workload / use case -> ]     or  browse all 65 components
 
@@ -115,6 +126,12 @@ Draft · saved in this browser · revision 1
 The three cards map to the fixtures that already exist in `src/data/fixture/starters.ts`
 (`api-support-chat`, `document-qa-rag`, `ticket-triage-agent`); picking one calls the existing
 `startNew(template, name)` path. No new data is required.
+
+**The card counts must be derived, never typed.** `api-support-chat` and `self-hosted-one-gpu`
+prefill 3 of the 7 tiers; `document-qa-rag` and `ticket-triage-agent` prefill 4. Every starter
+already satisfies all five required kinds, so a card must not imply required choices are still
+missing — reading a complete starter as incomplete is the same mistake the page makes today. Compute
+the label from the fixture's tiers, and let the coverage check own the required count.
 
 ### What moves where
 
