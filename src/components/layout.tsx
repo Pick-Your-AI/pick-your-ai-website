@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
@@ -54,11 +54,14 @@ function ThemeToggle() {
   const [light, setLight] = useState(
     () => typeof document !== 'undefined' && document.documentElement.classList.contains('light'),
   );
+  // Only a click stores a choice; until then the system setting applies (brand kit decision 0004).
+  const chosen = useRef(false);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('light', light);
     root.classList.toggle('dark', !light);
     root.style.colorScheme = light ? 'light' : 'dark';
+    if (!chosen.current) return;
     try {
       localStorage.setItem('pyai.theme', light ? 'light' : 'dark');
     } catch {
@@ -71,7 +74,10 @@ function ThemeToggle() {
       className="icon-button"
       type="button"
       title="Toggle light and dark theme"
-      onClick={() => setLight((v) => !v)}
+      onClick={() => {
+        chosen.current = true;
+        setLight((v) => !v);
+      }}
     >
       <Icon name={light ? 'moon' : 'sun'} />
     </button>
