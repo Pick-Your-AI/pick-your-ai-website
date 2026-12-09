@@ -90,7 +90,7 @@ rather than committed here, so the images stay out of the tree.
 ### Entry state (zero selections)
 
 ```
-PickYour.AI / Builder
+Pick Your AI / Builder
 Build your stack
 Five choices and you have a stack: what it costs, what conflicts, and the rule
 behind every verdict.                                          [ Templates ]
@@ -252,6 +252,10 @@ Each phase leaves the site shippable and independently reviewable.
 
 - `docs/design/pickyourai-complete.html` — the approved mock (builder shell, three-step journey).
 - `docs/DESIGN_SYSTEM.md` — tokens, the two visual registers, status semantics.
+- The [brand kit](https://github.com/Pick-Your-AI/pick-your-ai-brand-kit) — source of colours, type,
+  logo and the name. New rules use the kit's `--color-*` / `--font-*` tokens directly; the mock's
+  custom properties are now mapped onto them in `src/styles/index.css`. The entry state introduces
+  no new colour, and writes the name **Pick Your AI**.
 - `docs/research/pcpartpicker-ux-notes.md` — the register's interaction model.
 - `docs/PRODUCT.md` — sitemap, journeys, fixed terminology.
 - PR #298 — the redesign that introduced the dense register and left the first run unbuilt.
