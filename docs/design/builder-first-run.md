@@ -95,7 +95,7 @@ Answer one question and we seed the first two layers. You can change anything af
   Answers over our own documents  4 of 5 chosen ->   Retrieval on a hosted model...
   An agent that takes actions     4 of 5 chosen ->   Tools and memory, with guardrails...
 
-[ Start with my workload / use case -> ]     or  browse all 29 components
+[ Start with my workload / use case -> ]     or  browse all 65 components
 
 NEXT · Choose a workload / use case                                    ->
 Your stack — 0 of 5 required chosen · show all 7 layers          v
@@ -104,7 +104,7 @@ Draft · saved in this browser · revision 1
 ```
 
 The three cards map to the fixtures that already exist in `src/data/fixture/starters.ts`
-(`api-support-chat`, `document-qa-rag`, `agent-with-tools`); picking one calls the existing
+(`api-support-chat`, `document-qa-rag`, `ticket-triage-agent`); picking one calls the existing
 `startNew(template, name)` path. No new data is required.
 
 ### What moves where
