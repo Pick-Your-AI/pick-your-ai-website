@@ -1,4 +1,4 @@
-# PickYour.AI
+# Pick Your AI
 
 > An AI stack planning website with a synthetic demonstration catalog. This file is a curated site guide, not a catalog export or evidence of verified vendor capabilities, prices, benchmarks or compatibility.
 

@@ -141,7 +141,7 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
   test.skip(info.project.name.startsWith('mobile'), 'the nav collapses into a menu on mobile');
   await page.goto('/');
   const header = page.locator('header.site-header');
-  await expect(header.getByRole('link', { name: /PickYourAI/ })).toBeVisible();
+  await expect(header.getByRole('link', { name: /Pick Your AI/ })).toBeVisible();
   for (const label of [
     'Discover',
     'Builder',

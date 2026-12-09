@@ -10,7 +10,7 @@ import { DEMO_CAPTURED_AT, DEMO_VERSION, demoItemId } from './catalog';
 type Rate = Pricebook['rates'][number];
 
 const NOTE =
-  'SYNTHETIC DEMO PRICE — invented for the PickYour.AI preview; not a real price or quote.';
+  'SYNTHETIC DEMO PRICE — invented for the Pick Your AI preview; not a real price or quote.';
 
 function rate(
   slug: string,

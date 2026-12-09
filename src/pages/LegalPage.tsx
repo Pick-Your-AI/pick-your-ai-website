@@ -13,7 +13,7 @@ export default function LegalPage() {
   return (
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
-        A plain-language notice for the PickYour.AI preview. Last updated{' '}
+        A plain-language notice for the Pick Your AI preview. Last updated{' '}
         <time dateTime="2026-12-04">2026-12-04</time>.
       </PageHeader>
       <div className="container legal-content">
@@ -75,8 +75,8 @@ export default function LegalPage() {
               important with the relevant vendor before you rely on it.
             </li>
             <li>
-              PickYour.AI is independent. Naming a vendor or product in future catalog data does not
-              imply any affiliation, sponsorship or endorsement.
+              Pick Your AI is independent. Naming a vendor or product in future catalog data does
+              not imply any affiliation, sponsorship or endorsement.
             </li>
             <li>
               The website source code is available under the{' '}

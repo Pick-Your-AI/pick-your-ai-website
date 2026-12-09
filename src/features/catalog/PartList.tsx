@@ -155,7 +155,7 @@ export function PartList({
     <PartsHead
       crumbs={
         <>
-          <Link to="/">PickYour.AI</Link> <span>/</span>
+          <Link to="/">Pick Your AI</Link> <span>/</span>
           <Link to="/catalog">Component catalog</Link>
           {singleKind ? (
             <>

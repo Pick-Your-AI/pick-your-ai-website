@@ -11,7 +11,7 @@
 
 <div align="center">
 
-# PickYour.AI
+# Pick Your AI
 
 <!-- showcase:badges:start -->
 
@@ -32,7 +32,7 @@
 
 ## About
 
-**Build a compatible AI stack, part by part.** PickYour.AI is a builder for
+**Build a compatible AI stack, part by part.** Pick Your AI is a builder for
 complete AI solutions in the spirit of a PC parts list: choose a workload and
 deployment mode, then models, infrastructure, data, tooling, and deployment
 evidence while checking compatibility as you go.
@@ -94,7 +94,7 @@ remain separate work, as do shared prompt adoption and consumer-side tests.
 
 ### What this repo contains
 
-This repository is the website frontend and build tooling for PickYour.AI. It
+This repository is the website frontend and build tooling for Pick Your AI. It
 is a static SPA served by Apache on GoDaddy shared hosting, with compatibility
 logic and catalog rules driven by the vendorized research contract under
 `contracts/v1/`.

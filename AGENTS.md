@@ -1,6 +1,6 @@
 # Agent and contributor instructions — pickyour.ai (website)
 
-This repository is the PickYour.AI website: a static React + TypeScript SPA served by Apache on GoDaddy shared hosting. Read `CONTRIBUTING.md` and `docs/ARCHITECTURE.md` before changing code.
+This repository is the Pick Your AI website: a static React + TypeScript SPA served by Apache on GoDaddy shared hosting. Read `CONTRIBUTING.md` and `docs/ARCHITECTURE.md` before changing code.
 
 ## Non-negotiables
 
