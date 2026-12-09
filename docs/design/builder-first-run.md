@@ -49,19 +49,19 @@ is DEFINE.**
 
 Measured from the live page at 1440×900 and 390×844 with zero selections, and read from `src/`.
 
-| Observation                                 | Value                                                                                                           | Source                                         |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| First control that starts a build           | `y = 443` of 900 (49%); `695` of 844 (82%) on a phone                                                           | live DOM                                       |
-| Document height, zero selections            | 2193 px desktop, 3711 px mobile                                                                                 | live DOM                                       |
-| Only accent-filled (primary) control        | `Export`                                                                                                        | `features/builder/BuilderPage.tsx:481`         |
-| What it does when clicked on an empty build | refuses: _"Add at least 2 components before exporting — the contract's BuildSnapshot requires two selections."_ | `domain/share.ts:28-30`, `domain/build.ts:404` |
-| "Required" denominators on one screen       | `0/5`, `0 of 4`, and `0/2` + `0/3`                                                                              | `BuilderPage.tsx:532`, `:555`, group bars      |
-| Rules whose severity is `error`             | 45 of 45 — the `Error` chip never varies                                                                        | `contracts/v1/baseline/core-ruleset.json`      |
-| `Error` and `Fail` rendering                | same class, same icon                                                                                           | `components/parts.tsx:431-444`                 |
-| Next-step sentence                          | `nextAction()` composes it and is called from nowhere                                                           | `features/builder/analysis.ts:83`              |
-| Per-tier one-line explanations              | `TIER_SUMMARIES` exists and is never rendered                                                                   | `contracts/presentation.ts:20`                 |
-| Both context policies' configured tokens    | 4,096, so the 8K and 128K choices are identical in effect                                                       | `domain/build.ts:173-180`                      |
-| `Choose model provider` destination         | all 52 components, not the providers                                                                            | `BuilderPage.tsx:419` → `/catalog`             |
+| Observation                                 | Value                                                                                                           | Source                                            |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| First control that starts a build           | `y = 443` of 900 (49%); `695` of 844 (82%) on a phone                                                           | live DOM                                          |
+| Document height, zero selections            | 2193 px desktop, 3711 px mobile                                                                                 | live DOM                                          |
+| Only accent-filled (primary) control        | `Export`                                                                                                        | `features/builder/BuilderPage.tsx:481`            |
+| What it does when clicked on an empty build | refuses: _"Add at least 2 components before exporting — the contract's BuildSnapshot requires two selections."_ | `domain/share.ts:28-30`, `domain/build.ts:404`    |
+| "Required" denominators on one screen       | `0/5`, `0 of 4`, and `0/2` + `0/3`                                                                              | `BuilderPage.tsx:532`, `:555`, `:68` (group bars) |
+| Rules whose severity is `error`             | 45 of 45 — the `Error` chip never varies                                                                        | `contracts/v1/baseline/core-ruleset.json`         |
+| `Error` and `Fail` rendering                | same class, same icon                                                                                           | `components/parts.tsx:431-444`                    |
+| Next-step sentence                          | `nextAction()` composes it and is called from nowhere                                                           | `features/builder/analysis.ts:83`                 |
+| Per-tier one-line explanations              | `TIER_SUMMARIES` exists and is never rendered                                                                   | `contracts/presentation.ts:20`                    |
+| Both context policies' configured tokens    | 4,096, so the 8K and 128K choices are identical in effect                                                       | `domain/build.ts:173-180`                         |
+| `Choose model provider` destination         | two demo providers (`/catalog/model-provider`) — the row is not a dead end                                      | `BuilderPage.tsx:419` → `lib/catalog-view.ts:15`  |
 
 ## Principles
 
@@ -176,9 +176,10 @@ controls they break:
 | `Money`, `CompatChip`, `BillingChip`, `CompareTray`, `MiniBuild`, `CompatFilter`, `Facet`, `ActiveFilters` | `components/parts.tsx`     | builder, catalog, compare                                                                                                    |
 | `OutcomeBadge`, `SeverityLabel`, `VerdictBadge`, `SyntheticBadge`                                          | `components/status.tsx`    | `analysis.ts`, `BuildSummaryPage`, `ComparePage`, `MethodologyPage`, `SharedBuildPage`                                       |
 
-`PartList` (the kind chooser) is the surface that `Choose model provider` lands on. The two fixes
-there — filter to the requested kind, and explain an `Unknown` option's cause — are visible from
-`/catalog/:kind` launched _and_ from `/catalog` entered directly, so they are shared changes too.
+`PartList` (the kind chooser) is the surface that `Choose model provider` lands on, at
+`/catalog/:kind`. The fix that matters is explaining an `Unknown` option's cause; it is visible from
+`/catalog/:kind` launched from a builder row _and_ from `/catalog` entered directly, so it is a
+shared change too.
 
 ### Other routes that must be re-checked
 
@@ -215,15 +216,15 @@ regeneration reviewed as an image, not accepted blindly.
 
 Each phase leaves the site shippable and independently reviewable.
 
-| Phase | Scope                                                                                                                       | Touches                                                   | Cost |
-| ----- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- |
-| 0     | Fix the two `dense.css` defects (tap target cascade, `min-width` on grid children), re-baseline visual tests                | `dense.css`                                               | S    |
-| 1     | Copy and hierarchy: outcome sentence, one `NEXT` line, disclaimer removed, one required count, four tests updated           | `BuilderPage`, `analysis.ts`, tests                       | S    |
-| 2     | Masthead actions become conditional; `Export` primary only when it can succeed                                              | `BuilderPage`, `share.ts` (no API change)                 | S    |
-| 3     | First-run panel + `LayerRail` behind one flag; register behind a disclosure at zero selections                              | new `features/builder/FirstRunPanel.tsx`, `LayerRail.tsx` | M    |
-| 4     | Findings: one outcome word, derived "waiting on" kicker, rule id behind a disclosure                                        | `parts.tsx:393-450`, `analysis.ts`                        | M    |
-| 5     | The five-line "Your stack" block shared by builder, `/summary`, `/shared`; import semantics fixed                           | `BuilderPage`, `BuildSummaryPage`, `SharedBuildPage`      | M    |
-| 6     | Input fixes: `Choose …` opens its own kind; `Unknown` options state their cause; context policy shows its configured tokens | `PartList`, `build.ts` defaults                           | M    |
+| Phase | Scope                                                                                                                                   | Touches                                                   | Cost |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- |
+| 0     | Fix the two `dense.css` defects (tap target cascade, `min-width` on grid children), re-baseline visual tests                            | `dense.css`                                               | S    |
+| 1     | Copy and hierarchy: outcome sentence, one `NEXT` line, disclaimer removed, one required count, four tests updated                       | `BuilderPage`, `analysis.ts`, tests                       | S    |
+| 2     | Masthead actions become conditional; `Export` primary only when it can succeed                                                          | `BuilderPage`, `share.ts` (no API change)                 | S    |
+| 3     | First-run panel + `LayerRail` behind one flag; register behind a disclosure at zero selections                                          | new `features/builder/FirstRunPanel.tsx`, `LayerRail.tsx` | M    |
+| 4     | Findings: one outcome word, derived "waiting on" kicker, rule id behind a disclosure                                                    | `parts.tsx:393-450`, `analysis.ts`                        | M    |
+| 5     | The five-line "Your stack" block shared by builder, `/summary`, `/shared`; import semantics fixed                                       | `BuilderPage`, `BuildSummaryPage`, `SharedBuildPage`      | M    |
+| 6     | Input fixes: an `Unknown` option states its cause instead of a bare Unknown; the context policy shows the tokens it actually configures | `PartList`, `build.ts` defaults                           | M    |
 
 ## Open questions
 
