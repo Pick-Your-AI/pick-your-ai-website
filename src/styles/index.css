@@ -827,7 +827,8 @@ html.light .choice-cell select {
   color: var(--text);
   border-color: #9ebbb4;
 }
-/* Always-dark blocks keep the dark palette, including the lifted dim tone. */
+/* Always-dark blocks keep the dark palette, including the lifted dim tone and the kit's dark-theme
+   severity tones (the light-theme ones are dark and would vanish on these surfaces). */
 html.light .builder-shell,
 html.light .preview-panel,
 html.light .rule-board,
@@ -835,6 +836,16 @@ html.light .modal {
   --dim: #809ba8;
   --muted: #91a5b3;
   --text: #eaf2f3;
+  --red: var(--palette-red-300);
+  --orange: var(--palette-orange-300);
+  --blue: var(--palette-blue-300);
+}
+/* Template icons sit on fixed dark tiles in both themes, so they keep the dark-theme tones too. */
+.template-icon.gold {
+  --orange: var(--palette-orange-300);
+}
+.template-icon.blue {
+  --blue: var(--palette-blue-300);
 }
 html.light .builder-shell .btn-primary,
 html.light .preview-panel .btn-primary,
