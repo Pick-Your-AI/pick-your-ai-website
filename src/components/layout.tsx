@@ -24,11 +24,9 @@ const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
 export function Brand({ className = 'brand' }: { className?: string }) {
   return (
     <Link to="/" className={className}>
-      <span className="brand-mark" aria-hidden="true">
-        P
-      </span>
+      <img className="brand-logo" src="/brand/mark.svg" alt="" width={34} height={34} />
       <span className="brand-name">
-        PickYour<span>AI</span>
+        Pick Your <span>AI</span>
       </span>
     </Link>
   );
@@ -194,7 +192,7 @@ function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 PickYourAI · Interactive website design concept</span>
+          <span>© 2026 Pick Your AI · Interactive website design concept</span>
           <span>
             BUILD <span data-testid="build-sha">{shortSha(buildVersion.commit)}</span> · DATA{' '}
             <span data-testid="data-mode">{buildVersion.dataMode}</span> · CONTRACT v
