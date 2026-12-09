@@ -6,7 +6,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure' },
+  // The site follows the system colour scheme until a visitor chooses one (brand kit decision 0004).
+  // The suite starts from a dark system preference; light-theme tests emulate or select light.
+  use: { baseURL: 'http://localhost:4317', trace: 'retain-on-failure', colorScheme: 'dark' },
   projects: [
     {
       name: 'desktop-chromium',

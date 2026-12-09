@@ -134,7 +134,7 @@ function BuildComparePage({ children }: { children: ReactNode }) {
         <PartsHead
           crumbs={
             <>
-              <Link to="/">PickYour.AI</Link> <span>/</span> <Link to="/compare">Compare</Link>{' '}
+              <Link to="/">Pick Your AI</Link> <span>/</span> <Link to="/compare">Compare</Link>{' '}
               <span>/</span> Builds
             </>
           }
@@ -478,7 +478,7 @@ function ComponentCompare() {
         <PartsHead
           crumbs={
             <>
-              <Link to="/">PickYour.AI</Link> <span>/</span> Compare
+              <Link to="/">Pick Your AI</Link> <span>/</span> Compare
             </>
           }
           title="Compare components"
@@ -1372,7 +1372,7 @@ function CompareStart() {
         <PartsHead
           crumbs={
             <>
-              <Link to="/">PickYour.AI</Link> <span>/</span>
+              <Link to="/">Pick Your AI</Link> <span>/</span>
               <Link to="/compare">Compare</Link> <span>/</span> Builds
             </>
           }

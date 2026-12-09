@@ -2,7 +2,7 @@
   "name": "pickyour-ai",
   "private": true,
   "version": "0.1.0",
-  "description": "PickYour.AI \u2014 a PCPartPicker-style AI stack builder (static SPA).",
+  "description": "Pick Your AI \u2014 a PCPartPicker-style AI stack builder (static SPA).",
   "license": "MIT",
   "type": "module",
   "engines": {

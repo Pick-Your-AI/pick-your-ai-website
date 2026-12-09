@@ -13,7 +13,7 @@ export function BuilderLoading() {
         <PartsHead
           crumbs={
             <>
-              <Link to="/">PickYour.AI</Link> <span>/</span> Builder
+              <Link to="/">Pick Your AI</Link> <span>/</span> Builder
             </>
           }
           title="Choose your parts"

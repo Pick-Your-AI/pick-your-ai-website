@@ -80,9 +80,9 @@ export default function AboutPage() {
             shouldn&apos;t be.
           </h1>
           <p>
-            Models. Runtimes. GPUs. Databases. Agents. Deployment. They all affect one another.
-            PickYour.AI explores what happens when you put those decisions into a single,
-            understandable workflow.
+            Models. Runtimes. GPUs. Databases. Agents. Deployment. They all affect one another. Pick
+            Your AI explores what happens when you put those decisions into a single, understandable
+            workflow.
           </p>
           <Link className="btn btn-primary" to="/builder">
             Explore the builder <Icon name="arrow-right" />
@@ -100,9 +100,9 @@ export default function AboutPage() {
               want architecture decisions to feel as understandable as building a PC.
             </p>
             <p>
-              PickYour.AI aims to be for AI stacks what PCPartPicker is for computers — a place to
+              Pick Your AI aims to be for AI stacks what PCPartPicker is for computers — a place to
               pick components, see whether they fit, and understand what is missing and what it may
-              cost. PickYour.AI has its own identity and is <strong>not affiliated with</strong>,
+              cost. Pick Your AI has its own identity and is <strong>not affiliated with</strong>,
               endorsed by, or connected to PCPartPicker; the comparison describes the idea only.
             </p>
             <p>
@@ -197,7 +197,7 @@ export default function AboutPage() {
           <details>
             <summary>Is this affiliated with PCPartPicker?</summary>
             <p>
-              No. PickYour.AI is an independent open project. PCPartPicker is mentioned only as an
+              No. Pick Your AI is an independent open project. PCPartPicker is mentioned only as an
               analogy for the kind of tool we want to build, and naming it implies no affiliation,
               sponsorship or endorsement in either direction.
             </p>

@@ -1,13 +1,47 @@
 /*
- * PickYour.AI stylesheet.
+ * Pick Your AI stylesheet.
+ *
+ * Colours, type and focus come from the Pick Your AI brand kit: `brand/tokens.css` is a pinned,
+ * unmodified copy of the kit's `tokens/tokens.css` (keep its header line; update it with the kit's
+ * release pull requests, never by hand). See https://github.com/Pick-Your-AI/pick-your-ai-brand-kit.
  *
  * `mock.css` is the design system ported verbatim from the approved design mock
- * (`docs/design/pickyourai-complete.html`). Everything in this file is additive scaffolding the React shell
- * needs: accessibility helpers, loading/notice states and print rules. Keep new visual design in
- * mock.css so the site stays faithful to the mock; add only functional glue here.
+ * (`docs/design/pickyourai-complete.html`). Its custom properties are mapped onto the kit's tokens
+ * just below. Everything else in this file is additive scaffolding the React shell needs:
+ * accessibility helpers, loading/notice states and print rules. Keep new visual design in mock.css so
+ * the site stays faithful to the mock; add only functional glue here.
  */
+@import './brand/tokens.css';
 @import './fonts.css';
 @import './mock.css';
+
+/*
+ * The mock's custom properties take their values from the brand kit tokens. `html.light` is listed
+ * so this mapping also wins over the mock's own light-theme block. The kit's tokens switch with the
+ * same `light`/`dark` class that public/theme-init.js sets on <html>.
+ */
+:root,
+html.light {
+  --bg: var(--color-bg);
+  --bg2: var(--color-bg-subtle);
+  --surface: var(--color-surface);
+  --surface2: var(--color-surface-2);
+  --surface3: var(--color-surface-3);
+  --line: var(--color-border);
+  --line2: var(--color-border-2);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --dim: var(--color-text-dim);
+  --accent: var(--color-accent);
+  --accent2: var(--color-accent-2);
+  --on-accent: var(--color-on-accent);
+  --red: var(--color-severity-error);
+  --orange: var(--color-severity-warning);
+  --blue: var(--color-severity-info);
+  --display: var(--font-display);
+  --body: var(--font-body);
+  --mono: var(--font-mono);
+}
 /*
  * `mock-legacy.css` is deliberately never imported: it holds the mock's screens this app does not
  * implement. See its header for how those rules were verified dead.
@@ -599,13 +633,11 @@ html.light .data-table td {
 
 /* ---------------------------------------------------------------------------------------------
  * Contrast floor (WCAG 2.2 AA, 4.5:1 for normal text).
- * The mock's palette uses two very low-contrast greys for micro-labels. They are lifted here to
- * the nearest tone that still reads as "dim" but passes on every dark surface in the design.
- * Values were measured against the darkest and lightest surfaces (#080e16 … #1a2939).
+ * The mock's palette uses two very low-contrast greys for micro-labels. The lifted `--dim` values
+ * (#809ba8 dark, was #627784; the muted grey on light, was #6c8784) now come from the brand kit's
+ * `--color-text-dim`, whose CI checks every text/background pair. Hard-coded micro-label tones
+ * are lifted here to the nearest tone that still reads as "dim" but passes on every surface.
  * ------------------------------------------------------------------------------------------- */
-:root {
-  --dim: #809ba8; /* was #627784: 3.2–4.1:1 */
-}
 .footer-bottom {
   color: #8da5b2; /* was #67818c: 3.6–4.5:1 */
 }
@@ -626,9 +658,6 @@ html.light .data-table td {
 }
 
 /* Light theme: the same floor against the light surfaces (#fff … #e9f0ee). */
-html.light {
-  --dim: #55706c; /* was #6c8784: 3.3–3.9:1 on white */
-}
 html.light .footer-bottom {
   color: #4d6b66;
 }
@@ -798,7 +827,8 @@ html.light .choice-cell select {
   color: var(--text);
   border-color: #9ebbb4;
 }
-/* Always-dark blocks keep the dark palette, including the lifted dim tone. */
+/* Always-dark blocks keep the dark palette, including the lifted dim tone and the kit's dark-theme
+   severity tones (the light-theme ones are dark and would vanish on these surfaces). */
 html.light .builder-shell,
 html.light .preview-panel,
 html.light .rule-board,
@@ -806,6 +836,16 @@ html.light .modal {
   --dim: #809ba8;
   --muted: #91a5b3;
   --text: #eaf2f3;
+  --red: var(--palette-red-300);
+  --orange: var(--palette-orange-300);
+  --blue: var(--palette-blue-300);
+}
+/* Template icons sit on fixed dark tiles in both themes, so they keep the dark-theme tones too. */
+.template-icon.gold {
+  --orange: var(--palette-orange-300);
+}
+.template-icon.blue {
+  --blue: var(--palette-blue-300);
 }
 html.light .builder-shell .btn-primary,
 html.light .preview-panel .btn-primary,
@@ -814,13 +854,8 @@ html.light .modal .btn-primary {
   color: #072b25;
 }
 
-/* Accent-coloured surfaces need their own foreground per theme (dark ink on mint, white on green). */
-:root {
-  --on-accent: #072b25;
-}
-html.light {
-  --on-accent: #ffffff;
-}
+/* Accent-coloured surfaces need their own foreground per theme (dark ink on mint, white on green):
+   `--on-accent` maps to the brand kit's `--color-on-accent` at the top of this file. */
 .summary-save,
 .component-card.selected .card-select {
   color: var(--on-accent);
@@ -1033,4 +1068,33 @@ html.light .detail-buy .status-bar.neutral {
 }
 .compat-panel.neutral p {
   color: var(--muted);
+}
+
+/* ---------- light theme: mobile navigation panel ---------- */
+/* The mock's mobile menu panel is always dark (#101d28), but light-theme nav links are dark green,
+   so the expanded menu failed contrast in the light theme. Give the panel the light surface. */
+@media (max-width: 760px) {
+  html.light .main-nav {
+    background: var(--color-surface);
+    border-bottom-color: var(--color-border);
+    box-shadow: 0 18px 35px rgb(0 0 0 / 0.12);
+  }
+}
+
+/* ---------- brand mark and wordmark (brand kit decision 0002) ---------- */
+/* The header shows the kit's mark file; the mock's CSS "P" tile (.brand-mark) is retired. */
+.brand-logo {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+.brand-name {
+  letter-spacing: var(--letter-spacing-tight);
+}
+@media (max-width: 760px) {
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
 }

@@ -53,21 +53,25 @@ async function axe(page: Page) {
   ).toEqual([]);
 }
 
-test('expanded mobile navigation has a valid control relationship and passes axe', async ({
-  page,
-}, info) => {
-  test.skip(!info.project.name.startsWith('mobile'), 'mobile navigation control');
-  await page.goto('/');
-  const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(navigation).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
-  await expect(navigation).toBeVisible();
-  await axe(page);
-  await page.getByRole('button', { name: 'Close navigation' }).click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-});
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`expanded mobile navigation has a valid control relationship and passes axe (${colorScheme} system theme)`, async ({
+    page,
+  }, info) => {
+    test.skip(!info.project.name.startsWith('mobile'), 'mobile navigation control');
+    // A visitor whose system is light now gets the light theme by default, menu included.
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await expect(navigation).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
+    await expect(navigation).toBeVisible();
+    await axe(page);
+    await page.getByRole('button', { name: 'Close navigation' }).click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+}
 
 for (const [path, heading] of PAGES) {
   test(`${path} renders, labels demo data and passes axe`, async ({ page }) => {
@@ -101,6 +105,28 @@ test('light theme passes axe on every route too', async ({ page }, info) => {
     await page.waitForLoadState('networkidle');
     await axe(page);
   }
+});
+
+test('theme: the system setting applies until a click, and a click is remembered', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name.startsWith('mobile'), 'the header toggle is the same component');
+  // Brand kit decision 0004: follow the system setting until the visitor picks, then keep the pick.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const stored = () => page.evaluate(() => localStorage.getItem('pyai.theme'));
+  await expect(html).toHaveClass(/light/);
+  expect(await stored()).toBeNull();
+
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(html).toHaveClass(/dark/);
+  await expect.poll(stored).toBe('dark');
+
+  // The stored choice outranks the light system setting on the next load.
+  await page.reload();
+  await expect(html).toHaveClass(/dark/);
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
 });
 
 test('a page load makes no third-party request (CSP stays self-only)', async ({ page }) => {
@@ -141,7 +167,7 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
   test.skip(info.project.name.startsWith('mobile'), 'the nav collapses into a menu on mobile');
   await page.goto('/');
   const header = page.locator('header.site-header');
-  await expect(header.getByRole('link', { name: /PickYourAI/ })).toBeVisible();
+  await expect(header.getByRole('link', { name: /Pick Your AI/ })).toBeVisible();
   for (const label of [
     'Discover',
     'Builder',

@@ -11,3 +11,9 @@
 /GLOSSARY.md          @Pick-Your-AI/lead-maintainers-main-website
 /ROADMAP.md           @Pick-Your-AI/lead-maintainers-main-website
 /AGENTS.md            @Pick-Your-AI/lead-maintainers-main-website
+
+# Brand kit: exceptions in .brand-check.yml are approved by the site leads and the brand kit owners
+# (pick-your-ai-brand-kit decision 0005). Vendored kit files change only through kit releases.
+/.brand-check.yml     @Pick-Your-AI/lead-maintainers-main-website @zabyxc01
+/src/styles/brand/    @Pick-Your-AI/lead-maintainers-main-website @zabyxc01
+/public/brand/        @Pick-Your-AI/lead-maintainers-main-website @zabyxc01
