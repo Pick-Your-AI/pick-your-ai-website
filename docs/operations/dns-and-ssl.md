@@ -88,7 +88,7 @@ The CSP blocks both, which is intended (no third-party trackers), but they show 
 
 Owned by [`Pick-Your-AI/pick-your-ai-leaderboard`](https://github.com/Pick-Your-AI/pick-your-ai-leaderboard) (runbook: `docs/DEPLOYMENT.md`; topology and 32 KiB vs. 48 KiB URI capacity ADR: `docs/hosting-architecture.md`).
 
-- **DNS change record (live, applied 2026-12-09 in active `pickyour.ai` zone `ec4219282e5190a9e81b7b6275f6c39b`, `PickYourAI` Cloudflare account, nameservers `arya.ns.cloudflare.com`, `bart.ns.cloudflare.com`):**
+- **DNS change record (live, applied 2026-12-09 in the active `pickyour.ai` Cloudflare zone, nameservers `arya.ns.cloudflare.com`, `bart.ns.cloudflare.com`):**
 
 | State | Name | Type | Content | Proxy | Record ID / Verification |
 | --- | --- | --- | --- | --- | --- |
@@ -96,5 +96,5 @@ Owned by [`Pick-Your-AI/pick-your-ai-leaderboard`](https://github.com/Pick-Your-
 | After (live, created 2026-12-09T06:50:47Z) | `leaderboard.pickyour.ai` | `A` | `107.180.118.46` (GoDaddy origin) | Proxied | `44f452129b5b9dfb044ee4130e8e05d3`; `dig leaderboard.pickyour.ai` → `172.67.184.146`, `104.21.59.217` (TTL 300) |
 
 - **Origin (static SPA):** GoDaddy cPanel subdomain docroot `~/public_html/leaderboard.pickyour.ai` (isolated releases in `~/leaderboard-releases/`; never touches `~/public_html/pickyour.ai`, `~/pickyour-releases/`, `~/public_html/voicedemo.pickyour.ai`, or `~/voicedemo-releases/`). Live HTTPS probe on 2026-12-09 returned `HTTP/2 403` (`server: cloudflare`, `cf-cache-status: DYNAMIC`) from Apache prior to cPanel docroot setup and first static release activation.
-- **TLS (edge verified 2026-12-09):** Cloudflare Universal SSL (`*.pickyour.ai, pickyour.ai`, Let's Encrypt `YE2`, valid `2026-12-07` through `2027-03-07`) covers the edge over HTTP/2 and HTTP/3. On the active `PickYourAI` zone, `ssl` was observed set to `full` and `always_use_https` to `off` on 2026-12-09; run cPanel AutoSSL for `leaderboard.pickyour.ai` and confirm zone-wide `Full (strict)` and `Always Use HTTPS` settings before launch.
+- **TLS (edge verified 2026-12-09):** Cloudflare Universal SSL (`*.pickyour.ai, pickyour.ai`, Let's Encrypt `YE2`, valid `2026-12-07` through `2027-03-07`) covers the edge over HTTP/2 and HTTP/3. On the active `pickyour.ai` zone, `ssl` was observed set to `full` and `always_use_https` to `off` on 2026-12-09; run cPanel AutoSSL for `leaderboard.pickyour.ai` and confirm zone-wide `Full (strict)` and `Always Use HTTPS` settings before launch.
 - **Edge Proxy Worker (ready in `edge-proxy/`, `cf deploy --dry-run` verified; live deploy pending backend origin provisioning and secrets):** Cloudflare Worker `pickyour-leaderboard-edge` (`workersDev: false`, `previewUrls: false`) mounted on `leaderboard.pickyour.ai/api/v1*`, `leaderboard.pickyour.ai/controls/*`, and `leaderboard.pickyour.ai/webhooks/github`, forwarding to private `BACKEND_ORIGIN` with `X-Edge-Origin-Secret`. Note: proxying through Cloudflare enforces Cloudflare's 32 KiB (32,768-byte) URI ceiling vs. `apps/service`'s 48 KiB request-target contract; see the ADR in `pick-your-ai-leaderboard/docs/hosting-architecture.md` before final production cutover.
