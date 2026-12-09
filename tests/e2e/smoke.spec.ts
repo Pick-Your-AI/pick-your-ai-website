@@ -394,7 +394,7 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
   );
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/builder');
-  await expect(page.getByTestId('overall-status')).toContainText('0 of 5 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await expect(page.getByTestId('overall-status')).toContainText('Provisional inference');
   await page.goto('/catalog/workload?show=all');
   await page
@@ -411,7 +411,7 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
   await expect(page.locator('[data-kind="workload"]')).not.toContainText('Fail');
   await expect(page.getByText('rule.required.foundation', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('overall-status')).toContainText('1 of 5 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/catalog/deployment-mode?show=all');
   await page
     // Contract semantics (research #297): `api` is a provider API on shared capacity.

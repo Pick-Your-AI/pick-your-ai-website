@@ -34,16 +34,16 @@ test.describe('builder first run', () => {
     expect(nextBox!.y).toBeLessThan(tableBox!.y);
   });
 
-  test('states one required count, not several competing ones', async ({ page }) => {
+  test('states one required count, from one source', async ({ page }) => {
     await page.goto('/builder');
     const strip = page.getByTestId('overall-status');
-    await expect(strip).toContainText('required choices made');
 
-    // Before the fix the strip said "0 of 4" beside a REQUIRED 0/5 stat in the same box.
-    const counts = await strip
-      .locator('text=/\\d+ of \\d+ required choices made/')
-      .allTextContents();
-    for (const line of counts) expect(line).toContain('of 5 required choices made');
+    // The verdict names no count: coverage can read 5/5 while an applicable rule is still unmet,
+    // and "Incomplete — 5 of 5 required choices made" contradicts itself in one line.
+    await expect(strip).toContainText('Incomplete — required choices are still open');
+    await expect(strip).not.toContainText(/of \d+ required choices made/);
+
+    // The count lives in the REQUIRED stat, which is the only figure in this box.
     await expect(strip).toContainText('0/5');
   });
 

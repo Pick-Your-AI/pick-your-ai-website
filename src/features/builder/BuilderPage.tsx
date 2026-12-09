@@ -571,8 +571,14 @@ export default function BuilderPage() {
         <StatusStrip
           outcome={outcome}
           headline={
+            /*
+             * No count under a presence-rule verdict. Coverage can read 5/5 while an applicable
+             * rule is still unmet — a RAG pipeline with no knowledge base — and "Incomplete —
+             * 5 of 5 required choices made" contradicts itself in one line. The REQUIRED stat
+             * beside it carries the coverage figure; this carries the verdict.
+             */
             incomplete
-              ? `Incomplete — ${requiredDone} of ${cov.needed.length} required choices made`
+              ? 'Incomplete — required choices are still open'
               : failed
                 ? `Incompatible — ${failed} compatibility error${failed === 1 ? '' : 's'}`
                 : unknown
