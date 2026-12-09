@@ -391,9 +391,27 @@ export class HttpBuildRepository implements BuildRepository {
 export class StaticMirrorCompatibilityEvaluator implements CompatibilityEvaluator {
   private readonly catalog: CatalogRepository;
   private readonly now: () => string;
+  /**
+   * The ruleset, dependency graph and snapshots a static mirror publishes are immutable, but
+   * `compatibleOptions` runs once per component kind on /catalog, so resolving them per call
+   * re-fetched and re-validated the same artifacts dozens of times in a burst. Hold the in-flight
+   * promise so concurrent callers share one request.
+   */
+  private readonly artifacts = new Map<string, Promise<unknown>>();
   constructor(catalog: CatalogRepository, now: () => string = () => new Date().toISOString()) {
     this.catalog = catalog;
     this.now = now;
+  }
+  private memo<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.artifacts.get(key) as Promise<T> | undefined;
+    if (cached) return cached;
+    const pending = load().catch((error: unknown) => {
+      // A failed fetch is not an immutable artifact; drop it so the next call can retry.
+      this.artifacts.delete(key);
+      throw error;
+    });
+    this.artifacts.set(key, pending);
+    return pending;
   }
   /**
    * A report stamps the snapshot and ruleset ids from the build lock, so evaluating against this
@@ -405,7 +423,7 @@ export class StaticMirrorCompatibilityEvaluator implements CompatibilityEvaluato
     build: BuildSnapshot,
   ): Promise<{ snapshot: CatalogSnapshot; ruleset: Ruleset }> {
     const { ruleset_id: id, ruleset_version: version } = build.locks;
-    const ruleset = await this.catalog.getRuleset();
+    const ruleset = await this.memo('ruleset', () => this.catalog.getRuleset());
     if (id !== ruleset.id || version !== ruleset.version) {
       throw new DataError(
         'unsupported',
@@ -413,19 +431,21 @@ export class StaticMirrorCompatibilityEvaluator implements CompatibilityEvaluato
       );
     }
     const snapshotId = build.locks.catalog_snapshot_id;
-    const snapshot = await this.catalog.getSnapshot(snapshotId).catch(() => {
-      throw new DataError(
-        'unsupported',
-        `Build locks catalog snapshot ${snapshotId}, which this deployment does not publish. Compatibility is not evaluated against a different snapshot.`,
-      );
-    });
+    const snapshot = await this.memo(`snapshot:${snapshotId}`, () =>
+      this.catalog.getSnapshot(snapshotId).catch(() => {
+        throw new DataError(
+          'unsupported',
+          `Build locks catalog snapshot ${snapshotId}, which this deployment does not publish. Compatibility is not evaluated against a different snapshot.`,
+        );
+      }),
+    );
     /*
      * The report also carries the graph identity from the lock, while the builder's change-impact
      * analysis reads this deployment's configured graph. A foreign graph lock would therefore be
      * stamped on a report whose impact was computed elsewhere, so it is refused for the same
      * reason as a foreign snapshot.
      */
-    const graph = await this.catalog.getDependencyGraph();
+    const graph = await this.memo('graph', () => this.catalog.getDependencyGraph());
     // A revision is a distinct immutable artifact: the same id at a different revision is not the
     // graph the build locked, and stamping it would misattribute the report.
     if (
@@ -462,6 +482,8 @@ export class StaticMirrorPricingProvider implements PricingProvider {
   private readonly cfg: HttpProviderConfig;
   private readonly catalog: CatalogRepository;
   private readonly now: () => string;
+  /** Same immutable-artifact burst as the compatibility evaluator: one fetch per artifact, shared. */
+  private readonly artifacts = new Map<string, Promise<unknown>>();
   constructor(
     client: ContractHttpClient,
     cfg: HttpProviderConfig,
@@ -473,22 +495,36 @@ export class StaticMirrorPricingProvider implements PricingProvider {
     this.catalog = catalog;
     this.now = now;
   }
+  private memo<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.artifacts.get(key) as Promise<T> | undefined;
+    if (cached) return cached;
+    const pending = load().catch((error: unknown) => {
+      this.artifacts.delete(key);
+      throw error;
+    });
+    this.artifacts.set(key, pending);
+    return pending;
+  }
   async getPricebook(pricebookId?: string): Promise<Pricebook> {
     const id = pricebookId ?? this.cfg.pricebookId;
     if (!id) throw new DataError('unsupported', 'No pricebook is configured.');
-    const { value } = await this.client.contract('Pricebook', 'GET', `/pricebooks/${enc(id)}`);
-    return requireArtifactId('Pricebook', value, id);
+    return this.memo(`pricebook:${id}`, async () => {
+      const { value } = await this.client.contract('Pricebook', 'GET', `/pricebooks/${enc(id)}`);
+      return requireArtifactId('Pricebook', value, id);
+    });
   }
   async estimate(build: BuildSnapshot, periodDays = 30): Promise<CostEstimate> {
     const pricebook = await this.getPricebook(build.locks.pricebook_id);
     // The estimate is labelled with the build's lock, so it must be priced from that revision.
     const snapshotId = build.locks.catalog_snapshot_id;
-    const snapshot = await this.catalog.getSnapshot(snapshotId).catch(() => {
-      throw new DataError(
-        'unsupported',
-        `Build locks catalog snapshot ${snapshotId}, which this deployment does not publish. Cost is not estimated against a different snapshot.`,
-      );
-    });
+    const snapshot = await this.memo(`snapshot:${snapshotId}`, () =>
+      this.catalog.getSnapshot(snapshotId).catch(() => {
+        throw new DataError(
+          'unsupported',
+          `Build locks catalog snapshot ${snapshotId}, which this deployment does not publish. Cost is not estimated against a different snapshot.`,
+        );
+      }),
+    );
     const estimate = estimateCost(build, new Map(snapshot.items.map((i) => [i.id, i])), pricebook, {
       periodDays,
       now: this.now(),

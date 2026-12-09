@@ -290,3 +290,92 @@ describe('the committed pilot artifacts are contract-valid and consumable', () =
     ).toThrow(DataConfigError);
   });
 });
+
+describe('static artifacts are fetched once, not per component kind', () => {
+  it('does not grow the request count with the number of component kinds', async () => {
+    const buildFor = async () => {
+      const providers = staticProviders();
+      const items = new Map(
+        (await providers.catalog.getSnapshot()).items.map((item) => [item.id, item]),
+      );
+      const build = addOrReplace(
+        createBuild({ catalogSnapshotId: PILOT_SNAPSHOT, now: '2026-11-05T14:30:00Z' }),
+        items.get('cat.model.qwen25_05b_instruct')!,
+        items,
+      );
+      build.locks.pricebook_id = PILOT_PRICEBOOK;
+      return { providers, build };
+    };
+
+    // /catalog asks for compatible options once per kind; each call used to re-resolve every
+    // artifact, so the burst scaled with the catalog rather than with what actually changed.
+    const one = await buildFor();
+    log.splice(0);
+    await one.providers.compatibility.compatibleOptions(one.build, 'model');
+    const oneKind = log.length;
+
+    const four = await buildFor();
+    log.splice(0);
+    for (const kind of ['model', 'model_provider', 'workload', 'deployment_mode'] as const)
+      await four.providers.compatibility.compatibleOptions(four.build, kind);
+    const fourKinds = log.length;
+
+    expect(oneKind).toBeGreaterThan(0);
+    expect(fourKinds).toBe(oneKind);
+  });
+
+  it('prices repeatedly without re-fetching the immutable pricebook', async () => {
+    const providers = staticProviders();
+    const items = new Map(
+      (await providers.catalog.getSnapshot()).items.map((item) => [item.id, item]),
+    );
+    const build = addOrReplace(
+      createBuild({ catalogSnapshotId: PILOT_SNAPSHOT }),
+      items.get('cat.model.qwen25_05b_instruct')!,
+      items,
+    );
+    build.locks.pricebook_id = PILOT_PRICEBOOK;
+
+    await providers.pricing.estimate(build);
+    log.splice(0);
+    await providers.pricing.estimate(build);
+    expect(log.filter((r) => r.url.includes('/pricebooks/'))).toHaveLength(0);
+  });
+
+  it('retries an artifact that failed instead of caching the failure', async () => {
+    let calls = 0;
+    const providers = staticProviders();
+    const flaky = createHttpProviders({
+      baseUrl: API_BASE,
+      catalogSnapshotId: PILOT_SNAPSHOT,
+      pricebookId: PILOT_PRICEBOOK,
+      staticMirror: true,
+      fetch: (url, init) => {
+        if (url.includes('/rulesets/')) {
+          calls += 1;
+          if (calls === 1)
+            return Promise.resolve(
+              new Response(JSON.stringify({ code: 'unavailable', message: 'later' }), {
+                status: 503,
+              }),
+            );
+        }
+        return staticFetch(url, init);
+      },
+    });
+    const items = new Map(
+      (await providers.catalog.getSnapshot()).items.map((item) => [item.id, item]),
+    );
+    const build = addOrReplace(
+      createBuild({ catalogSnapshotId: PILOT_SNAPSHOT }),
+      items.get('cat.model.qwen25_05b_instruct')!,
+      items,
+    );
+    build.locks.pricebook_id = PILOT_PRICEBOOK;
+
+    await expect(flaky.compatibility.compatibleOptions(build, 'model')).rejects.toBeTruthy();
+    // A failed fetch is not an immutable artifact: the next read must try again, not replay it.
+    await expect(flaky.compatibility.compatibleOptions(build, 'model')).resolves.toBeTruthy();
+    expect(calls).toBe(2);
+  });
+});
