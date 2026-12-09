@@ -27,7 +27,8 @@ The home page's opening is a live WebGL2 scene (`src/features/landing/`), not a 
 
 - **Exact prompt, negative prompt, seeds, steps and guidance**: [`docs/assets/landing-marble-provenance.json`](assets/landing-marble-provenance.json).
 - The marble is generated to look like the Phantom White stone type; it is not a photograph of any real slab, and no supplier's photographs were used.
-- To redo the stills after changing the scene, capture the canvas at those two sizes with the copy, header and banner hidden.
+- To redo the stills after changing how the block looks: `node scripts/landing/capture-stills.mjs` against a running preview of the build (it needs a GPU and ffmpeg; see the script's header), then review them and update the visual baselines ([TESTING.md](TESTING.md)).
+- To make new marble textures: `python scripts/landing/generate-textures.py --seeds 200-211` generates candidates with the recorded settings (or reproduces the shipped ones without `--seeds`); record whatever you ship in the provenance JSON and here.
 
 ## Fonts
 

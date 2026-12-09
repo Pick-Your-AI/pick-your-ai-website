@@ -20,6 +20,9 @@ Code lives in `src/features/landing/`:
 | `LandingStory.tsx` | The pinned stage: still, canvas, chapters, carving input                 |
 | `landing.css`      | Styles                                                                   |
 
+Reviewed against [LANDING_RUBRIC.md](LANDING_RUBRIC.md); the tools for measuring the opening and
+redoing its assets are in `scripts/landing/` ([TESTING.md](../TESTING.md)).
+
 ## Statement
 
 - **Hero (five words):** "Find AI that fits you."

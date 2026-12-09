@@ -75,6 +75,19 @@ Baselines must be visually reviewed along with the source changes. Generate them
 on Linux with the pinned browser and the documented fonts, then verify a second
 run without updating snapshots. CI remains the authority for runner parity.
 
+On Windows, generate them in WSL (Ubuntu 24.04) from a separate copy of the
+repository with its own Linux `node_modules` (one shared with Windows will not
+run there): `npm ci`, `npx playwright install --with-deps chromium`,
+`sudo apt install fonts-dejavu-core`, then the commands above. Copy only the
+updated `tests/visual/baselines/*.png` back.
+
+The home page's live scene has its own review tools in `scripts/landing/`:
+`probe-load.mjs` measures its opening (when the cloud and the stone arrive, and
+any frame gaps, against the same page without WebGL), `capture-stills.mjs`
+redoes its fallback stills, and `generate-textures.py` its marble textures. The
+design bar it is reviewed against is
+[design/LANDING_RUBRIC.md](design/LANDING_RUBRIC.md).
+
 ## Historical manual evidence
 
 Manual Lighthouse 12 run on 2026-10-16 against `vite preview` (headless Chromium, mobile emulation with default throttling):
