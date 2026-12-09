@@ -267,11 +267,12 @@ function EmptyRow({ kind, onChoose }: { kind: ComponentKind; onChoose: () => voi
         </span>
       </th>
       {/*
-        Six columns of empty cells beside one instruction read as a broken table, not an empty one.
-        An unchosen row has no cost basis or evidence to show, so it spans them and reads as a single
-        prompt; the columns come back the moment the row has something to say.
+        The table has six columns: the row header plus five cells. A span of six overflowed by one,
+        which pushed the tier summary row's price and action into each other. An unchosen row has
+        nothing to say in cost basis, evidence and estimates, so it spans those three and still
+        reads as a single prompt.
       */}
-      <td colSpan={6} data-label="Selection">
+      <td colSpan={4} data-label="Selection">
         <button type="button" className="pt-choose" onClick={onChoose}>
           <Icon name="plus" /> Choose {labelInSentence(KIND_LABELS[kind])}
         </button>
