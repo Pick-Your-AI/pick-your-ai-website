@@ -78,6 +78,15 @@ Measured from the live page at 1440×900 and 390×844 with zero selections, and 
 
 ## The reordered first run
 
+These are renders of the real `/builder` (before) and of the proposed entry state (after), both at
+1440×900 with zero selections. The "after" panels are built from the app's own stylesheet, tokens
+and header, using the same fixtures the phases below propose to reuse — they are a design
+reference, not shipped code.
+
+The rendered comparisons — dark and light at 1440×900, and the full document at 390×844 — are
+posted in the [pull request discussion](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/398)
+rather than committed here, so the images stay out of the tree.
+
 ### Entry state (zero selections)
 
 ```
