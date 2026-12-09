@@ -25,7 +25,7 @@ Before you open a PR:
 
 - Run `shellcheck scripts/deploy/*.sh`, `actionlint` and `zizmor .github/workflows/`.
 - Run `npx prettier --check .github/workflows tests/e2e-live` (the `.htaccess` and these docs are prettier-ignored).
-- For `.htaccess` changes, test in a throwaway sub-directory of the docroot first (copy the file there, request it through `--resolve pickyour.ai:443:107.180.118.46`, check for 500s), and then remove the directory. A broken `.htaccess` returns 500 on every path. The deploy's verification catches that and restores the previous release automatically.
+- For `.htaccess` changes, test in a throwaway sub-directory of the docroot first (copy the file there, request it through Cloudflare at `https://pickyour.ai/<sub-directory>/`, check for 500s), and then remove the directory. Direct `--resolve` requests get 403 from the origin lock, so they no longer reach the file. A broken `.htaccess` returns 500 on every path. The deploy's verification catches that and restores the previous release automatically.
 - Remember that the host is CloudLinux CageFS:
   - no `/dev/fd`, so no `<(...)` process substitution
   - the account cannot `chgrp` to `nobody`

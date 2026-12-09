@@ -28,12 +28,15 @@ export interface LastChange extends InvalidationResult {
   summary: string;
 }
 
-type SaveState = { status: 'idle' | 'saving' | 'saved' } | { status: 'error'; message: string };
+type SaveState = (
+  { status: 'idle' | 'saving' | 'saved' } | { status: 'error'; message: string }
+) & { warning?: string };
 
 interface SaveSession {
   revision: number | null;
   queue: BuildDraft[];
   running: boolean;
+  warning?: string;
   conflict: boolean;
   error: Extract<SaveState, { status: 'error' }> | null;
 }
@@ -144,10 +147,10 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
       if (!session) return;
       session.queue.push(next);
       if (session.conflict) {
-        setSaveState(session.error!);
+        setSaveState({ ...session.error!, warning: session.warning });
         return;
       }
-      setSaveState({ status: 'saving' });
+      setSaveState({ status: 'saving', warning: session.warning });
       if (session.running) return;
       session.running = true;
       session.error = null;
@@ -157,8 +160,9 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
         try {
           while (session.queue.length) {
             const pending = session.queue[0]!;
-            await builds.save(pending, session.revision);
-            session.revision = pending.build.revision;
+            const acknowledged = await builds.save(pending, session.revision);
+            session.revision = acknowledged.build.revision;
+            session.warning = acknowledged.cacheWarning;
             session.queue.shift();
             if (saveSession.current === session) writeCurrentId(pending.build.id);
           }
@@ -171,7 +175,7 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
         } finally {
           session.running = false;
           if (saveSession.current === session) {
-            setSaveState(session.error ?? { status: 'saved' });
+            setSaveState({ ...(session.error ?? { status: 'saved' }), warning: session.warning });
           }
         }
       })();

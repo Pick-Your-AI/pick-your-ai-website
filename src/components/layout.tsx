@@ -168,6 +168,18 @@ function Footer() {
               A better way to plan your AI architecture. Compare parts, check dependencies, and make
               informed choices, one layer at a time.
             </p>
+            <nav className="footer-column" aria-label="Social profiles">
+              <a href="https://github.com/Pick-Your-AI">GitHub</a>
+              <a href="https://www.linkedin.com/company/pick-your-ai/">LinkedIn</a>
+              <a href="https://www.instagram.com/pickyour.ai/">Instagram</a>
+              <a href="https://www.youtube.com/@Pick-Your-AI">YouTube</a>
+              <a href="https://x.com/Pick_Your_AI">X</a>
+              <a href="https://www.threads.com/@pickyour.ai">Threads</a>
+              <a href="https://discord.gg/pick-your-ai">Discord</a>
+              <a href="https://bsky.app/profile/did:plc:q7yjj25tgcuvdktsqi6ectpo">Bluesky</a>
+              <a href="https://huggingface.co/Pick-Your-AI">Hugging Face</a>
+              <a href="https://www.reddit.com/r/PickYourAI/">Reddit</a>
+            </nav>
           </div>
           <div className="footer-column">
             <h2>Explore</h2>

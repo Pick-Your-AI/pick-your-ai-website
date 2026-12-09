@@ -10,10 +10,10 @@ ssh dpc-godaddy 'bash -s' -- status < scripts/deploy/remote-release.sh   # host 
 ssh dpc-godaddy 'tail -20 ~/pickyour-releases/.state/log'
 ```
 
-To bypass Cloudflare and talk to the origin directly (the TLS certificate is still validated):
+Requests that skip Cloudflare get 403 from the origin lock in `public/.htaccess` ([dns-and-ssl.md](dns-and-ssl.md#origin-lock-cloudflare-only)). To see what the origin serves, go through Cloudflare with a cache-busting query string, or inspect the docroot over SSH. A direct request to the origin IP (`GODADDY_HOST` in [environment-variables.md](environment-variables.md)) still confirms the lock is in place:
 
 ```bash
-curl -sI --resolve pickyour.ai:443:107.180.118.46 https://pickyour.ai/
+curl -sI --resolve "pickyour.ai:443:$GODADDY_HOST" https://pickyour.ai/   # expect 403 and no cf-ray header
 ```
 
 ## Symptoms
@@ -28,6 +28,8 @@ curl -sI --resolve pickyour.ai:443:107.180.118.46 https://pickyour.ai/
 | Verify: `version.json commit '<old>' != <new>` | Activation did not complete, or a cache is serving stale JSON | Check `status` on the host. Check `cf-cache-status` (must be `DYNAMIC` or `BYPASS`). Purge that URL in Cloudflare if needed. |
 | Every path returns **500** | Broken `.htaccess` (unsupported directive) | The deploy restores automatically. Test the change in a probe sub-dir ([release-procedure.md](release-procedure.md)). |
 | Every path returns **403** | Docroot empty or not traversable | `ls -ld ~/public_html/pickyour.ai` must be `drwxr-xr-x`. `chmod 755` it, then re-run the deploy. |
+| **403** for some visitors or regions only | Cloudflare published a range the origin lock doesn't list | Compare https://www.cloudflare.com/ips/ with the list in `public/.htaccess` and add the range in a PR. |
+| Direct `--resolve` request returns **403** | Expected: the origin lock | Test through Cloudflare instead. |
 | Deep link returns **404** | SPA fallback missing, or the route contains a dot (`/b/x.json`) | Routes must not end in `.ext`. Check that `public/.htaccess` is in `dist/`. |
 | Missing `/assets/*.js` returns HTML instead of 404 | Fallback rewrote an asset path | Check the `RewriteCond %{REQUEST_URI} !^/assets/` rule |
 | Browser shows an old version after a deploy | Old `index.html` cached | `index.html` is `no-cache`, so a hard refresh fixes it. If Cloudflare shows `HIT` on HTML, someone added a cache rule. Remove it. |

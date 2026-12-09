@@ -45,8 +45,14 @@ export interface BuildRepository {
    * Saves a new head. `expectedRevision` is the revision the caller started from (compare-and-swap);
    * a mismatch rejects with DataError('conflict') and never overwrites the other change.
    */
-  save(build: StoredBuild, expectedRevision: number | null): Promise<StoredBuild>;
+  save(build: StoredBuild, expectedRevision: number | null): Promise<BuildSaveResult>;
   remove(buildId: string): Promise<void>;
+}
+
+/** Save acknowledgement; optional browser-cache diagnostics are transient, never wire data. */
+export interface BuildSaveResult extends StoredBuild {
+  /** A remote save succeeded, but this browser could not retain its local copy or index. */
+  cacheWarning?: string;
 }
 
 export interface StoredBuild {
