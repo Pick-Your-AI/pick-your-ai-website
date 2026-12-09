@@ -100,6 +100,8 @@ describe('a required slot that is switched off', () => {
     const chosen = apiChat();
     const primary = primarySelection(chosen, 'workload');
     const off = setEnabled(chosen, primary!.id, false);
-    expect(nextAction(covOf(off), undefined, undefined, ['workload'])).toMatch(/Re-enable/i);
+    expect(nextAction(covOf(off), undefined, undefined, ['workload'])).toMatch(
+      /Re-enable .* in the parts table/i,
+    );
   });
 });

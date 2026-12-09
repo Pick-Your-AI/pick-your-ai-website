@@ -87,9 +87,6 @@ export default function BuildSummaryPage() {
    */
   const cov = coverage(build, buildContext(build, byId));
   const cost = analysis.costIsCurrent ? analysis.cost : undefined;
-  const disabledKinds = cov.missing.filter((kind) =>
-    build.selections.some((sel) => sel.kind === kind && sel.role === 'primary' && !sel.enabled),
-  );
   /*
    * No required count in this panel's sentence. The verdict comes from the frozen presence rule,
    * which asserts four kinds; `coverage()` is mode-aware and can require eight. Printing a
@@ -207,7 +204,7 @@ export default function BuildSummaryPage() {
             {!report
               ? 'Add components and the published rules will be evaluated for this revision.'
               : incomplete
-                ? `${nextAction(cov, report, cost, disabledKinds)} Provisional inference from presence rules; the contract findings below are unchanged.`
+                ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
                 : outcome === 'fail'
                   ? 'This stack is not compatible as configured. Fixes are listed below.'
                   : outcome === 'unknown'

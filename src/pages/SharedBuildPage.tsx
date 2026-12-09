@@ -178,9 +178,6 @@ function SharedPreview({
   const incomplete = incompleteBuild(build, report, ruleset.data);
   const cov = coverage(build, buildContext(build, catalog.byId));
   const cost = analysis.costIsCurrent ? analysis.cost : undefined;
-  const disabledKinds = cov.missing.filter((kind) =>
-    build.selections.some((sel) => sel.kind === kind && sel.role === 'primary' && !sel.enabled),
-  );
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -262,7 +259,7 @@ function SharedPreview({
           {!report
             ? 'The published rules are being evaluated against this site’s catalog.'
             : incomplete
-              ? `${nextAction(cov, report, cost, disabledKinds)} Provisional inference from presence rules; the contract findings below are unchanged.`
+              ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
               : outcome === 'fail'
                 ? 'This stack is not compatible as configured.'
                 : outcome === 'unknown'

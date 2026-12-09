@@ -92,20 +92,20 @@ export function nextAction(
 ): string {
   const missing = coverage.missing[0];
   /*
-   * Gate on the workload kind, not on the selection count. A build with only a deployment mode
-   * chosen has selections but no workload, and fell through to `missing`, which could name a
-   * different kind than the masthead's primary button. Both now read from coverage.
-   * Say the action, not the tier code: "T0" is a contract identifier, not something to do.
-   */
-  /*
-   * A kind can be "missing" while its row still exists: `coverage()` counts an enabled primary
-   * selection only (`primarySelection` filters on `enabled`), so a component the user turned off
-   * reads as missing. Sending them to the catalog in that state advertises a trip that will not
-   * satisfy the requirement, because re-selecting runs through `addOrReplace` and keeps
-   * `enabled: false`.
+   * Two things this order must get right, in this order.
+   *
+   * A switched-off kind comes first. `primarySelection` filters on `enabled`, so a component the
+   * user turned off reads as missing while its row still exists; a catalog visit cannot fix it,
+   * because reselecting runs through `addOrReplace` and keeps `enabled: false`. Name the row's own
+   * toggle, which is the control that exists.
+   *
+   * Then the workload, by kind rather than by selection count: a build with only a deployment mode
+   * chosen has selections but no workload, and used to fall through and name a different kind than
+   * the masthead's primary button. Say the action, not the tier code: "T0" identifies a contract
+   * layer, not something to do.
    */
   if (disabledKinds.length)
-    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} — it is turned off, so this build does not count it.`;
+    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} in the parts table — it is turned off, so this build does not count it.`;
   if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;
