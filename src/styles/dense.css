@@ -173,17 +173,11 @@
   /* Wraps rather than forcing the parts table wider than the viewport on a phone. */
   min-width: 0;
   /*
-   * Keep "Draft · rev 1" on one line where there is room, but let it wrap rather than force the
-   * toolbar past the viewport: nowrap here overflowed the document at 320px (322px wide).
+   * No nowrap here. The catalog and compare toolbars reuse `.pbar-meta` for a much longer line
+   * ("Synthetic demo estimates · not a quote …"), so forcing one line widened the document by 54px
+   * on every catalog route and 178px on compare. The wrapping of the builder's revision marker is
+   * cosmetic; a horizontal scrollbar on three other routes is not.
    */
-  white-space: nowrap;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 380px) {
-  .pbar-meta {
-    white-space: normal;
-  }
 }
 
 /* Status strip: worst outcome across the evaluation, plus live estimates (research §3.3, §3.4). */
