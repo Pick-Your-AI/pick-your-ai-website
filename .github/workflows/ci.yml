@@ -174,12 +174,12 @@ jobs:
   brand-check:
     # Pick Your AI brand kit (decision 0005). Warn mode: annotations and a summary, never fails.
     # Not part of ci-required until the warning period ends (pick-your-ai-brand-kit#22).
-    # Pinned to the kit commit that becomes v1.0.0 until that release (and its v1 tag) is
-    # published; then switch both refs to v1. A missing ref would stop every job in this file.
-    uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@abf681f4d4f2658fdade71d8267c201eb5b45c9d
+    # Called by the kit's major tag rather than a commit SHA, as decision 0005 asks of every
+    # caller, with the same ref as kit-ref.
+    uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@v1
     with:
       mode: warn
-      kit-ref: abf681f4d4f2658fdade71d8267c201eb5b45c9d
+      kit-ref: v1
 
   ci-required:
     name: ci-required
