@@ -296,12 +296,11 @@
   }
 }
 
-/* Forced colours (Windows high contrast): use the system's own colours. */
+/* Forced colours (Windows high contrast): use the system's own colours. The repeated
+   selectors outrank every theme selector above, whichever way the theme was chosen. */
 @media (forced-colors: active) {
-  :root,
-  :root.dark,
-  :root.light,
-  [data-theme] {
+  :root:root:root:root,
+  [data-theme][data-theme] {
     --color-focus: Highlight;
     --color-border-strong: CanvasText;
   }
