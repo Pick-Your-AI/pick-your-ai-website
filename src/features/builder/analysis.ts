@@ -1,6 +1,6 @@
 import { formatMoney } from '../../lib/item-cost';
 export { formatMoney, costShort, type CostShort } from '../../lib/item-cost';
-import type { BuildSnapshot, ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
+import type { ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
 import { KIND_LABELS, withArticle } from '../../contracts';
 import type { Coverage } from '../../domain/activation';
 import type { Outcome } from '../../components/status';
@@ -81,14 +81,18 @@ export function costHeadline(cost: CostEstimate | undefined): { text: string; de
 }
 
 export function nextAction(
-  build: BuildSnapshot,
   coverage: Coverage,
   report: EvaluationReport | undefined,
   cost: CostEstimate | undefined,
 ): string {
   const missing = coverage.missing[0];
-  // Say the action, not the tier code: "T0" is a contract identifier, not something to do.
-  if (!build.selections.length) return 'Choose the workload you want to support.';
+  /*
+   * Gate on the workload kind, not on the selection count. A build with only a deployment mode
+   * chosen has selections but no workload, and fell through to `missing`, which could name a
+   * different kind than the masthead's primary button. Both now read from coverage.
+   * Say the action, not the tier code: "T0" is a contract identifier, not something to do.
+   */
+  if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;
   if (coverage.dependsOnMode.length)

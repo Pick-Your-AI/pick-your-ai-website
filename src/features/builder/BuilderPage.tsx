@@ -267,10 +267,10 @@ function EmptyRow({ kind, onChoose }: { kind: ComponentKind; onChoose: () => voi
         </span>
       </th>
       {/*
-        The table has six columns: the row header plus five cells. A span of six overflowed by one,
-        which pushed the tier summary row's price and action into each other. An unchosen row has
-        nothing to say in cost basis, evidence and estimates, so it spans those three and still
-        reads as a single prompt.
+        The table has six columns: the row header plus five cells. This cell spans four of them —
+        selection, cost basis, evidence, estimated cost — because an unchosen row has nothing to say
+        there, and the Actions cell follows it. A span of six was one too many and pushed the tier
+        summary row's price and action into each other.
       */}
       <td colSpan={4} data-label="Selection">
         <button type="button" className="pt-choose" onClick={onChoose}>
@@ -342,7 +342,7 @@ export default function BuilderPage() {
   const firstMissingLabel = firstMissing
     ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
     : undefined;
-  const nextStep = nextAction(build, cov, report, total);
+  const nextStep = nextAction(cov, report, total);
   /*
    * A build that is merely missing a required pick is *incomplete*, not incompatible: the frozen
    * presence rule legitimately fails its existence assertion, so the raw finding is preserved and

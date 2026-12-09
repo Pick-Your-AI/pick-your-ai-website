@@ -401,7 +401,11 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
     .getByRole('row', { name: /Demo Customer Support Chat/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
-  await expect(page.getByTestId('overall-status')).toContainText('1 of 5 required choices made');
+  /*
+   * Still on the catalog route, so this is MiniBuild's box. It states the presence rule's verdict
+   * without repeating a count: the "Required" row above it owns that, from coverage.
+   */
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   // The dense catalog adds in place; the row-level blame check belongs on the builder.
   await page.goto('/builder');
   await expect(page.locator('[data-kind="workload"]')).not.toContainText('Fail');
@@ -414,7 +418,7 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
     .getByRole('row', { name: /Provider API \(shared capacity\)/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
-  await expect(page.getByTestId('overall-status')).toContainText('2 of 5 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/builder');
   await page.getByRole('button', { name: 'Copy share link' }).click();
   await expect(page.getByText(/Share link copied/)).toBeVisible();

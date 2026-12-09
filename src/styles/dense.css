@@ -226,6 +226,12 @@
   flex: 1 1 240px;
   min-width: 0;
   color: var(--text);
+  /*
+   * Belt and braces for below 760 px, where `.pt` becomes `display: block` and each row takes the
+   * width of its widest unbreakable child. The current copy wraps, but a longer `nextAction()`
+   * sentence containing an unbreakable token must not be able to widen the document.
+   */
+  overflow-wrap: anywhere;
 }
 .pnext-go {
   flex: none;

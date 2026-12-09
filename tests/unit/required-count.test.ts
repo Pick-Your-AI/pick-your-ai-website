@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { buildContext, coverage, kindNeed } from '../../src/domain/activation';
 import { STARTERS } from '../../src/data/fixture/starters';
+import { nextAction } from '../../src/features/builder/analysis';
 import { BY_ID, apiChat, buildWith } from './scenarios';
 
 /*
- * The builder, the catalog rail and the summary page all state "n of m required choices made".
- * They used to disagree: the frozen presence rule asserts four kinds, while the registry marks five
- * as `activation: always` (it also requires the model provider). One screen could show "0 of 4" next
- * to "REQUIRED 0/5", which reads as a bug and undermines every number below it.
+ * Two counts exist and they answer different questions. `coverage()` decides what this deployment
+ * mode needs (five kinds in API mode, more in self-hosted, since hosting, compute and engine become
+ * required). The frozen presence rule asserts a fixed four, and drives the "Incomplete" verdict.
  *
- * These tests pin the invariant: the count comes from coverage only.
+ * The original defect was pairing one with the other: the strip said "0 of 4" beside "REQUIRED 0/5",
+ * so the same box contradicted itself. Each surface now states one source and names it.
+ *
+ * These tests pin the coverage side: what counts as required, and that a complete starter is never
+ * reported as missing required choices.
  */
 const covOf = (build = buildWith([])) => coverage(build, buildContext(build, BY_ID));
 
@@ -51,5 +55,26 @@ describe('required-choice count', () => {
     ]) {
       expect(kindNeed(kind as never, undefined)).toBe('needed');
     }
+  });
+});
+
+describe('nextAction guidance', () => {
+  /*
+   * The first branch used to test `build.selections.length`, so a build with only a deployment mode
+   * chosen fell through and named whichever kind coverage listed first — which could disagree with
+   * the masthead's primary button. It now gates on the workload kind.
+   */
+  it('names the workload when only a deployment mode is chosen', () => {
+    const build = buildWith([['deployment_mode', 'api']]);
+    const cov = covOf(build);
+    expect(nextAction(cov, undefined, undefined)).toBe('Choose the workload you want to support.');
+  });
+
+  it('does not name the workload once it is chosen', () => {
+    const build = buildWith([
+      ['workload', 'support-chat'],
+      ['deployment_mode', 'api'],
+    ]);
+    expect(nextAction(covOf(build), undefined, undefined)).not.toMatch(/workload/i);
   });
 });
