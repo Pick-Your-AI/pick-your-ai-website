@@ -107,6 +107,28 @@ test('light theme passes axe on every route too', async ({ page }, info) => {
   }
 });
 
+test('theme: the system setting applies until a click, and a click is remembered', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name.startsWith('mobile'), 'the header toggle is the same component');
+  // Brand kit decision 0004: follow the system setting until the visitor picks, then keep the pick.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const stored = () => page.evaluate(() => localStorage.getItem('pyai.theme'));
+  await expect(html).toHaveClass(/light/);
+  expect(await stored()).toBeNull();
+
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(html).toHaveClass(/dark/);
+  await expect.poll(stored).toBe('dark');
+
+  // The stored choice outranks the light system setting on the next load.
+  await page.reload();
+  await expect(html).toHaveClass(/dark/);
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+});
+
 test('a page load makes no third-party request (CSP stays self-only)', async ({ page }) => {
   const external: string[] = [];
   page.on('request', (r) => {
