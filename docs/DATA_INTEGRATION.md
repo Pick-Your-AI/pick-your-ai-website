@@ -122,3 +122,30 @@ The website vendors the exact **1,594-byte** `research/T0-configuration/display-
 The ordinary `npm run contracts:verify` command now checks both pins. Label admission requires supported version `1.0.0`, `status: accepted`, locale `en`, the exact registry version and byte hash, precisely the registry's 29 keys, and distinct nonempty trimmed strings. It also validates the separate immutable source/decision references and artifact digest. `-- --upstream` compares the frozen contract and sidecar against their **separate** immutable Git revisions. Offline checks establish consistency with the reviewed local manifest; the upstream check establishes exact agreement with the selected published bytes.
 
 `tests/unit/display-labels.test.ts` exercises that actual offline command against isolated copied inputs, including malformed metadata and labels with coherently updated local digests. It also checks the exact accepted bytes, unchanged frozen pin, direct imported-object identity and retained presentation helpers. No runtime network fetch or fallback label table is introduced. A future label release requires a new central version/decision and a reviewed consumer pin/admission update; `contracts:update` continues to update frozen v1 only and cannot silently select a label release.
+
+## Team page (`/team`)
+
+The Team page is the one page that reads live data from another origin. Members write a profile in
+the Pick Your AI Discord server with the bridge bot's `/profile` command; an organization owner or
+a Marketing lead approves it there. The bridge
+([`pick-your-ai-discord-github-bridge`](https://github.com/Pick-Your-AI/pick-your-ai-discord-github-bridge))
+serves every approved profile at `GET <base>/team.json`:
+
+```json
+{ "schemaVersion": 1, "generatedAt": "2026-12-10T12:00:00Z", "members": [/* cards */] }
+```
+
+Each card has `id`, `name`, `role`, `bio`, `highlights` (`contributions[]`, optional `outside` and
+`funFact`), `teams[]`, `links` (any of `github`, `linkedin`, `instagram`, `x`, `bluesky`,
+`youtube`, `tiktok`, `website`, `other`) and `photo` (an absolute https URL, or `null`).
+`src/data/team.ts` validates the payload: an unknown `schemaVersion` is an error, malformed cards
+are skipped, only http(s) links and https photos are kept, and all text renders as text.
+
+| Variable            | Default                                                           |
+| ------------------- | ----------------------------------------------------------------- |
+| `VITE_TEAM_API_URL` | `https://pick-your-ai-discord-bridge.completedottech.workers.dev` |
+
+**Hosting change required.** The production CSP (`public/.htaccess`, owned by operations) is
+`connect-src 'self'; img-src 'self' data:`, so until the bridge origin is added to both
+directives the page shows its error state in production. The privacy notice on `/legal` already
+discloses the request. E2E tests answer the bridge request themselves, so CI never contacts it.
