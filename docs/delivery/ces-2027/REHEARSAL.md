@@ -55,7 +55,10 @@ We also ran an extra script, not in the repository, on the local build. It used 
 
 ### Presenter cautions
 
-- In row 2, on the first try, `/builder` opened in the middle of the page (`scrollY` 2781). Focus was on the page heading. A second try on the same device and all local runs scrolled to the top. We do not know the cause. It can be a product defect on touch screens; it needs a separate issue. On the event day, if the builder opens in the middle of the page, scroll to the top before you point at the status strip.
+- In row 2, on the first try, `/builder` opened in the middle of the page (`scrollY` 2781). Focus was on the page heading. A second try on the same device and all local runs scrolled to the top.
+  - **Likely cause.** `html { scroll-behavior: smooth }` made the scroll to the top on a route change a 0.5 s animation. The builder content loads during that time and makes the page about 2,700 px taller. A smooth scroll that started on the previous page can also continue on the new page. We could not make the exact 2781 result happen again, so this cause is not proved.
+  - **Fix in this PR.** A route change now goes to the top at once and holds that position for about 160 ms. In-page links stay smooth. `tests/e2e/route-scroll-reset.spec.ts` fails without the fix (the builder was still 394 px and 891 px down after 100 ms) and passes with it. The fix also stops a second case that we found: focus on the button starts a smooth scroll that ended the builder at `scrollY` 17.
+  - **Until the fix is deployed,** if the builder opens in the middle of the page, scroll to the top before you point at the status strip. After deploy, check this again on the live site and on a real phone.
 - On a phone-size screen, the status strip and the total are not on the screen at the same time. Scroll down to the total after you read the verdict.
 - The starter card shows "—" until its price loads. Wait for "$793.00" before you point at it.
 - The two findings show severity **Error** and outcome **Unknown**. Say "an error-level rule that we could not decide", not "it failed".
