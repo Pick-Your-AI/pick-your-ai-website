@@ -58,7 +58,7 @@ test('home renders over HTTPS with the build SHA in the footer and no errors', a
   const res = await page.goto('/');
   expect(res?.status()).toBe(200);
   expect(page.url()).toMatch(/^https:\/\//);
-  await expect(page).toHaveTitle(/PickYour\.AI/);
+  await expect(page).toHaveTitle(/^Pick Your AI\b/);
   await expect(page.locator('#root')).not.toBeEmpty();
   await expect(page.getByTestId('build-sha')).toContainText(v.commit.slice(0, 7));
   await expect(page.getByTestId('data-mode')).toHaveText(v.dataMode);
