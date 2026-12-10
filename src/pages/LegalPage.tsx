@@ -2,8 +2,12 @@
  * Privacy and terms. The plain-language preview notice covers browser storage and the optional
  * API configuration without assuming a deployed service or its retention policy.
  */
+import { Link } from 'react-router';
 import { PageHeader } from '../components/layout';
 import { Notice } from '../components/feedback';
+import { teamApiUrl } from '../data/team';
+
+const TEAM_HOST = new URL(teamApiUrl()).host;
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
 const ORG_URL = 'https://github.com/Pick-Your-AI';
@@ -14,7 +18,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-04">2026-12-04</time>.
+        <time dateTime="2026-12-10">2026-12-10</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -44,6 +48,16 @@ export default function LegalPage() {
               will disappear from My Builds and cannot be rediscovered there without a separately
               retained build ID or share link. Clearing browser data does not request deletion of
               those builds from the API.
+            </li>
+            <li>
+              <strong>Team page.</strong> Opening the{' '}
+              <Link className="text-link" to="/team">
+                Team page
+              </Link>{' '}
+              loads approved member profiles and photos from the Pick Your AI Discord bot, which
+              runs on Cloudflare Workers at <code className="mono">{TEAM_HOST}</code>. Like any web
+              host, it can observe connection metadata such as your IP address and user agent. The
+              request sends no cookies, builds or preferences. No other page contacts it.
             </li>
             <li>
               <strong>Share links carry the build in the URL fragment</strong> (the part after{' '}
