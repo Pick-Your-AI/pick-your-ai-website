@@ -219,6 +219,7 @@ describe('TeamPage', () => {
     const load = vi.fn(async () => parseTeamList({ schemaVersion: 2, members: [] }));
     renderPage(load);
     const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("The team list didn't load");
     expect(alert).toHaveTextContent('format this page does not understand');
     expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(load).toHaveBeenCalledTimes(1);
@@ -230,5 +231,21 @@ describe('TeamPage', () => {
     fireEvent.error(card.querySelector('img')!);
     expect(card.querySelector('img')).toBeNull();
     expect(within(card).getByText('SR')).toHaveClass('team-placeholder');
+  });
+
+  it('classes a response body that times out as a retryable network error', async () => {
+    const stalled = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener('abort', () =>
+            controller.error(new DOMException('aborted', 'AbortError')),
+          );
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    await expect(fetchTeam('https://bridge.test', stalled, 20)).rejects.toMatchObject({
+      kind: 'network',
+    });
   });
 });

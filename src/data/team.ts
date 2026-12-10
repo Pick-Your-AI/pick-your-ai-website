@@ -185,6 +185,9 @@ export async function fetchTeam(
     try {
       data = await response.json();
     } catch (cause) {
+      // A body that stalls past the deadline is a connection problem, not a format mismatch.
+      if (controller.signal.aborted)
+        throw new DataError('network', 'The team list could not be reached.', { cause });
       throw new DataError('malformed', MALFORMED, { cause });
     }
     return parseTeamList(data);
