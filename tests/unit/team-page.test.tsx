@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,10 +10,10 @@ import {
   parseMember,
   parseTeamList,
   safeHttpUrl,
-  TeamError,
   teamApiUrl,
   type TeamList,
 } from '../../src/data/team';
+import { DataError } from '../../src/data/errors';
 import TeamPage from '../../src/pages/TeamPage';
 
 /** Synthetic profiles for tests only; not real people. */
@@ -103,10 +103,21 @@ describe('team data', () => {
     expect(list.generatedAt).toBe('2026-12-10T12:00:00Z');
   });
 
+  it('counts dropped cards, and treats a list where every card was dropped as malformed', () => {
+    expect(parseTeamList({ schemaVersion: 1, members: [SAM, { id: 'x' }] }).skipped).toBe(1);
+    expect(parseTeamList({ schemaVersion: 1, members: [] })).toMatchObject({
+      members: [],
+      skipped: 0,
+    });
+    expect(() => parseTeamList({ schemaVersion: 1, members: [{ id: 'x' }, null] })).toThrow(
+      expect.objectContaining({ kind: 'malformed' }),
+    );
+  });
+
   it('rejects an unknown schema version or a list without members', () => {
-    expect(() => parseTeamList({ schemaVersion: 2, members: [] })).toThrow(TeamError);
-    expect(() => parseTeamList({ schemaVersion: 1 })).toThrow(TeamError);
-    expect(() => parseTeamList([])).toThrow(TeamError);
+    expect(() => parseTeamList({ schemaVersion: 2, members: [] })).toThrow(DataError);
+    expect(() => parseTeamList({ schemaVersion: 1 })).toThrow(DataError);
+    expect(() => parseTeamList([])).toThrow(DataError);
   });
 
   it('fetches /team.json without credentials and maps failures to friendly errors', async () => {
@@ -120,7 +131,8 @@ describe('team data', () => {
 
     const notFound = vi.fn(async () => json({}, 404)) as unknown as typeof fetch;
     await expect(fetchTeam('https://bridge.test', notFound)).rejects.toMatchObject({
-      kind: 'http',
+      kind: 'not_found',
+      status: 404,
     });
     const offline = vi.fn(async () => {
       throw new TypeError('Failed to fetch');
@@ -131,7 +143,9 @@ describe('team data', () => {
     const html = vi.fn(
       async () => new Response('<html>', { status: 200 }),
     ) as unknown as typeof fetch;
-    await expect(fetchTeam('https://bridge.test', html)).rejects.toMatchObject({ kind: 'format' });
+    await expect(fetchTeam('https://bridge.test', html)).rejects.toMatchObject({
+      kind: 'malformed',
+    });
   });
 
   it('makes initials from the first and last name', () => {
@@ -182,22 +196,39 @@ describe('TeamPage', () => {
   });
 
   it('shows an empty state when nobody is published yet', async () => {
-    renderPage(async () => ({ generatedAt: null, members: [] }));
+    renderPage(async () => ({ generatedAt: null, members: [], skipped: 0 }));
     expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
   });
 
   it('shows a friendly error with a working retry', async () => {
     let fail = true;
     const load = vi.fn(async () => {
-      if (fail) throw new TeamError('http', 'The team list is unavailable right now (HTTP 404).');
+      if (fail) throw new DataError('http', 'The team list is unavailable right now (HTTP 503).');
       return parseTeamList({ schemaVersion: 1, members: [ALEX] });
     });
     renderPage(load);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("The team list didn't load");
-    expect(alert).toHaveTextContent('HTTP 404');
+    expect(alert).toHaveTextContent('HTTP 503');
     fail = false;
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('article', { name: 'Alex' })).toBeInTheDocument();
+  });
+
+  it('offers no retry for a format mismatch, which would fail the same way again', async () => {
+    const load = vi.fn(async () => parseTeamList({ schemaVersion: 2, members: [] }));
+    renderPage(load);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('format this page does not understand');
+    expect(within(alert).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to initials when a photo fails to load', async () => {
+    renderPage(async () => parseTeamList({ schemaVersion: 1, members: [SAM] }));
+    const card = await screen.findByRole('article', { name: 'Sam Rivera' });
+    fireEvent.error(card.querySelector('img')!);
+    expect(card.querySelector('img')).toBeNull();
+    expect(within(card).getByText('SR')).toHaveClass('team-placeholder');
   });
 });

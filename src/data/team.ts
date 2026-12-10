@@ -9,6 +9,7 @@
  * The payload is untrusted. Every field is checked, malformed cards are dropped one by one, only
  * http(s) links and https photos are kept, and text is rendered as text (never as HTML).
  */
+import { DataError } from './errors';
 
 export const DEFAULT_TEAM_API_URL =
   'https://pick-your-ai-discord-bridge.completedottech.workers.dev';
@@ -55,19 +56,11 @@ export interface TeamMember {
 export interface TeamList {
   generatedAt: string | null;
   members: TeamMember[];
+  /** Cards dropped as malformed or duplicate. */
+  skipped: number;
 }
 
-export type TeamErrorKind = 'network' | 'http' | 'format';
-
-export class TeamError extends Error {
-  constructor(
-    readonly kind: TeamErrorKind,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'TeamError';
-  }
-}
+const MALFORMED = 'The team list is in a format this page does not understand.';
 
 /** Base URL from `VITE_TEAM_API_URL`, falling back to the bridge's workers.dev address. */
 export function teamApiUrl(env: { VITE_TEAM_API_URL?: string } = import.meta.env): string {
@@ -137,20 +130,32 @@ export function parseMember(raw: unknown): TeamMember | null {
   };
 }
 
-/** Validates the whole list. An unknown schema version is an error; bad cards are skipped. */
+/**
+ * Validates the whole list. An unknown schema version is an error; bad cards are skipped. If every
+ * card was dropped, that is a format problem (bridge schema drift), not an empty team.
+ */
 export function parseTeamList(data: unknown): TeamList {
   if (!isRecord(data) || data.schemaVersion !== TEAM_SCHEMA_VERSION || !Array.isArray(data.members))
-    throw new TeamError('format', 'The team list is in a format this page does not understand.');
+    throw new DataError('malformed', MALFORMED);
   const seen = new Set<string>();
   const members: TeamMember[] = [];
+  let skipped = 0;
   for (const raw of data.members) {
     const m = parseMember(raw);
-    if (!m || seen.has(m.id)) continue;
+    if (!m || seen.has(m.id)) {
+      skipped++;
+      continue;
+    }
     seen.add(m.id);
     members.push(m);
   }
-  return { generatedAt: text(data.generatedAt), members };
+  if (members.length === 0 && skipped > 0) throw new DataError('malformed', MALFORMED);
+  return { generatedAt: text(data.generatedAt), members, skipped };
 }
+
+/** Network and server failures can succeed later; a format mismatch will not. */
+export const isRetryableTeamError = (e: unknown) =>
+  !(e instanceof DataError) || e.kind !== 'malformed';
 
 export async function fetchTeam(
   baseUrl: string = teamApiUrl(),
@@ -167,19 +172,20 @@ export async function fetchTeam(
         credentials: 'omit',
         signal: controller.signal,
       });
-    } catch {
-      throw new TeamError('network', 'The team list could not be reached.');
+    } catch (cause) {
+      throw new DataError('network', 'The team list could not be reached.', { cause });
     }
     if (!response.ok)
-      throw new TeamError(
-        'http',
+      throw new DataError(
+        response.status === 404 ? 'not_found' : 'http',
         `The team list is unavailable right now (HTTP ${response.status}).`,
+        { status: response.status },
       );
     let data: unknown;
     try {
       data = await response.json();
-    } catch {
-      throw new TeamError('format', 'The team list is in a format this page does not understand.');
+    } catch (cause) {
+      throw new DataError('malformed', MALFORMED, { cause });
     }
     return parseTeamList(data);
   } finally {

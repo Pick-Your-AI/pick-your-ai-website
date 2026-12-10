@@ -7,15 +7,24 @@
  * referrer, and only http(s) links and https photos are shown.
  */
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { EmptyState, ErrorState, Loading } from '../components/feedback';
 import { Icon } from '../components/icon';
 import { PageHeader } from '../components/layout';
-import { fetchTeam, initials, LINK_LABELS, type TeamMember } from '../data/team';
+import {
+  fetchTeam,
+  initials,
+  isRetryableTeamError,
+  LINK_LABELS,
+  type TeamMember,
+} from '../data/team';
 import '../styles/team.css';
 
 function Avatar({ member }: { member: TeamMember }) {
-  if (member.photo)
+  // A photo that fails to load (host down, removed, blocked) falls back to the initials.
+  const [failed, setFailed] = useState(false);
+  if (member.photo && !failed)
     return (
       <img
         className="team-photo"
@@ -26,6 +35,7 @@ function Avatar({ member }: { member: TeamMember }) {
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
       />
     );
   return (
@@ -105,7 +115,12 @@ export default function TeamPage({
 }: {
   load?: () => ReturnType<typeof fetchTeam>;
 }) {
-  const q = useQuery({ queryKey: ['team'], queryFn: load, staleTime: 5 * 60_000, retry: 1 });
+  const q = useQuery({
+    queryKey: ['team'],
+    queryFn: load,
+    staleTime: 5 * 60_000,
+    retry: (count, error) => count < 1 && isRetryableTeamError(error),
+  });
   return (
     <div className="app-page">
       <PageHeader breadcrumb="TEAM" eyebrow="THE PEOPLE" title="Meet the team">
@@ -119,7 +134,7 @@ export default function TeamPage({
           <ErrorState
             title="The team list didn't load"
             error={q.error}
-            onRetry={() => void q.refetch()}
+            onRetry={isRetryableTeamError(q.error) ? () => void q.refetch() : undefined}
           />
         ) : q.data.members.length === 0 ? (
           <EmptyState title="No profiles yet">
