@@ -227,6 +227,16 @@ export default function AboutPage() {
             </p>
           </details>
           <details>
+            <summary>Who builds Pick Your AI?</summary>
+            <p>
+              A volunteer team that works in the open on GitHub and meets in Discord.{' '}
+              <Link className="text-link" to="/team">
+                Meet the team
+              </Link>
+              : each profile is written by the member and approved before it is shown.
+            </p>
+          </details>
+          <details>
             <summary>How can I contribute?</summary>
             <p>
               Report a problem with the site in{' '}

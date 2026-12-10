@@ -29,6 +29,7 @@ export const routes: RouteObject[] = [
       { path: 'shared', lazy: page(() => import('../pages/SharedBuildPage')) },
       { path: 'methodology', lazy: page(() => import('../pages/MethodologyPage')) },
       { path: 'about', lazy: page(() => import('../pages/AboutPage')) },
+      { path: 'team', lazy: page(() => import('../pages/TeamPage')) },
       { path: 'legal', lazy: page(() => import('../pages/LegalPage')) },
       { path: '*', lazy: page(() => import('../pages/NotFoundPage')) },
     ],
