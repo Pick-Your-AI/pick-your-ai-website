@@ -84,6 +84,23 @@ describe('team data', () => {
     expect(parseMember({ ...SAM, photo: 'http://bridge.test/p.jpg' })!.photo).toBeNull();
   });
 
+  it('keeps photos only from the bridge origin the CSP allows', () => {
+    const at = { photoOrigin: 'https://bridge.test' };
+    expect(parseMember(SAM, at)!.photo).toBe(SAM.photo);
+    expect(
+      parseMember({ ...SAM, photo: 'https://cdn.discordapp.com/a.png' }, at)!.photo,
+    ).toBeNull();
+    expect(
+      parseMember({ ...SAM, photo: 'https://bridge.test.evil.example/p.jpg' }, at)!.photo,
+    ).toBeNull();
+    expect(
+      parseTeamList(
+        { schemaVersion: 1, members: [{ ...SAM, photo: 'https://other.test/p.jpg' }] },
+        at,
+      ).members[0]?.photo,
+    ).toBeNull();
+  });
+
   it('drops malformed and duplicate cards but keeps the rest', () => {
     const list = parseTeamList({
       schemaVersion: 1,

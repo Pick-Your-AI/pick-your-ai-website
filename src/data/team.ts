@@ -87,8 +87,15 @@ export function safeHttpUrl(v: unknown, { httpsOnly = false } = {}): string | nu
   return null;
 }
 
-/** One card from the payload, or null when a required field is missing or the wrong type. */
-export function parseMember(raw: unknown): TeamMember | null {
+/**
+ * One card from the payload, or null when a required field is missing or the wrong type.
+ * With `photoOrigin`, a photo is kept only when it is served from that origin (the bridge), the
+ * only image host the CSP allows; any other host falls back to initials.
+ */
+export function parseMember(
+  raw: unknown,
+  { photoOrigin }: { photoOrigin?: string } = {},
+): TeamMember | null {
   if (!isRecord(raw)) return null;
   if (raw.schemaVersion !== undefined && raw.schemaVersion !== TEAM_SCHEMA_VERSION) return null;
   const id = text(raw.id);
@@ -116,7 +123,8 @@ export function parseMember(raw: unknown): TeamMember | null {
     }
   }
 
-  const photo = raw.photo == null ? null : safeHttpUrl(raw.photo, { httpsOnly: true });
+  let photo = raw.photo == null ? null : safeHttpUrl(raw.photo, { httpsOnly: true });
+  if (photo && photoOrigin && new URL(photo).origin !== photoOrigin) photo = null;
 
   return {
     id,
@@ -134,14 +142,14 @@ export function parseMember(raw: unknown): TeamMember | null {
  * Validates the whole list. An unknown schema version is an error; bad cards are skipped. If every
  * card was dropped, that is a format problem (bridge schema drift), not an empty team.
  */
-export function parseTeamList(data: unknown): TeamList {
+export function parseTeamList(data: unknown, opts: { photoOrigin?: string } = {}): TeamList {
   if (!isRecord(data) || data.schemaVersion !== TEAM_SCHEMA_VERSION || !Array.isArray(data.members))
     throw new DataError('malformed', MALFORMED);
   const seen = new Set<string>();
   const members: TeamMember[] = [];
   let skipped = 0;
   for (const raw of data.members) {
-    const m = parseMember(raw);
+    const m = parseMember(raw, opts);
     if (!m || seen.has(m.id)) {
       skipped++;
       continue;
@@ -190,7 +198,7 @@ export async function fetchTeam(
         throw new DataError('network', 'The team list could not be reached.', { cause });
       throw new DataError('malformed', MALFORMED, { cause });
     }
-    return parseTeamList(data);
+    return parseTeamList(data, { photoOrigin: new URL(baseUrl).origin });
   } finally {
     clearTimeout(timer);
   }
