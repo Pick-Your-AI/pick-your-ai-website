@@ -62,6 +62,9 @@ AddType image/svg+xml .svg
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 
+  # Legacy contributor leaderboard path (bookmarks and older Discord DMs) -> dedicated subdomain (301).
+  RewriteRule ^contributors/?$ https://leaderboard.pickyour.ai/ [R=301,L,NC,NE]
+
   # SPA fallback: anything that is not a real file/dir and does not look like a static file
   # is served by index.html. Hashed assets, version.json and any path with a file extension
   # return a real 404 when missing, so stale chunk requests never receive HTML.
