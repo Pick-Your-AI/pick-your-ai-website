@@ -1,5 +1,7 @@
 # Roadmap — pick-your-ai-website
 
+**Branded copies:** [PDF, Word and web page](https://github.com/Pick-Your-AI/Knowledge-Base/tree/main/documents/roadmaps/website)
+
 > Repository-local milestones grounded in open `Pick-Your-AI/pick-your-ai-website` issues and rolled up into the organization roadmap (`Pick-Your-AI/Knowledge-Base#10`).
 
 | Milestone                                                               | Scope & Deliverables                                                                                                                                                                                                                                                                                        | Status        | Target                   | Tracked Issues / PRs                                                                          |
