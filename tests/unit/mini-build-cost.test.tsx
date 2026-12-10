@@ -63,7 +63,7 @@ describe('catalog status line', () => {
           conflicts={1}
           unknown={0}
           cost={undefined}
-          incomplete={{ chosen: 0, total: 1, remediation: 'unused' }}
+          incomplete={{ ruleIds: new Set(['rule.required.foundation']) }}
           nextStep={nextStep}
         />
       </MemoryRouter>,

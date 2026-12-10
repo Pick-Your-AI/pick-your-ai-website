@@ -259,7 +259,7 @@ function SharedPreview({
           {!report
             ? 'The published rules are being evaluated against this site’s catalog.'
             : incomplete
-              ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
+              ? `Next step: ${nextAction(cov, report, cost, cov.disabled, 'after you import this build')} Provisional inference from presence rules; the contract findings below are unchanged.`
               : outcome === 'fail'
                 ? 'This stack is not compatible as configured.'
                 : outcome === 'unknown'

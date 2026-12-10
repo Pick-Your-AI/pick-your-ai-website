@@ -89,6 +89,11 @@ export function nextAction(
    * `coverage.missing`, yet the catalog cannot fix them, so they are handled before it.
    */
   disabledKinds: ComponentKind[] = [],
+  /**
+   * Where the switched-off row's toggle is. The builder and the catalog rail sit next to the parts
+   * table; a read-only page such as `/shared` has no table, so it names the import step instead.
+   */
+  reEnableWhere = 'in the parts table',
 ): string {
   const missing = coverage.missing[0];
   /*
@@ -105,7 +110,7 @@ export function nextAction(
    * layer, not something to do.
    */
   if (disabledKinds.length)
-    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} in the parts table — it is turned off, so this build does not count it.`;
+    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} ${reEnableWhere} — it is turned off, so this build does not count it.`;
   if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;
@@ -119,4 +124,35 @@ export function nextAction(
   if (cost && cost.coverage !== 'complete')
     return 'Pricing is incomplete — review unpriced components in the cost breakdown.';
   return 'All configured checks pass for this revision. Review the summary, then save or share it.';
+}
+
+export type PrimaryAction =
+  { kind: 're-enable'; label: string } | { kind: 'choose'; label: string; path: string };
+
+/**
+ * The builder masthead's one filled button, or none once the build can export (Export then takes
+ * the primary style). Same order as `nextAction()`: a switched-off required part first, then the
+ * first missing kind. With neither, the export problem is something else (the contract's
+ * two-selection floor, or a snapshot that fails validation), so the button opens the bare catalog.
+ */
+export function primaryAction({
+  exportProblem,
+  reEnableLabel,
+  firstMissingLabel,
+  firstMissingPath,
+  selectedCount,
+}: {
+  exportProblem: string | null;
+  reEnableLabel: string | undefined;
+  firstMissingLabel: string | undefined;
+  firstMissingPath: string | undefined;
+  selectedCount: number;
+}): PrimaryAction | null {
+  if (!exportProblem) return null;
+  if (reEnableLabel) return { kind: 're-enable', label: reEnableLabel };
+  return {
+    kind: 'choose',
+    label: firstMissingLabel ?? (selectedCount ? 'Choose another part' : 'Choose your first part'),
+    path: firstMissingPath ?? '/catalog',
+  };
 }

@@ -31,7 +31,7 @@ import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../ap
 import { ErrorState, Loading, Modal, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { Findings, Money, NotEvaluated, PartsHead, StatusStrip } from '../../components/parts';
-import { flaggedFindings, costHeadline, nextAction } from './analysis';
+import { flaggedFindings, costHeadline, nextAction, primaryAction } from './analysis';
 import { evidenceLine } from './evidence';
 import { incompleteBuild } from './incomplete';
 import { itemPrice } from '../../lib/item-cost';
@@ -358,6 +358,13 @@ export default function BuilderPage() {
   const reEnableLabel = firstDisabledKind
     ? `Re-enable ${labelInSentence(KIND_LABELS[firstDisabledKind])}`
     : undefined;
+  const primary = primaryAction({
+    exportProblem: canExportProblem,
+    reEnableLabel,
+    firstMissingLabel,
+    firstMissingPath,
+    selectedCount,
+  });
   const reEnable = () => {
     if (!firstDisabled || !firstDisabledKind) return;
     const name = byId.get(firstDisabled.catalog_item_id)?.name ?? firstDisabled.catalog_item_id;
@@ -522,22 +529,18 @@ export default function BuilderPage() {
              * contract will accept a snapshot.
              */
             <>
-              {canExportProblem ? (
-                reEnableLabel ? (
-                  <button type="button" className="pbtn pbtn-primary" onClick={reEnable}>
-                    <Icon name="check" /> {reEnableLabel}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="pbtn pbtn-primary"
-                    onClick={() => void navigate(firstMissingPath ?? '/catalog')}
-                  >
-                    <Icon name="plus" />{' '}
-                    {firstMissingLabel ??
-                      (selectedCount ? 'Choose another part' : 'Choose your first part')}
-                  </button>
-                )
+              {primary?.kind === 're-enable' ? (
+                <button type="button" className="pbtn pbtn-primary" onClick={reEnable}>
+                  <Icon name="check" /> {primary.label}
+                </button>
+              ) : primary?.kind === 'choose' ? (
+                <button
+                  type="button"
+                  className="pbtn pbtn-primary"
+                  onClick={() => void navigate(primary.path)}
+                >
+                  <Icon name="plus" /> {primary.label}
+                </button>
               ) : null}
               <button type="button" className="pbtn" onClick={() => setJsonOpen(true)}>
                 <Icon name="code" /> View JSON

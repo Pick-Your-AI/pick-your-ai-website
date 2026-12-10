@@ -70,6 +70,10 @@ test.describe('builder first run', () => {
     const fix = next.getByRole('button', { name: /Re-enable AI model/ });
     await expect(fix).toBeVisible();
     await expect(next.getByRole('button', { name: /Go/ })).toHaveCount(0);
+    // The masthead never offers a catalog link for a switched-off part. This build still has two
+    // valid selections, so it can export and Export keeps the one filled button.
+    await expect(page.locator('.pbtn-primary')).toHaveCount(1);
+    await expect(page.locator('.pbtn-primary')).not.toContainText(/Choose/);
 
     await fix.click();
     await expect(page).toHaveURL(/\/builder/);

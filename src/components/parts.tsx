@@ -209,7 +209,7 @@ export function MiniBuild({
    * verdict is all that is rendered — the "Required" row above owns the count, and this box must
    * not put a second, differently-sourced number beside it.
    */
-  incomplete?: { chosen: number; total: number; remediation: string } | undefined;
+  incomplete?: { ruleIds: ReadonlySet<string> } | undefined;
   /**
    * The same `nextAction()` sentence the builder's NEXT row shows. Rendered with an incomplete
    * verdict so the rail names what is still open (a RAG pipeline with no knowledge base reads

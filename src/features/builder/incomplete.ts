@@ -52,7 +52,6 @@ export function incompleteBuild(
   const selected = new Set(
     build.selections.filter((s) => s.enabled && s.role === 'primary').map((s) => s.kind),
   );
-  const required = new Set<ComponentKind>();
   for (const finding of failures) {
     const rule = ruleset.rules.find((candidate) => candidate.id === finding.rule_id);
     const kinds = rule && requiredKinds(rule.assert);
@@ -68,16 +67,12 @@ export function incompleteBuild(
       !kinds.every((kind) => rule.affected_kinds.includes(kind))
     )
       return undefined;
-    kinds.forEach((kind) => required.add(kind));
   }
-  return {
-    chosen: [...required].filter((kind) => selected.has(kind)).length,
-    total: required.size,
-    ruleIds: new Set(failures.map((finding) => finding.rule_id)),
-    remediation: failures
-      .map((finding) => finding.remediation)
-      .filter(Boolean)
-      .join(' '),
-  };
+  /*
+   * Only the rule ids leave this function. The verdict names no count (the "Required" row owns
+   * it, from coverage()), so returning a chosen/total pair here would only invite a second,
+   * differently-sourced number back onto the page.
+   */
+  return { ruleIds: new Set(failures.map((finding) => finding.rule_id)) };
 }
 export type IncompleteBuild = ReturnType<typeof incompleteBuild>;

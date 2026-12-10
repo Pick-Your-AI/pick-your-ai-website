@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildContext, coverage, kindNeed, primarySelection } from '../../src/domain/activation';
 import { setEnabled } from '../../src/domain/build';
 import { STARTERS } from '../../src/data/fixture/starters';
-import { nextAction } from '../../src/features/builder/analysis';
+import { nextAction, primaryAction } from '../../src/features/builder/analysis';
 import { BY_ID, apiChat, buildWith } from './scenarios';
 
 /*
@@ -103,5 +103,72 @@ describe('a required slot that is switched off', () => {
     expect(nextAction(covOf(off), undefined, undefined, ['workload'])).toMatch(
       /Re-enable .* in the parts table/i,
     );
+  });
+
+  it('names the import step on a page with no parts table', () => {
+    const chosen = apiChat();
+    const primary = primarySelection(chosen, 'workload');
+    const off = setEnabled(chosen, primary!.id, false);
+    const sentence = nextAction(
+      covOf(off),
+      undefined,
+      undefined,
+      ['workload'],
+      'after you import this build',
+    );
+    expect(sentence).toMatch(/Re-enable .* after you import this build/i);
+    expect(sentence).not.toMatch(/parts table/i);
+  });
+});
+
+describe('builder primary action', () => {
+  const base = {
+    exportProblem: 'Add at least 2 components before exporting.',
+    reEnableLabel: undefined,
+    firstMissingLabel: undefined,
+    firstMissingPath: undefined,
+    selectedCount: 0,
+  };
+
+  it('is absent once the build can export, so Export takes the primary style', () => {
+    expect(
+      primaryAction({ ...base, exportProblem: null, reEnableLabel: 'Re-enable workload' }),
+    ).toBeNull();
+  });
+
+  it('turns a switched-off required part back on before anything else', () => {
+    expect(
+      primaryAction({
+        ...base,
+        reEnableLabel: 'Re-enable workload',
+        firstMissingLabel: 'Choose AI model',
+        firstMissingPath: '/catalog/model',
+      }),
+    ).toEqual({ kind: 're-enable', label: 'Re-enable workload' });
+  });
+
+  it('opens the first missing kind', () => {
+    expect(
+      primaryAction({
+        ...base,
+        firstMissingLabel: 'Choose AI model',
+        firstMissingPath: '/catalog/model',
+        selectedCount: 1,
+      }),
+    ).toEqual({ kind: 'choose', label: 'Choose AI model', path: '/catalog/model' });
+  });
+
+  // Every required kind is chosen, yet the snapshot still cannot export.
+  it('opens the bare catalog when no required kind is missing', () => {
+    expect(primaryAction({ ...base, selectedCount: 3 })).toEqual({
+      kind: 'choose',
+      label: 'Choose another part',
+      path: '/catalog',
+    });
+    expect(primaryAction(base)).toEqual({
+      kind: 'choose',
+      label: 'Choose your first part',
+      path: '/catalog',
+    });
   });
 });
