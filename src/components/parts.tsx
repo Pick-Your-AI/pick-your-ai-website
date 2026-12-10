@@ -196,6 +196,7 @@ export function MiniBuild({
   conflicts,
   unknown,
   incomplete,
+  nextStep,
 }: {
   selected: number;
   required: { done: number; total: number };
@@ -209,6 +210,12 @@ export function MiniBuild({
    * not put a second, differently-sourced number beside it.
    */
   incomplete?: { chosen: number; total: number; remediation: string } | undefined;
+  /**
+   * The same `nextAction()` sentence the builder's NEXT row shows. Rendered with an incomplete
+   * verdict so the rail names what is still open (a RAG pipeline with no knowledge base reads
+   * Required 5/5 and would otherwise give no hint which choice is missing).
+   */
+  nextStep?: string | undefined;
 }) {
   // An empty stack has no cost yet — `$0.00` would read as a measured zero.
   const total = costShort(selected === 0 ? undefined : cost);
@@ -251,7 +258,7 @@ export function MiniBuild({
              * one box, and printing both is worse. The row carries the count, the sentence carries
              * the verdict and names where it comes from.
              */
-            `Incomplete — required choices are still open. Provisional inference from presence rules; the contract finding is unchanged.`
+            `Incomplete — required choices are still open.${nextStep ? ` Next step: ${nextStep}` : ''} Provisional inference from presence rules; the contract finding is unchanged.`
           : outcome === 'fail'
             ? 'Failing checks block this configuration.'
             : outcome === 'unknown'

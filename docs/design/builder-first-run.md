@@ -103,8 +103,8 @@ rather than committed here, so the images stay out of the tree.
 ```
 PickYour.AI / Builder
 Build your stack
-Five choices and you have a stack: what it costs, what conflicts, and the rule
-behind every verdict.                                          [ Templates ]
+Make the required choices and you have a stack: what it costs, what conflicts,
+and the rule behind every verdict.                             [ Templates ]
 
 T0 0/2   T1 0/3   T2 mode   T3 opt   T4 opt   T5 opt   T6 opt     <- LayerRail
 

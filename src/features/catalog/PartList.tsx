@@ -43,6 +43,7 @@ import {
   type Verdict,
 } from '../../components/parts';
 import { incompleteBuild } from '../builder/incomplete';
+import { nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
 import { useCompatByKind, verdictFor } from '../../lib/compat';
@@ -405,6 +406,12 @@ export function PartList({
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
+            nextStep={nextAction(
+              cov,
+              report,
+              analysis.costIsCurrent ? analysis.cost : undefined,
+              cov.disabled,
+            )}
           />
 
           <CompatFilter

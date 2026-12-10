@@ -343,6 +343,31 @@ export default function BuilderPage() {
   const firstMissingLabel = firstMissing
     ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
     : undefined;
+  /*
+   * A required kind that is switched off cannot be fixed from the catalog (see `Coverage`), and
+   * `nextAction()` names it first. The primary action and the NEXT row's button follow the same
+   * order and turn that selection back on, so the sentence and the buttons never point at
+   * different things, and a disabled-only build is not sent to a bare picker.
+   */
+  const firstDisabledKind = cov.disabled[0];
+  const firstDisabled = firstDisabledKind
+    ? build.selections.find(
+        (s) => s.kind === firstDisabledKind && s.role === 'primary' && !s.enabled,
+      )
+    : undefined;
+  const reEnableLabel = firstDisabledKind
+    ? `Re-enable ${labelInSentence(KIND_LABELS[firstDisabledKind])}`
+    : undefined;
+  const reEnable = () => {
+    if (!firstDisabled || !firstDisabledKind) return;
+    const name = byId.get(firstDisabled.catalog_item_id)?.name ?? firstDisabled.catalog_item_id;
+    apply(
+      (b) => setEnabled(b, firstDisabled.id, true),
+      `Enabled ${KIND_LABELS[firstDisabledKind]}: ${name}`,
+      [firstDisabledKind],
+    );
+    toast(`${name} is included in checks again.`);
+  };
   const nextStep = nextAction(cov, report, total, cov.disabled);
   /*
    * A build that is merely missing a required pick is *incomplete*, not incompatible: the frozen
@@ -498,13 +523,21 @@ export default function BuilderPage() {
              */
             <>
               {canExportProblem ? (
-                <button
-                  type="button"
-                  className="pbtn pbtn-primary"
-                  onClick={() => void navigate(firstMissingPath ?? '/catalog')}
-                >
-                  <Icon name="plus" /> {firstMissingLabel ?? 'Choose your first part'}
-                </button>
+                reEnableLabel ? (
+                  <button type="button" className="pbtn pbtn-primary" onClick={reEnable}>
+                    <Icon name="check" /> {reEnableLabel}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="pbtn pbtn-primary"
+                    onClick={() => void navigate(firstMissingPath ?? '/catalog')}
+                  >
+                    <Icon name="plus" />{' '}
+                    {firstMissingLabel ??
+                      (selectedCount ? 'Choose another part' : 'Choose your first part')}
+                  </button>
+                )
               ) : null}
               <button type="button" className="pbtn" onClick={() => setJsonOpen(true)}>
                 <Icon name="code" /> View JSON
@@ -678,7 +711,11 @@ export default function BuilderPage() {
         <p className="pnext" data-testid="next-step">
           <span className="pnext-label">Next</span>
           <span className="pnext-value">{nextStep}</span>
-          {firstMissingPath ? (
+          {reEnableLabel ? (
+            <button type="button" className="pbtn pnext-go" onClick={reEnable}>
+              <Icon name="check" /> {reEnableLabel}
+            </button>
+          ) : firstMissingPath ? (
             <button
               type="button"
               className="pbtn pnext-go"

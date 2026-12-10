@@ -406,6 +406,8 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
    * without repeating a count: the "Required" row above it owns that, from coverage.
    */
   await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
+  // ...and says which one, with the builder's own next-step sentence.
+  await expect(page.getByTestId('overall-status')).toContainText(/Next step: Choose /);
   // The dense catalog adds in place; the row-level blame check belongs on the builder.
   await page.goto('/builder');
   await expect(page.locator('[data-kind="workload"]')).not.toContainText('Fail');
