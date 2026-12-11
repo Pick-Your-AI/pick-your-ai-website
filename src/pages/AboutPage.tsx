@@ -196,14 +196,6 @@ export default function AboutPage() {
             </p>
           </details>
           <details>
-            <summary>Is this affiliated with PCPartPicker?</summary>
-            <p>
-              No. Pick Your AI is an independent open project. PCPartPicker is mentioned only as an
-              analogy for the kind of tool we want to build, and naming it implies no affiliation,
-              sponsorship or endorsement in either direction.
-            </p>
-          </details>
-          <details>
             <summary>How is the project organised?</summary>
             <p>
               The{' '}
