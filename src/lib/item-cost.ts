@@ -5,7 +5,8 @@
  * numbers, this module runs the real preview estimator (domain/cost.ts) over a one-item probe build
  * that shares the current build's objectives, policy and pricebook. The result is therefore exactly
  * what the estimate would charge for that item — including every billable meter — and it is
- * `Unknown`, never zero, when no applicable rate exists.
+ * `Unknown`, never zero, when no applicable rate exists or its usage cannot be projected; the row
+ * note then gives the estimator's reason.
  *
  * Two rules keep the row honest, because the aggregate estimator already models them:
  *  - a component can have several meters, so every line for the selection is summed. If any meter
@@ -91,6 +92,23 @@ function linesFor(estimate: CostEstimate, selectionId: string) {
   return estimate.line_items.filter((line) => line.selection_id === selectionId);
 }
 
+/**
+ * Why the estimator left meters of this selection unpriced. Rate problems (no rate, or none
+ * applicable) are summarised without rate ids; any other reason (no usage basis for a meter, a
+ * missing setting) is the estimator's own sentence, so the row never claims a rate is missing when
+ * the rate exists but nothing projects its usage.
+ */
+function unpricedReasons(estimate: CostEstimate, selectionId: string) {
+  const prefix = `${selectionId}: `;
+  const own = estimate.warnings
+    .filter((w) => w.startsWith(prefix))
+    .map((w) => w.slice(prefix.length));
+  return {
+    noRate: own.some((w) => /\brates?\b/i.test(w)),
+    other: own.filter((w) => !/\brates?\b/i.test(w)),
+  };
+}
+
 /** Price one item; selected=null previews fresh settings instead of an existing selection. */
 export function itemPrice(
   item: CatalogItem,
@@ -141,7 +159,13 @@ export function itemPrice(
     };
   }
 
-  if (!lines.length) return { ...UNKNOWN, currency };
+  const reasons = unpricedReasons(estimate, selection.id);
+  if (!lines.length) {
+    const note = reasons.other.length
+      ? [reasons.noRate ? `${UNKNOWN.note}.` : null, ...reasons.other].filter(Boolean).join(' ')
+      : UNKNOWN.note;
+    return { ...UNKNOWN, currency, note };
+  }
 
   // Every applicable meter is summed with the estimator's exact decimal semantics.
   const amount = addDecimals(
@@ -149,8 +173,14 @@ export function itemPrice(
     2,
   );
   const meters = lines.map((line) => line.meter.replace(/_/g, ' ')).join(', ');
+  const unpricedWhy = [
+    reasons.noRate || !reasons.other.length ? 'at least one meter has no applicable rate.' : null,
+    ...reasons.other,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const note = unpriced
-    ? `Lower bound · ${lines.length} of this component's meters priced (${meters}); at least one meter has no applicable rate.`
+    ? `Lower bound · ${lines.length} of this component's meters priced (${meters}); ${unpricedWhy}`
     : `Example / ${estimate.period_days} days (${meters})`;
 
   return {

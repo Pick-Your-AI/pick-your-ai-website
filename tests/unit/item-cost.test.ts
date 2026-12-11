@@ -99,6 +99,40 @@ describe('itemPrice aggregates every applicable meter', () => {
     expect(price.amount).toBeNull();
     expect(price.label).toBe('Unknown');
     expect(price.partial).toBe(false);
+    expect(price.note).toBe('No applicable demo rate');
+  });
+
+  it('says a rate exists but has no usage basis instead of claiming there is no rate', () => {
+    // The demo pricebook has a vector_gb_month rate, but no v1 setting projects that meter.
+    const price = itemPrice(item('vector_database', 'vectorstore'), build, BY_ID, PRICEBOOK);
+    expect(price.amount).toBeNull();
+    expect(price.label).toBe('Unknown');
+    expect(price.note).not.toMatch(/no applicable/i);
+    expect(price.note).toMatch(/No usage basis for meter "vector_gb_month"/);
+  });
+
+  it('asks for the missing setting when a training compute rate exists', () => {
+    const price = itemPrice(item('training_compute', 'nimbus-burst'), build, BY_ID, PRICEBOOK);
+    expect(price.amount).toBeNull();
+    expect(price.note).not.toMatch(/no applicable/i);
+    expect(price.note).toMatch(/GPU-hours budget/);
+  });
+
+  it('gives the usage reason on a lower bound whose unpriced meter does have a rate', () => {
+    const large = item('model', 'aurora-large');
+    const base = PRICEBOOK.rates.find((rate) => rate.id === 'rate.demo.aurora-large.in')!;
+    const extraMeter: Pricebook = {
+      ...PRICEBOOK,
+      rates: [
+        ...PRICEBOOK.rates,
+        { ...base, id: 'rate.demo.aurora-large.vec', meter: 'vector_gb_month' },
+      ],
+    };
+    const price = itemPrice(large, build, BY_ID, extraMeter);
+    expect(price.partial).toBe(true);
+    expect(price.note).toMatch(/Lower bound/);
+    expect(price.note).not.toMatch(/no applicable rate/);
+    expect(price.note).toMatch(/No usage basis for meter "vector_gb_month"/);
   });
 
   it('keeps the current selection settings when pricing an already selected item', () => {
