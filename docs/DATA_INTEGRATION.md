@@ -4,7 +4,7 @@ This explains how real research output replaces the synthetic fixtures without r
 
 GitHub status reconciled with a **2026-10-19 09:15 UTC cutoff**, alongside research [`9db556b7fca485c8eb4396f9ee2ceeacdc119d79`](https://github.com/Pick-Your-AI/pick-your-ai-research/commit/9db556b7fca485c8eb4396f9ee2ceeacdc119d79); see `RESEARCH_MAPPING.md` for the dated merge/closure inventory and final #39–#42 research completion receipts. Completed research does not publish production data or implement the receiving website features. The website remains on contract **1.0.0**, pinned at `d4bdca479f78439b3b98e7418b37acbaccbaa63c`, with synthetic fixtures and unavailable resource estimates.
 
-The acceptance gates in [website #15](https://github.com/Pick-Your-AI/pickyour.ai/issues/15), [#16](https://github.com/Pick-Your-AI/pickyour.ai/issues/16), [#17](https://github.com/Pick-Your-AI/pickyour.ai/issues/17) and [#18](https://github.com/Pick-Your-AI/pickyour.ai/issues/18) remain in force. The 09:15 refresh changed documentation only; the later accepted-label receiving implementation is recorded separately in section 9.
+The acceptance gates in [website #15](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/15), [#16](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/16), [#17](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/17) and [#18](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/18) remain in force. The 09:15 refresh changed documentation only; the later accepted-label receiving implementation is recorded separately in section 9.
 
 ## 1. The pipeline
 
