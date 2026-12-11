@@ -1,12 +1,12 @@
 # DNS, SSL, redirects and caching
 
-State verified on 2026-10-16. **Change nothing here without recording the before and after state in this file.**
+State verified on 2026-10-16, except where a later date is given. **Change nothing here without recording the before and after state in this file.**
 
 ## Domain and DNS
 
 - Registrar: GoDaddy.com, LLC (RDAP). Registered 2026-10-16, expires 2028-10-16. The domain is **not** in the GoDaddy account that holds the hosting. It is registered elsewhere at GoDaddy.
-- Nameservers: Cloudflare (`cora.ns.cloudflare.com`, `nick.ns.cloudflare.com`). The zone `pickyour.ai` is on the Free plan and lives in the domain owner's Cloudflare account (account name kept out of this public repo).
-- Records (all three that exist):
+- Nameservers: Cloudflare (`arya.ns.cloudflare.com`, `bart.ns.cloudflare.com`; verified 2026-12-10). The zone `pickyour.ai` is on the Free plan and lives in the domain owner's Cloudflare account (account name kept out of this public repo).
+- Web records:
 
 | Name | Type | Content | Proxy |
 |---|---|---|---|
@@ -14,7 +14,7 @@ State verified on 2026-10-16. **Change nothing here without recording the before
 | `www.pickyour.ai` | CNAME | `pickyour.ai` | Proxied |
 | `_dmarc.pickyour.ai` | TXT | `v=DMARC1; p=quarantine; …` | DNS only |
 
-There are **no MX records** (and no `mail` record), so the domain receives no mail today. If mail is added later, leave those records alone in any web change.
+The zone also holds mail records (MX, SPF, DKIM, DMARC and `mail.pickyour.ai`; seen 2026-12-10). Leave those alone in any web change.
 
 ## TLS
 
@@ -33,7 +33,25 @@ AutoSSL renews through `/.well-known/` in the docroot. The `.htaccess` never rew
 | `https://www.pickyour.ai/…` | origin `.htaccess` | 301 → `https://pickyour.ai/…` (path and query kept) |
 | anything that reaches the origin without Cloudflare | origin `.htaccess` origin lock | 403 (`/.well-known/` and `/cgi-bin/` exempt) |
 
-Cloudflare has no Redirect Rules or Page Rules for this zone.
+The `pickyour.ai` zone has no Redirect Rules. The alias domains do: see below.
+
+## Alias domains: `pickyour.si` and `pickyoursi.com`
+
+Added 2026-12-10. Both domains send visitors to the matching page on `pickyour.ai`, which stays the only canonical host.
+
+| Request (the same for `pickyoursi.com`) | Result |
+|---|---|
+| `pickyour.si/…`, `www.pickyour.si/…` | 301 → `https://pickyour.ai/…` (path and query kept) |
+| `<name>.pickyour.si/…` | 301 → `https://<name>.pickyour.ai/…` (path and query kept) |
+
+- **Before:** registered at GoDaddy on 2026-12-09, parked on GoDaddy nameservers, no working HTTPS.
+- **After:** each domain is its own Cloudflare zone in the same account as `pickyour.ai`, on `arya.ns.cloudflare.com` and `bart.ns.cloudflare.com`. Universal SSL covers the apex and one level of subdomain.
+- **Why redirect:** serving the site on three hosts would split saved builds (kept in each host's `localStorage`) and search ranking.
+- **DNS:** the apex and `*` point at placeholder addresses (`192.0.2.1`, `100::`) and `www` is a CNAME to the apex, all proxied. There is no origin behind these zones: a Redirect Rule answers at the edge. Turning the proxy off breaks the domain, and nothing needs adding to cPanel or `public/.htaccess`.
+- **New subdomains:** a subdomain added to `pickyour.ai` works on both alias domains with no extra change. Deeper names (`a.b.pickyour.si`) get no certificate.
+- **Email:** MX is `mail.pickyour.ai`. Mail is delivered once the domain is added as a domain alias in SmarterMail: done for `pickyoursi.com`, **still pending for `pickyour.si`** (its mail is refused until then). Receive only: SPF (`-all`) and DMARC (`p=reject`) tell other servers to reject mail sent from these domains, so send from `@pickyour.ai`.
+
+Check it: `curl -sI 'https://www.pickyour.si/catalog?a=1'` should return 301 with `location: https://pickyour.ai/catalog?a=1`.
 
 ## Origin lock (Cloudflare only)
 
