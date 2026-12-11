@@ -33,6 +33,6 @@ PR ──► CI (ci.yml, required check `ci-required`) ──► merge to main (
 ```
 
 - **Production:** https://pickyour.ai (apex is canonical; `www` returns 301 to the apex). `pickyour.si` and `pickyoursi.com` redirect here ([alias domains](dns-and-ssl.md#alias-domains-pickyoursi-and-pickyoursicom)).
-- **Origin:** GoDaddy cPanel "Web Hosting Ultimate" (shared, CloudLinux/CageFS, Apache). Addon docroot `/home/ofufzq652wn5/public_html/pickyour.ai`.
+- **Origin:** GoDaddy cPanel "Web Hosting Ultimate" (shared, CloudLinux/CageFS, Apache). Addon docroot: `public_html/pickyour.ai` in the hosting account's home directory.
 - **Edge:** Cloudflare (proxied, SSL mode Full (strict)). The origin answers only Cloudflare's IP ranges and returns 403 to anything else ([origin lock](dns-and-ssl.md#origin-lock-cloudflare-only)).
 - **Transport:** SSH (rsync over ssh) with the account owner's key, stored as a GitHub environment secret.

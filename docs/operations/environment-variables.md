@@ -7,12 +7,14 @@ Deployment branch policy: `main` only. Secrets are only readable by jobs that de
 | Name | Kind | Value / format | Used by |
 |---|---|---|---|
 | `GODADDY_SSH_PRIVATE_KEY` | secret | OpenSSH private key of the hosting account owner (existing key, not rotated by this project) | `scripts/deploy/setup-ssh.sh` |
-| `GODADDY_SSH_KNOWN_HOSTS` | secret | Pinned `known_hosts` lines for `107.180.118.46` (ed25519 `SHA256:KbP3SqcY…`, ecdsa `SHA256:sjyTpjdp…`, rsa `SHA256:mFJZbUNi…`) | `setup-ssh.sh` (`StrictHostKeyChecking yes`) |
-| `GODADDY_HOST` | variable | `107.180.118.46` | `setup-ssh.sh` |
+| `GODADDY_SSH_KNOWN_HOSTS` | secret | Pinned `known_hosts` lines for the origin (ed25519, ecdsa and rsa) | `setup-ssh.sh` (`StrictHostKeyChecking yes`) |
+| `GODADDY_HOST` | variable | Origin IP address | `setup-ssh.sh` |
 | `GODADDY_PORT` | variable | `22` | `setup-ssh.sh` |
-| `GODADDY_USERNAME` | variable | `ofufzq652wn5` | `setup-ssh.sh` |
-| `GODADDY_DEPLOY_PATH` | variable | `/home/ofufzq652wn5/public_html/pickyour.ai` | Documentation. `remote-release.sh` hard-codes and enforces the same path as a safety rail. |
+| `GODADDY_USERNAME` | variable | Hosting account name | `setup-ssh.sh` |
+| `GODADDY_DEPLOY_PATH` | variable | `/home/<account>/public_html/pickyour.ai` | Documentation. `remote-release.sh` hard-codes and enforces the same path as a safety rail. |
 | `PRODUCTION_URL` | variable | `https://pickyour.ai` | `verify-live.sh`, environment URL, `e2e-live.yml` |
+
+This repository is public, so the origin address, account name and host key fingerprints are left out of these docs. Anyone with write access can read the variables with `gh variable list -e production`.
 
 Rules:
 
