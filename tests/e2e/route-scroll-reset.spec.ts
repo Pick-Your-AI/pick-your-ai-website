@@ -43,8 +43,8 @@ test('opening a starter jumps to the top of the builder without a scroll animati
   await expect(page.getByTestId('overall-status')).toContainText('Unknowns — 2 checks unknown');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  // In-page links keep the smooth behaviour from the stylesheet.
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe(
-    'smooth',
-  );
+  // In-page links get the smooth behaviour from the stylesheet back once the short hold ends.
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior))
+    .toBe('smooth');
 });
