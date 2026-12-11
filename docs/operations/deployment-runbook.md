@@ -14,7 +14,7 @@
 
 Whole runs share the workflow-level concurrency group `deploy-production-runs` (`cancel-in-progress: false`). The group uses `queue: max`, so runs go through CI and deploy one at a time and pending runs wait (up to 100) instead of being cancelled by a newer run. Pending runs start in the order they reached the lock, which is not necessarily the order they were dispatched. Before this, two merges a few seconds apart could finish CI out of order and leave the older commit live (2026-12-10: `bfee93c` activated after `8a300d5`).
 
-0. **`authorize`**: `scripts/deploy/authorize-run.sh` checks the ref and the triggering user (see the table above). If the run may not touch production, this job fails with the reason, instead of every job being skipped and the run ending green.
+0. **`authorize`**: `scripts/deploy/authorize-run.sh` checks the ref and the triggering user (see the table above). If the run may not touch production, this job fails with the reason, instead of every job being skipped and the run ending green. "Re-run failed jobs" reuses the earlier result of a job that succeeded, so `deploy` and `rollback` repeat the same check for the current triggering user as their first steps, before SSH or any secret is touched.
 1. **`ci`**: calls `./.github/workflows/ci.yml` (`workflow_call`) for the same commit. This runs every check job, the aggregate `ci-required`, and uploads `site-dist` built with `PYAI_COMMIT_SHA=${{ github.sha }}`.
 2. **`deploy`**: runs only if `authorize` and `ci` succeeded. It uses `environment: production` and concurrency group `production` (`cancel-in-progress: false`), so deploys queue and never overlap.
    1. Check out the exact `github.sha` with full history (for `scripts/deploy/` and the order check).

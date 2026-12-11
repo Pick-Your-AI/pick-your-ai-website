@@ -116,6 +116,19 @@ test('deploy workflow: ordered runs, authorisation job, and an order check befor
     assert.doesNotMatch(job.if, /DEPLOY_DISPATCHERS/, name);
   }
 
+  // "Re-run failed jobs" keeps the cached output of a successful `authorize` job, so each
+  // production job must re-check the current triggering user itself, before any secret is used.
+  for (const name of ['deploy', 'rollback']) {
+    const jobSteps = wf.jobs[name].steps;
+    const check = jobSteps.findIndex((s) => /scripts\/deploy\/authorize-run\.sh/.test(s.run ?? ''));
+    const ssh = jobSteps.findIndex((s) => /setup-ssh\.sh/.test(s.run ?? ''));
+    assert.ok(check >= 0 && check < ssh, `${name}: own authorize check before Configure SSH`);
+    assert.equal(jobSteps[check].env.TRIGGERING_ACTOR, '${{ github.triggering_actor }}', name);
+    assert.equal(jobSteps[check].env.DEPLOY_DISPATCHERS, '${{ vars.DEPLOY_DISPATCHERS }}', name);
+    // Nothing before the check may read a secret.
+    assert.doesNotMatch(JSON.stringify(jobSteps.slice(0, check)), /secrets\./, name);
+  }
+
   const steps = wf.jobs.deploy.steps;
   const guard = steps.findIndex((s) => /check-not-older\.sh "\$SHA"/.test(s.run ?? ''));
   const activate = steps.findIndex((s) => s.id === 'activate');
