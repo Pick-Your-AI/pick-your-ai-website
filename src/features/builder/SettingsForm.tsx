@@ -16,8 +16,9 @@ function parse(field: FieldDef, raw: string): unknown {
   if (v === '') return undefined;
   switch (field.type) {
     case 'integer':
-      return Number.parseInt(v, 10);
     case 'number':
+      // Number() reads the whole entry. parseInt() stopped at the first other character, so
+      // "2,000" became 2 and "1.5" became 1 with no message.
       return Number(v);
     case 'boolean':
       return v === 'true';
@@ -34,7 +35,7 @@ function parse(field: FieldDef, raw: string): unknown {
 
 function validate(field: FieldDef, value: unknown): string | null {
   if (value === undefined) return field.required ? 'Required by the contract.' : null;
-  if ((field.type === 'integer' || field.type === 'number') && Number.isNaN(value as number))
+  if ((field.type === 'integer' || field.type === 'number') && !Number.isFinite(value))
     return 'Enter a number.';
   if (field.type === 'integer' && !Number.isInteger(value)) return 'Enter a whole number.';
   if (typeof value === 'number' && field.minimum !== undefined && value < field.minimum)
