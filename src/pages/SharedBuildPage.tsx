@@ -171,10 +171,16 @@ function SharedPreview({
   if (!catalog.data) return <Loading label="Loading catalog…" />;
 
   const byId = catalog.byId;
-  const staleness = buildStaleness(build, catalog.data, {
-    ruleset: ruleset.data,
-    graph: graph.data,
-  });
+  // Only fixture mode evaluates with this site's ruleset and graph. In http mode the server's
+  // report is accepted only if it matches the build's own locks, so there is nothing to compare.
+  const compareRules = mode === 'fixture';
+  const staleness = buildStaleness(
+    build,
+    catalog.data,
+    compareRules ? { ruleset: ruleset.data, graph: graph.data } : {},
+  );
+  const rulesChecking = compareRules && (ruleset.isPending || graph.isPending);
+  const rulesFailed = compareRules && !rulesChecking && (ruleset.isError || graph.isError);
   const unresolved = build.selections.filter((s) => !byId.has(s.catalog_item_id)).length;
   const headline = costHeadline(analysis.costIsCurrent ? analysis.cost : undefined);
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
@@ -219,11 +225,19 @@ function SharedPreview({
           author saw.
         </Notice>
       ) : null}
+      {rulesChecking ? (
+        <p className="hint-text">Checking the rules this build was locked to…</p>
+      ) : null}
+      {rulesFailed ? (
+        <Notice tone="warning" title="Could not check the rules.">
+          This site&apos;s rules could not be loaded, so it is not known whether this build was
+          locked to different ones. Results below may differ from what the author saw.
+        </Notice>
+      ) : null}
       {staleness.lockMismatches.length ? (
         <Notice tone="warning" title="Checked with different rules.">
-          This build is locked to {staleness.lockMismatches.join(' and ')}. Depending on the data
-          mode, results below use either the build&apos;s locked rules or this site&apos;s rules,
-          and may differ from what the author saw.
+          This build is locked to {staleness.lockMismatches.join(' and ')}. Results below use this
+          site&apos;s rules and may differ from what the author saw.
         </Notice>
       ) : null}
       <p className="text-sm">

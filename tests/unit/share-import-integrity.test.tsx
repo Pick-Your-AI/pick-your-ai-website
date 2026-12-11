@@ -114,13 +114,20 @@ describe('lock mismatches', () => {
     ]);
   });
 
-  it('warns on the shared page when the link is locked to another ruleset', async () => {
+  function lockedToOther() {
     const build = apiChat();
-    const locked = {
+    return {
       ...build,
       locks: { ...build.locks, ruleset_id: 'rules.other.7', ruleset_version: '9.9.9' },
     };
+  }
+
+  function renderShared(
+    locked: BuildSnapshot,
+    mutate?: (p: ReturnType<typeof createFixtureProviders>) => void,
+  ) {
     const providers = createFixtureProviders({ now: () => NOW });
+    mutate?.(providers);
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: 0 } },
     });
@@ -144,16 +151,50 @@ describe('lock mismatches', () => {
         </DataContext.Provider>
       </QueryClientProvider>,
     );
+    return () => {
+      view.unmount();
+      client.clear();
+    };
+  }
+
+  it('warns on the shared page when the link is locked to another ruleset', async () => {
+    const done = renderShared(lockedToOther());
     const note = await screen.findByText(/Checked with different rules/);
+    const box = () => note.closest('[role]') ?? note.parentElement!;
     await waitFor(() =>
-      expect(note.closest('[role]') ?? note.parentElement!).toHaveTextContent(
+      expect(box()).toHaveTextContent(
         `This build is locked to ruleset rules.other.7@9.9.9 (this site uses ${BASELINE_RULESET.id}@${BASELINE_RULESET.version}).`,
       ),
     );
-    expect(note.closest('[role]') ?? note.parentElement!).toHaveTextContent(
-      /use either the build's locked rules or this site's rules/,
-    );
-    view.unmount();
-    client.clear();
+    expect(box()).toHaveTextContent(/Results below use this site's rules/);
+    done();
+  });
+
+  it('says the rules could not be checked when the ruleset fails to load', async () => {
+    const done = renderShared(lockedToOther(), (p) => {
+      p.catalog.getRuleset = () => Promise.reject(new Error('down'));
+    });
+    await screen.findByText(/Could not check the rules/);
+    expect(screen.queryByText(/Checked with different rules/)).toBeNull();
+    done();
+  });
+
+  it('shows a checking state, not silence, while the ruleset is pending', async () => {
+    const done = renderShared(lockedToOther(), (p) => {
+      p.catalog.getRuleset = () => new Promise(() => {});
+    });
+    await screen.findByText(/Checking the rules this build was locked to/);
+    expect(screen.queryByText(/Checked with different rules/)).toBeNull();
+    done();
+  });
+
+  it('does not compare against site rules in http mode', async () => {
+    const done = renderShared(lockedToOther(), (p) => {
+      (p as { mode: string }).mode = 'http';
+    });
+    await screen.findByTestId('overall-status');
+    expect(screen.queryByText(/Checked with different rules/)).toBeNull();
+    expect(screen.queryByText(/Checking the rules/)).toBeNull();
+    done();
   });
 });
