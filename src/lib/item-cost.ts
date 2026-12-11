@@ -18,7 +18,7 @@
  * Amounts are synthetic (see methodology → pricing).
  */
 import type { BuildSnapshot, CatalogItem, CostEstimate, Pricebook, Selection } from '../contracts';
-import { estimateCost } from '../domain/cost';
+import { estimateCost, isRateWarning } from '../domain/cost';
 import { addOrReplace, defaultSettings } from '../domain/build';
 import { addDecimals } from '../domain/decimal';
 
@@ -104,8 +104,8 @@ function unpricedReasons(estimate: CostEstimate, selectionId: string) {
     .filter((w) => w.startsWith(prefix))
     .map((w) => w.slice(prefix.length));
   return {
-    noRate: own.some((w) => /\brates?\b/i.test(w)),
-    other: own.filter((w) => !/\brates?\b/i.test(w)),
+    noRate: own.some(isRateWarning),
+    other: [...new Set(own.filter((w) => !isRateWarning(w)))],
   };
 }
 
@@ -173,12 +173,13 @@ export function itemPrice(
     2,
   );
   const meters = lines.map((line) => line.meter.replace(/_/g, ' ')).join(', ');
+  // Always say a meter was left unpriced; the rate wording is only for real rate problems.
   const unpricedWhy = [
-    reasons.noRate || !reasons.other.length ? 'at least one meter has no applicable rate.' : null,
+    reasons.noRate || !reasons.other.length
+      ? 'at least one meter has no applicable rate.'
+      : 'at least one meter was left unpriced.',
     ...reasons.other,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  ].join(' ');
   const note = unpriced
     ? `Lower bound · ${lines.length} of this component's meters priced (${meters}); ${unpricedWhy}`
     : `Example / ${estimate.period_days} days (${meters})`;
