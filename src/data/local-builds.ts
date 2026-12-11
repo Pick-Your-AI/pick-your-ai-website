@@ -147,6 +147,16 @@ export class LocalBuildRepository implements BuildRepository {
     this.storage.setItem(INDEX_KEY, JSON.stringify([...new Set(ids)]));
   }
 
+  /** Best effort: a stale index entry without a record is harmless, so a failed restore is ignored. */
+  private restoreIndex(previous: string | null) {
+    try {
+      if (previous === null) this.storage.removeItem(INDEX_KEY);
+      else this.storage.setItem(INDEX_KEY, previous);
+    } catch {
+      // The caller reports the save error; that is the error the user needs to see.
+    }
+  }
+
   async list(): Promise<SavedBuildSummary[]> {
     await validatorsReady;
     const out: SavedBuildSummary[] = [];
@@ -202,12 +212,20 @@ export class LocalBuildRepository implements BuildRepository {
     if (problem) throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
     // An unreadable index is not an empty one. Resolve it before changing any record.
     const index = this.index();
+    // Write the index before the record: list() skips an indexed ID without a record,
+    // but a record without an index entry cannot be shown or deleted in My Builds.
+    const previousIndex = this.storage.getItem(INDEX_KEY);
     try {
-      this.storage.setItem(PREFIX + id, JSON.stringify(stored));
+      this.writeIndex([id, ...index]);
     } catch (cause) {
       throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
     }
-    this.writeIndex([id, ...index]);
+    try {
+      this.storage.setItem(PREFIX + id, JSON.stringify(stored));
+    } catch (cause) {
+      this.restoreIndex(previousIndex);
+      throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
+    }
     return stored;
   }
 
