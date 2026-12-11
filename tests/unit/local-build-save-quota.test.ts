@@ -1,0 +1,103 @@
+/* Synthetic quota failures: a failed save must leave browser storage consistent. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { validatorsReady } from '../../src/contracts';
+import { LocalBuildRepository, type KeyValueStorage } from '../../src/data/local-builds';
+import { createBuild, createDraft } from '../../src/domain/build';
+
+const indexKey = 'pyai.builds.index';
+const bodyKey = (id: string) => `pyai.build.${id}`;
+const snapshot = (id: string, revision = 1) => ({
+  ...createBuild({ id, catalogSnapshotId: 'catalog.demo.1', now: '2026-10-16T12:00:00Z' }),
+  revision,
+});
+
+function quotaError() {
+  return new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+}
+
+function harness(failKey: string, seed: [string, string][] = []) {
+  const records = new Map(seed);
+  let failing = true;
+  const storage: KeyValueStorage = {
+    getItem: (key) => records.get(key) ?? null,
+    setItem: (key, value) => {
+      if (failing && key === failKey) throw quotaError();
+      records.set(key, value);
+    },
+    removeItem: (key) => void records.delete(key),
+  };
+  return {
+    records,
+    repo: new LocalBuildRepository(storage),
+    recover: () => {
+      failing = false;
+    },
+  };
+}
+
+beforeAll(async () => {
+  await validatorsReady;
+});
+
+describe('local build save under a full storage quota', () => {
+  it('does not keep a new record that the index cannot list', async () => {
+    const h = harness(indexKey);
+    await expect(h.repo.save(createDraft(snapshot('build.new')), null)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect([...h.records]).toEqual([]);
+    expect(await h.repo.list()).toEqual([]);
+  });
+
+  it('keeps the other builds listed when the index write fails', async () => {
+    const existing = JSON.stringify(createDraft(snapshot('build.old')));
+    const seed: [string, string][] = [
+      [indexKey, JSON.stringify(['build.old'])],
+      [bodyKey('build.old'), existing],
+    ];
+    const h = harness(indexKey, seed);
+    await expect(h.repo.save(createDraft(snapshot('build.new')), null)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect([...h.records]).toEqual(seed);
+    expect((await h.repo.list()).map((entry) => entry.id)).toEqual(['build.old']);
+  });
+
+  it('removes the index entry again when the record write fails', async () => {
+    const seed: [string, string][] = [[indexKey, JSON.stringify([])]];
+    const h = harness(bodyKey('build.new'), seed);
+    await expect(h.repo.save(createDraft(snapshot('build.new')), null)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect([...h.records]).toEqual(seed);
+  });
+
+  it('keeps the last saved revision when a later save fails', async () => {
+    const h = harness('none');
+    await h.repo.save(createDraft(snapshot('build.a')), null);
+    const before = [...h.records];
+    const failing = harness(bodyKey('build.a'), before);
+    await expect(failing.repo.save(createDraft(snapshot('build.a', 2)), 1)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect([...failing.records]).toEqual(before);
+    failing.recover();
+    await failing.repo.save(createDraft(snapshot('build.a', 2)), 1);
+    expect((await failing.repo.get('build.a')).build.revision).toBe(2);
+    expect((await failing.repo.list()).map((entry) => entry.id)).toEqual(['build.a']);
+  });
+
+  it('keeps the last saved revision when the index write fails', async () => {
+    const h = harness('none');
+    await h.repo.save(createDraft(snapshot('build.a')), null);
+    const before = [...h.records];
+    const failing = harness(indexKey, before);
+    await expect(failing.repo.save(createDraft(snapshot('build.a', 2)), 1)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect([...failing.records]).toEqual(before);
+    failing.recover();
+    await failing.repo.save(createDraft(snapshot('build.a', 2)), 1);
+    expect((await failing.repo.get('build.a')).build.revision).toBe(2);
+  });
+});
