@@ -32,7 +32,7 @@
       - http→https and www→apex redirects
       - `/.well-known` is not rewritten
    8. On any failure after activation started, `restore` puts back what was live before. On a first-ever deploy that means the empty docroot.
-   9. `prune 5` keeps the five newest releases, plus whatever is current or previous.
+   9. `prune 5` keeps the five newest releases, plus whatever is current, previous or the restore target.
    10. The job summary prints the host state (`status`).
 3. GitHub records a **deployment** in the `production` environment, with the environment URL and a link to the job log.
 4. **E2E live** (`.github/workflows/e2e-live.yml`) admits each successful deployment event before browser setup. A current release runs Playwright against production at 1440, 1024, 768 and 375 widths; an already superseded event requires the evidence described below. The suite also runs daily at 06:17 UTC.
