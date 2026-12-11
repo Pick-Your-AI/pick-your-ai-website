@@ -60,7 +60,7 @@ function project(
     case 'request':
       if (requests === undefined) return 'Set requests per day to project request volume.';
       return {
-        quantity: String(requests * periodDays),
+        quantity: decimalString(requests * periodDays, 0),
         assumptions: [`${requests} requests/day × ${periodDays} days.`],
       };
     case 'gpu_hour': {
