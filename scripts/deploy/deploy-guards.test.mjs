@@ -100,8 +100,10 @@ test('check-not-older: refuses a commit older than the live one, allows newer or
 
 test('deploy workflow: ordered runs, authorisation job, and an order check before Activate', async () => {
   const wf = parse(await readFile(repoFile('.github/workflows/deploy-production.yml'), 'utf8'));
-  // Whole runs queue in start order, so an older run's CI cannot overtake a newer run.
+  // Whole runs go one at a time and pending runs wait (queue: max) instead of being cancelled by
+  // a newer run, so an older run's CI cannot overtake a newer run and no pending run is dropped.
   assert.equal(wf.concurrency['cancel-in-progress'], false);
+  assert.equal(wf.concurrency.queue, 'max');
   assert.ok(wf.concurrency.group);
   assert.notEqual(wf.concurrency.group, wf.jobs.deploy.concurrency.group);
 
@@ -118,6 +120,10 @@ test('deploy workflow: ordered runs, authorisation job, and an order check befor
   const guard = steps.findIndex((s) => /check-not-older\.sh "\$SHA"/.test(s.run ?? ''));
   const activate = steps.findIndex((s) => s.id === 'activate');
   assert.ok(guard >= 0 && guard < activate);
+  // A missing `current=` line in the status output must fail the step, not read as "nothing live".
+  assert.match(steps[guard].run, /^set -euo pipefail$/m);
+  assert.match(steps[guard].run, /grep -q '\^current=' <<<"\$status"/);
+  assert.match(steps[guard].run, /exit 1/);
   assert.equal(steps[0].with['fetch-depth'], 0);
   // A deliberate rollback may go back in history; it must not be blocked by the order check.
   assert.ok(!wf.jobs.rollback.steps.some((s) => /check-not-older/.test(s.run ?? '')));

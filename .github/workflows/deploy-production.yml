@@ -6,6 +6,8 @@ name: Deploy production
 # Manual runs and re-runs touch production only when the triggering user is listed in the
 # DEPLOY_DISPATCHERS repository variable (comma-separated logins, admin-only to edit); any other
 # manual run or re-run fails in the `authorize` job instead of ending green with nothing done.
+# Runs wait in the `deploy-production-runs` queue (see `concurrency` below), so a waiting run is
+# never cancelled by a newer one; it reaches `authorize` once it gets its turn.
 # Runbook: docs/operations/deployment-runbook.md
 
 on:
@@ -21,12 +23,16 @@ on:
 permissions:
   contents: read
 
-# Whole runs (CI included) queue in the order they started, so a run whose CI finishes late
-# cannot activate an older commit after a newer one. A newer pending run replaces an older
-# pending one. Separate from the job-level `production` group, which also covers rollbacks.
+# Whole runs (CI included) go through one at a time, so a run whose CI finishes late cannot
+# activate an older commit after a newer one. `queue: max` keeps every pending run (up to 100)
+# waiting instead of letting a newer run cancel an older pending one, so a pending rollback is
+# not dropped. Pending runs start in the order they reached the lock, which is not necessarily
+# the order they were dispatched. `queue: max` requires `cancel-in-progress: false`.
+# Separate from the job-level `production` group, which also covers rollbacks.
 concurrency:
   group: deploy-production-runs
   cancel-in-progress: false
+  queue: max
 
 jobs:
   authorize:
@@ -112,7 +118,15 @@ jobs:
 
       - name: Refuse to replace a newer live release
         run: |
-          live="$(ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh | sed -n 's/^current=//p')"
+          set -euo pipefail
+          status="$(ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh)"
+          # `status` always prints a `current=` line (empty when nothing is live yet). A missing
+          # line means unexpected output, so fail rather than treat it as "nothing live".
+          if ! grep -q '^current=' <<<"$status"; then
+            echo "::error title=Live release unknown::status output has no current= line; refusing to continue without knowing what is live."
+            exit 1
+          fi
+          live="$(sed -n 's/^current=//p' <<<"$status")"
           git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
           bash scripts/deploy/check-not-older.sh "$SHA" "$live"
 
