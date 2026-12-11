@@ -221,8 +221,9 @@ function SharedPreview({
       ) : null}
       {staleness.lockMismatches.length ? (
         <Notice tone="warning" title="Checked with different rules.">
-          This build is locked to {staleness.lockMismatches.join(' and ')}. Results below are
-          evaluated with this site&apos;s rules and may differ from what the author saw.
+          This build is locked to {staleness.lockMismatches.join(' and ')}. Depending on the data
+          mode, results below use either the build&apos;s locked rules or this site&apos;s rules,
+          and may differ from what the author saw.
         </Notice>
       ) : null}
       <p className="text-sm">

@@ -150,6 +150,9 @@ describe('lock mismatches', () => {
         `This build is locked to ruleset rules.other.7@9.9.9 (this site uses ${BASELINE_RULESET.id}@${BASELINE_RULESET.version}).`,
       ),
     );
+    expect(note.closest('[role]') ?? note.parentElement!).toHaveTextContent(
+      /use either the build's locked rules or this site's rules/,
+    );
     view.unmount();
     client.clear();
   });
