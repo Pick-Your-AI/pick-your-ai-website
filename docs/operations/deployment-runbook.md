@@ -21,7 +21,7 @@
    5. `validate <sha>` checks for `index.html`, `.htaccess`, `assets/*.js`, that every `/assets/...` referenced by `index.html` is present, and that `version.json` is stamped with this SHA.
    6. `activate <sha>`:
       - takes a host-side `flock` (a second safety net beside the GitHub concurrency group)
-      - records what is live in `.state/restore`
+      - records what is live in `.state/restore`, and this run's activation id (`<run id>-<attempt>`) in `.state/restore-id`
       - tars the docroot to `~/pickyour-releases/backups/`
       - runs `rsync -rlt --delete-delay --delay-updates --exclude=/.well-known --exclude=/cgi-bin` into the docroot
    7. `scripts/deploy/verify-live.sh <sha>` checks through Cloudflare:
@@ -81,6 +81,7 @@ The CPU regression suite runs in the ordinary `npm test` CI gate. Its response e
   <sha>/                            one directory per release (immutable after finalize)
   .incoming-<sha>/                  staging (removed by finalize/prune)
   .state/current|previous|restore   active sha, the sha before it, sha live when last activation began
+  .state/restore-id                 activation id that wrote .state/restore
   .state/log                        append-only activation/restore/prune log (UTC)
   backups/docroot-<UTC>.tgz         docroot snapshot before each activation (newest 5)
   .lock                             flock target
@@ -96,7 +97,7 @@ All commands are idempotent and run the same script as CI:
 ssh dpc-godaddy 'bash -s' -- status   < scripts/deploy/remote-release.sh
 ssh dpc-godaddy 'bash -s' -- validate <sha> < scripts/deploy/remote-release.sh
 ssh dpc-godaddy 'bash -s' -- activate <sha> < scripts/deploy/remote-release.sh   # prefer the workflow
-ssh dpc-godaddy 'bash -s' -- restore  < scripts/deploy/remote-release.sh
+ssh dpc-godaddy 'bash -s' -- restore  < scripts/deploy/remote-release.sh   # uses .state/restore; fails if that release is gone
 bash scripts/deploy/verify-live.sh <sha> https://pickyour.ai
 ```
 

@@ -4,7 +4,7 @@
 
 | Item | Where | Retention |
 |---|---|---|
-| Release directories (complete `dist/` per commit) | `~/pickyour-releases/<sha>/` on the host | 5 newest, plus current and previous (never pruned) |
+| Release directories (complete `dist/` per commit) | `~/pickyour-releases/<sha>/` on the host | 5 newest, plus current, previous and the restore target (never pruned) |
 | Docroot snapshot before every activation | `~/pickyour-releases/backups/docroot-<UTC>.tgz` | 5 newest |
 | Build artifacts | GitHub Actions artifact `site-dist` per CI run | 14 days |
 | Source | Git history on `main` (force-push and deletion blocked by ruleset) | Permanent |
@@ -14,7 +14,10 @@
 
 ## Automatic restore
 
-If any step from **Activate** onwards fails in a deploy or rollback run, the workflow runs `remote-release.sh restore`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. The run still ends red, so the failure is visible.
+If any step from **Activate** onwards fails in a deploy or rollback run, the workflow runs `remote-release.sh restore <run id>-<attempt>`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. The run still ends red, so the failure is visible.
+
+- If this run's activation never recorded a restore point (the SSH connection or the host lock failed before `activate` got that far), the docroot was not touched. `restore` then changes nothing and logs `restore skipped`. It does not fall back to the restore point left by an earlier deploy.
+- If the release named in `.state/restore` is no longer on the host, `restore` exits non-zero and leaves the docroot as it is. It never empties the docroot in that case. Only a first-ever deploy, with nothing recorded as live before it, restores to the empty docroot.
 
 ## Rolling back (recommended path)
 
