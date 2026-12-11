@@ -1,0 +1,156 @@
+/*
+ * Imports and share links: structural checks the JSON schema cannot express, and a visible note
+ * when a build is locked to a ruleset or dependency graph other than the one this site uses.
+ */
+import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { DataContext } from '../../src/app/data-context';
+import { useBuilder } from '../../src/app/builder-context';
+import {
+  BASELINE_GRAPH,
+  BASELINE_RULESET,
+  type BuildSnapshot,
+  type Selection,
+} from '../../src/contracts';
+import { createFixtureProviders } from '../../src/data/fixture/providers';
+import { createDraft } from '../../src/domain/build';
+import { buildStaleness } from '../../src/domain/freshness';
+import { decodeShareFragment, encodeShareFragment, importBuild } from '../../src/domain/share';
+import SharedBuildPage from '../../src/pages/SharedBuildPage';
+import { apiChat, BY_ID, CATALOG, item, NOW } from './scenarios';
+
+vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
+
+const sel = (build: BuildSnapshot, kind: string): Selection =>
+  build.selections.find((s) => s.kind === kind)!;
+
+function withSecondDeploymentMode(slug: string, enabled = true): BuildSnapshot {
+  const build = apiChat();
+  const mode = item('deployment_mode', slug);
+  return {
+    ...build,
+    selections: [
+      ...build.selections,
+      {
+        ...sel(build, 'deployment_mode'),
+        id: 'sel_dm2',
+        role: 'secondary',
+        catalog_item_id: mode.id,
+        catalog_item_version: mode.version,
+        enabled,
+      },
+    ],
+  };
+}
+
+describe('import structure checks', () => {
+  it('accepts a clean build from a file and from a link', () => {
+    const build = apiChat();
+    expect(importBuild(JSON.stringify(build), 'fixture')).toMatchObject({ ok: true });
+    expect(decodeShareFragment(encodeShareFragment(build, 'fixture'), 'fixture')).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it.each(['api', 'self-hosted'])(
+    'rejects a second enabled deployment mode (%s) from a file and from a link',
+    (slug) => {
+      const build = withSecondDeploymentMode(slug);
+      const fromFile = importBuild(JSON.stringify(build), 'fixture');
+      expect(fromFile).toEqual({
+        ok: false,
+        error: 'Build has 2 enabled deployment_mode selections; only one is allowed.',
+      });
+      expect(decodeShareFragment(encodeShareFragment(build, 'fixture'), 'fixture')).toEqual(
+        fromFile,
+      );
+    },
+  );
+
+  it('allows a disabled extra selection of a one-per-build kind', () => {
+    const build = withSecondDeploymentMode('self-hosted', false);
+    expect(importBuild(JSON.stringify(build), 'fixture')).toMatchObject({ ok: true });
+  });
+
+  it('rejects duplicate selection ids', () => {
+    const build = apiChat();
+    const [first, second, ...rest] = build.selections;
+    const dup = { ...build, selections: [first!, { ...second!, id: first!.id }, ...rest] };
+    expect(importBuild(JSON.stringify(dup), 'fixture')).toEqual({
+      ok: false,
+      error: `Build has more than one selection with id "${first!.id}".`,
+    });
+  });
+
+  it('rejects an ambiguous (kind, role)', () => {
+    const build = apiChat();
+    const model = sel(build, 'model');
+    const dup = { ...build, selections: [...build.selections, { ...model, id: 'sel_model_2' }] };
+    expect(importBuild(JSON.stringify(dup), 'fixture')).toEqual({
+      ok: false,
+      error: 'Build has more than one model selection with role "primary".',
+    });
+  });
+});
+
+describe('lock mismatches', () => {
+  const site = { ruleset: BASELINE_RULESET, graph: BASELINE_GRAPH };
+
+  it('reports nothing when the build is locked to the site ruleset and graph', () => {
+    expect(buildStaleness(apiChat(), CATALOG, site).lockMismatches).toEqual([]);
+  });
+
+  it('names a different ruleset version and dependency graph revision', () => {
+    const build = apiChat();
+    const locked = {
+      ...build,
+      locks: { ...build.locks, ruleset_version: '9.9.9', dependency_graph_revision: 99 },
+    };
+    expect(buildStaleness(locked, CATALOG, site).lockMismatches).toEqual([
+      `ruleset ${BASELINE_RULESET.id}@9.9.9 (this site uses ${BASELINE_RULESET.id}@${BASELINE_RULESET.version})`,
+      `dependency graph ${BASELINE_GRAPH.id} r99 (this site uses ${BASELINE_GRAPH.id} r${BASELINE_GRAPH.revision})`,
+    ]);
+  });
+
+  it('warns on the shared page when the link is locked to another ruleset', async () => {
+    const build = apiChat();
+    const locked = {
+      ...build,
+      locks: { ...build.locks, ruleset_id: 'rules.other.7', ruleset_version: '9.9.9' },
+    };
+    const providers = createFixtureProviders({ now: () => NOW });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: 0 } },
+    });
+    vi.mocked(useBuilder).mockReturnValue({
+      draft: createDraft(locked),
+      ready: true,
+      catalogById: BY_ID,
+      lastChange: null,
+      saveState: { status: 'saved' },
+      apply: vi.fn(),
+      startNew: vi.fn(),
+      open: vi.fn(),
+      restore: vi.fn(),
+    });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <DataContext.Provider value={providers}>
+          <MemoryRouter initialEntries={[`/shared#${encodeShareFragment(locked, 'fixture')}`]}>
+            <SharedBuildPage />
+          </MemoryRouter>
+        </DataContext.Provider>
+      </QueryClientProvider>,
+    );
+    const note = await screen.findByText(/Checked with different rules/);
+    await waitFor(() =>
+      expect(note.closest('[role]') ?? note.parentElement!).toHaveTextContent(
+        `This build is locked to ruleset rules.other.7@9.9.9 (this site uses ${BASELINE_RULESET.id}@${BASELINE_RULESET.version}).`,
+      ),
+    );
+    view.unmount();
+    client.clear();
+  });
+});

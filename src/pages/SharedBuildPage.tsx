@@ -12,7 +12,7 @@ import { useValidatorsReady } from '../app/validators';
 import { decodeShareFragment, importBuild, type ImportResult } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
-import { useBuildAnalysis, useCatalog, useRuleset } from '../app/queries';
+import { useBuildAnalysis, useCatalog, useGraph, useRuleset } from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
@@ -160,6 +160,7 @@ function SharedPreview({
 }) {
   const catalog = useCatalog();
   const ruleset = useRuleset();
+  const graph = useGraph();
   const analysis = useBuildAnalysis(build);
   const { startNew } = useBuilder();
   const { mode } = useData();
@@ -170,7 +171,10 @@ function SharedPreview({
   if (!catalog.data) return <Loading label="Loading catalog…" />;
 
   const byId = catalog.byId;
-  const staleness = buildStaleness(build, catalog.data);
+  const staleness = buildStaleness(build, catalog.data, {
+    ruleset: ruleset.data,
+    graph: graph.data,
+  });
   const unresolved = build.selections.filter((s) => !byId.has(s.catalog_item_id)).length;
   const headline = costHeadline(analysis.costIsCurrent ? analysis.cost : undefined);
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
@@ -213,6 +217,12 @@ function SharedPreview({
             : ''}
           Results below are evaluated against this site&apos;s catalog and may differ from what the
           author saw.
+        </Notice>
+      ) : null}
+      {staleness.lockMismatches.length ? (
+        <Notice tone="warning" title="Checked with different rules.">
+          This build is locked to {staleness.lockMismatches.join(' and ')}. Results below are
+          evaluated with this site&apos;s rules and may differ from what the author saw.
         </Notice>
       ) : null}
       <p className="text-sm">
