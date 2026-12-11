@@ -18,7 +18,7 @@ const NAV = [
   { to: '/about', label: 'About' },
 ];
 
-const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
 
 export function Brand({ className = 'brand' }: { className?: string }) {
