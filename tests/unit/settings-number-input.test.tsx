@@ -1,0 +1,47 @@
+/*
+ * Settings form number parsing. A typed value is used only when the whole entry is a number.
+ * Before this fix, "2,000" in an integer field was saved as 2 and "1.5" as 1, with no message.
+ */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { SettingsForm } from '../../src/features/builder/SettingsForm';
+
+async function submit(kind: 'workload' | 'storage', label: RegExp, typed: string) {
+  const onApply = vi.fn();
+  render(<SettingsForm kind={kind} values={{}} onApply={onApply} onCancel={() => {}} />);
+  await userEvent.type(screen.getByLabelText(label), typed);
+  await userEvent.click(screen.getByRole('button', { name: 'Apply settings' }));
+  return onApply;
+}
+
+describe('SettingsForm number fields', () => {
+  it.each(['2,000', '1.5', '12abc'])(
+    'rejects the integer entry "%s" instead of saving a truncated value',
+    async (typed) => {
+      const onApply = await submit('workload', /requests per day/i, typed);
+      expect(onApply).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/requests per day/i)).toHaveAttribute('aria-invalid', 'true');
+    },
+  );
+
+  it.each(['Infinity', '1e400'])('rejects the non-finite number entry "%s"', async (typed) => {
+    const onApply = await submit('storage', /provisioned/i, typed);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('still accepts valid entries', async () => {
+    const onApply = await submit('workload', /requests per day/i, ' 2000 ');
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: 2000 }));
+  });
+
+  it('reads exponent notation as the whole number it names', async () => {
+    const onApply = await submit('workload', /requests per day/i, '1e3');
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: 1000 }));
+  });
+
+  it('still accepts a decimal in a number field', async () => {
+    const onApply = await submit('storage', /provisioned/i, '12.5');
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ provisioned_gb: 12.5 }));
+  });
+});
