@@ -4,7 +4,8 @@ name: Deploy production
 # activate → verify https://pickyour.ai/version.json through Cloudflare → restore on failure.
 # workflow_dispatch: redeploy the current main commit, or roll back with rollback_to=<sha>.
 # Manual runs and re-runs touch production only when the triggering user is listed in the
-# DEPLOY_DISPATCHERS repository variable (comma-separated logins, admin-only to edit).
+# DEPLOY_DISPATCHERS repository variable (comma-separated logins, admin-only to edit); any other
+# manual run or re-run fails in the `authorize` job instead of ending green with nothing done.
 # Runbook: docs/operations/deployment-runbook.md
 
 on:
@@ -20,7 +21,36 @@ on:
 permissions:
   contents: read
 
+# Whole runs (CI included) queue in the order they started, so a run whose CI finishes late
+# cannot activate an older commit after a newer one. A newer pending run replaces an older
+# pending one. Separate from the job-level `production` group, which also covers rollbacks.
+concurrency:
+  group: deploy-production-runs
+  cancel-in-progress: false
+
 jobs:
+  authorize:
+    name: authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check this run may touch production
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          DEPLOY_DISPATCHERS: ${{ vars.DEPLOY_DISPATCHERS }}
+        run: bash scripts/deploy/authorize-run.sh
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+
   ci:
     name: CI
     if: inputs.rollback_to == '' || inputs.rollback_to == null
@@ -28,8 +58,8 @@ jobs:
 
   deploy:
     name: deploy
-    needs: ci
-    if: needs.ci.result == 'success' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.triggering_actor == github.actor) || contains(format(',{0},', vars.DEPLOY_DISPATCHERS), format(',{0},', github.triggering_actor)))
+    needs: [authorize, ci]
+    if: needs.ci.result == 'success' && needs.authorize.outputs.allowed == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -45,6 +75,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0 # full history, so the order check below can compare commits
           persist-credentials: false
 
       - name: Download the site-dist artifact built by CI for this commit
@@ -78,6 +109,12 @@ jobs:
 
       - name: Validate release on host
         run: ssh pyai-prod 'bash -s' -- validate "$SHA" < scripts/deploy/remote-release.sh
+
+      - name: Refuse to replace a newer live release
+        run: |
+          live="$(ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh | sed -n 's/^current=//p')"
+          git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          bash scripts/deploy/check-not-older.sh "$SHA" "$live"
 
       - name: Activate
         id: activate
@@ -116,7 +153,8 @@ jobs:
 
   rollback:
     name: rollback
-    if: github.event_name == 'workflow_dispatch' && inputs.rollback_to != '' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.triggering_actor == github.actor) || contains(format(',{0},', vars.DEPLOY_DISPATCHERS), format(',{0},', github.triggering_actor)))
+    needs: authorize
+    if: github.event_name == 'workflow_dispatch' && inputs.rollback_to != '' && needs.authorize.outputs.allowed == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

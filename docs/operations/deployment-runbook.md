@@ -7,33 +7,37 @@
 | Push to `main` (every merged PR) | CI → build → deploy → verify. Fully automatic. |
 | `workflow_dispatch` on `main`, `rollback_to` empty | Redeploys the current `main` commit (CI runs again first). |
 | `workflow_dispatch` on `main`, `rollback_to=<sha>` | Re-activates a retained release, then verifies it. No build. See [backup-and-rollback.md](backup-and-rollback.md). |
-| Dispatch or re-run by someone not in `DEPLOY_DISPATCHERS` | Never deploys or rolls back. Only a merge to `main`, run as the merging user, deploys without the allowlist. |
-| PRs, feature branches, dispatch on any other ref | Never deploy. The `deploy` and `rollback` jobs require `refs/heads/main`, and the `production` environment only admits `main`. |
+| Dispatch or re-run by someone not in `DEPLOY_DISPATCHERS` | Never deploys or rolls back. The `authorize` job fails, so the run ends red with the reason in its annotation. Only a merge to `main`, run as the merging user, deploys without the allowlist. The list is comma-separated logins; spaces around them are ignored and case does not matter. |
+| PRs, feature branches, dispatch on any other ref | Never deploy. The `authorize` job fails on any ref but `refs/heads/main`, the `deploy` and `rollback` jobs require it too, and the `production` environment only admits `main`. |
 
 ## Workflow: `.github/workflows/deploy-production.yml`
 
+Whole runs share the workflow-level concurrency group `deploy-production-runs` (`cancel-in-progress: false`). Runs therefore go through CI and deploy one at a time, in the order they started, and a newer pending run replaces an older pending one. Before this, two merges a few seconds apart could finish CI out of order and leave the older commit live (2026-12-10: `bfee93c` activated after `8a300d5`).
+
+0. **`authorize`**: `scripts/deploy/authorize-run.sh` checks the ref and the triggering user (see the table above). If the run may not touch production, this job fails with the reason, instead of every job being skipped and the run ending green.
 1. **`ci`**: calls `./.github/workflows/ci.yml` (`workflow_call`) for the same commit. This runs every check job, the aggregate `ci-required`, and uploads `site-dist` built with `PYAI_COMMIT_SHA=${{ github.sha }}`.
-2. **`deploy`**: runs only if `ci` succeeded. It uses `environment: production` and concurrency group `production` (`cancel-in-progress: false`), so deploys queue and never overlap.
-   1. Check out the exact `github.sha` (for `scripts/deploy/`).
+2. **`deploy`**: runs only if `authorize` and `ci` succeeded. It uses `environment: production` and concurrency group `production` (`cancel-in-progress: false`), so deploys queue and never overlap.
+   1. Check out the exact `github.sha` with full history (for `scripts/deploy/` and the order check).
    2. Download `site-dist` and assert that `version.json.commit == github.sha`.
    3. `scripts/deploy/setup-ssh.sh` writes the key and pinned host keys from secrets, defines the `pyai-prod` alias, and tests login. Nothing is echoed.
    4. Upload. `remote-release.sh prepare <sha>` seeds `~/pickyour-releases/.incoming-<sha>` from the live release. `rsync --delete` from `dist/` then sends only what changed, and `finalize` renames the directory to `~/pickyour-releases/<sha>`.
    5. `validate <sha>` checks for `index.html`, `.htaccess`, `assets/*.js`, that every `/assets/...` referenced by `index.html` is present, and that `version.json` is stamped with this SHA.
-   6. `activate <sha>`:
+   6. Order check. `scripts/deploy/check-not-older.sh` reads the live sha from `status`, fetches `main`, and fails the step when `<sha>` is an ancestor of the live release. A newer commit is then already live, and the older one is not activated. Nothing on the host changes and no restore runs. To go back on purpose, use `rollback_to`, which skips this check.
+   7. `activate <sha>`:
       - takes a host-side `flock` (a second safety net beside the GitHub concurrency group)
       - records what is live in `.state/restore`
       - tars the docroot to `~/pickyour-releases/backups/`
       - runs `rsync -rlt --delete-delay --delay-updates --exclude=/.well-known --exclude=/cgi-bin` into the docroot
-   7. `scripts/deploy/verify-live.sh <sha>` checks through Cloudflare:
+   8. `scripts/deploy/verify-live.sh <sha>` checks through Cloudflare:
       - the cache-busted `version.json` commit, retried for up to about 60 s
       - `/` returns 200 HTML with `no-cache` and the security headers
       - every referenced asset returns 200 and is immutable
       - SPA deep links return 200, a missing asset returns 404
       - http→https and www→apex redirects
       - `/.well-known` is not rewritten
-   8. On any failure after activation started, `restore` puts back what was live before. On a first-ever deploy that means the empty docroot.
-   9. `prune 5` keeps the five newest releases, plus whatever is current or previous.
-   10. The job summary prints the host state (`status`).
+   9. On any failure after activation started, `restore` puts back what was live before. On a first-ever deploy that means the empty docroot.
+   10. `prune 5` keeps the five newest releases, plus whatever is current or previous.
+   11. The job summary prints the host state (`status`).
 3. GitHub records a **deployment** in the `production` environment, with the environment URL and a link to the job log.
 4. **E2E live** (`.github/workflows/e2e-live.yml`) admits each successful deployment event before browser setup. A current release runs Playwright against production at 1440, 1024, 768 and 375 widths; an already superseded event requires the evidence described below. The suite also runs daily at 06:17 UTC.
 
