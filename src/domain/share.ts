@@ -5,7 +5,7 @@
  * (#…), which browsers do not send to the server.
  */
 import type { BuildSnapshot } from '../contracts';
-import { CONTRACT_PROVENANCE, validateContract } from '../contracts';
+import { CONTRACT_PROVENANCE, kindDef, validateContract } from '../contracts';
 import { MIN_SELECTIONS_FOR_SNAPSHOT } from './build';
 
 export const EXPORT_FORMAT = 'pickyour.ai/build-export';
@@ -61,6 +61,33 @@ export function exportFileName(build: BuildSnapshot): string {
   return `${slug || 'build'}.r${build.revision}.pickyour-ai.json`;
 }
 
+/**
+ * Checks the schema cannot express (contract AGENT_PROTOCOL validation layers 2 and 3): unique
+ * selection ids, no ambiguous `(kind, role)`, and at most one enabled selection of a
+ * `cardinality: one` kind. The builder cannot produce these; only a hand-edited file or link can.
+ */
+export function buildStructureProblem(build: BuildSnapshot): string | null {
+  const ids = new Set<string>();
+  const kindRoles = new Set<string>();
+  const enabledOne = new Map<string, number>();
+  for (const s of build.selections) {
+    if (ids.has(s.id)) return `Build has more than one selection with id "${s.id}".`;
+    ids.add(s.id);
+    const kindRole = `${s.kind}|${s.role}`;
+    if (kindRoles.has(kindRole)) {
+      return `Build has more than one ${s.kind} selection with role "${s.role}".`;
+    }
+    kindRoles.add(kindRole);
+    if (s.enabled && kindDef(s.kind).cardinality === 'one') {
+      enabledOne.set(s.kind, (enabledOne.get(s.kind) ?? 0) + 1);
+    }
+  }
+  for (const [kind, count] of enabledOne) {
+    if (count > 1) return `Build has ${count} enabled ${kind} selections; only one is allowed.`;
+  }
+  return null;
+}
+
 /** Accepts an export envelope or a bare BuildSnapshot. */
 export function importBuild(text: string, currentMode: 'fixture' | 'http'): ImportResult {
   if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: 'File is larger than 512 KB.' };
@@ -96,6 +123,8 @@ export function importBuild(text: string, currentMode: 'fixture' | 'http'): Impo
   }
   const result = validateContract('BuildSnapshot', candidate);
   if (!result.ok) return { ok: false, error: result.summary };
+  const problem = buildStructureProblem(result.value);
+  if (problem) return { ok: false, error: problem };
   return { ok: true, build: result.value, warnings };
 }
 
