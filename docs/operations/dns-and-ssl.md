@@ -10,7 +10,7 @@ State verified on 2026-10-16, except where a later date is given. **Change nothi
 
 | Name | Type | Content | Proxy |
 |---|---|---|---|
-| `pickyour.ai` | A | `107.180.118.46` (GoDaddy origin) | Proxied |
+| `pickyour.ai` | A | GoDaddy origin (address kept out of this public repo; see `GODADDY_HOST` in [environment-variables.md](environment-variables.md)) | Proxied |
 | `www.pickyour.ai` | CNAME | `pickyour.ai` | Proxied |
 | `_dmarc.pickyour.ai` | TXT | `v=DMARC1; p=quarantine; …` | DNS only |
 
