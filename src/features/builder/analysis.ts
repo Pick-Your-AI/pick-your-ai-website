@@ -1,6 +1,6 @@
 import { formatMoney } from '../../lib/item-cost';
 export { formatMoney, costShort, type CostShort } from '../../lib/item-cost';
-import type { BuildSnapshot, ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
+import type { ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
 import { KIND_LABELS, withArticle } from '../../contracts';
 import type { Coverage } from '../../domain/activation';
 import type { Outcome } from '../../components/status';
@@ -81,13 +81,32 @@ export function costHeadline(cost: CostEstimate | undefined): { text: string; de
 }
 
 export function nextAction(
-  build: BuildSnapshot,
   coverage: Coverage,
   report: EvaluationReport | undefined,
   cost: CostEstimate | undefined,
+  /**
+   * Required kinds whose primary selection exists but is switched off. They appear in
+   * `coverage.missing`, yet the catalog cannot fix them, so they are handled before it.
+   */
+  disabledKinds: ComponentKind[] = [],
 ): string {
   const missing = coverage.missing[0];
-  if (!build.selections.length) return 'Start with T0: choose the workload you want to support.';
+  /*
+   * Two things this order must get right, in this order.
+   *
+   * A switched-off kind comes first. `primarySelection` filters on `enabled`, so a component the
+   * user turned off reads as missing while its row still exists; a catalog visit cannot fix it,
+   * because reselecting runs through `addOrReplace` and keeps `enabled: false`. Name the row's own
+   * toggle, which is the control that exists.
+   *
+   * Then the workload, by kind rather than by selection count: a build with only a deployment mode
+   * chosen has selections but no workload, and used to fall through and name a different kind than
+   * the masthead's primary button. Say the action, not the tier code: "T0" identifies a contract
+   * layer, not something to do.
+   */
+  if (disabledKinds.length)
+    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} in the parts table — it is turned off, so this build does not count it.`;
+  if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;
   if (coverage.dependsOnMode.length)

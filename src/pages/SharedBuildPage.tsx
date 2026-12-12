@@ -14,12 +14,13 @@ import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useBuildAnalysis, useCatalog, useRuleset } from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
+import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
 import { Icon } from '../components/icon';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
-import { costHeadline, flaggedFindings, overall } from '../features/builder/analysis';
+import { costHeadline, flaggedFindings, nextAction, overall } from '../features/builder/analysis';
 import { incompleteBuild } from '../features/builder/incomplete';
 
 const PREVIEW_NOTE = 'Shared builds are previews; there is no server-side sharing yet.';
@@ -175,6 +176,8 @@ function SharedPreview({
   const headline = costHeadline(analysis.costIsCurrent ? analysis.cost : undefined);
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
+  const cov = coverage(build, buildContext(build, catalog.byId));
+  const cost = analysis.costIsCurrent ? analysis.cost : undefined;
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -245,7 +248,7 @@ function SharedPreview({
           {!report
             ? 'Evaluating this build…'
             : incomplete
-              ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made`
+              ? 'Incomplete — required choices are still open'
               : outcome === 'fail'
                 ? `${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                 : outcome === 'unknown'
@@ -256,7 +259,7 @@ function SharedPreview({
           {!report
             ? 'The published rules are being evaluated against this site’s catalog.'
             : incomplete
-              ? `${incomplete.remediation} Provisional inference from presence rules; the contract findings below are unchanged.`
+              ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
               : outcome === 'fail'
                 ? 'This stack is not compatible as configured.'
                 : outcome === 'unknown'

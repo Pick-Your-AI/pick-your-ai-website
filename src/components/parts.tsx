@@ -203,7 +203,11 @@ export function MiniBuild({
   cost: CostEstimate | undefined;
   conflicts: number;
   unknown: number;
-  /** Presence-only incompleteness (#294): a missing required pick is not an incompatibility. */
+  /**
+   * Presence-only incompleteness (#294): a missing required pick is not an incompatibility. The
+   * verdict is all that is rendered — the "Required" row above owns the count, and this box must
+   * not put a second, differently-sourced number beside it.
+   */
   incomplete?: { chosen: number; total: number; remediation: string } | undefined;
 }) {
   // An empty stack has no cost yet — `$0.00` would read as a measured zero.
@@ -239,7 +243,15 @@ export function MiniBuild({
       */}
       <p className="pbox-note pbox-note-reserved" data-testid="overall-status">
         {incomplete
-          ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made. ${incomplete.remediation} Provisional inference from presence rules; the contract finding is unchanged.`
+          ? /*
+             * No number here on purpose. The "Required" row directly above already counts from
+             * coverage(), which is mode-aware (five kinds in API mode, eight when hosting, compute
+             * and engine become required); the "Incomplete" verdict comes from the frozen presence
+             * rule, which asserts four. Printing either count here puts two numbers for one word in
+             * one box, and printing both is worse. The row carries the count, the sentence carries
+             * the verdict and names where it comes from.
+             */
+            `Incomplete — required choices are still open. Provisional inference from presence rules; the contract finding is unchanged.`
           : outcome === 'fail'
             ? 'Failing checks block this configuration.'
             : outcome === 'unknown'

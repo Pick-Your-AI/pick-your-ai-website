@@ -2,8 +2,13 @@ import { Link } from 'react-router';
 import { PartsHead } from '../../components/PartsHead';
 import { Loading } from '../../components/feedback';
 
+/*
+ * The line under the h1 states the payoff, not the caveat. The synthetic-data warning is carried by
+ * the standing demo banner on every route, and repeated at each point of claim (the table foot, the
+ * monthly figure, the export envelope), so repeating it here would only pre-empt the reason to stay.
+ */
 export const BUILDER_DESCRIPTION =
-  'One row per component slot, in dependency order. Prices and compatibility come from synthetic demo data; nothing here is a quote or a vendor specification.';
+  'Five choices and you have a stack: what it costs, what conflicts, and the rule behind every verdict.';
 
 /** Keep the page identity visible while either editor code or build data loads. */
 export function BuilderLoading() {

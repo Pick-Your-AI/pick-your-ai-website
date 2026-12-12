@@ -394,31 +394,38 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
   );
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/builder');
-  await expect(page.getByTestId('overall-status')).toContainText('0 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await expect(page.getByTestId('overall-status')).toContainText('Provisional inference');
   await page.goto('/catalog/workload?show=all');
   await page
     .getByRole('row', { name: /Demo Customer Support Chat/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
-  await expect(page.getByTestId('overall-status')).toContainText('1 of 4 required choices made');
+  /*
+   * Still on the catalog route, so this is MiniBuild's box. It states the presence rule's verdict
+   * without repeating a count: the "Required" row above it owns that, from coverage.
+   */
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   // The dense catalog adds in place; the row-level blame check belongs on the builder.
   await page.goto('/builder');
   await expect(page.locator('[data-kind="workload"]')).not.toContainText('Fail');
   await expect(page.getByText('rule.required.foundation', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('overall-status')).toContainText('1 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/catalog/deployment-mode?show=all');
   await page
     // Contract semantics (research #297): `api` is a provider API on shared capacity.
     .getByRole('row', { name: /Provider API \(shared capacity\)/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
-  await expect(page.getByTestId('overall-status')).toContainText('2 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/builder');
   await page.getByRole('button', { name: 'Copy share link' }).click();
   await expect(page.getByText(/Share link copied/)).toBeVisible();
   const url = await page.evaluate(() => navigator.clipboard.readText());
   await page.goto(url);
-  await expect(page.getByTestId('overall-status')).toContainText('2 of 4 required choices made');
+  // The read-only shared view states the verdict without a count of its own; the guidance names
+  // the next needed kind from coverage, which is how "a model provider" appears here.
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
+  await expect(page.getByTestId('overall-status')).toContainText('model provider');
 });

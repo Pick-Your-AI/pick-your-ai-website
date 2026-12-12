@@ -104,6 +104,12 @@ export interface Coverage {
   missing: ComponentKind[];
   dependsOnMode: ComponentKind[];
   optionalSelected: ComponentKind[];
+  /**
+   * Required kinds whose primary selection exists but is switched off. They are also in `missing`
+   * (`primarySelection` filters on `enabled`), but the catalog cannot fix them: `addOrReplace`
+   * preserves `enabled: false`, so guidance must point at the row's own toggle instead.
+   */
+  disabled: ComponentKind[];
 }
 
 export function coverage(build: BuildSnapshot, ctx: BuildContext): Coverage {
@@ -112,17 +118,27 @@ export function coverage(build: BuildSnapshot, ctx: BuildContext): Coverage {
   const missing: ComponentKind[] = [];
   const dependsOnMode: ComponentKind[] = [];
   const optionalSelected: ComponentKind[] = [];
+  const disabled: ComponentKind[] = [];
   for (const k of KINDS) {
     const need = kindNeed(k.kind, ctx.mode);
-    const has = Boolean(primarySelection(build, k.kind));
+    const primary = primarySelection(build, k.kind);
+    const has = Boolean(primary);
     if (need === 'needed') {
       needed.push(k.kind);
       (has ? satisfied : missing).push(k.kind);
+      // Off but present: `missing` for counting, `disabled` for what the fix has to be.
+      if (
+        !has &&
+        build.selections.some(
+          (sel) => sel.kind === k.kind && sel.role === 'primary' && !sel.enabled,
+        )
+      )
+        disabled.push(k.kind);
     } else if (need === 'depends_on_mode') {
       dependsOnMode.push(k.kind);
     } else if (need === 'optional' && has) {
       optionalSelected.push(k.kind);
     }
   }
-  return { needed, satisfied, missing, dependsOnMode, optionalSelected };
+  return { needed, satisfied, missing, dependsOnMode, optionalSelected, disabled };
 }

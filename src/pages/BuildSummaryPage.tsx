@@ -10,6 +10,7 @@ import { Link } from 'react-router';
 import type { BuildSnapshot, CatalogItem, CostEstimate, Money } from '../contracts';
 import { KIND_LABELS, TIERS, TIER_LABELS, kindsInTier } from '../contracts';
 import { buildStaleness } from '../domain/freshness';
+import { buildContext, coverage } from '../domain/activation';
 import { useValidatorsReady } from '../app/validators';
 import { canExport, exportBuild, exportFileName } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
@@ -23,7 +24,13 @@ import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
 import { buildMarkdown, download } from '../features/builder/BuildToolbar';
 import { incompleteBuild } from '../features/builder/incomplete';
-import { costHeadline, flaggedFindings, formatMoney, overall } from '../features/builder/analysis';
+import {
+  costHeadline,
+  flaggedFindings,
+  formatMoney,
+  nextAction,
+  overall,
+} from '../features/builder/analysis';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
@@ -73,6 +80,19 @@ export default function BuildSummaryPage() {
   const resources = analysis.resources;
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
+  /*
+   * Coverage answers "what does this mode still need", which is the only thing guidance may name.
+   * The presence rule's own `remediation` lists four fixed kinds and omits the model provider, so
+   * following it left a build that coverage still called incomplete.
+   */
+  const cov = coverage(build, buildContext(build, byId));
+  const cost = analysis.costIsCurrent ? analysis.cost : undefined;
+  /*
+   * No required count in this panel's sentence. The verdict comes from the frozen presence rule,
+   * which asserts four kinds; `coverage()` is mode-aware and can require eight. Printing a
+   * coverage-derived total beside a rule-derived verdict is the contradiction this change set out
+   * to remove, so the sentence states the verdict and the remediation below names the kinds.
+   */
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -173,7 +193,7 @@ export default function BuildSummaryPage() {
             {!report
               ? null
               : incomplete
-                ? ` — ${incomplete.chosen} of ${incomplete.total} required choices made`
+                ? ' — required choices are still open'
                 : outcome === 'fail'
                   ? ` — ${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                   : outcome === 'unknown'
@@ -184,7 +204,7 @@ export default function BuildSummaryPage() {
             {!report
               ? 'Add components and the published rules will be evaluated for this revision.'
               : incomplete
-                ? `${incomplete.remediation} Provisional inference from presence rules; the contract findings below are unchanged.`
+                ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
                 : outcome === 'fail'
                   ? 'This stack is not compatible as configured. Fixes are listed below.'
                   : outcome === 'unknown'
