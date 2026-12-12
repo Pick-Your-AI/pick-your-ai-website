@@ -674,10 +674,7 @@ test('ordinary CI runs the CPU tests, and live workflow gates only obsolete brow
   const spec = await readFile(repoFile('tests/e2e-live/production.live.spec.ts'), 'utf8');
   assert.ok(spec.includes('if (expectedSha) expect(v.commit).toBe(expectedSha);'));
   const pkg = JSON.parse(await readFile(repoFile('package.json'), 'utf8'));
-  assert.equal(
-    pkg.scripts.test,
-    'node --test scripts/deploy/live-admission.test.mjs && vitest run',
-  );
+  assert.equal(pkg.scripts.test, 'node --test scripts/deploy/*.test.mjs && vitest run');
   const ci = parse(await readFile(repoFile('.github/workflows/ci.yml'), 'utf8'));
   assert.ok(ci.jobs.unit.steps.some((step) => step.run === 'npm test'));
 });

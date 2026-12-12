@@ -41,6 +41,8 @@ jobs:
     env:
       SHA: ${{ github.sha }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      # Ties `restore` to this run's own activation, so it never acts on an older restore point.
+      ACTIVATION_ID: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +83,7 @@ jobs:
 
       - name: Activate
         id: activate
-        run: ssh pyai-prod 'bash -s' -- activate "$SHA" < scripts/deploy/remote-release.sh
+        run: ssh pyai-prod 'bash -s' -- activate "$SHA" "$ACTIVATION_ID" < scripts/deploy/remote-release.sh
 
       - name: Verify live site through Cloudflare
         id: verify
@@ -90,7 +92,7 @@ jobs:
       - name: Restore previous release on failure
         if: failure() && (steps.activate.outcome == 'success' || steps.activate.outcome == 'failure')
         run: |
-          ssh pyai-prod 'bash -s' -- restore < scripts/deploy/remote-release.sh
+          ssh pyai-prod 'bash -s' -- restore "$ACTIVATION_ID" < scripts/deploy/remote-release.sh
           ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh
 
       - name: Prune old releases (keep 5)
@@ -128,6 +130,7 @@ jobs:
     env:
       TARGET: ${{ inputs.rollback_to }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      ACTIVATION_ID: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check input
         run: |
@@ -154,7 +157,7 @@ jobs:
 
       - name: Activate rollback target
         id: activate
-        run: ssh pyai-prod 'bash -s' -- activate "$TARGET" < scripts/deploy/remote-release.sh
+        run: ssh pyai-prod 'bash -s' -- activate "$TARGET" "$ACTIVATION_ID" < scripts/deploy/remote-release.sh
 
       - name: Verify live site through Cloudflare
         id: verify
@@ -162,7 +165,7 @@ jobs:
 
       - name: Restore on failure
         if: failure() && (steps.activate.outcome == 'success' || steps.activate.outcome == 'failure')
-        run: ssh pyai-prod 'bash -s' -- restore < scripts/deploy/remote-release.sh
+        run: ssh pyai-prod 'bash -s' -- restore "$ACTIVATION_ID" < scripts/deploy/remote-release.sh
 
       - name: Summary
         if: always()
