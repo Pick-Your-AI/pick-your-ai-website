@@ -62,7 +62,8 @@ jobs:
 
   ci:
     name: CI
-    if: inputs.rollback_to == '' || inputs.rollback_to == null
+    needs: authorize
+    if: needs.authorize.outputs.allowed == 'true' && (inputs.rollback_to == '' || inputs.rollback_to == null)
     uses: ./.github/workflows/ci.yml
 
   deploy:
@@ -138,7 +139,7 @@ jobs:
             echo "::error title=Live release unknown::status output has no current= line; refusing to continue without knowing what is live."
             exit 1
           fi
-          live="$(sed -n 's/^current=//p' <<<"$status")"
+          live="$(sed -n '1s/^current=//p' <<<"$status")"
           git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
           bash scripts/deploy/check-not-older.sh "$SHA" "$live"
 

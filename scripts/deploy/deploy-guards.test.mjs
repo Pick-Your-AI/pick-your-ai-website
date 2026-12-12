@@ -105,7 +105,11 @@ test('deploy workflow: ordered runs, authorisation job, and an order check befor
   assert.equal(wf.concurrency['cancel-in-progress'], false);
   assert.equal(wf.concurrency.queue, 'max');
   assert.ok(wf.concurrency.group);
+  assert.equal(wf.jobs.deploy.concurrency.group, 'production');
   assert.notEqual(wf.concurrency.group, wf.jobs.deploy.concurrency.group);
+
+  assert.ok([wf.jobs.ci.needs].flat().includes('authorize'), 'ci');
+  assert.match(wf.jobs.ci.if, /needs\.authorize\.outputs\.allowed == 'true'/, 'ci');
 
   assert.match(wf.jobs.authorize.steps.at(-1).run, /scripts\/deploy\/authorize-run\.sh/);
   for (const name of ['deploy', 'rollback']) {
