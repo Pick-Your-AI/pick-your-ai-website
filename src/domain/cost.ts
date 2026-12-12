@@ -6,7 +6,7 @@
  *  - free/included classifications bypass rate lookup only if verified, or if the build policy
  *    explicitly allows unverified catalog items (then a warning is recorded);
  *  - rates must match item id + version, be currently valid, match region when set, and use the
- *    build currency (no conversion is invented);
+ *    build currency (no conversion is invented); exactly one rate must apply per meter;
  *  - coverage is `complete` only if nothing billable is left unpriced.
  */
 import type { BuildSnapshot, CatalogItem, CostEstimate, Pricebook, Selection } from '../contracts';
@@ -175,13 +175,29 @@ export function estimateCost(
       warnings.push(`${sel.id}: no rate for ${item.name} in pricebook ${pricebook.id}.`);
       continue;
     }
-    for (const r of candidates) {
-      const problem = rateApplies(r, sel, build, now);
-      if (problem) {
+    // Rates may differ by region or validity window (contract: item + version + meter + optional
+    // region, with a start and optional expiry), so applicability is decided per meter: a meter is
+    // unpriced only when none of its rates applies, or when more than one does (ambiguous).
+    const byMeter = new Map<Meter, typeof candidates>();
+    for (const r of candidates) byMeter.set(r.meter, [...(byMeter.get(r.meter) ?? []), r]);
+    for (const [meter, rates] of byMeter) {
+      const applicable = rates.filter((r) => rateApplies(r, sel, build, now) === null);
+      if (applicable.length !== 1) {
         unpriced.add(sel.id);
-        warnings.push(`${sel.id}: rate ${r.id} not applicable (${problem}).`);
+        if (applicable.length === 0) {
+          for (const r of rates) {
+            warnings.push(
+              `${sel.id}: rate ${r.id} not applicable (${rateApplies(r, sel, build, now)}).`,
+            );
+          }
+        } else {
+          warnings.push(
+            `${sel.id}: ${applicable.length} applicable rates for meter ${meter} (${applicable.map((r) => r.id).join(', ')}); left unpriced rather than choosing one.`,
+          );
+        }
         continue;
       }
+      const r = applicable[0]!;
       const p = project(r.meter, sel, item, build, periodDays);
       if (typeof p === 'string') {
         unpriced.add(sel.id);
