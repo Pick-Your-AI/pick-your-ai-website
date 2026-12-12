@@ -22,12 +22,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           persist-credentials: false
       - name: Run agent
-        uses: pullfrog/pullfrog@5925b5b60b78ecc44c906da3128ba015806694a8 # v0.1.148
+        uses: pullfrog/pullfrog@2178861ddd7b5b6e7354844498b672fe29511d3e # v0.1.170
         with:
           prompt: ${{ inputs.prompt }}
         env:
