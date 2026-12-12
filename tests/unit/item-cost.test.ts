@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogItem, Pricebook } from '../../src/contracts';
 import { DEMO_PRICEBOOK } from '../../src/data/fixture/pricebook';
 import { demoItemId } from '../../src/data/fixture/catalog';
-import { estimateCost } from '../../src/domain/cost';
+import { estimateCost, isRateWarning } from '../../src/domain/cost';
 import { addOrReplace } from '../../src/domain/build';
 import { itemPrice } from '../../src/lib/item-cost';
 import { apiChat, buildWith, BY_ID, CATALOG, item, NOW } from './scenarios';
@@ -84,6 +84,28 @@ describe('itemPrice aggregates every applicable meter', () => {
     expect(price.note).toMatch(/no applicable rate/);
   });
 
+  it('collapses a stale rate to one clause without leaking the rate id', () => {
+    const price = itemPrice(item('model', 'aurora-mini'), build, BY_ID, PRICEBOOK);
+    expect(price.note).not.toMatch(/rate\.demo|rate rate|expired|not applicable/);
+    expect(price.note.match(/no applicable rate/g)).toHaveLength(1);
+  });
+
+  it('does not repeat the same usage reason once per meter', () => {
+    const noObjectives = {
+      ...build,
+      objectives: {
+        ...build.objectives,
+        requests_per_day: undefined,
+        avg_input_tokens: undefined,
+        avg_output_tokens: undefined,
+      },
+    };
+    const price = itemPrice(item('model', 'aurora-large'), noObjectives, BY_ID, PRICEBOOK);
+    expect(price.amount).toBeNull();
+    expect(price.note.match(/Set requests per day/g)).toHaveLength(1);
+    expect(price.note).not.toMatch(/rate\.demo/);
+  });
+
   it('is Unknown, never zero, when no rate applies at all', () => {
     const mini = item('model', 'aurora-mini');
     // Expire the only remaining applicable rate for this item.
@@ -99,6 +121,41 @@ describe('itemPrice aggregates every applicable meter', () => {
     expect(price.amount).toBeNull();
     expect(price.label).toBe('Unknown');
     expect(price.partial).toBe(false);
+    expect(price.note).toBe('No applicable demo rate');
+  });
+
+  it('says a rate exists but has no usage basis instead of claiming there is no rate', () => {
+    // The demo pricebook has a vector_gb_month rate, but no v1 setting projects that meter.
+    const price = itemPrice(item('vector_database', 'vectorstore'), build, BY_ID, PRICEBOOK);
+    expect(price.amount).toBeNull();
+    expect(price.label).toBe('Unknown');
+    expect(price.note).not.toMatch(/no applicable/i);
+    expect(price.note).toMatch(/No usage basis for meter "vector_gb_month"/);
+  });
+
+  it('asks for the missing setting when a training compute rate exists', () => {
+    const price = itemPrice(item('training_compute', 'nimbus-burst'), build, BY_ID, PRICEBOOK);
+    expect(price.amount).toBeNull();
+    expect(price.note).not.toMatch(/no applicable/i);
+    expect(price.note).toMatch(/GPU-hours budget/);
+  });
+
+  it('gives the usage reason on a lower bound whose unpriced meter does have a rate', () => {
+    const large = item('model', 'aurora-large');
+    const base = PRICEBOOK.rates.find((rate) => rate.id === 'rate.demo.aurora-large.in')!;
+    const extraMeter: Pricebook = {
+      ...PRICEBOOK,
+      rates: [
+        ...PRICEBOOK.rates,
+        { ...base, id: 'rate.demo.aurora-large.vec', meter: 'vector_gb_month' },
+      ],
+    };
+    const price = itemPrice(large, build, BY_ID, extraMeter);
+    expect(price.partial).toBe(true);
+    expect(price.note).toMatch(/Lower bound/);
+    expect(price.note).not.toMatch(/no applicable rate/);
+    expect(price.note).toMatch(/at least one meter was left unpriced/);
+    expect(price.note).toMatch(/No usage basis for meter "vector_gb_month"/);
   });
 
   it('keeps the current selection settings when pricing an already selected item', () => {
@@ -211,5 +268,14 @@ describe('itemPrice refuses to invent a price', () => {
     expect(itemPrice(item('model', 'aurora-large'), build, BY_ID, PRICEBOOK).amount).toMatch(
       /^\d+\.\d{2}$/,
     );
+  });
+});
+
+describe('isRateWarning', () => {
+  it('matches the estimator rate-problem shapes, not the word rate', () => {
+    expect(isRateWarning('no rate for Aurora Mini in pricebook pb.')).toBe(true);
+    expect(isRateWarning('rate rate.demo.x not applicable (expired 2026-06-30).')).toBe(true);
+    expect(isRateWarning('Set requests per day to project request volume.')).toBe(false);
+    expect(isRateWarning('Set a rate-limit budget on the selection.')).toBe(false);
   });
 });
