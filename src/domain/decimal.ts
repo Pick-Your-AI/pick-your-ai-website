@@ -24,7 +24,14 @@ export function toScaled(value: unknown): ScaledDecimal | null {
 function numberToPlain(n: number): string {
   const s = String(n);
   if (!/e/i.test(s)) return s;
-  // Exponent notation: fall back to a fixed representation within the supported scale.
+  // Large magnitudes (>= 1e21) print as "7.2e+23" from both String() and toFixed(); expand the
+  // shortest round-trip digits textually so the value is exact rather than rejected.
+  const big = /^(-?)(\d)(?:\.(\d+))?e\+(\d+)$/.exec(s);
+  if (big) {
+    const [, sign, int = '', frac = '', exp = '0'] = big;
+    return `${sign}${int}${frac}${'0'.repeat(Number(exp) - frac.length)}`;
+  }
+  // Small exponents: fall back to a fixed representation within the supported scale.
   return n.toFixed(SCALE).replace(/\.?0+$/, '');
 }
 
