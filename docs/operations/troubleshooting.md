@@ -37,7 +37,9 @@ curl -sI --resolve "pickyour.ai:443:$GODADDY_HOST" https://pickyour.ai/   # expe
 | Console: CSP blocked something from our own bundle | App uses inline script or style, or a new origin | Site workstream requests a CSP change in HANDOFF.md. Don't loosen the CSP blindly. |
 | AutoSSL renewal failing | `.well-known` blocked or redirected | `.htaccess` must keep `RewriteRule ^(\.well-known|cgi-bin)(/|$) - [L]` first. Deploys never touch `.well-known`. |
 | `timed out waiting for release lock` | Another release operation is running or stuck | Wait. A stale lock clears when its SSH session ends (`flock` on fd 9). |
-| Two deploys queued | Expected | The `production` concurrency group runs them one at a time. A newer pending run replaces an older pending one. |
+| Two deploys queued | Expected | The `deploy-production-runs` concurrency group runs whole runs one at a time (`queue: max`). Pending runs wait and start in the order they reached the lock (not dispatch order); none is cancelled by a newer run. |
+| Deploy failed at **Refuse to replace a newer live release** | A newer commit was already live when this run reached Activate | Nothing changed on the host. No action is needed if the live commit is current `main`. |
+| Run failed at **authorize** | Run off `main`, or the triggering user is not in `DEPLOY_DISPATCHERS` | Read the annotation. A repository admin adds the login to the variable, then run it again. |
 
 ## Known incidents
 
