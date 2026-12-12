@@ -100,14 +100,15 @@ export default function AboutPage() {
               want architecture decisions to feel as understandable as building a PC.
             </p>
             <p>
-              Pick Your AI aims to be for AI stacks what PCPartPicker is for computers — a place to
-              pick components, see whether they fit, and understand what is missing and what it may
-              cost. Pick Your AI has its own identity and is <strong>not affiliated with</strong>,
-              endorsed by, or connected to PCPartPicker; the comparison describes the idea only.
+              Pick Your AI helps you build AI stacks in the spirit of a PC parts list: pick
+              components, see which checks pass, fail or are unknown, and understand what is missing
+              and what it may cost.
             </p>
             <p>
               A good tool doesn&apos;t just tell you what to pick. It explains{' '}
-              <strong>why a choice fits, what it costs, and what remains uncertain.</strong>
+              <strong>
+                why a check passes or fails, what it may cost, and what remains unknown.
+              </strong>
             </p>
           </div>
         </div>
@@ -192,14 +193,6 @@ export default function AboutPage() {
             <p>
               Yes. There is no account, no sign-in and no server-side storage of your
               configurations. The site runs entirely in your browser.
-            </p>
-          </details>
-          <details>
-            <summary>Is this affiliated with PCPartPicker?</summary>
-            <p>
-              No. Pick Your AI is an independent open project. PCPartPicker is mentioned only as an
-              analogy for the kind of tool we want to build, and naming it implies no affiliation,
-              sponsorship or endorsement in either direction.
             </p>
           </details>
           <details>
