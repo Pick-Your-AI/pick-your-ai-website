@@ -9,13 +9,15 @@ const evaluate = (build: ReturnType<typeof buildWith>) =>
   evaluateBuild({ build, catalog: CATALOG, ruleset: BASELINE_RULESET });
 
 describe('provisional incomplete presentation', () => {
-  it.each([0, 1])('counts required primary choices on a build with %i picks', (count) => {
+  it.each([0, 1])('flags the unmet presence rule on a build with %i picks', (count) => {
     const build = buildWith(count ? [['workload', 'support-chat']] : []);
     const report = evaluate(build);
     const before = JSON.stringify(report);
     const incomplete = incompleteBuild(build, report, BASELINE_RULESET);
-    expect(incomplete).toMatchObject({ chosen: count, total: 4 });
-    expect(incomplete?.remediation).toContain('Choose workload');
+    expect(incomplete?.ruleIds).toEqual(new Set(['rule.required.foundation']));
+    expect(
+      report.findings.find((f) => f.rule_id === 'rule.required.foundation')?.remediation,
+    ).toContain('Choose workload');
     expect(JSON.stringify(report)).toBe(before);
     expect(report.findings.find((f) => f.rule_id === 'rule.required.foundation')?.outcome).toBe(
       'fail',
@@ -34,13 +36,17 @@ describe('provisional incomplete presentation', () => {
     expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)).toBeUndefined();
   });
 
-  it('does not count disabled or secondary choices', () => {
-    const build = buildWith([['workload', 'support-chat']]);
-    build.selections[0]!.enabled = false;
-    expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)?.chosen).toBe(0);
-    build.selections[0]!.enabled = true;
-    build.selections[0]!.role = 'secondary';
-    expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)?.chosen).toBe(0);
+  it('does not count disabled or secondary choices as made', () => {
+    // A complete build with one required pick switched off or demoted is incomplete, not complete.
+    for (const change of ['disable', 'demote'] as const) {
+      const build = apiChat();
+      const workload = build.selections.find((s) => s.kind === 'workload')!;
+      if (change === 'disable') workload.enabled = false;
+      else workload.role = 'secondary';
+      expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)?.ruleIds).toEqual(
+        new Set(['rule.required.foundation']),
+      );
+    }
   });
 
   it('keeps actual conflicts incompatible even with required slots missing', () => {
@@ -83,7 +89,7 @@ describe('provisional incomplete presentation', () => {
     const build = buildWith([['model', 'aurora-large']]);
     const report = evaluate(build);
     expect(report.summary.unknown).toBeGreaterThan(0);
-    expect(incompleteBuild(build, report, BASELINE_RULESET)).toMatchObject({ chosen: 1, total: 4 });
+    expect(incompleteBuild(build, report, BASELINE_RULESET)).toBeDefined();
     expect(
       selectionOutcome(
         report,

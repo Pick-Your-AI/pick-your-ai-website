@@ -14,7 +14,7 @@ import '../../styles/dense.css';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { BuildSnapshot, CatalogItem, ComponentKind, Tier } from '../../contracts';
-import { KIND_LABELS, kindDef, kindsInTier } from '../../contracts';
+import { KIND_LABELS, kindDef, kindsInTier, labelInSentence } from '../../contracts';
 import type { BuildContext } from '../../domain/activation';
 import { KIND_NEED_LABEL, buildContext, coverage, kindNeed } from '../../domain/activation';
 import {
@@ -31,7 +31,7 @@ import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../ap
 import { ErrorState, Loading, Modal, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { Findings, Money, NotEvaluated, PartsHead, StatusStrip } from '../../components/parts';
-import { flaggedFindings, costHeadline } from './analysis';
+import { flaggedFindings, costHeadline, nextAction, primaryAction } from './analysis';
 import { evidenceLine } from './evidence';
 import { incompleteBuild } from './incomplete';
 import { itemPrice } from '../../lib/item-cost';
@@ -138,7 +138,7 @@ function ComponentRow({
               )}
               {addAnother ? (
                 <Link className="pt-sub" to={`${kindPath(kind)}?add=1`}>
-                  <Icon name="plus" /> Add another {KIND_LABELS[kind].toLowerCase()}
+                  <Icon name="plus" /> Add another {labelInSentence(KIND_LABELS[kind])}
                 </Link>
               ) : null}
             </span>
@@ -266,9 +266,15 @@ function EmptyRow({ kind, onChoose }: { kind: ComponentKind; onChoose: () => voi
           {KIND_LABELS[kind]}
         </span>
       </th>
+      {/*
+        The table has six columns: the row header plus five cells. This cell spans four of them —
+        selection, cost basis, evidence, estimated cost — because an unchosen row has nothing to say
+        there, and the Actions cell follows it. A span of six was one too many and pushed the tier
+        summary row's price and action into each other.
+      */}
       <td colSpan={4} data-label="Selection">
         <button type="button" className="pt-choose" onClick={onChoose}>
-          <Icon name="plus" /> Choose {KIND_LABELS[kind].toLowerCase()}
+          <Icon name="plus" /> Choose {labelInSentence(KIND_LABELS[kind])}
         </button>
       </td>
       <td data-label="Actions">
@@ -325,6 +331,51 @@ export default function BuilderPage() {
   const headline = costHeadline(total);
   const selectedCount = build.selections.filter((s) => s.enabled).length;
   const requiredDone = cov.needed.length - cov.missing.length;
+  /*
+   * Why the export is unavailable, if it is. `canExport` is the single source of truth: it encodes
+   * the contract's two-selection floor, so the masthead and the button handler cannot disagree.
+   */
+  const canExportProblem = canExport(build);
+  /* The first required kind still unchosen, in tier order — what the primary button should open. */
+  // A kind that is switched off counts as missing, but no catalog visit fixes it — see `Coverage`.
+  const firstMissing = cov.missing.find((kind) => !cov.disabled.includes(kind));
+  const firstMissingPath = firstMissing ? kindPath(firstMissing) : undefined;
+  const firstMissingLabel = firstMissing
+    ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
+    : undefined;
+  /*
+   * A required kind that is switched off cannot be fixed from the catalog (see `Coverage`), and
+   * `nextAction()` names it first. The primary action and the NEXT row's button follow the same
+   * order and turn that selection back on, so the sentence and the buttons never point at
+   * different things, and a disabled-only build is not sent to a bare picker.
+   */
+  const firstDisabledKind = cov.disabled[0];
+  const firstDisabled = firstDisabledKind
+    ? build.selections.find(
+        (s) => s.kind === firstDisabledKind && s.role === 'primary' && !s.enabled,
+      )
+    : undefined;
+  const reEnableLabel = firstDisabledKind
+    ? `Re-enable ${labelInSentence(KIND_LABELS[firstDisabledKind])}`
+    : undefined;
+  const primary = primaryAction({
+    exportProblem: canExportProblem,
+    reEnableLabel,
+    firstMissingLabel,
+    firstMissingPath,
+    selectedCount,
+  });
+  const reEnable = () => {
+    if (!firstDisabled || !firstDisabledKind) return;
+    const name = byId.get(firstDisabled.catalog_item_id)?.name ?? firstDisabled.catalog_item_id;
+    apply(
+      (b) => setEnabled(b, firstDisabled.id, true),
+      `Enabled ${KIND_LABELS[firstDisabledKind]}: ${name}`,
+      [firstDisabledKind],
+    );
+    toast(`${name} is included in checks again.`);
+  };
+  const nextStep = nextAction(cov, report, total, cov.disabled);
   /*
    * A build that is merely missing a required pick is *incomplete*, not incompatible: the frozen
    * presence rule legitimately fails its existence assertion, so the raw finding is preserved and
@@ -471,14 +522,42 @@ export default function BuilderPage() {
           title="Choose your parts"
           description={BUILDER_DESCRIPTION}
           actions={
+            /*
+             * One primary action, and only one that works. On a build that cannot export yet, the
+             * filled button is the first pick; View JSON / Copy share link / Export stay available
+             * but stop competing for the first click, and return to full strength the moment the
+             * contract will accept a snapshot.
+             */
             <>
+              {primary?.kind === 're-enable' ? (
+                <button type="button" className="pbtn pbtn-primary" onClick={reEnable}>
+                  <Icon name="check" /> {primary.label}
+                </button>
+              ) : primary?.kind === 'choose' ? (
+                <button
+                  type="button"
+                  className="pbtn pbtn-primary"
+                  onClick={() => void navigate(primary.path)}
+                >
+                  <Icon name="plus" /> {primary.label}
+                </button>
+              ) : null}
               <button type="button" className="pbtn" onClick={() => setJsonOpen(true)}>
                 <Icon name="code" /> View JSON
               </button>
+              {/*
+                Kept reachable while the build cannot be exported, because trying and being told why
+                is more useful than a missing control — but never the filled button, which is what
+                made an empty build feel like a dead end.
+              */}
               <button type="button" className="pbtn" onClick={() => void share()}>
                 <Icon name="copy" /> Copy share link
               </button>
-              <button type="button" className="pbtn pbtn-primary" onClick={exportJson}>
+              <button
+                type="button"
+                className={canExportProblem ? 'pbtn' : 'pbtn pbtn-primary'}
+                onClick={exportJson}
+              >
                 <Icon name="download" /> Export
               </button>
             </>
@@ -528,8 +607,14 @@ export default function BuilderPage() {
         <StatusStrip
           outcome={outcome}
           headline={
+            /*
+             * No count under a presence-rule verdict. Coverage can read 5/5 while an applicable
+             * rule is still unmet — a RAG pipeline with no knowledge base — and "Incomplete —
+             * 5 of 5 required choices made" contradicts itself in one line. The REQUIRED stat
+             * beside it carries the coverage figure; this carries the verdict.
+             */
             incomplete
-              ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made`
+              ? 'Incomplete — required choices are still open'
               : failed
                 ? `Incompatible — ${failed} compatibility error${failed === 1 ? '' : 's'}`
                 : unknown
@@ -542,7 +627,7 @@ export default function BuilderPage() {
           }
           detail={
             incomplete
-              ? `${incomplete.remediation} Provisional inference from presence rules; the contract finding below is unchanged.`
+              ? 'Provisional inference from presence rules; the contract finding below is unchanged.'
               : failed
                 ? 'See the compatibility notes below.'
                 : unknown
@@ -620,6 +705,29 @@ export default function BuilderPage() {
             />
           </div>
         ) : null}
+
+        {/*
+          One next step, in a row of its own so it cannot compete with the status stats for space.
+          `nextAction()` already composed this sentence and was called from nowhere; this is the
+          only place the page tells the user what to do next.
+        */}
+        <p className="pnext" data-testid="next-step">
+          <span className="pnext-label">Next</span>
+          <span className="pnext-value">{nextStep}</span>
+          {reEnableLabel ? (
+            <button type="button" className="pbtn pnext-go" onClick={reEnable}>
+              <Icon name="check" /> {reEnableLabel}
+            </button>
+          ) : firstMissingPath ? (
+            <button
+              type="button"
+              className="pbtn pnext-go"
+              onClick={() => void navigate(firstMissingPath)}
+            >
+              <Icon name="arrow-right" /> Go
+            </button>
+          ) : null}
+        </p>
 
         <div className="pt-wrap">
           <div className="pt-scroll" tabIndex={0} role="region" aria-label="Scrollable parts table">

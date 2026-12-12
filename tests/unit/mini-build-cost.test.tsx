@@ -51,3 +51,36 @@ describe('catalog total', () => {
     expect(show(estimate, 0)).toHaveTextContent('—');
   });
 });
+
+describe('catalog status line', () => {
+  const renderStatus = (nextStep: string | undefined) =>
+    render(
+      <MemoryRouter>
+        <MiniBuild
+          selected={5}
+          required={{ done: 5, total: 5 }}
+          outcome="fail"
+          conflicts={1}
+          unknown={0}
+          cost={undefined}
+          incomplete={{ ruleIds: new Set(['rule.required.foundation']) }}
+          nextStep={nextStep}
+        />
+      </MemoryRouter>,
+    );
+
+  it('names the open choice when coverage is full but a presence rule is unmet', () => {
+    renderStatus('Resolve the failing check: a knowledge base is needed.');
+    const status = screen.getByTestId('overall-status');
+    expect(status).toHaveTextContent('Incomplete — required choices are still open.');
+    expect(status).toHaveTextContent(
+      'Next step: Resolve the failing check: a knowledge base is needed.',
+    );
+    expect(status).not.toHaveTextContent(/of \d+ required choices made/);
+  });
+
+  it('keeps the verdict alone when no next step is given', () => {
+    renderStatus(undefined);
+    expect(screen.getByTestId('overall-status')).not.toHaveTextContent('Next step');
+  });
+});
