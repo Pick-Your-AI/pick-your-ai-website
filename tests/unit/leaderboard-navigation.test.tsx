@@ -57,15 +57,24 @@ describe('leaderboard navigation and legacy /contributors redirect', () => {
   });
 
   it('redirects /contributors and /contributors/ to https://leaderboard.pickyour.ai/ before the SPA fallback', () => {
-    const htaccess = readFileSync(resolve(process.cwd(), 'public/.htaccess'), 'utf8');
-    const httpsIdx = htaccess.indexOf('RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI}');
-    const redirectIdx = htaccess.indexOf(
-      'RewriteRule ^contributors/?$ https://leaderboard.pickyour.ai/ [R=301,L,NC,NE]',
+    const activeLines = readFileSync(resolve(process.cwd(), 'public/.htaccess'), 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith('#'));
+
+    const httpsIdx = activeLines.findIndex((line) =>
+      /^RewriteRule\s+\^\s+https:\/\/%\{HTTP_HOST\}%\{REQUEST_URI\}\s+\[R=301,L,NE\]$/.test(line),
     );
-    const spaIdx = htaccess.indexOf('RewriteRule ^ index.html [L]');
+    const redirectIdx = activeLines.findIndex(
+      (line) =>
+        line === 'RewriteRule ^contributors/?$ https://leaderboard.pickyour.ai/ [R=301,L,NC,NE]',
+    );
+    const spaIdx = activeLines.findIndex((line) => line === 'RewriteRule ^ index.html [L]');
 
     expect(httpsIdx).toBeGreaterThan(-1);
     expect(redirectIdx).toBeGreaterThan(httpsIdx);
     expect(spaIdx).toBeGreaterThan(redirectIdx);
+    // Ensure no stray RewriteCond accidentally guards the /contributors redirect.
+    expect(activeLines[redirectIdx - 1]).not.toMatch(/^RewriteCond\b/);
   });
 });
