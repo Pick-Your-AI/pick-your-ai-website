@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- `docs/operations/dns-and-ssl.md`: mail to `pickyour.si` is now delivered (SmarterMail domain alias added 2026-12-13), so it is no longer marked pending.
+
 - **Per-item price no longer reports only the first billable meter.** A component can have several applicable meters (a model has input and output token rates), and the register showed the first line as if it were the whole monthly price. All lines are now summed with the estimator's exact decimal arithmetic, a partly-priced component is labelled a lower bound, and the build policy decides free/included admission rather than the item's billing class alone.
 - **No invented evidence expiry.** The register derived a `stale` flag from `days > 30` and the methodology page claimed a 30-day warning. Research #41 adopts no time-to-live: an evidence date is descriptive, and a version-pinned fact does not expire with age. Age-derived staleness is removed; `evidenceDateLabel` (`src/domain/freshness.ts`) presents the date and its basis (latest recorded source check, or item update).
 - **Historical `verified` labels are no longer presented as current independent verification.** The strongest recorded provenance status is shown as `Recorded: verified` with its caveat, because the label may record a source check only. Extracted to `src/features/builder/evidence.ts`.
