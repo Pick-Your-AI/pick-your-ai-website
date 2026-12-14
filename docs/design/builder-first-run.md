@@ -160,7 +160,8 @@ labelled where it appears. The strip becomes `0 of 5 required choices made`, and
 One outcome word per finding (`Pass` / `Fail` / `Unknown` / `Skipped`). The severity chip leaves the
 card — on all 45 rules it is `error`, so it carries nothing — and stays in the disclosure. An
 `unknown` finding gains a derived kicker from the kinds the rule's expressions read that have no
-enabled primary selection yet (required in the current mode):
+enabled primary selection yet (required in the current mode); an external-estimate metric adds no
+kinds, since no pick can resolve it:
 _"Can't tell yet — waiting on: Deployment mode."_ The rule id moves behind `Why this applies >`,
 which links to `/methodology#compatibility`.
 

@@ -412,7 +412,10 @@ export function Findings({
 }: {
   report: EvaluationReport | undefined;
   lettered: { rule_id: string; letter: string }[];
-  /** Rule id → labels of the kinds the rule reads that have no enabled primary (design phase 4). */
+  /**
+   * Rule id → labels of the kinds the rule reads that have no enabled primary (design phase 4).
+   * External-estimate metrics add no kinds, since no pick can resolve them.
+   */
   waitingOn?: Record<string, string[]>;
 }) {
   const letters = new Map(lettered.map((l) => [l.rule_id, l.letter]));
