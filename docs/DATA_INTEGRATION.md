@@ -141,9 +141,9 @@ Each card has `id`, `name`, `role`, `bio`, `highlights` (`contributions[]`, opti
 `src/data/team.ts` validates the payload: an unknown `schemaVersion` is an error, malformed cards
 are skipped, only http(s) links and https photos are kept, and all text renders as text.
 
-| Variable            | Default                                                           |
-| ------------------- | ----------------------------------------------------------------- |
-| `VITE_TEAM_API_URL` | `https://pick-your-ai-discord-bridge.completedottech.workers.dev` |
+| Variable            | Default                      |
+| ------------------- | ---------------------------- |
+| `VITE_TEAM_API_URL` | `https://bridge.pickyour.ai` |
 
 **Hosting change required.** The production CSP (`public/.htaccess`, owned by operations) is
 `connect-src 'self'; img-src 'self' data:`, so until the bridge origin is added to both
