@@ -42,18 +42,38 @@ jobs:
       SHA: ${{ github.sha }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
     steps:
+      # The production concurrency group stops two deploys overlapping, but not finishing out of
+      # order: if an older commit's CI ends after a newer one's, the older deploy runs last and
+      # puts stale code live. Once this job holds the lock, deploy only if this commit is still
+      # the tip of main; otherwise the newer commit's own run deploys it.
+      - name: Skip if main has moved on
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          echo "main is at $head; this run is for $SHA"
+          if [ "$head" = "$SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped: main has moved on to $head, whose own run deploys it."
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Download the site-dist artifact built by CI for this commit
+        if: steps.fresh.outputs.current == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site-dist
           path: dist/
 
       - name: Check the artifact is the exact commit
+        if: steps.fresh.outputs.current == 'true'
         run: |
           test -s dist/index.html && test -s dist/.htaccess && test -d dist/assets
           built="$(python3 -c 'import json; print(json.load(open("dist/version.json"))["commit"])')"
@@ -61,6 +81,7 @@ jobs:
           test "$built" = "$SHA"
 
       - name: Configure SSH
+        if: steps.fresh.outputs.current == 'true'
         env:
           SSH_KEY: ${{ secrets.GODADDY_SSH_PRIVATE_KEY }}
           KNOWN_HOSTS: ${{ secrets.GODADDY_SSH_KNOWN_HOSTS }}
@@ -70,6 +91,7 @@ jobs:
         run: bash scripts/deploy/setup-ssh.sh
 
       - name: Upload release to ~/pickyour-releases/<sha>
+        if: steps.fresh.outputs.current == 'true'
         run: |
           staging="$(ssh pyai-prod 'bash -s' -- prepare "$SHA" < scripts/deploy/remote-release.sh | tail -n 1)"
           [[ "$staging" == */pickyour-releases/.incoming-"$SHA" ]]
@@ -77,13 +99,16 @@ jobs:
           ssh pyai-prod 'bash -s' -- finalize "$SHA" < scripts/deploy/remote-release.sh
 
       - name: Validate release on host
+        if: steps.fresh.outputs.current == 'true'
         run: ssh pyai-prod 'bash -s' -- validate "$SHA" < scripts/deploy/remote-release.sh
 
       - name: Activate
+        if: steps.fresh.outputs.current == 'true'
         id: activate
         run: ssh pyai-prod 'bash -s' -- activate "$SHA" < scripts/deploy/remote-release.sh
 
       - name: Verify live site through Cloudflare
+        if: steps.fresh.outputs.current == 'true'
         id: verify
         run: bash scripts/deploy/verify-live.sh "$SHA" "$PRODUCTION_URL"
 
@@ -94,7 +119,7 @@ jobs:
           ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh
 
       - name: Prune old releases (keep 5)
-        if: success()
+        if: success() && steps.fresh.outputs.current == 'true'
         run: ssh pyai-prod 'bash -s' -- prune 5 < scripts/deploy/remote-release.sh
 
       - name: Summary
@@ -104,6 +129,9 @@ jobs:
             echo "### Production deploy"
             echo "- Commit: \`$SHA\`"
             echo "- URL: $PRODUCTION_URL"
+            if [ "${{ steps.fresh.outputs.current }}" != "true" ]; then
+              echo "- Skipped: main had moved on, so the newer commit's run deploys instead"
+            fi
             echo "- Activate: ${{ steps.activate.outcome }} · Verify: ${{ steps.verify.outcome }}"
             echo '```'
             ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh 2>&1 || true

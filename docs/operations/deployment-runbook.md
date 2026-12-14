@@ -14,6 +14,7 @@
 
 1. **`ci`**: calls `./.github/workflows/ci.yml` (`workflow_call`) for the same commit. This runs every check job, the aggregate `ci-required`, and uploads `site-dist` built with `PYAI_COMMIT_SHA=${{ github.sha }}`.
 2. **`deploy`**: runs only if `ci` succeeded. It uses `environment: production` and concurrency group `production` (`cancel-in-progress: false`), so deploys queue and never overlap.
+   0. Once the job holds the lock, it asks GitHub where `main` is now. If `main` has moved past this commit, the remaining steps are skipped and the summary says so: the newer commit's own run deploys it. The lock alone doesn't stop deploys finishing out of order. Without this check, an older commit whose CI finished last would put stale code live (this happened on 2026-12-10).
    1. Check out the exact `github.sha` (for `scripts/deploy/`).
    2. Download `site-dist` and assert that `version.json.commit == github.sha`.
    3. `scripts/deploy/setup-ssh.sh` writes the key and pinned host keys from secrets, defines the `pyai-prod` alias, and tests login. Nothing is echoed.
