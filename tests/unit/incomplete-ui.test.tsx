@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,15 +71,16 @@ describe('incomplete build wording', () => {
     const base = apiChat();
     const disabled = setEnabled(base, primarySelection(base, 'workload')!.id, false);
 
-    show(disabled);
+    const summary = show(disabled);
     const summaryPanel = await screen.findByTestId('overall-status');
     await waitFor(() =>
       expect(summaryPanel).toHaveTextContent(/Re-enable a workload \/ use case in the builder/i),
     );
     expect(summaryPanel).not.toHaveTextContent(/parts table/i);
+    summary.unmount();
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    const rail = render(
       <QueryClientProvider client={client}>
         <DataContext.Provider value={createFixtureProviders({ now: () => NOW })}>
           <MemoryRouter initialEntries={['/catalog/model?show=all']}>
@@ -88,8 +89,7 @@ describe('incomplete build wording', () => {
         </DataContext.Provider>
       </QueryClientProvider>,
     );
-    const statuses = await screen.findAllByTestId('overall-status');
-    const railStatus = statuses[statuses.length - 1]!;
+    const railStatus = await within(rail.container).findByTestId('overall-status');
     await waitFor(() =>
       expect(railStatus).toHaveTextContent(/Re-enable a workload \/ use case in the builder/i),
     );
