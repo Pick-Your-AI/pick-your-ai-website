@@ -4,9 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { DataContext } from '../../src/app/data-context';
 import { createFixtureProviders } from '../../src/data/fixture/providers';
-import { createDraft } from '../../src/domain/build';
+import { primarySelection } from '../../src/domain/activation';
+import { createDraft, setEnabled } from '../../src/domain/build';
+import { PartList } from '../../src/features/catalog/PartList';
 import BuildSummaryPage from '../../src/pages/BuildSummaryPage';
-import { buildWith, BY_ID, contradictory, NOW } from './scenarios';
+import { apiChat, buildWith, BY_ID, contradictory, NOW } from './scenarios';
 
 vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
 
@@ -63,5 +65,34 @@ describe('incomplete build wording', () => {
     const panel = await screen.findByTestId('overall-status');
     await waitFor(() => expect(panel).toHaveTextContent('Incompatible'));
     expect(panel).not.toHaveTextContent('Incomplete');
+  });
+
+  it('points summary and catalog views to the builder when a required choice is switched off', async () => {
+    const base = apiChat();
+    const disabled = setEnabled(base, primarySelection(base, 'workload')!.id, false);
+
+    show(disabled);
+    const summaryPanel = await screen.findByTestId('overall-status');
+    await waitFor(() =>
+      expect(summaryPanel).toHaveTextContent(/Re-enable a workload \/ use case in the builder/i),
+    );
+    expect(summaryPanel).not.toHaveTextContent(/parts table/i);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DataContext.Provider value={createFixtureProviders({ now: () => NOW })}>
+          <MemoryRouter initialEntries={['/catalog/model?show=all']}>
+            <PartList mode="kind" kind="model" />
+          </MemoryRouter>
+        </DataContext.Provider>
+      </QueryClientProvider>,
+    );
+    const statuses = await screen.findAllByTestId('overall-status');
+    const railStatus = statuses[statuses.length - 1]!;
+    await waitFor(() =>
+      expect(railStatus).toHaveTextContent(/Re-enable a workload \/ use case in the builder/i),
+    );
+    expect(railStatus).not.toHaveTextContent(/parts table/i);
   });
 });

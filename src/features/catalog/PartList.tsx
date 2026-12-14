@@ -411,6 +411,7 @@ export function PartList({
               report,
               analysis.costIsCurrent ? analysis.cost : undefined,
               cov.disabled,
+              'in the builder',
             )}
           />
 

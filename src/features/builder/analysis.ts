@@ -90,8 +90,9 @@ export function nextAction(
    */
   disabledKinds: ComponentKind[] = [],
   /**
-   * Where the switched-off row's toggle is. The builder and the catalog rail sit next to the parts
-   * table; a read-only page such as `/shared` has no table, so it names the import step instead.
+   * Where the switched-off row's toggle is. Only the builder sits next to the parts table; the
+   * catalog rail and read-only views such as summary and `/shared` have no row toggle, so they
+   * name the builder or the import step instead.
    */
   reEnableWhere = 'in the parts table',
 ): string {
