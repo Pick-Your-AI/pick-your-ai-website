@@ -853,7 +853,12 @@ export default function BuilderPage() {
                 lettered={flagged.map((f) => ({ rule_id: f.rule_id, letter: f.letter }))}
                 waitingOn={waitingOnByRule(
                   ruleset.data?.rules,
-                  new Set(build.selections.filter((s) => s.enabled).map((s) => s.kind)),
+                  // Rules read the primary selection, so a kind counts only with an enabled primary.
+                  new Set(
+                    build.selections
+                      .filter((s) => s.enabled && s.role === 'primary')
+                      .map((s) => s.kind),
+                  ),
                   (k) => kindNeed(k as ComponentKind, ctx.mode) === 'needed',
                 )}
               />

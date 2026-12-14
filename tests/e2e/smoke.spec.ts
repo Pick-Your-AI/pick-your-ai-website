@@ -380,7 +380,9 @@ test('mobile: the shell collapses to a hamburger and the builder stacks its colu
   // The register is behind a disclosure at zero selections (design phase 3).
   await page.locator('.pregister > summary').click();
   // The parts table becomes stacked cards on mobile: the head is hidden, rows are blocks.
-  await expect(page.locator('.pt thead')).toBeHidden();
+  await expect(
+    page.getByRole('region', { name: 'Scrollable parts table' }).locator('thead'),
+  ).toBeHidden();
   await expect(page.locator('.pt tbody tr.pt-group').first()).toBeVisible();
   await expect(page.getByTestId('overall-status')).toBeVisible();
   await axe(page);

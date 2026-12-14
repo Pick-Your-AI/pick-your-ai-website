@@ -171,6 +171,19 @@ describe('builder selection controls', () => {
     expect(change(build).selections.find((s) => s.id === 'sel_model')?.enabled).toBe(true);
   });
 
+  it('keeps the waiting-on hint when only a secondary of the kind is enabled', async () => {
+    const build = addOrReplace(
+      setEnabled(apiChat(), 'sel_model', false),
+      item('model', 'open-8b'),
+      BY_ID,
+      { additional: true },
+    );
+    show(build);
+    expect(
+      await screen.findAllByText(/waiting on: .*AI Model/i, {}, { timeout: 5000 }),
+    ).not.toHaveLength(0);
+  });
+
   it('reports why a draft cannot be shared instead of throwing', async () => {
     // One selection: a schema-valid BuildSnapshot needs two, so export (and therefore the share
     // fragment) is rejected.
