@@ -9,7 +9,7 @@ import { Link } from 'react-router';
 import type { BuildSnapshot, Tier } from '../../contracts';
 import { kindDef, kindsInTier } from '../../contracts';
 import type { BuildContext } from '../../domain/activation';
-import { kindNeed } from '../../domain/activation';
+import { kindNeed, primarySelection } from '../../domain/activation';
 import { STARTERS } from '../../data/fixture/starters';
 import { Icon } from '../../components/icon';
 import { LAYERS } from '../../lib/layers';
@@ -19,7 +19,8 @@ function tierStatus(tier: Tier, ctx: BuildContext, build: BuildSnapshot) {
   const chosen = (k: string) => build.selections.some((s) => s.enabled && s.kind === k);
   const required = kinds.filter((k) => kindNeed(k, ctx.mode) === 'needed');
   if (required.length) {
-    const done = required.filter(chosen).length;
+    // Same test as coverage(): a required kind counts only with an enabled primary selection.
+    const done = required.filter((k) => primarySelection(build, k)).length;
     return {
       text: `${done} of ${required.length} required`,
       required: true,

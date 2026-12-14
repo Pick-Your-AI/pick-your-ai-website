@@ -157,6 +157,20 @@ describe('builder selection controls', () => {
     expect(screen.queryByRole('button', { name: 'Restore revision 2 as new revision' })).toBeNull();
   });
 
+  it('re-enables a switched-off required kind from the next-step row', async () => {
+    const build = setEnabled(apiChat(), 'sel_model', false);
+    const { apply } = show(build);
+
+    const next = await screen.findByTestId('next-step');
+    expect(next).toHaveTextContent(/Re-enable .* it is turned off/i);
+    await userEvent.click(within(next).getByRole('button', { name: /Re-enable/ }));
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    const [change, summary] = apply.mock.calls[0] as [(b: BuildSnapshot) => BuildSnapshot, string];
+    expect(summary).toMatch(/Enabled/);
+    expect(change(build).selections.find((s) => s.id === 'sel_model')?.enabled).toBe(true);
+  });
+
   it('reports why a draft cannot be shared instead of throwing', async () => {
     // One selection: a schema-valid BuildSnapshot needs two, so export (and therefore the share
     // fragment) is rejected.

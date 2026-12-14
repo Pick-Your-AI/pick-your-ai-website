@@ -105,7 +105,7 @@ export function nextAction(
    * layer, not something to do.
    */
   if (disabledKinds.length)
-    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} in the parts table — it is turned off, so this build does not count it.`;
+    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} — it is turned off, so this build does not count it.`;
   if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;

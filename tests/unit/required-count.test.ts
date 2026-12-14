@@ -101,7 +101,7 @@ describe('a required slot that is switched off', () => {
     const primary = primarySelection(chosen, 'workload');
     const off = setEnabled(chosen, primary!.id, false);
     expect(nextAction(covOf(off), undefined, undefined, ['workload'])).toMatch(
-      /Re-enable .* in the parts table/i,
+      /Re-enable .* it is turned off/i,
     );
   });
 });
