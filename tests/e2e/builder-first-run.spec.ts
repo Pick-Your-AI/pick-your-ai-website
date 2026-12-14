@@ -9,7 +9,7 @@ test.describe('builder first run', () => {
     await page.goto('/builder');
 
     // The payoff, not the synthetic-data caveat — that stays at the points of claim.
-    await expect(page.getByText(/Five choices and you have a stack/)).toBeVisible();
+    await expect(page.getByText(/Make the required choices and you have a stack/)).toBeVisible();
 
     // The filled button must be an action that succeeds, not Export on a build that cannot export.
     await expect(page.locator('.pbtn-primary')).toHaveCount(1);

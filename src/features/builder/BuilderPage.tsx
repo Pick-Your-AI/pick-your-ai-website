@@ -288,10 +288,9 @@ function EmptyRow({ kind, onChoose }: { kind: ComponentKind; onChoose: () => voi
         </span>
       </th>
       {/*
-        The table has six columns: the row header plus five cells. This cell spans four of them —
-        selection, cost basis, evidence, estimated cost — because an unchosen row has nothing to say
-        there, and the Actions cell follows it. A span of six was one too many and pushed the tier
-        summary row's price and action into each other.
+        The table has six columns: the row header, then selection, cost basis, evidence, estimated
+        cost and actions. An unchosen row has nothing to say in the middle four, so this cell spans
+        them (colSpan 4) and the Actions cell follows with the Required marker.
       */}
       <td colSpan={4} data-label="Selection">
         <button type="button" className="pt-choose" onClick={onChoose}>
@@ -365,6 +364,8 @@ export default function BuilderPage() {
     ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
     : undefined;
   const nextStep = nextAction(cov, report, total, cov.disabled);
+  /* The switched-off required kind `nextAction()` names first, if any. */
+  const disabledFirst = cov.disabled[0] as ComponentKind | undefined;
   /*
    * The entry state (design phase 3): a build with no selections at all — not even disabled ones —
    * opens on the first-run panel, with the register behind a disclosure. The first pick ends it.
@@ -728,7 +729,27 @@ export default function BuilderPage() {
         <p className="pnext" data-testid="next-step">
           <span className="pnext-label">Next</span>
           <span className="pnext-value">{nextStep}</span>
-          {firstMissingPath ? (
+          {/*
+            Go performs the action the sentence names. `nextAction()` puts a switched-off required
+            kind first ("Re-enable …"), and a catalog visit cannot fix that because reselecting
+            keeps `enabled: false` — so Go re-enables that kind's selection in place.
+          */}
+          {disabledFirst ? (
+            <button
+              type="button"
+              className="pbtn pnext-go"
+              onClick={() => {
+                const sel = build.selections.find((x) => x.kind === disabledFirst && !x.enabled);
+                if (!sel) return;
+                apply((b) => setEnabled(b, sel.id, true), `Enabled ${KIND_LABELS[disabledFirst]}`, [
+                  disabledFirst,
+                ]);
+                toast(`${KIND_LABELS[disabledFirst]} is included in checks again.`);
+              }}
+            >
+              <Icon name="check" /> Re-enable
+            </button>
+          ) : firstMissingPath ? (
             <button
               type="button"
               className="pbtn pnext-go"
@@ -831,6 +852,7 @@ export default function BuilderPage() {
                 waitingOn={waitingOnByRule(
                   ruleset.data?.rules,
                   new Set(build.selections.filter((s) => s.enabled).map((s) => s.kind)),
+                  (k) => kindNeed(k as ComponentKind, ctx.mode) === 'needed',
                 )}
               />
             )}

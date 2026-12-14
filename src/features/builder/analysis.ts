@@ -129,10 +129,16 @@ export function nextAction(
 export function waitingOnByRule(
   rules: readonly { id: string; affected_kinds: readonly string[] }[] | undefined,
   chosenKinds: ReadonlySet<string>,
+  /**
+   * Whether a kind is an input this build can still be waiting on. `affected_kinds` is broader
+   * than a rule's operands (e.g. the context-fit rule lists `compute_profile`, which API mode never
+   * requires), so only kinds the current mode requires are named.
+   */
+  isRequired: (kind: string) => boolean = () => true,
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const rule of rules ?? []) {
-    const missing = rule.affected_kinds.filter((k) => !chosenKinds.has(k));
+    const missing = rule.affected_kinds.filter((k) => !chosenKinds.has(k) && isRequired(k));
     if (missing.length) out[rule.id] = missing.map((k) => KIND_LABELS[k as ComponentKind] ?? k);
   }
   return out;

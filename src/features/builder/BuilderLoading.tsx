@@ -8,7 +8,7 @@ import { Loading } from '../../components/feedback';
  * monthly figure, the export envelope), so repeating it here would only pre-empt the reason to stay.
  */
 export const BUILDER_DESCRIPTION =
-  'Five choices and you have a stack: what it costs, what conflicts, and the rule behind every verdict.';
+  'Make the required choices and you have a stack: what it costs, what conflicts, and the rule behind every verdict.';
 
 /** Keep the page identity visible while either editor code or build data loads. */
 export function BuilderLoading() {
