@@ -96,8 +96,8 @@ export function nextAction(
    *
    * A switched-off kind comes first. `primarySelection` filters on `enabled`, so a component the
    * user turned off reads as missing while its row still exists; a catalog visit cannot fix it,
-   * because reselecting runs through `addOrReplace` and keeps `enabled: false`. Name the row's own
-   * toggle, which is the control that exists.
+   * because reselecting runs through `addOrReplace` and keeps `enabled: false`. Name the builder, where the next-step row
+   * re-enables it in place; /summary and /shared show this sentence without a button.
    *
    * Then the workload, by kind rather than by selection count: a build with only a deployment mode
    * chosen has selections but no workload, and used to fall through and name a different kind than
@@ -105,7 +105,7 @@ export function nextAction(
    * layer, not something to do.
    */
   if (disabledKinds.length)
-    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} — it is turned off, so this build does not count it.`;
+    return `Re-enable ${withArticle(KIND_LABELS[disabledKinds[0] as ComponentKind])} in the builder — it is turned off, so this build does not count it.`;
   if (coverage.missing.includes('workload')) return 'Choose the workload you want to support.';
   if (missing)
     return `Choose ${withArticle(KIND_LABELS[missing as ComponentKind])} — it is needed for this deployment mode.`;
