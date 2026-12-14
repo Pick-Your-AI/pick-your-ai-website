@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pullfrog-specialists-${{ github.event.pull_request.number }}
+  # Other labels get their own group, so adding one never cancels a running review.
+  group: pullfrog-specialists-${{ github.event.pull_request.number }}${{ (github.event.action == 'labeled' && github.event.label.name != 'specialist-review') && format('-ignore-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -47,7 +48,8 @@ jobs:
                            "package.json", "package-lock.json", "vite.config.ts", "scripts/*"],
               "ci-infra": [".github/workflows/*", ".github/dependabot.yml", "scripts/*",
                            "public/.htaccess", "vite.config.ts", "package.json",
-                           "*playwright*.ts", "tsconfig*.json", ".brand-check.yml"],
+                           "*playwright*.ts", "tsconfig*.json", ".brand-check.yml",
+                           "tests/e2e-live/*", "eslint.config.js", ".prettier*"],
               "frontend-a11y": ["src/*.tsx", "src/*.ts", "src/*.css", "index.html", "public/*"],
               "data-contracts": ["contracts/*", "src/contracts/*", "src/domain/*", "src/data/*",
                                  "src/lib/*", "scripts/contracts.mjs", "src/features/builder/*",
