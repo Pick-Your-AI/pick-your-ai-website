@@ -600,6 +600,64 @@ html.light .data-table td {
   line-height: 1.7;
 }
 
+/* ---------- optional CRM recognition (src/components/crm.tsx) ---------- */
+.crm-consent {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+}
+.crm-consent-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.crm-consent-inner p {
+  margin: 0;
+  max-width: 72ch;
+}
+.crm-consent-inner strong {
+  color: var(--text);
+}
+.crm-consent-actions,
+.crm-consent-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.crm-consent-control {
+  margin: 10px 0 0;
+}
+/* The slot takes no space until the CRM puts a note in it. */
+.crm-note:empty {
+  display: none;
+}
+.crm-note {
+  margin: 24px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line2);
+  border-left: 4px solid var(--color-accent);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.crm-note .pya-note {
+  margin: 0;
+}
+.crm-note a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- legal / 404 ---------- */
 .legal-content {
   padding-top: 44px;
