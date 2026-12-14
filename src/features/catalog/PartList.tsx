@@ -42,7 +42,7 @@ import {
   type SortDir,
   type Verdict,
 } from '../../components/parts';
-import { incompleteBuild } from '../builder/incomplete';
+import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
 import { nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
@@ -410,7 +410,7 @@ export function PartList({
               cov,
               report,
               analysis.costIsCurrent ? analysis.cost : undefined,
-              cov.disabled,
+              reEnableKinds(cov.disabled, build, report, ruleset.data),
               'in the builder',
             )}
           />

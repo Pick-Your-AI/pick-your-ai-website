@@ -95,4 +95,29 @@ describe('incomplete build wording', () => {
     );
     expect(railStatus).not.toHaveTextContent(/parts table/i);
   });
+
+  it('tells the user to re-enable a switched-off part that an active presence rule requires', async () => {
+    // The knowledge base is registry-optional, so coverage never lists it as disabled; the RAG
+    // pipeline's presence rule still requires it, and picking it again would keep it switched off.
+    const base = buildWith([
+      ['workload', 'document-qa'],
+      ['deployment_mode', 'api'],
+      ['model_provider', 'aurora'],
+      ['model', 'aurora-large'],
+      ['context_policy', 'standard-8k'],
+      ['data_source', 'file-share'],
+      ['knowledge_base', 'policies'],
+      ['embedding_model', 'embed-768'],
+      ['vector_database', 'vectorstore'],
+      ['rag_pipeline', 'dense'],
+    ]);
+    const disabled = setEnabled(base, primarySelection(base, 'knowledge_base')!.id, false);
+
+    show(disabled);
+    const panel = await screen.findByTestId('overall-status');
+    await waitFor(() =>
+      expect(panel).toHaveTextContent(/Re-enable a knowledge base in the builder/i),
+    );
+    expect(panel).not.toHaveTextContent(/Select a knowledge base/i);
+  });
 });

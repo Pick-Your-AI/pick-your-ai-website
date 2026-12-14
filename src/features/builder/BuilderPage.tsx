@@ -33,7 +33,7 @@ import { Icon } from '../../components/icon';
 import { Findings, Money, NotEvaluated, PartsHead, StatusStrip } from '../../components/parts';
 import { flaggedFindings, costHeadline, nextAction, primaryAction } from './analysis';
 import { evidenceLine } from './evidence';
-import { incompleteBuild } from './incomplete';
+import { incompleteBuild, reEnableKinds } from './incomplete';
 import { itemPrice } from '../../lib/item-cost';
 import { kindPath, rowSubtitle } from '../../lib/catalog-view';
 import { settingsFields } from '../../lib/schema-fields';
@@ -349,7 +349,8 @@ export default function BuilderPage() {
    * order and turn that selection back on, so the sentence and the buttons never point at
    * different things, and a disabled-only build is not sent to a bare picker.
    */
-  const firstDisabledKind = cov.disabled[0];
+  const offKinds = reEnableKinds(cov.disabled, build, report, ruleset.data);
+  const firstDisabledKind = offKinds[0];
   const firstDisabled = firstDisabledKind
     ? build.selections.find(
         (s) => s.kind === firstDisabledKind && s.role === 'primary' && !s.enabled,
@@ -375,7 +376,7 @@ export default function BuilderPage() {
     );
     toast(`${name} is included in checks again.`);
   };
-  const nextStep = nextAction(cov, report, total, cov.disabled);
+  const nextStep = nextAction(cov, report, total, offKinds);
   /*
    * A build that is merely missing a required pick is *incomplete*, not incompatible: the frozen
    * presence rule legitimately fails its existence assertion, so the raw finding is preserved and

@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { BASELINE_RULESET } from '../../src/contracts';
 import { evaluateBuild } from '../../src/domain/evaluator';
-import { incompleteBuild } from '../../src/features/builder/incomplete';
+import {
+  disabledPresenceKinds,
+  incompleteBuild,
+  reEnableKinds,
+} from '../../src/features/builder/incomplete';
+import { primarySelection } from '../../src/domain/activation';
+import { setEnabled } from '../../src/domain/build';
 import { selectionOutcome } from '../../src/features/builder/analysis';
 import { apiChat, buildWith, CATALOG, contradictory } from './scenarios';
+
+const RAG_PICKS: [string, string][] = [
+  ['workload', 'document-qa'],
+  ['deployment_mode', 'api'],
+  ['model_provider', 'aurora'],
+  ['model', 'aurora-large'],
+  ['context_policy', 'standard-8k'],
+  ['data_source', 'file-share'],
+  ['knowledge_base', 'policies'],
+  ['embedding_model', 'embed-768'],
+  ['vector_database', 'vectorstore'],
+  ['rag_pipeline', 'dense'],
+];
 
 const evaluate = (build: ReturnType<typeof buildWith>) =>
   evaluateBuild({ build, catalog: CATALOG, ruleset: BASELINE_RULESET });
@@ -104,5 +123,36 @@ describe('provisional incomplete presentation', () => {
     const ruleset = structuredClone(BASELINE_RULESET);
     ruleset.rules[0]!.assert = { op: 'eq', left: { literal: 1 }, right: { literal: 2 } };
     expect(incompleteBuild(build, evaluate(build), ruleset)).toBeUndefined();
+  });
+
+  describe('switched-off parts required by an active presence rule', () => {
+    const ragWithKnowledgeBaseOff = () => {
+      const base = buildWith(RAG_PICKS);
+      return setEnabled(base, primarySelection(base, 'knowledge_base')!.id, false);
+    };
+
+    it('names the knowledge base even though coverage never lists it as disabled', () => {
+      const build = ragWithKnowledgeBaseOff();
+      const report = evaluate(build);
+      expect(report.findings.find((f) => f.rule_id === 'rule.rag.knowledge')?.outcome).toBe('fail');
+      expect(disabledPresenceKinds(build, report, BASELINE_RULESET)).toEqual(['knowledge_base']);
+      expect(reEnableKinds(['workload'], build, report, BASELINE_RULESET)).toEqual([
+        'workload',
+        'knowledge_base',
+      ]);
+    });
+
+    it('stays empty when the part is on, absent, or the report is not current', () => {
+      const on = buildWith(RAG_PICKS);
+      expect(disabledPresenceKinds(on, evaluate(on), BASELINE_RULESET)).toEqual([]);
+
+      const absent = buildWith(RAG_PICKS.filter(([kind]) => kind !== 'knowledge_base'));
+      expect(disabledPresenceKinds(absent, evaluate(absent), BASELINE_RULESET)).toEqual([]);
+
+      const off = ragWithKnowledgeBaseOff();
+      const stale = { ...evaluate(off), build_revision: off.revision + 1 };
+      expect(disabledPresenceKinds(off, stale, BASELINE_RULESET)).toEqual([]);
+      expect(disabledPresenceKinds(off, undefined, BASELINE_RULESET)).toEqual([]);
+    });
   });
 });

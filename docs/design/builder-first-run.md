@@ -101,7 +101,7 @@ rather than committed here, so the images stay out of the tree.
 ### Entry state (zero selections)
 
 ```
-PickYour.AI / Builder
+Pick Your AI / Builder
 Build your stack
 Make the required choices and you have a stack: what it costs, what conflicts,
 and the rule behind every verdict.                             [ Templates ]
