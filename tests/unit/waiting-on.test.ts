@@ -36,4 +36,17 @@ describe('waitingOnByRule', () => {
     const out = waitingOnByRule([fit], new Set(['model']), () => true);
     expect(out['rule.model.context.fit']).toEqual(['Context Policy']);
   });
+
+  it('names nothing when the rule reads an external estimate metric', () => {
+    const vram = {
+      id: 'rule.vram.estimate.fit',
+      affected_kinds: ['accelerator', 'inference_engine', 'compute_profile'],
+      assert: {
+        op: 'gte',
+        left: { metric: 'compute.total_selected_vram_gb' },
+        right: { metric: 'inference.estimated_required_vram_gb' },
+      },
+    };
+    expect(waitingOnByRule([vram], new Set(['accelerator']), () => true)).toEqual({});
+  });
 });

@@ -131,7 +131,7 @@ const METRIC_KINDS: Record<string, string[]> = {
 
 /**
  * The kinds a rule's expressions actually read: every `ref.kind`, plus the kinds behind each
- * metric. Unknown metrics fall back to the rule's `affected_kinds`, so nothing is silently dropped.
+ * metric. A rule reading an unmapped (external estimate) metric yields no hint, since no pick fixes it.
  */
 export function operandKinds(rule: {
   affected_kinds: readonly string[];
@@ -155,7 +155,9 @@ export function operandKinds(rule: {
   };
   walk(rule.applies_when);
   walk(rule.assert);
-  if (fallback || !out.size) rule.affected_kinds.forEach((k) => out.add(k));
+  // An unmapped metric is an external estimate no selection can satisfy: name nothing.
+  if (fallback) return [];
+  if (!out.size) rule.affected_kinds.forEach((k) => out.add(k));
   return [...out];
 }
 
