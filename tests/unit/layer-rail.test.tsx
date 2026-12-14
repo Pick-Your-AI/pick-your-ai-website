@@ -40,4 +40,13 @@ describe('LayerRail', () => {
     );
     expect(rail(build)).toHaveTextContent('2 of 3 required');
   });
+
+  it('keeps a mode-dependent tier unresolved after a partial pick', () => {
+    const build = addOrReplace(
+      createBuild({ id: 'build.test.partial', catalogSnapshotId: 'catalog.demo.1' }),
+      item('storage', 'object'),
+      BY_ID,
+    );
+    expect(rail(build, /T2/)).toHaveTextContent('needs a mode');
+  });
 });

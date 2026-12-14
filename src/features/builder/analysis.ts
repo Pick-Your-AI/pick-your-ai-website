@@ -121,13 +121,58 @@ export function nextAction(
   return 'All configured checks pass for this revision. Review the summary, then save or share it.';
 }
 
+/** Kinds each evaluator metric reads (src/domain/evaluator.ts). */
+const METRIC_KINDS: Record<string, string[]> = {
+  'context.total_requested_tokens': ['context_policy'],
+  'compute.total_selected_vram_gb': ['accelerator'],
+  'compute.min_selected_device_vram_gb': ['accelerator'],
+  'tools.mutating_count': ['tool'],
+};
+
+/**
+ * The kinds a rule's expressions actually read: every `ref.kind`, plus the kinds behind each
+ * metric. Unknown metrics fall back to the rule's `affected_kinds`, so nothing is silently dropped.
+ */
+export function operandKinds(rule: {
+  affected_kinds: readonly string[];
+  applies_when?: unknown;
+  assert?: unknown;
+}): string[] {
+  const out = new Set<string>();
+  let fallback = false;
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== 'object') return;
+    const n = node as Record<string, unknown>;
+    const ref = n.ref as { kind?: unknown } | undefined;
+    if (ref && typeof ref.kind === 'string') out.add(ref.kind);
+    if (typeof n.metric === 'string') {
+      const kinds = METRIC_KINDS[n.metric];
+      if (kinds) kinds.forEach((k) => out.add(k));
+      else fallback = true;
+    }
+    Object.values(n).forEach(walk);
+  };
+  walk(rule.applies_when);
+  walk(rule.assert);
+  if (fallback || !out.size) rule.affected_kinds.forEach((k) => out.add(k));
+  return [...out];
+}
+
 /**
  * Design phase 4: for each rule, the labels of its affected kinds that the build has not chosen
  * (enabled) yet. An `unknown` finding uses this as its "waiting on" kicker; it is derived from the
  * ruleset and the build, never typed.
  */
 export function waitingOnByRule(
-  rules: readonly { id: string; affected_kinds: readonly string[] }[] | undefined,
+  rules:
+    | readonly {
+        id: string;
+        affected_kinds: readonly string[];
+        applies_when?: unknown;
+        assert?: unknown;
+      }[]
+    | undefined,
   chosenKinds: ReadonlySet<string>,
   /**
    * Whether a kind is an input this build can still be waiting on. `affected_kinds` is broader
@@ -138,7 +183,7 @@ export function waitingOnByRule(
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const rule of rules ?? []) {
-    const missing = rule.affected_kinds.filter((k) => !chosenKinds.has(k) && isRequired(k));
+    const missing = operandKinds(rule).filter((k) => !chosenKinds.has(k) && isRequired(k));
     if (missing.length) out[rule.id] = missing.map((k) => KIND_LABELS[k as ComponentKind] ?? k);
   }
   return out;

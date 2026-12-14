@@ -22,4 +22,18 @@ describe('waitingOnByRule', () => {
     );
     expect(out['rule.model.context.fit']).toBeUndefined();
   });
+
+  it('derives hints from the rule operands, not affected_kinds (self-hosted case)', () => {
+    const fit = {
+      id: 'rule.model.context.fit',
+      affected_kinds: ['model', 'context_policy', 'compute_profile'],
+      assert: {
+        op: 'gte',
+        left: { ref: { scope: 'catalog', kind: 'model', role: 'primary' } },
+        right: { metric: 'context.total_requested_tokens' },
+      },
+    };
+    const out = waitingOnByRule([fit], new Set(['model']), () => true);
+    expect(out['rule.model.context.fit']).toEqual(['Context Policy']);
+  });
 });
