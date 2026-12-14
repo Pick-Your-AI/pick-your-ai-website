@@ -1,0 +1,89 @@
+# Pullfrog specialist reviews (pilot).
+# A first job works out which specialists the changed files call for; the
+# reviews then run one at a time, so they don't hit the provider's rate limit
+# or overwrite each other's pending review. Instructions: .github/pullfrog/
+name: Pullfrog specialist reviews
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pullfrog-specialists-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    # Skip drafts, bot PRs and forks (forks can't get Pullfrog's sign-in token).
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.user.type != 'Bot' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      specialists: ${{ steps.pick.outputs.specialists }}
+    steps:
+      - name: Pick specialists for the changed files
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > changed.txt
+          python3 - <<'PY'
+          import fnmatch, json, os
+          # fnmatch's * also matches "/", so "src/*" covers every file under src/.
+          areas = {
+              "security": ["src/*", "index.html", "public/.htaccess", "package.json",
+                           "package-lock.json", "vite.config.ts", "scripts/*"],
+              "ci-infra": [".github/workflows/*", ".github/dependabot.yml", "scripts/*",
+                           "public/.htaccess", "vite.config.ts", "package.json", "playwright*.ts"],
+              "frontend-a11y": ["src/*.tsx", "src/*.ts", "src/*.css", "index.html", "public/*"],
+              "data-contracts": ["contracts/*", "src/contracts/*", "src/domain/*",
+                                 "src/data/*", "src/lib/*"],
+              "docs": ["*.md", "docs/*"],
+          }
+          changed = open("changed.txt").read().split()
+          picked = []
+          for name, patterns in areas.items():
+              own = [".github/workflows/pullfrog-specialists.yml", f".github/pullfrog/{name}-review.md"]
+              if any(fnmatch.fnmatch(f, p) for f in changed for p in patterns + own):
+                  picked.append(name)
+          print("Specialists:", picked or "none")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"specialists={json.dumps(picked)}\n")
+          PY
+
+  review:
+    needs: select
+    if: needs.select.outputs.specialists != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        specialist: ${{ fromJSON(needs.select.outputs.specialists) }}
+    name: review (${{ matrix.specialist }})
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run ${{ matrix.specialist }} review
+        uses: pullfrog/pullfrog@5925b5b60b78ecc44c906da3128ba015806694a8 # v0.1.148
+        with:
+          prompt: >-
+            Review pull request #${{ github.event.pull_request.number }}
+            by following the instructions in
+            .github/pullfrog/${{ matrix.specialist }}-review.md.
