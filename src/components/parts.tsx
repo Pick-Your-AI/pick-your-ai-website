@@ -412,7 +412,7 @@ export function Findings({
 }: {
   report: EvaluationReport | undefined;
   lettered: { rule_id: string; letter: string }[];
-  /** Rule id → labels of the rule's affected kinds not yet chosen (design phase 4). */
+  /** Rule id → labels of the kinds the rule reads that have no enabled primary (design phase 4). */
   waitingOn?: Record<string, string[]>;
 }) {
   const letters = new Map(lettered.map((l) => [l.rule_id, l.letter]));
@@ -441,7 +441,7 @@ export function Findings({
             <div className="pfinding-body">
               {/*
                 Design phase 4: an unknown finding says what it is waiting on, derived from the
-                rule's affected kinds that are still unchosen. Severity and rule id move into the
+                kinds the rule reads that have no enabled primary yet. Severity and rule id move into the
                 disclosure; on the shipped ruleset every severity is `error`, so it carried nothing.
               */}
               {f.outcome === 'unknown' && waitingOn?.[f.rule_id]?.length ? (

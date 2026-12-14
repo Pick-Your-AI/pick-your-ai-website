@@ -160,8 +160,8 @@ export function operandKinds(rule: {
 }
 
 /**
- * Design phase 4: for each rule, the labels of its affected kinds that the build has not chosen
- * (enabled) yet. An `unknown` finding uses this as its "waiting on" kicker; it is derived from the
+ * Design phase 4: for each rule, the labels of the kinds its expressions read (`operandKinds()`)
+ * that have no enabled primary selection yet. An `unknown` finding uses this as its "waiting on" kicker; it is derived from the
  * ruleset and the build, never typed.
  */
 export function waitingOnByRule(
@@ -175,9 +175,8 @@ export function waitingOnByRule(
     | undefined,
   chosenKinds: ReadonlySet<string>,
   /**
-   * Whether a kind is an input this build can still be waiting on. `affected_kinds` is broader
-   * than a rule's operands (e.g. the context-fit rule lists `compute_profile`, which API mode never
-   * requires), so only kinds the current mode requires are named.
+   * Whether a kind is an input this build can still be waiting on; the builder passes "required
+   * in the current mode", so optional kinds are never named as the cause.
    */
   isRequired: (kind: string) => boolean = () => true,
 ): Record<string, string[]> {
