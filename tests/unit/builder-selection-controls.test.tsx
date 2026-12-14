@@ -160,11 +160,16 @@ describe('builder selection controls', () => {
   it('reports why a draft cannot be shared instead of throwing', async () => {
     // One selection: a schema-valid BuildSnapshot needs two, so export (and therefore the share
     // fragment) is rejected.
-    const build = createBuild({
-      id: 'build.test.one',
-      catalogSnapshotId: 'catalog.demo.1',
-      now: NOW,
-    });
+    // (An empty draft opens on the first-run panel, which hides share/export entirely.)
+    const build = addOrReplace(
+      createBuild({
+        id: 'build.test.one',
+        catalogSnapshotId: 'catalog.demo.1',
+        now: NOW,
+      }),
+      item('workload', 'support-chat'),
+      BY_ID,
+    );
     const { apply } = show(build);
 
     await userEvent.click(await screen.findByRole('button', { name: /Copy share link/ }));

@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const PAGES: [string, RegExp][] = [
   ['/', /Great AI starts\s*with the right stack/i],
-  ['/builder', /Choose your parts/i],
+  ['/builder', /Build your stack/i],
   ['/catalog', /All components/i],
   ['/catalog?layer=T1', /Choose models/i],
   ['/catalog/model', /Choose an AI model/i],
@@ -202,7 +202,7 @@ test('builder: parts table, running total, findings, export and theme', async ({
   await page.getByRole('button', { name: /^Add$/ }).first().click();
 
   await page.goto('/builder');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Choose your parts/i);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Build your stack/i);
 
   // One group row per layer, in dependency order.
   const groups = page.locator('.pt tbody tr.pt-group');
@@ -376,7 +376,9 @@ test('mobile: the shell collapses to a hamburger and the builder stacks its colu
   await menu.click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   await page.getByRole('link', { name: 'Builder' }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Choose your parts/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Build your stack/);
+  // The register is behind a disclosure at zero selections (design phase 3).
+  await page.locator('.pregister > summary').click();
   // The parts table becomes stacked cards on mobile: the head is hidden, rows are blocks.
   await expect(page.locator('.pt thead')).toBeHidden();
   await expect(page.locator('.pt tbody tr.pt-group').first()).toBeVisible();
@@ -409,7 +411,9 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
   // The dense catalog adds in place; the row-level blame check belongs on the builder.
   await page.goto('/builder');
   await expect(page.locator('[data-kind="workload"]')).not.toContainText('Fail');
-  await expect(page.getByText('rule.required.foundation', { exact: true })).toBeVisible();
+  // The rule id sits behind "Why this applies" (design phase 4).
+  await page.locator('.pfinding-why > summary').first().click();
+  await expect(page.getByText(/rule\.required\.foundation/).first()).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/catalog/deployment-mode?show=all');

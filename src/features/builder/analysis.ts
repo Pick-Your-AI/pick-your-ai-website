@@ -120,3 +120,20 @@ export function nextAction(
     return 'Pricing is incomplete — review unpriced components in the cost breakdown.';
   return 'All configured checks pass for this revision. Review the summary, then save or share it.';
 }
+
+/**
+ * Design phase 4: for each rule, the labels of its affected kinds that the build has not chosen
+ * (enabled) yet. An `unknown` finding uses this as its "waiting on" kicker; it is derived from the
+ * ruleset and the build, never typed.
+ */
+export function waitingOnByRule(
+  rules: readonly { id: string; affected_kinds: readonly string[] }[] | undefined,
+  chosenKinds: ReadonlySet<string>,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const rule of rules ?? []) {
+    const missing = rule.affected_kinds.filter((k) => !chosenKinds.has(k));
+    if (missing.length) out[rule.id] = missing.map((k) => KIND_LABELS[k as ComponentKind] ?? k);
+  }
+  return out;
+}

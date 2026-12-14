@@ -244,13 +244,13 @@ Each phase leaves the site shippable and independently reviewable.
 
 | Phase | Scope                                                                                                                                   | Touches                                                   | Cost | Status              |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- | ------------------- |
-| 0     | Fix the two `dense.css` defects (tap target cascade, `min-width` on grid children), re-baseline visual tests                            | `dense.css`                                               | S    | Not started         |
+| 0     | Fix the two `dense.css` defects (tap target cascade, `min-width` on grid children), re-baseline visual tests                            | `dense.css`                                               | S    | **Shipped in #399** |
 | 1     | Copy and hierarchy: outcome sentence, one `NEXT` line, disclaimer removed, one required count, four tests updated                       | `BuilderPage`, `analysis.ts`, tests                       | S    | **Shipped in #399** |
 | 2     | Masthead actions become conditional; `Export` primary only when it can succeed                                                          | `BuilderPage`, `share.ts` (no API change)                 | S    | **Shipped in #399** |
-| 3     | First-run panel + `LayerRail` behind one flag; register behind a disclosure at zero selections                                          | new `features/builder/FirstRunPanel.tsx`, `LayerRail.tsx` | M    |                     |
-| 4     | Findings: one outcome word, derived "waiting on" kicker, rule id behind a disclosure                                                    | `parts.tsx:393-450`, `analysis.ts`                        | M    |                     |
-| 5     | The five-line "Your stack" block shared by builder, `/summary`, `/shared`; import semantics fixed                                       | `BuilderPage`, `BuildSummaryPage`, `SharedBuildPage`      | M    |                     |
-| 6     | Input fixes: an `Unknown` option states its cause instead of a bare Unknown; the context policy shows the tokens it actually configures | `PartList`, `build.ts` defaults                           | M    |                     |
+| 3     | First-run panel + `LayerRail` behind one flag; register behind a disclosure at zero selections                                          | new `features/builder/FirstRunPanel.tsx`, `LayerRail.tsx` | M    | **Shipped in #399** |
+| 4     | Findings: one outcome word, derived "waiting on" kicker, rule id behind a disclosure                                                    | `parts.tsx:393-450`, `analysis.ts`                        | M    | **Shipped in #399** |
+| 5     | The five-line "Your stack" block shared by builder, `/summary`, `/shared`; import semantics fixed                                       | `BuilderPage`, `BuildSummaryPage`, `SharedBuildPage`      | M    | **Shipped in #399** |
+| 6     | Input fixes: an `Unknown` option states its cause instead of a bare Unknown; the context policy shows the tokens it actually configures | `PartList`, `build.ts` defaults                           | M    | **Shipped in #399** |
 
 ## Open questions
 

@@ -21,7 +21,7 @@ export function BuilderLoading() {
               <Link to="/">Pick Your AI</Link> <span>/</span> Builder
             </>
           }
-          title="Choose your parts"
+          title="Build your stack"
           description={BUILDER_DESCRIPTION}
         />
         <Loading label="Loading the parts register…" />

@@ -196,7 +196,10 @@ export function MiniBuild({
   conflicts,
   unknown,
   incomplete,
+  statusTestId = 'overall-status',
 }: {
+  /** Pages that already have an `overall-status` panel pass a distinct id here. */
+  statusTestId?: string;
   selected: number;
   required: { done: number; total: number };
   outcome: 'pass' | 'fail' | 'unknown' | 'none';
@@ -241,7 +244,7 @@ export function MiniBuild({
         whole table down by ~47 px on mobile (CLS 0.066, the largest layout shift on the parts routes).
         Reserving the taller box keeps the row count stable through that transition.
       */}
-      <p className="pbox-note pbox-note-reserved" data-testid="overall-status">
+      <p className="pbox-note pbox-note-reserved" data-testid={statusTestId}>
         {incomplete
           ? /*
              * No number here on purpose. The "Required" row directly above already counts from
@@ -405,9 +408,12 @@ export function ActiveFilters({
 export function Findings({
   report,
   lettered,
+  waitingOn,
 }: {
   report: EvaluationReport | undefined;
   lettered: { rule_id: string; letter: string }[];
+  /** Rule id → labels of the rule's affected kinds not yet chosen (design phase 4). */
+  waitingOn?: Record<string, string[]>;
 }) {
   const letters = new Map(lettered.map((l) => [l.rule_id, l.letter]));
   const rows =
@@ -433,25 +439,29 @@ export function Findings({
               {letter}
             </span>
             <div className="pfinding-body">
+              {/*
+                Design phase 4: an unknown finding says what it is waiting on, derived from the
+                rule's affected kinds that are still unchosen. Severity and rule id move into the
+                disclosure; on the shipped ruleset every severity is `error`, so it carried nothing.
+              */}
+              {f.outcome === 'unknown' && waitingOn?.[f.rule_id]?.length ? (
+                <p className="pfinding-kicker">
+                  Can't tell yet — waiting on: {waitingOn[f.rule_id]!.join(', ')}.
+                </p>
+              ) : null}
               <strong>{f.message}</strong>
               <p>{f.remediation}</p>
-              <p className="dim mono" style={{ fontSize: 10 }}>
-                {f.rule_id}
-              </p>
+              <details className="pfinding-why">
+                <summary>Why this applies</summary>
+                <p className="dim mono" style={{ fontSize: 10 }}>
+                  {f.rule_id} · severity {f.severity} ·{' '}
+                  <Link to="/methodology#compatibility">how checks work</Link>
+                </p>
+              </details>
             </div>
             <div className="pfinding-meta">
-              <span
-                className={
-                  f.severity === 'error'
-                    ? 'pchip pchip-fail'
-                    : f.severity === 'warning'
-                      ? 'pchip pchip-unknown'
-                      : 'pchip'
-                }
-              >
-                {f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Info'}
-              </span>
               <span className={f.outcome === 'fail' ? 'pchip pchip-fail' : 'pchip pchip-unknown'}>
+                <Icon name={f.outcome === 'fail' ? 'x-circle' : 'alert'} />
                 {f.outcome === 'fail' ? 'Fail' : 'Unknown'}
               </span>
             </div>

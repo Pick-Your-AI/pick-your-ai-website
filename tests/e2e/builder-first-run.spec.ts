@@ -13,12 +13,13 @@ test.describe('builder first run', () => {
 
     // The filled button must be an action that succeeds, not Export on a build that cannot export.
     await expect(page.locator('.pbtn-primary')).toHaveCount(1);
-    await expect(page.locator('.pbtn-primary')).toContainText(/Choose workload/i);
+    await expect(page.locator('.pbtn-primary')).toContainText(/Start with my workload/i);
 
-    // Export is still there, and still explains itself rather than disappearing.
-    const exportButton = page.getByRole('button', { name: /Export/ });
-    await expect(exportButton).toBeVisible();
-    await expect(exportButton).not.toHaveClass(/pbtn-primary/);
+    // Entry state (design phase 3): nothing can be exported or shared yet, so those controls
+    // return with the first pick instead of competing for the first click.
+    await expect(page.getByRole('button', { name: /Export/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Copy share link/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'What are you building?' })).toBeVisible();
   });
 
   test('names exactly one next step, above the table', async ({ page }) => {
@@ -29,6 +30,7 @@ test.describe('builder first run', () => {
     await expect(next).toContainText(/workload/i);
 
     // It must sit above the parts table: guidance below the fold is guidance nobody reads.
+    await page.locator('.pregister > summary').click();
     const nextBox = await next.boundingBox();
     const tableBox = await page.locator('.pt-wrap').boundingBox();
     expect(nextBox!.y).toBeLessThan(tableBox!.y);
