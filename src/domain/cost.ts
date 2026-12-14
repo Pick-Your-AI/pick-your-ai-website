@@ -93,24 +93,21 @@ function project(
       };
     }
     /*
-     * license_month and one_time carry no quantity basis in contracts/v1.
+     * license_month and one_time carry no quantity basis in contracts/v1 (P1, PR #343).
      *
      * The schema lists both in the meter enum and stops there: it defines no unit, no
      * proration rule and no period semantics for either. A monthly licence could be billed
      * per seat, per month, as a minimum-term commitment or as a flat annual charge, and a
-     * one-time charge is not obviously per unit at all. Deriving "periodDays / 30" would be
-     * inventing the contract's arithmetic, and the current pilot rate is an explicitly
-     * unverified 0.00 estimate — a fabricated quantity would render that as a confident cost
-     * line. So these meters report that the rate exists without asserting a computed total.
+     * one-time charge is not obviously per unit at all. Returning a quantity here (e.g. '1')
+     * would fabricate a period amount, inflate the total, and — because estimateCost marks a
+     * selection unpriced only on a string result — falsely yield coverage 'complete', which
+     * budget rules then treat as an authoritative monthly total. So these meters return an
+     * unpriced reason instead: no line item and no amount; estimateCost keeps the recorded
+     * rate (id, meter, unit price) visible in the warning so the rate is not silently dropped.
      */
     case 'license_month':
     case 'one_time':
-      return {
-        quantity: '1',
-        assumptions: [
-          'The published contract defines no quantity basis for this meter, so this is the recorded rate only — not a computed total. Treat the period cost as unknown.',
-        ],
-      };
+      return `Meter "${meter}" has no quantity basis in the v1 contract, so the recorded rate cannot be added to a period total — treat the period cost as unknown (left unpriced rather than guessed).`;
     case 'storage_gb_month': {
       const gb = settings.provisioned_gb;
       if (gb === undefined) return 'Set provisioned GB on the storage selection.';
@@ -220,7 +217,12 @@ export function estimateCost(
       const p = project(r.meter, sel, item, build, periodDays);
       if (typeof p === 'string') {
         unpriced.add(sel.id);
-        warnings.push(`${sel.id}: ${p}`);
+        // Keep a matched-but-unprojectable rate visible (e.g. license_month/one_time, which
+        // have no contract quantity basis): name the rate and its recorded unit price in the
+        // warning without adding any fabricated amount to the total.
+        warnings.push(
+          `${sel.id}: ${p} Recorded rate ${r.id} (${r.meter}) is ${r.unit_price.amount} ${r.unit_price.currency} per unit; no period amount is included in the total.`,
+        );
         continue;
       }
       lines.push({
