@@ -2,17 +2,17 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { buildContext } from '../../src/domain/activation';
-import { setEnabled } from '../../src/domain/build';
+import { createBuild, setEnabled } from '../../src/domain/build';
 import { LayerRail } from '../../src/features/builder/FirstRunPanel';
 import { BY_ID, apiChat } from './scenarios';
 
-function rail(build: ReturnType<typeof apiChat>) {
+function rail(build: ReturnType<typeof apiChat>, tier = /T1/) {
   render(
     <MemoryRouter>
       <LayerRail ctx={buildContext(build, BY_ID)} build={build} />
     </MemoryRouter>,
   );
-  return screen.getByRole('link', { name: /T1/ });
+  return screen.getByRole('link', { name: tier });
 }
 
 describe('LayerRail', () => {
@@ -22,5 +22,12 @@ describe('LayerRail', () => {
 
   it('does not count a switched-off required primary', () => {
     expect(rail(setEnabled(apiChat(), 'sel_model', false))).toHaveTextContent('2 of 3 required');
+  });
+
+  it('marks a mode-dependent tier as unknown, not optional, before a mode is chosen', () => {
+    const empty = createBuild({ id: 'build.test.empty', catalogSnapshotId: 'catalog.demo.1' });
+    const t2 = rail(empty, /T2/);
+    expect(t2).toHaveTextContent('needs a mode');
+    expect(t2).not.toHaveTextContent('optional');
   });
 });

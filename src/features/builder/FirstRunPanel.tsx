@@ -28,6 +28,9 @@ function tierStatus(tier: Tier, ctx: BuildContext, build: BuildSnapshot) {
     };
   }
   const any = kinds.some(chosen);
+  // Unknown is not optional: until a deployment mode is chosen, a mode-dependent tier may be required.
+  if (!any && kinds.some((k) => kindNeed(k, ctx.mode) === 'depends_on_mode'))
+    return { text: 'needs a mode', required: false, done: false };
   return { text: any ? 'chosen' : 'optional', required: false, done: any };
 }
 

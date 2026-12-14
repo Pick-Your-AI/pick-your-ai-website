@@ -739,7 +739,9 @@ export default function BuilderPage() {
               type="button"
               className="pbtn pnext-go"
               onClick={() => {
-                const sel = build.selections.find((x) => x.kind === disabledFirst && !x.enabled);
+                const sel = build.selections.find(
+                  (x) => x.kind === disabledFirst && x.role === 'primary' && !x.enabled,
+                );
                 if (!sel) return;
                 apply((b) => setEnabled(b, sel.id, true), `Enabled ${KIND_LABELS[disabledFirst]}`, [
                   disabledFirst,
