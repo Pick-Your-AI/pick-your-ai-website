@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { buildContext } from '../../src/domain/activation';
-import { createBuild, setEnabled } from '../../src/domain/build';
+import { addOrReplace, createBuild, setEnabled } from '../../src/domain/build';
 import { LayerRail } from '../../src/features/builder/FirstRunPanel';
-import { BY_ID, apiChat } from './scenarios';
+import { BY_ID, apiChat, item } from './scenarios';
 
 function rail(build: ReturnType<typeof apiChat>, tier = /T1/) {
   render(
@@ -29,5 +29,15 @@ describe('LayerRail', () => {
     const t2 = rail(empty, /T2/);
     expect(t2).toHaveTextContent('needs a mode');
     expect(t2).not.toHaveTextContent('optional');
+  });
+
+  it('ignores an enabled secondary beside a switched-off primary', () => {
+    const build = addOrReplace(
+      setEnabled(apiChat(), 'sel_model', false),
+      item('model', 'open-8b'),
+      BY_ID,
+      { additional: true },
+    );
+    expect(rail(build)).toHaveTextContent('2 of 3 required');
   });
 });
