@@ -5,7 +5,9 @@
 name: Pullfrog specialist reviews
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # Not on every push: re-running every specialist per push is slow and costly.
+    # Add the specialist-review label to run them again on new commits.
+    types: [opened, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -20,7 +22,8 @@ jobs:
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.user.type != 'Bot' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'labeled' || github.event.label.name == 'specialist-review')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -35,21 +38,25 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > changed.txt
+          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' > changed.txt
           python3 - <<'PY'
           import fnmatch, json, os
           # fnmatch's * also matches "/", so "src/*" covers every file under src/.
           areas = {
-              "security": ["src/*", "index.html", "public/.htaccess", "package.json",
-                           "package-lock.json", "vite.config.ts", "scripts/*"],
+              "security": ["src/*", "public/*.js", "index.html", "public/.htaccess",
+                           "package.json", "package-lock.json", "vite.config.ts", "scripts/*"],
               "ci-infra": [".github/workflows/*", ".github/dependabot.yml", "scripts/*",
-                           "public/.htaccess", "vite.config.ts", "package.json", "playwright*.ts"],
+                           "public/.htaccess", "vite.config.ts", "package.json",
+                           "*playwright*.ts", "tsconfig*.json", ".brand-check.yml"],
               "frontend-a11y": ["src/*.tsx", "src/*.ts", "src/*.css", "index.html", "public/*"],
-              "data-contracts": ["contracts/*", "src/contracts/*", "src/domain/*",
-                                 "src/data/*", "src/lib/*"],
+              "data-contracts": ["contracts/*", "src/contracts/*", "src/domain/*", "src/data/*",
+                                 "src/lib/*", "scripts/contracts.mjs", "src/features/builder/*",
+                                 "src/components/status.tsx", "src/app/queries.ts",
+                                 "src/app/builder-context.tsx", "tests/unit/*contract*",
+                                 "tests/unit/evaluator-parity*"],
               "docs": ["*.md", "docs/*"],
           }
-          changed = open("changed.txt").read().split()
+          changed = open("changed.txt").read().splitlines()
           picked = []
           for name, patterns in areas.items():
               own = [".github/workflows/pullfrog-specialists.yml", f".github/pullfrog/{name}-review.md"]
@@ -76,13 +83,16 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
       - name: Run ${{ matrix.specialist }} review
         uses: pullfrog/pullfrog@5925b5b60b78ecc44c906da3128ba015806694a8 # v0.1.148
         with:
+          # Reviews only: no pushes, and no live task-list comment.
+          push: disabled
+          progress_comments: disabled
           prompt: >-
             Review pull request #${{ github.event.pull_request.number }}
             by following the instructions in

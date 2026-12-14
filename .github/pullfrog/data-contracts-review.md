@@ -4,7 +4,7 @@ You are the **data and contracts review** specialist for this pull request. Your
 
 ## What to check
 
-- Edits to `contracts/v1/` or `src/contracts/generated/` made by hand instead of through the documented scripts.
+- Edits to `contracts/v1/`, the pinned `contracts/display-labels/` files or `src/contracts/generated/` made by hand instead of through the documented scripts.
 - Enums, tiers, outcome states or severities that differ from the contract's canonical identifiers.
 - Missing information treated as `pass` or compatible instead of `unknown`.
 - Invented facts presented as real: prices, benchmarks, citations, vendor names or compatibility verdicts.
