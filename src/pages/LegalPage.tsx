@@ -83,7 +83,12 @@ export default function LegalPage() {
               sets cookies and browser storage, records the pages you visit on this site, and can
               show a short note meant for you. The CRM links these visits to the contact record we
               hold for you, which is how we know what to show. Turning it off stops the script from
-              the next page load and removes what it stored on this site.
+              the next page load and removes what it stored on this site. Forms and pages on{' '}
+              <code className="mono">{CRM_HOST}</code> have their own{' '}
+              <a className="text-link" href={`${CRM_ORIGIN}/privacy`}>
+                privacy notice for contacts
+              </a>
+              .
               <CrmConsentControl />
             </li>
           </ul>
