@@ -49,4 +49,22 @@ describe('waitingOnByRule', () => {
     };
     expect(waitingOnByRule([vram], new Set(['accelerator']), () => true)).toEqual({});
   });
+
+  it('keeps named kinds for an external-estimate rule (VRAM fit)', () => {
+    const vram = {
+      id: 'rule.vram.estimate.fit',
+      affected_kinds: ['accelerator', 'inference_engine', 'compute_profile'],
+      applies_when: {
+        op: 'and',
+        args: [
+          { op: 'exists', value: { ref: { scope: 'selection', kind: 'deployment_mode' } } },
+          { op: 'exists', value: { ref: { scope: 'selection', kind: 'accelerator' } } },
+        ],
+      },
+      assert: { op: 'gte', left: 1, right: { metric: 'inference.estimated_required_vram_gb' } },
+    };
+    expect(waitingOnByRule([vram], new Set(['accelerator']), () => true)).toEqual({
+      'rule.vram.estimate.fit': ['Deployment Mode'],
+    });
+  });
 });
