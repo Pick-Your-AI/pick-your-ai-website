@@ -143,15 +143,26 @@ export class LocalBuildRepository implements BuildRepository {
     return parsed;
   }
 
-  private writeIndex(ids: string[]) {
-    this.storage.setItem(INDEX_KEY, JSON.stringify([...new Set(ids)]));
+  private writeIndex(ids: string[]): string {
+    const serialized = JSON.stringify([...new Set(ids)]);
+    this.storage.setItem(INDEX_KEY, serialized);
+    return serialized;
   }
 
-  /** Best effort: a stale index entry without a record is harmless, so a failed restore is ignored. */
-  private restoreIndex(previous: string | null) {
+  /**
+   * Best effort: restore the exact previous index when uncontended, or remove only `id` when
+   * another tab updated the index in between (and only if `id` was newly added with no record).
+   */
+  private restoreIndex(previous: string | null, written: string, id: string, wasIndexed: boolean) {
     try {
-      if (previous === null) this.storage.removeItem(INDEX_KEY);
-      else this.storage.setItem(INDEX_KEY, previous);
+      if (this.storage.getItem(INDEX_KEY) === written) {
+        if (previous === null) this.storage.removeItem(INDEX_KEY);
+        else this.storage.setItem(INDEX_KEY, previous);
+        return;
+      }
+      if (!wasIndexed && this.storage.getItem(PREFIX + id) === null) {
+        this.writeIndex(this.index().filter((x) => x !== id));
+      }
     } catch {
       // The caller reports the save error; that is the error the user needs to see.
     }
@@ -212,18 +223,20 @@ export class LocalBuildRepository implements BuildRepository {
     if (problem) throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
     // An unreadable index is not an empty one. Resolve it before changing any record.
     const index = this.index();
+    const wasIndexed = index.includes(id);
     // Write the index before the record: list() skips an indexed ID without a record,
     // but a record without an index entry cannot be shown or deleted in My Builds.
     const previousIndex = this.storage.getItem(INDEX_KEY);
+    let writtenIndex: string;
     try {
-      this.writeIndex([id, ...index]);
+      writtenIndex = this.writeIndex([id, ...index]);
     } catch (cause) {
       throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
     }
     try {
       this.storage.setItem(PREFIX + id, JSON.stringify(stored));
     } catch (cause) {
-      this.restoreIndex(previousIndex);
+      this.restoreIndex(previousIndex, writtenIndex, id, wasIndexed);
       throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
     }
     return stored;

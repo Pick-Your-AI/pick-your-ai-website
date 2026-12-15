@@ -100,4 +100,64 @@ describe('local build save under a full storage quota', () => {
     await failing.repo.save(createDraft(snapshot('build.a', 2)), 1);
     expect((await failing.repo.get('build.a')).build.revision).toBe(2);
   });
+
+  it('preserves an interleaved independent save when a new record write fails rollback', async () => {
+    const records = new Map<string, string>();
+    const otherBuild = createDraft(snapshot('build.other'));
+    let interleaved = false;
+    const storage: KeyValueStorage = {
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === bodyKey('build.new')) {
+          if (!interleaved) {
+            interleaved = true;
+            const current = JSON.parse(records.get(indexKey) ?? '[]') as string[];
+            records.set(indexKey, JSON.stringify(['build.other', ...current]));
+            records.set(bodyKey('build.other'), JSON.stringify(otherBuild));
+          }
+          throw quotaError();
+        }
+        records.set(key, value);
+      },
+      removeItem: (key) => void records.delete(key),
+    };
+    const repo = new LocalBuildRepository(storage);
+    await expect(repo.save(createDraft(snapshot('build.new')), null)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect(JSON.parse(records.get(indexKey) ?? '[]')).toEqual(['build.other']);
+    expect((await repo.list()).map((entry) => entry.id)).toEqual(['build.other']);
+    expect((await repo.get('build.other')).build.id).toBe('build.other');
+  });
+
+  it('preserves both builds when an interleaved save lands during a failed existing-build update', async () => {
+    const records = new Map<string, string>();
+    const repo = new LocalBuildRepository({
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => void records.set(key, value),
+      removeItem: (key) => void records.delete(key),
+    });
+    await repo.save(createDraft(snapshot('build.a', 1)), null);
+
+    const otherBuild = createDraft(snapshot('build.other', 1));
+    const failingRepo = new LocalBuildRepository({
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === bodyKey('build.a')) {
+          const current = JSON.parse(records.get(indexKey) ?? '[]') as string[];
+          records.set(indexKey, JSON.stringify(['build.other', ...current]));
+          records.set(bodyKey('build.other'), JSON.stringify(otherBuild));
+          throw quotaError();
+        }
+        records.set(key, value);
+      },
+      removeItem: (key) => void records.delete(key),
+    });
+    await expect(failingRepo.save(createDraft(snapshot('build.a', 2)), 1)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect((await repo.list()).map((entry) => entry.id)).toEqual(['build.other', 'build.a']);
+    expect((await repo.get('build.a')).build.revision).toBe(1);
+    expect((await repo.get('build.other')).build.id).toBe('build.other');
+  });
 });
