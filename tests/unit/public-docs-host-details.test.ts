@@ -61,12 +61,12 @@ export function findHostDetails(text: string): string[] {
       const octets = match.slice(1, 5).map(Number) as [number, number, number, number];
       if (octets.some((n) => n > 255)) continue;
       if (!isPublishableIpv4(octets)) {
-        problems.push(`line ${index + 1}: IPv4 address ${match[0]}`);
+        problems.push(`line ${index + 1}: non-publishable IPv4 address`);
       }
     }
     for (const match of line.matchAll(HOME_PATH)) {
       if (!ALLOWED_HOME_NAMES.has(match[1] ?? '')) {
-        problems.push(`line ${index + 1}: hosting account path ${match[0]}`);
+        problems.push(`line ${index + 1}: hosting account path`);
       }
     }
   });
@@ -74,11 +74,16 @@ export function findHostDetails(text: string): string[] {
 }
 
 describe('public docs leave out host details', () => {
-  it('finds a public IPv4 address and an account home path', () => {
-    expect(findHostDetails('origin `8.8.8.8` here')).toEqual(['line 1: IPv4 address 8.8.8.8']);
-    expect(findHostDetails('root `/home/abc123/public_html`')).toEqual([
-      'line 1: hosting account path /home/abc123',
-    ]);
+  it('reports line and category without echoing the matched address or account path', () => {
+    const ipFixture = 'origin `198.18.0.42` here';
+    const ipProblems = findHostDetails(ipFixture);
+    expect(ipProblems).toEqual(['line 1: non-publishable IPv4 address']);
+    expect(ipProblems.join('\n')).not.toContain('198.18.0.42');
+
+    const pathFixture = 'root `/home/synthetic_acct_99/public_html`';
+    const pathProblems = findHostDetails(pathFixture);
+    expect(pathProblems).toEqual(['line 1: hosting account path']);
+    expect(pathProblems.join('\n')).not.toContain('synthetic_acct_99');
   });
 
   it('allows documentation and private addresses, placeholders and versions', () => {
