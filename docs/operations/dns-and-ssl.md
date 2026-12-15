@@ -49,7 +49,7 @@ Added 2026-12-10. Both domains send visitors to the matching page on `pickyour.a
 - **Why redirect:** serving the site on three hosts would split saved builds (kept in each host's `localStorage`) and search ranking.
 - **DNS:** the apex and `*` point at placeholder addresses (`192.0.2.1`, `100::`) and `www` is a CNAME to the apex, all proxied. There is no origin behind these zones: a Redirect Rule answers at the edge. Turning the proxy off breaks the domain, and nothing needs adding to cPanel or `public/.htaccess`.
 - **New subdomains:** a subdomain added to `pickyour.ai` works on both alias domains with no extra change. Deeper names (`a.b.pickyour.si`) get no certificate.
-- **Email:** MX is `mail.pickyour.ai`. Mail is delivered once the domain is added as a domain alias in SmarterMail: done for `pickyoursi.com`, **still pending for `pickyour.si`** (its mail is refused until then). Receive only: SPF (`-all`) and DMARC (`p=reject`) tell other servers to reject mail sent from these domains, so send from `@pickyour.ai`.
+- **Email:** MX is `mail.pickyour.ai`. Both domains are domain aliases in SmarterMail, so `name@` either domain reaches the `name@pickyour.ai` mailbox (`pickyoursi.com` since 2026-12-10, `pickyour.si` since 2026-12-13). Receive only: SPF (`-all`) and DMARC (`p=reject`) tell other servers to reject mail sent from these domains, so send from `@pickyour.ai`.
 
 Check it: `curl -sI 'https://www.pickyour.si/catalog?a=1'` should return 301 with `location: https://pickyour.ai/catalog?a=1`.
 
