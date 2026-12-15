@@ -20,6 +20,7 @@ const NAV = [
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
+const LEADERBOARD_URL = 'https://leaderboard.pickyour.ai';
 
 export function Brand({ className = 'brand' }: { className?: string }) {
   return (
@@ -116,6 +117,9 @@ function Header() {
               {n.label}
             </NavLink>
           ))}
+          <a href={LEADERBOARD_URL} className="nav-link">
+            Leaderboard
+          </a>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
@@ -181,6 +185,7 @@ function Footer() {
             <Link to="/builder">Stack builder</Link>
             <Link to="/catalog">Component catalog</Link>
             <Link to="/templates">Starter stacks</Link>
+            <a href={LEADERBOARD_URL}>Contributor leaderboard</a>
           </div>
           <div className="footer-column">
             <h2>Learn</h2>
