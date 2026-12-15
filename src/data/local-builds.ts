@@ -162,28 +162,11 @@ export class LocalBuildRepository implements BuildRepository {
     return serialized;
   }
 
-  /**
-   * Best effort: restore the exact previous index when uncontended, or remove only `id` when
-   * another tab updated the index in between (and only if `id` was newly added with no record).
-   */
-  private restoreIndex(previous: string | null, written: string, id: string, wasIndexed: boolean) {
+  /** Best effort: revert only this build record if indexing fails, leaving INDEX_KEY untouched. */
+  private restoreRecord(id: string, previous: string | null) {
     try {
-      if (previous === written) return;
-      if (this.storage.getItem(INDEX_KEY) === written) {
-        // Confirm the index did not change during the read before replacing it.
-        if (this.storage.getItem(INDEX_KEY) === written) {
-          if (previous === null) this.storage.removeItem(INDEX_KEY);
-          else this.storage.setItem(INDEX_KEY, previous);
-          return;
-        }
-      }
-      if (!wasIndexed && this.storage.getItem(PREFIX + id) === null) {
-        const current = this.index();
-        if (!current.includes(id)) return;
-        const next = current.filter((x) => x !== id);
-        if (next.length === 0 && previous === null) this.storage.removeItem(INDEX_KEY);
-        else this.writeIndex(next);
-      }
+      if (previous === null) this.storage.removeItem(PREFIX + id);
+      else this.storage.setItem(PREFIX + id, previous);
     } catch {
       // The caller reports the save error; that is the error the user needs to see.
     }
@@ -245,21 +228,20 @@ export class LocalBuildRepository implements BuildRepository {
       if (problem)
         throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
       // An unreadable index is not an empty one. Resolve it before changing any record.
-      const index = this.index();
-      const wasIndexed = index.includes(id);
-      // Write the index before the record: list() skips an indexed ID without a record,
-      // but a record without an index entry cannot be shown or deleted in My Builds.
-      const previousIndex = this.storage.getItem(INDEX_KEY);
-      let writtenIndex: string;
+      this.index();
+      // Write the record first, then re-read and update the index so quota failures never
+      // require restoring or deleting the shared index across tabs.
       try {
-        writtenIndex = this.writeIndex([id, ...index]);
+        this.storage.setItem(PREFIX + id, JSON.stringify(stored));
       } catch (cause) {
         throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
       }
       try {
-        this.storage.setItem(PREFIX + id, JSON.stringify(stored));
+        const currentIndex = this.index();
+        this.writeIndex([id, ...currentIndex]);
       } catch (cause) {
-        this.restoreIndex(previousIndex, writtenIndex, id, wasIndexed);
+        this.restoreRecord(id, raw);
+        if (cause instanceof DataError) throw cause;
         throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
       }
       return stored;
