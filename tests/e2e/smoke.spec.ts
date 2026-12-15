@@ -67,11 +67,50 @@ for (const colorScheme of ['dark', 'light'] as const) {
     const navigation = page.getByRole('navigation', { name: 'Main navigation' });
     await expect(navigation).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
     await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+      'href',
+      'https://leaderboard.pickyour.ai',
+    );
     await axe(page);
     await page.getByRole('button', { name: 'Close navigation' }).click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 }
+
+test('tablet navigation collapses cleanly at 920px and stays inline without overflow at 921px', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name.startsWith('mobile'), 'desktop viewport resize check');
+
+  await page.setViewportSize({ width: 921, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('#mainNav').getByRole('link', { name: 'Leaderboard' })).toBeVisible();
+  await expect(page.locator('button.hamburger')).toBeHidden();
+  const inlineOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(inlineOverflow).toBeLessThanOrEqual(1);
+
+  for (const width of [920, 820]) {
+    await page.setViewportSize({ width, height: 800 });
+    const toggle = page.getByRole('button', { name: 'Open navigation' });
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    const nav = page.locator('#mainNav');
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+      'href',
+      'https://leaderboard.pickyour.ai',
+    );
+    const drawerOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(drawerOverflow).toBeLessThanOrEqual(1);
+    await axe(page);
+    await page.getByRole('button', { name: 'Close navigation' }).click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  }
+});
 
 for (const [path, heading] of PAGES) {
   test(`${path} renders, labels demo data and passes axe`, async ({ page }) => {
@@ -176,9 +215,17 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
     'My Builds',
     'Methodology',
     'About',
+    'Leaderboard',
   ]) {
     await expect(header.getByRole('link', { name: label })).toBeVisible();
   }
+  await expect(header.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+    'href',
+    'https://leaderboard.pickyour.ai',
+  );
+  await expect(
+    page.locator('footer').getByRole('link', { name: 'Contributor leaderboard' }),
+  ).toHaveAttribute('href', 'https://leaderboard.pickyour.ai');
   await expect(header.locator('.header-build')).toContainText('Your stack');
   await expect(page.locator('footer .footer-bottom')).toContainText('DEMONSTRATION ONLY');
   // The mock's design system is loaded (semantic classes, not utility classes).
