@@ -44,26 +44,9 @@
     "provenanceFile": "contracts/PROVENANCE.json",
     "sourceRepository": "Pick-Your-AI/pick-your-ai-research",
     "sourcePath": "contracts/v1",
-    "contractVersion": "1.0.0",
-    "sourceSha": "d4bdca479f78439b3b98e7418b37acbaccbaa63c",
     "schemaDirectory": "contracts/v1/schemas",
-    "inputs": [
-      "build.schema.json",
-      "catalog-item.schema.json",
-      "catalog-snapshot.schema.json",
-      "common.schema.json",
-      "component-registry.json",
-      "cost-estimate.schema.json",
-      "dependency-graph.schema.json",
-      "deployment-manifest.schema.json",
-      "evaluation-report.schema.json",
-      "event.schema.json",
-      "pricebook.schema.json",
-      "quality-evaluation-run.schema.json",
-      "resource-estimate.schema.json",
-      "ruleset.schema.json",
-      "selection.schema.json"
-    ]
+    "sourceShaSource": "contracts/PROVENANCE.json#sourceSha",
+    "inputsSource": "contracts/PROVENANCE.json#files (contracts/v1/schemas/)"
   },
   "outputDirectory": "src/contracts/generated",
   "outputs": [
@@ -84,9 +67,9 @@
     }
   ],
   "ownership": {
-    "upstreamInputs": "@CompleteDotTech",
-    "inventory": "@CompleteDotTech",
-    "generatorAndOutputs": "@CompleteDotTech @Pick-Your-AI/lead-maintainers-main-website",
-    "codeownersFile": "CODEOWNERS"
+    "codeownersFile": "CODEOWNERS",
+    "upstreamSource": "Pick-Your-AI/pick-your-ai-research#40",
+    "contractsReviewOwners": "@CompleteDotTech",
+    "defaultReviewOwners": "@CompleteDotTech @Pick-Your-AI/lead-maintainers-main-website"
   }
 }

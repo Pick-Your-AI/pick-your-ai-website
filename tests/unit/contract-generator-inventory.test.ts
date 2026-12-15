@@ -19,8 +19,8 @@ const repository = fileURLToPath(new URL('../..', import.meta.url));
 const INVENTORY_FILE = 'contracts/GENERATED_INVENTORY.json';
 let fixture: string;
 
-function readJson(relPath: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(join(fixture, relPath), 'utf8')) as Record<string, unknown>;
+function readJsonFrom(dir: string, relPath: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(join(dir, relPath), 'utf8')) as Record<string, unknown>;
 }
 
 function writeJson(relPath: string, value: Record<string, unknown>): void {
@@ -42,10 +42,14 @@ function copyFixture(): string {
   cpSync(join(repository, 'src/contracts/generated'), join(dir, 'src/contracts/generated'), {
     recursive: true,
   });
+  mkdirSync(join(dir, '.github/workflows'), { recursive: true });
+  copyFileSync(join(repository, '.github/workflows/ci.yml'), join(dir, '.github/workflows/ci.yml'));
   for (const file of [
+    'CODEOWNERS',
     'package.json',
     'package-lock.json',
     '.nvmrc',
+    '.prettierrc.json',
     '.prettierignore',
     'eslint.config.js',
   ]) {
@@ -60,20 +64,21 @@ beforeEach(() => {
 
 afterEach(() => rmSync(fixture, { recursive: true, force: true }));
 
-describe('contract generator inventory (W448-1)', () => {
-  it('verifies the live repository inventory offline', () => {
+describe('contract generator inventory (#450)', () => {
+  it('verifies the live repository inventory offline using PROVENANCE.json', () => {
+    const provenance = readJsonFrom(repository, 'contracts/PROVENANCE.json');
     const summary = checkContractInventory(repository);
+    expect(provenance.sourceSha).toMatch(/^[0-9a-f]{40}$/);
     expect(summary).toEqual({
       generator: 'scripts/generate-contract-types.mjs',
-      sourceSha: 'd4bdca479f78439b3b98e7418b37acbaccbaa63c',
+      sourceSha: provenance.sourceSha,
       inputsCount: 15,
       outputsCount: 3,
     });
   });
 
-  it('pins the generator, constraints, provenance SHA, outputs, ownership, and exact command', () => {
-    const inventory = readJson(INVENTORY_FILE);
-    const provenance = readJson('contracts/PROVENANCE.json');
+  it('pins the generator, constraints, provenance reference, outputs, review routing, and commands', () => {
+    const inventory = readJsonFrom(fixture, INVENTORY_FILE);
     const generator = inventory.generator as Record<string, unknown>;
     const constraints = inventory.runtimeConstraints as Record<string, unknown>;
     const invProvenance = inventory.provenance as Record<string, unknown>;
@@ -85,8 +90,13 @@ describe('contract generator inventory (W448-1)', () => {
     expect(generator.verifyCommand).toBe('npm run contracts:inventory');
     expect(constraints.enginesNode).toBe('>=22');
     expect(constraints.nvmrc).toBe('22');
+    expect(constraints.ciNodeVersion).toBe('22');
     expect(constraints.lockfileVersion).toBe(3);
-    expect(invProvenance.sourceSha).toBe(provenance.sourceSha);
+    expect(invProvenance.provenanceFile).toBe('contracts/PROVENANCE.json');
+    expect(invProvenance.sourceShaSource).toBe('contracts/PROVENANCE.json#sourceSha');
+    expect(invProvenance.inputsSource).toBe(
+      'contracts/PROVENANCE.json#files (contracts/v1/schemas/)',
+    );
     expect(outputs.map((entry) => entry.path)).toEqual([
       'src/contracts/generated/contract-types.ts',
       'src/contracts/generated/validators.js',
@@ -97,8 +107,8 @@ describe('contract generator inventory (W448-1)', () => {
       'javascript-validators',
       'typescript-declarations',
     ]);
-    expect(ownership.upstreamInputs).toBe('@CompleteDotTech');
-    expect(ownership.generatorAndOutputs).toContain('@Pick-Your-AI/lead-maintainers-main-website');
+    expect(ownership.contractsReviewOwners).toBe('@CompleteDotTech');
+    expect(ownership.defaultReviewOwners).toContain('@Pick-Your-AI/lead-maintainers-main-website');
   });
 
   it('fails when the generator is absent', () => {
@@ -120,14 +130,34 @@ describe('contract generator inventory (W448-1)', () => {
     );
   });
 
-  it('fails on provenance SHA drift', () => {
-    const provenance = readJson('contracts/PROVENANCE.json');
-    provenance.sourceSha = '0'.repeat(40);
+  it('fails on malformed PROVENANCE.json SHA or missing vendored schema input', () => {
+    const provenance = readJsonFrom(fixture, 'contracts/PROVENANCE.json');
+    provenance.sourceSha = 'not-a-sha';
     writeJson('contracts/PROVENANCE.json', provenance);
-    expect(() => checkContractInventory(fixture)).toThrow(/sourceSha mismatch/);
+    expect(() => checkContractInventory(fixture)).toThrow(/40-char hex git SHA/);
+
+    writeJson('contracts/PROVENANCE.json', readJsonFrom(repository, 'contracts/PROVENANCE.json'));
+    rmSync(join(fixture, 'contracts/v1/schemas/build.schema.json'));
+    expect(() => checkContractInventory(fixture)).toThrow(/missing declared input schema/);
   });
 
-  it('fails on undeclared output files or Node constraint mismatch', () => {
+  it('fails closed when tooling is omitted or package-lock version drifts', () => {
+    const inventory = readJsonFrom(fixture, INVENTORY_FILE);
+    delete inventory.tooling;
+    writeJson(INVENTORY_FILE, inventory);
+    expect(() => checkContractInventory(fixture)).toThrow(/inventory\.tooling must be an object/);
+
+    writeJson(INVENTORY_FILE, readJsonFrom(repository, INVENTORY_FILE));
+    const lock = readJsonFrom(fixture, 'package-lock.json');
+    const packages = lock.packages as Record<string, Record<string, unknown>>;
+    packages['node_modules/ajv'] = { ...packages['node_modules/ajv'], version: '8.0.0' };
+    writeJson('package-lock.json', lock);
+    expect(() => checkContractInventory(fixture)).toThrow(
+      /package-lock\.json version mismatch for ajv/,
+    );
+  });
+
+  it('fails on undeclared output files, Node/CI constraint drift, or CODEOWNERS routing mismatch', () => {
     writeFileSync(join(fixture, 'src/contracts/generated/unexpected.ts'), '// stale\n');
     expect(() => checkContractInventory(fixture)).toThrow(
       /undeclared file in src\/contracts\/generated/,
@@ -136,5 +166,24 @@ describe('contract generator inventory (W448-1)', () => {
 
     writeFileSync(join(fixture, '.nvmrc'), '20\n');
     expect(() => checkContractInventory(fixture)).toThrow(/\.nvmrc mismatch/);
+    copyFileSync(join(repository, '.nvmrc'), join(fixture, '.nvmrc'));
+
+    const ci = readFileSync(join(fixture, '.github/workflows/ci.yml'), 'utf8').replace(
+      "NODE_VERSION: '22'",
+      "NODE_VERSION: '20'",
+    );
+    writeFileSync(join(fixture, '.github/workflows/ci.yml'), ci);
+    expect(() => checkContractInventory(fixture)).toThrow(/NODE_VERSION does not match/);
+    copyFileSync(
+      join(repository, '.github/workflows/ci.yml'),
+      join(fixture, '.github/workflows/ci.yml'),
+    );
+
+    const codeowners = readFileSync(join(fixture, 'CODEOWNERS'), 'utf8').replace(
+      '/contracts/           @CompleteDotTech',
+      '/contracts/           @someone-else',
+    );
+    writeFileSync(join(fixture, 'CODEOWNERS'), codeowners);
+    expect(() => checkContractInventory(fixture)).toThrow(/\/contracts\/ routing mismatch/);
   });
 });

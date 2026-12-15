@@ -1,13 +1,46 @@
 #!/usr/bin/env node
-// Offline check for the declared Website contract generator inventory (W448-1).
-// Verifies pinned generator, Node/npm constraints, locked tooling, provenance SHA,
-// schema inputs, and every declared TypeScript, JavaScript, and declaration output.
+// Offline check for the declared Website contract generator inventory (#450).
+// Verifies pinned generator, Node/npm constraints, locked tooling, PROVENANCE.json
+// agreement, schema inputs, CODEOWNERS review routing, and every declared output.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const DEFAULT_ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const INVENTORY_PATH = 'contracts/GENERATED_INVENTORY.json';
+const EXPECTED_TOP_KEYS = [
+  'inventoryVersion',
+  'family',
+  'generator',
+  'runtimeConstraints',
+  'tooling',
+  'provenance',
+  'outputDirectory',
+  'outputs',
+  'ownership',
+];
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function nonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function assertExactKeys(obj, expectedKeys, label, errors) {
+  if (!isObject(obj)) {
+    errors.push(`${label} must be an object`);
+    return false;
+  }
+  const actual = Object.keys(obj).sort();
+  const expected = [...expectedKeys].sort();
+  if (actual.join('\n') !== expected.join('\n')) {
+    errors.push(`${label} keys must be [${expected.join(', ')}], got [${actual.join(', ')}]`);
+    return false;
+  }
+  return true;
+}
 
 function readJson(rootDir, relPath, errors) {
   const fullPath = join(rootDir, relPath);
@@ -53,60 +86,137 @@ function sortedDirFiles(dirPath) {
     .sort();
 }
 
-export function checkContractInventory(rootDir = DEFAULT_ROOT) {
-  const errors = [];
-  const inventory = readJson(rootDir, INVENTORY_PATH, errors);
-  if (!inventory) {
-    throw new Error(`Contract inventory check FAILED:\n  - ${errors.join('\n  - ')}`);
+function parseCodeowners(text) {
+  const map = new Map();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    if (parts.length >= 2) {
+      map.set(parts[0], parts.slice(1).join(' '));
+    }
   }
+  return map;
+}
 
-  const generatorPath = inventory.generator?.path;
-  if (typeof generatorPath !== 'string' || !generatorPath) {
-    errors.push('inventory.generator.path must be a nonempty string');
-  } else {
-    assertNonEmptyFile(rootDir, generatorPath, 'contract generator', errors);
+function checkGeneratorAndRuntime(rootDir, inventory, pkg, lock, errors) {
+  if (
+    !assertExactKeys(
+      inventory.generator,
+      ['path', 'packageScript', 'scriptCommand', 'regenerateCommand', 'verifyCommand'],
+      'inventory.generator',
+      errors,
+    )
+  ) {
+    return;
   }
+  for (const [k, v] of Object.entries(inventory.generator)) {
+    if (!nonEmptyString(v)) errors.push(`inventory.generator.${k} must be a nonempty string`);
+  }
+  const generatorSource = nonEmptyString(inventory.generator.path)
+    ? assertNonEmptyFile(rootDir, inventory.generator.path, 'contract generator', errors)
+      ? readText(rootDir, inventory.generator.path, errors)
+      : null
+    : null;
 
-  const pkg = readJson(rootDir, 'package.json', errors);
-  const lock = readJson(rootDir, 'package-lock.json', errors);
-  const nvmrc = readText(rootDir, '.nvmrc', errors);
+  if (
+    !assertExactKeys(
+      inventory.runtimeConstraints,
+      [
+        'enginesNode',
+        'nvmrc',
+        'ciNodeVersion',
+        'packageManager',
+        'installCommand',
+        'lockfile',
+        'lockfileVersion',
+      ],
+      'inventory.runtimeConstraints',
+      errors,
+    )
+  ) {
+    return generatorSource;
+  }
+  const rc = inventory.runtimeConstraints;
+  if (rc.packageManager !== 'npm') errors.push('runtimeConstraints.packageManager must be "npm"');
+  if (rc.installCommand !== 'npm ci')
+    errors.push('runtimeConstraints.installCommand must be "npm ci"');
+  if (rc.lockfile !== 'package-lock.json') {
+    errors.push('runtimeConstraints.lockfile must be "package-lock.json"');
+  }
 
   if (pkg) {
-    const genScriptName = inventory.generator?.packageScript;
-    if (pkg.scripts?.[genScriptName] !== inventory.generator?.scriptCommand) {
+    const genScript = inventory.generator.packageScript;
+    if (pkg.scripts?.[genScript] !== inventory.generator.scriptCommand) {
       errors.push(
-        `package.json scripts["${genScriptName}"] mismatch: expected "${inventory.generator?.scriptCommand}", got "${pkg.scripts?.[genScriptName]}"`,
+        `package.json scripts["${genScript}"] mismatch: expected "${inventory.generator.scriptCommand}", got "${pkg.scripts?.[genScript]}"`,
       );
+    }
+    if (inventory.generator.regenerateCommand !== `npm run ${genScript}`) {
+      errors.push(`inventory.generator.regenerateCommand must be "npm run ${genScript}"`);
     }
     if (pkg.scripts?.['contracts:inventory'] !== 'node scripts/check-contract-inventory.mjs') {
       errors.push(
         'package.json scripts["contracts:inventory"] must invoke check-contract-inventory.mjs',
       );
     }
-    if (pkg.engines?.node !== inventory.runtimeConstraints?.enginesNode) {
+    if (inventory.generator.verifyCommand !== 'npm run contracts:inventory') {
+      errors.push('inventory.generator.verifyCommand must be "npm run contracts:inventory"');
+    }
+    if (pkg.engines?.node !== rc.enginesNode) {
       errors.push(
-        `package.json engines.node mismatch: expected "${inventory.runtimeConstraints?.enginesNode}", got "${pkg.engines?.node}"`,
+        `package.json engines.node mismatch: expected "${rc.enginesNode}", got "${pkg.engines?.node}"`,
       );
     }
   }
 
-  if (nvmrc !== null && nvmrc.trim() !== inventory.runtimeConstraints?.nvmrc) {
+  const nvmrc = readText(rootDir, '.nvmrc', errors);
+  if (nvmrc !== null && nvmrc.trim() !== rc.nvmrc) {
+    errors.push(`.nvmrc mismatch: expected "${rc.nvmrc}", got "${nvmrc.trim()}"`);
+  }
+
+  const ciWorkflow = readText(rootDir, '.github/workflows/ci.yml', errors);
+  if (ciWorkflow !== null) {
+    if (!new RegExp(`NODE_VERSION:\\s*['"]${rc.ciNodeVersion}['"]`).test(ciWorkflow)) {
+      errors.push(`.github/workflows/ci.yml NODE_VERSION does not match "${rc.ciNodeVersion}"`);
+    }
+    if (!new RegExp(`run:\\s*${rc.installCommand}\\b`).test(ciWorkflow)) {
+      errors.push(`.github/workflows/ci.yml does not invoke "${rc.installCommand}"`);
+    }
+  }
+
+  if (lock && lock.lockfileVersion !== rc.lockfileVersion) {
     errors.push(
-      `.nvmrc mismatch: expected "${inventory.runtimeConstraints?.nvmrc}", got "${nvmrc.trim()}"`,
+      `package-lock.json lockfileVersion mismatch: expected ${rc.lockfileVersion}, got ${lock.lockfileVersion}`,
     );
   }
 
-  if (lock) {
-    if (lock.lockfileVersion !== inventory.runtimeConstraints?.lockfileVersion) {
-      errors.push(
-        `package-lock.json lockfileVersion mismatch: expected ${inventory.runtimeConstraints?.lockfileVersion}, got ${lock.lockfileVersion}`,
-      );
-    }
+  return generatorSource;
+}
+
+function checkTooling(rootDir, inventory, pkg, lock, generatorSource, errors) {
+  if (
+    !assertExactKeys(
+      inventory.tooling,
+      ['dependencies', 'devDependencies', 'prettier', 'eslint'],
+      'inventory.tooling',
+      errors,
+    )
+  ) {
+    return;
   }
 
-  for (const section of ['dependencies', 'devDependencies']) {
-    const pinned = inventory.tooling?.[section] ?? {};
+  for (const [section, expectedPkgs] of [
+    ['dependencies', ['ajv', 'ajv-formats']],
+    ['devDependencies', ['json-schema-to-typescript', 'prettier']],
+  ]) {
+    const pinned = inventory.tooling[section];
+    if (!assertExactKeys(pinned, expectedPkgs, `inventory.tooling.${section}`, errors)) continue;
     for (const [name, version] of Object.entries(pinned)) {
+      if (!nonEmptyString(version)) {
+        errors.push(`inventory.tooling.${section}.${name} must be a nonempty string`);
+        continue;
+      }
       if (pkg && pkg[section]?.[name] !== version) {
         errors.push(
           `package.json ${section}["${name}"] mismatch: expected "${version}", got "${pkg[section]?.[name]}"`,
@@ -120,78 +230,242 @@ export function checkContractInventory(rootDir = DEFAULT_ROOT) {
     }
   }
 
-  const provenanceFile = inventory.provenance?.provenanceFile ?? 'contracts/PROVENANCE.json';
-  const provenance = readJson(rootDir, provenanceFile, errors);
-  if (provenance) {
-    for (const field of ['sourceRepository', 'sourcePath', 'contractVersion', 'sourceSha']) {
-      if (provenance[field] !== inventory.provenance?.[field]) {
+  const prettier = inventory.tooling.prettier;
+  if (
+    assertExactKeys(
+      prettier,
+      ['configFile', 'ignoreFile', 'generatorInlineOptions'],
+      'inventory.tooling.prettier',
+      errors,
+    )
+  ) {
+    if (prettier.configFile !== '.prettierrc.json') {
+      errors.push('tooling.prettier.configFile must be ".prettierrc.json"');
+    } else {
+      readJson(rootDir, prettier.configFile, errors);
+    }
+    const prettierIgnore =
+      prettier.ignoreFile === '.prettierignore'
+        ? readText(rootDir, prettier.ignoreFile, errors)
+        : (errors.push('tooling.prettier.ignoreFile must be ".prettierignore"'), null);
+    if (
+      prettierIgnore !== null &&
+      !prettierIgnore.split(/\r?\n/).some((line) => line.trim() === `${inventory.outputDirectory}/`)
+    ) {
+      errors.push(`.prettierignore must ignore ${inventory.outputDirectory}/`);
+    }
+    const inline = prettier.generatorInlineOptions;
+    if (
+      assertExactKeys(
+        inline,
+        ['parser', 'singleQuote', 'printWidth'],
+        'inventory.tooling.prettier.generatorInlineOptions',
+        errors,
+      ) &&
+      generatorSource !== null
+    ) {
+      const expectedCall = `parser: '${inline.parser}', singleQuote: ${inline.singleQuote}, printWidth: ${inline.printWidth}`;
+      if (!generatorSource.includes(expectedCall)) {
+        errors.push(`generator Prettier options do not match "${expectedCall}"`);
+      }
+    }
+  }
+
+  const eslint = inventory.tooling.eslint;
+  if (
+    assertExactKeys(eslint, ['configFile', 'ignoredDirectory'], 'inventory.tooling.eslint', errors)
+  ) {
+    if (eslint.configFile !== 'eslint.config.js') {
+      errors.push('tooling.eslint.configFile must be "eslint.config.js"');
+    }
+    if (eslint.ignoredDirectory !== inventory.outputDirectory) {
+      errors.push(`tooling.eslint.ignoredDirectory must match "${inventory.outputDirectory}"`);
+    }
+    const eslintConfig = readText(rootDir, eslint.configFile, errors);
+    if (eslintConfig !== null && !eslintConfig.includes(`'${eslint.ignoredDirectory}'`)) {
+      errors.push(`${eslint.configFile} must ignore '${eslint.ignoredDirectory}'`);
+    }
+  }
+}
+
+function checkProvenanceAndInputs(rootDir, inventory, errors) {
+  if (
+    !assertExactKeys(
+      inventory.provenance,
+      [
+        'provenanceFile',
+        'sourceRepository',
+        'sourcePath',
+        'schemaDirectory',
+        'sourceShaSource',
+        'inputsSource',
+      ],
+      'inventory.provenance',
+      errors,
+    )
+  ) {
+    return null;
+  }
+
+  const invProv = inventory.provenance;
+  const provFile = invProv.provenanceFile;
+  if (provFile !== 'contracts/PROVENANCE.json') {
+    errors.push('provenance.provenanceFile must be "contracts/PROVENANCE.json"');
+  }
+  if (invProv.sourceShaSource !== `${provFile}#sourceSha`) {
+    errors.push(`provenance.sourceShaSource must be "${provFile}#sourceSha"`);
+  }
+  if (invProv.inputsSource !== `${provFile}#files (${invProv.schemaDirectory}/)`) {
+    errors.push(
+      `provenance.inputsSource must be "${provFile}#files (${invProv.schemaDirectory}/)"`,
+    );
+  }
+
+  const provenance = readJson(rootDir, provFile, errors);
+  if (!provenance) return null;
+
+  for (const field of ['sourceRepository', 'sourcePath']) {
+    if (provenance[field] !== invProv[field]) {
+      errors.push(
+        `${provFile} ${field} mismatch: expected "${invProv[field]}", got "${provenance[field]}"`,
+      );
+    }
+  }
+  if (typeof provenance.sourceSha !== 'string' || !/^[0-9a-f]{40}$/.test(provenance.sourceSha)) {
+    errors.push(`${provFile} sourceSha must be a 40-char hex git SHA`);
+  }
+  if (!nonEmptyString(provenance.contractVersion)) {
+    errors.push(`${provFile} contractVersion must be a nonempty string`);
+  }
+
+  const schemaPrefix = 'schemas/';
+  const expectedInputs = Array.isArray(provenance.files)
+    ? provenance.files
+        .map((entry) => entry?.path)
+        .filter((p) => typeof p === 'string' && p.startsWith(schemaPrefix))
+        .map((p) => p.slice(schemaPrefix.length))
+        .sort()
+    : [];
+
+  if (expectedInputs.length === 0 || !expectedInputs.includes('component-registry.json')) {
+    errors.push(
+      `${provFile} files must declare vendored schemas including component-registry.json`,
+    );
+  }
+
+  const actualInputs = sortedDirFiles(join(rootDir, invProv.schemaDirectory));
+  if (!actualInputs) {
+    errors.push(`missing schema directory: ${invProv.schemaDirectory}`);
+  } else {
+    for (const name of expectedInputs) {
+      if (!actualInputs.includes(name)) {
+        errors.push(`missing declared input schema: ${invProv.schemaDirectory}/${name}`);
+      }
+    }
+    for (const name of actualInputs) {
+      if (!expectedInputs.includes(name)) {
+        errors.push(`undeclared input schema in ${invProv.schemaDirectory}: ${name}`);
+      }
+    }
+  }
+
+  return { sourceSha: provenance.sourceSha, inputsCount: expectedInputs.length };
+}
+
+function checkOutputsAndOwnership(rootDir, inventory, errors) {
+  const outputDir = inventory.outputDirectory;
+  if (!nonEmptyString(outputDir)) {
+    errors.push('inventory.outputDirectory must be a nonempty string');
+    return 0;
+  }
+
+  const declaredOutputs = inventory.outputs;
+  if (!Array.isArray(declaredOutputs) || declaredOutputs.length === 0) {
+    errors.push('inventory.outputs must declare at least one generated output');
+  } else {
+    const declaredNames = new Set();
+    for (const output of declaredOutputs) {
+      if (
+        !assertExactKeys(output, ['path', 'kind', 'description'], 'inventory.outputs[]', errors)
+      ) {
+        continue;
+      }
+      if (!nonEmptyString(output.kind) || !nonEmptyString(output.description)) {
+        errors.push(`output entry must have nonempty kind and description: ${output.path}`);
+      }
+      if (!nonEmptyString(output.path) || !output.path.startsWith(`${outputDir}/`)) {
+        errors.push(`declared output outside ${outputDir}: ${output.path}`);
+        continue;
+      }
+      const relName = output.path.slice(outputDir.length + 1);
+      if (declaredNames.has(relName)) {
+        errors.push(`duplicate declared output: ${output.path}`);
+      }
+      declaredNames.add(relName);
+      assertNonEmptyFile(rootDir, output.path, `declared ${output.kind} output`, errors);
+    }
+
+    const actualOutputs = sortedDirFiles(join(rootDir, outputDir));
+    if (!actualOutputs) {
+      errors.push(`missing generated output directory: ${outputDir}`);
+    } else {
+      for (const name of actualOutputs) {
+        if (!declaredNames.has(name)) {
+          errors.push(`undeclared file in ${outputDir}: ${name}`);
+        }
+      }
+    }
+  }
+
+  if (
+    assertExactKeys(
+      inventory.ownership,
+      ['codeownersFile', 'upstreamSource', 'contractsReviewOwners', 'defaultReviewOwners'],
+      'inventory.ownership',
+      errors,
+    )
+  ) {
+    const own = inventory.ownership;
+    for (const [k, v] of Object.entries(own)) {
+      if (!nonEmptyString(v)) errors.push(`inventory.ownership.${k} must be a nonempty string`);
+    }
+    const codeownersText = readText(rootDir, own.codeownersFile, errors);
+    if (codeownersText !== null) {
+      const rules = parseCodeowners(codeownersText);
+      if (rules.get('/contracts/') !== own.contractsReviewOwners) {
         errors.push(
-          `${provenanceFile} ${field} mismatch: expected "${inventory.provenance?.[field]}", got "${provenance[field]}"`,
+          `${own.codeownersFile} /contracts/ routing mismatch: expected "${own.contractsReviewOwners}", got "${rules.get('/contracts/')}"`,
+        );
+      }
+      if (rules.get('*') !== own.defaultReviewOwners) {
+        errors.push(
+          `${own.codeownersFile} * default routing mismatch: expected "${own.defaultReviewOwners}", got "${rules.get('*')}"`,
         );
       }
     }
   }
 
-  const schemaDir = inventory.provenance?.schemaDirectory ?? 'contracts/v1/schemas';
-  const expectedInputs = [...(inventory.provenance?.inputs ?? [])].sort();
-  const actualInputs = sortedDirFiles(join(rootDir, schemaDir));
-  if (!actualInputs) {
-    errors.push(`missing schema directory: ${schemaDir}`);
-  } else {
-    for (const name of expectedInputs) {
-      if (!actualInputs.includes(name))
-        errors.push(`missing declared input schema: ${schemaDir}/${name}`);
-    }
-    for (const name of actualInputs) {
-      if (!expectedInputs.includes(name))
-        errors.push(`undeclared input schema in ${schemaDir}: ${name}`);
-    }
+  return Array.isArray(declaredOutputs) ? declaredOutputs.length : 0;
+}
+
+export function checkContractInventory(rootDir = DEFAULT_ROOT) {
+  const errors = [];
+  const inventory = readJson(rootDir, INVENTORY_PATH, errors);
+  if (!inventory) {
+    throw new Error(`Contract inventory check FAILED:\n  - ${errors.join('\n  - ')}`);
+  }
+  assertExactKeys(inventory, EXPECTED_TOP_KEYS, 'inventory', errors);
+  if (!nonEmptyString(inventory.inventoryVersion) || !nonEmptyString(inventory.family)) {
+    errors.push('inventoryVersion and family must be nonempty strings');
   }
 
-  const outputDir = inventory.outputDirectory ?? 'src/contracts/generated';
-  const declaredOutputs = inventory.outputs ?? [];
-  if (!Array.isArray(declaredOutputs) || declaredOutputs.length === 0) {
-    errors.push('inventory.outputs must declare at least one generated output');
-  }
-  const declaredNames = new Set();
-  for (const output of declaredOutputs) {
-    if (typeof output?.path !== 'string' || !output.path.startsWith(`${outputDir}/`)) {
-      errors.push(`declared output outside ${outputDir}: ${output?.path}`);
-      continue;
-    }
-    const relName = output.path.slice(outputDir.length + 1);
-    declaredNames.add(relName);
-    assertNonEmptyFile(
-      rootDir,
-      output.path,
-      `declared ${output.kind ?? 'generated'} output`,
-      errors,
-    );
-  }
+  const pkg = readJson(rootDir, 'package.json', errors);
+  const lock = readJson(rootDir, 'package-lock.json', errors);
 
-  const actualOutputs = sortedDirFiles(join(rootDir, outputDir));
-  if (!actualOutputs) {
-    errors.push(`missing generated output directory: ${outputDir}`);
-  } else {
-    for (const name of actualOutputs) {
-      if (!declaredNames.has(name)) {
-        errors.push(`undeclared file in ${outputDir}: ${name}`);
-      }
-    }
-  }
-
-  const prettierIgnore = readText(rootDir, '.prettierignore', errors);
-  if (
-    prettierIgnore !== null &&
-    !prettierIgnore.split(/\r?\n/).some((line) => line.trim() === `${outputDir}/`)
-  ) {
-    errors.push(`.prettierignore must ignore ${outputDir}/`);
-  }
-
-  const eslintConfig = readText(rootDir, 'eslint.config.js', errors);
-  if (eslintConfig !== null && !eslintConfig.includes(`'${outputDir}'`)) {
-    errors.push(`eslint.config.js must ignore '${outputDir}'`);
-  }
+  const generatorSource = checkGeneratorAndRuntime(rootDir, inventory, pkg, lock, errors);
+  checkTooling(rootDir, inventory, pkg, lock, generatorSource ?? null, errors);
+  const provSummary = checkProvenanceAndInputs(rootDir, inventory, errors);
+  const outputsCount = checkOutputsAndOwnership(rootDir, inventory, errors);
 
   if (errors.length > 0) {
     throw new Error(
@@ -200,10 +474,10 @@ export function checkContractInventory(rootDir = DEFAULT_ROOT) {
   }
 
   return {
-    generator: generatorPath,
-    sourceSha: inventory.provenance.sourceSha,
-    inputsCount: expectedInputs.length,
-    outputsCount: declaredOutputs.length,
+    generator: inventory.generator.path,
+    sourceSha: provSummary.sourceSha,
+    inputsCount: provSummary.inputsCount,
+    outputsCount,
   };
 }
 
