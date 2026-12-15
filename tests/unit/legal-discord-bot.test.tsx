@@ -18,6 +18,8 @@ describe('Discord bot policies', () => {
     );
     expect(container.querySelector('#discord-bot-privacy')).not.toBeNull();
     expect(container.querySelector('#discord-bot-terms')).not.toBeNull();
-    expect(screen.getByText(/does not read message content/i)).toBeTruthy();
+    expect(
+      screen.getByText(/reads message content only in threads of the\s+#resources channel/i),
+    ).toBeTruthy();
   });
 });

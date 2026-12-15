@@ -11,8 +11,7 @@
  */
 import { DataError } from './errors';
 
-export const DEFAULT_TEAM_API_URL =
-  'https://pick-your-ai-discord-bridge.completedottech.workers.dev';
+export const DEFAULT_TEAM_API_URL = 'https://bridge.pickyour.ai';
 
 export const TEAM_SCHEMA_VERSION = 1;
 
@@ -62,7 +61,7 @@ export interface TeamList {
 
 const MALFORMED = 'The team list is in a format this page does not understand.';
 
-/** Base URL from `VITE_TEAM_API_URL`, falling back to the bridge's workers.dev address. */
+/** Base URL from `VITE_TEAM_API_URL`, falling back to the bridge's address (bridge.pickyour.ai). */
 export function teamApiUrl(env: { VITE_TEAM_API_URL?: string } = import.meta.env): string {
   const raw = env.VITE_TEAM_API_URL?.trim() || DEFAULT_TEAM_API_URL;
   return raw.replace(/\/+$/, '');

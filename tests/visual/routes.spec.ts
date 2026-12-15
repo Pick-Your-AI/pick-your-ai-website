@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const routes = [
   { name: 'home', path: '/', heading: /Great AI starts\s*with the right stack/i },
-  { name: 'builder', path: '/builder', heading: /Choose your parts/i },
+  { name: 'builder', path: '/builder', heading: /Build your stack/i },
   { name: 'catalog-model', path: '/catalog/model', heading: /Choose an AI model/i },
 ];
 

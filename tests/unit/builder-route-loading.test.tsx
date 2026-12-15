@@ -22,8 +22,8 @@ it('renders the builder identity while the editor module is still loading', asyn
       <BuilderRoute />
     </MemoryRouter>,
   );
-  expect(screen.getByRole('heading', { level: 1, name: 'Choose your parts' })).toBeInTheDocument();
-  expect(screen.getByText(/One row per component slot/)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Build your stack' })).toBeInTheDocument();
+  expect(screen.getByText(/Make the required choices and you have a stack/)).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent('Loading the parts register…');
   expect(screen.queryByText('Editor loaded')).not.toBeInTheDocument();
 

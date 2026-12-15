@@ -50,9 +50,10 @@ describe('incomplete build wording', () => {
     show();
     const panel = await screen.findByTestId('overall-status');
     await waitFor(() => expect(panel).toHaveTextContent('Incomplete'));
-    expect(panel).toHaveTextContent('0 of 4 required choices made');
+    expect(panel).toHaveTextContent('required choices are still open');
     expect(panel).toHaveTextContent('Provisional inference');
-    expect(panel).toHaveTextContent('Choose workload');
+    // Guidance now names the workload from coverage, and never lists the rule's four kinds.
+    expect(panel).toHaveTextContent('Choose the workload you want to support.');
     // The frozen presence rule still fails; incompleteness is presentation only.
     expect(await screen.findAllByText('Fail')).not.toHaveLength(0);
   });
