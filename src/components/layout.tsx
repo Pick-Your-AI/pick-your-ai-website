@@ -4,6 +4,7 @@ import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
 import { useBuilder } from '../app/builder-context';
+import { applyRouteMeta } from '../app/route-meta';
 import { LAYERS } from '../lib/layers';
 import { Icon, IconSprite } from './icon';
 import { ToastProvider } from './feedback';
@@ -20,6 +21,7 @@ const NAV = [
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
+const LEADERBOARD_URL = 'https://leaderboard.pickyour.ai';
 
 export function Brand({ className = 'brand' }: { className?: string }) {
   return (
@@ -116,6 +118,9 @@ function Header() {
               {n.label}
             </NavLink>
           ))}
+          <a href={LEADERBOARD_URL} className="nav-link">
+            Leaderboard
+          </a>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
@@ -181,12 +186,14 @@ function Footer() {
             <Link to="/builder">Stack builder</Link>
             <Link to="/catalog">Component catalog</Link>
             <Link to="/templates">Starter stacks</Link>
+            <a href={LEADERBOARD_URL}>Contributor leaderboard</a>
           </div>
           <div className="footer-column">
             <h2>Learn</h2>
             <Link to="/methodology#compatibility">Compatibility rules</Link>
             <Link to="/methodology">How it works</Link>
             <Link to="/about">About the concept</Link>
+            <Link to="/team">Team</Link>
             <Link to="/legal">Privacy &amp; terms</Link>
           </div>
           <div className="footer-column">
@@ -307,6 +314,16 @@ export function RouteFocus() {
   return null;
 }
 
+/** Synchronizes document title, description, canonical, OG/Twitter, and robots metadata on navigation. */
+export function RouteMeta() {
+  const { pathname } = useLocation();
+  // Layout effect ensures route-level defaults run before child detail effects refine item heads.
+  useLayoutEffect(() => {
+    applyRouteMeta(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function Layout() {
   return (
     <ToastProvider>
@@ -324,6 +341,7 @@ export function Layout() {
       <ScrollRestoration />
       <HoldRouteScroll />
       <RouteFocus />
+      <RouteMeta />
     </ToastProvider>
   );
 }

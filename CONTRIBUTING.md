@@ -27,17 +27,18 @@ The [organization contributing rules](https://github.com/Pick-Your-AI/.github/bl
 
 ## Access and roles
 
-Access is granted through the Pick-Your-AI GitHub teams. The model below was reported in [PR #317](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/317) on 2026-10-19; current GitHub team and repository settings govern installed permissions. Parent teams under `Organization Maintainers` get Triage; push access is held by the child teams listed below.
+Access is granted through the Pick-Your-AI GitHub teams. The model below was first reported in [PR #317](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/317); current GitHub team and repository settings govern installed permissions. Parent teams under `Organization Maintainers` get Triage; push access is held by the child teams listed below.
 
-| Role                                                      | Who                                                    | Access to this repository                               |
-| --------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
-| Lead Maintainers (`Lead Maintainers - Main Website` team) | @CompleteDotTech, @BunsDev                             | Admin                                                   |
-| Site team (`Main Website` for this repository)            | @CompleteDotTech, @karutoil, @BunsDev, @pushingsquares | Write                                                   |
-| `Websites` parent team                                    | Members of the child teams above                       | Triage                                                  |
-| Early contributors (`early-contributors` team)            | Members of the `early-contributors` team               | Write, on branches named `contrib/<your-login>/<topic>` |
-| Other contributors                                        | Anyone else                                            | Fork and pull request                                   |
+| Role                   | Team                                                                                                        | Access to this repository                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Lead maintainers       | [Lead Maintainers - Main Website](https://github.com/orgs/Pick-Your-AI/teams/lead-maintainers-main-website) | Maintain                                                |
+| Site team              | [Main Website](https://github.com/orgs/Pick-Your-AI/teams/main-website)                                     | Write                                                   |
+| Website maintainers    | [Maintainers - Main Website](https://github.com/orgs/Pick-Your-AI/teams/maintainers-main-website)           | Maintain                                                |
+| `Websites` parent team | [Websites](https://github.com/orgs/Pick-Your-AI/teams/websites)                                             | Triage                                                  |
+| Early contributors     | [Early Contributors](https://github.com/orgs/Pick-Your-AI/teams/early-contributors)                         | Write, on branches named `contrib/<your-login>/<topic>` |
+| Other contributors     | Anyone else                                                                                                 | Fork and pull request                                   |
 
-The team names above were aligned on 2026-10-29; the listed people remain the historical PR #317 snapshot, not a current roster. For team-membership requests, consult the current GitHub team maintainers and the [accepted delegation record](https://github.com/Pick-Your-AI/.github/issues/18). Organization administrators retain the authority described in the organization contributing rules. Team membership grants access but does not waive the review and CI requirements above.
+Access levels were read back from GitHub on 2026-12-14; current team and repository settings govern. Team pages list current members. To join a team, start in the Pick Your AI Discord: request the GitHub organization through the bot, then use the bot's team picker, where the team's leads and maintainers vote. Nobody is added to a team by direct invitation. See also the [accepted delegation record](https://github.com/Pick-Your-AI/.github/issues/18). Organization administrators retain the authority described in the organization contributing rules. Team membership grants access but does not waive the review and CI requirements above.
 
 ## npm scripts
 
@@ -51,7 +52,8 @@ The team names above were aligned on 2026-10-29; the listed people remain the hi
 | `typecheck`               | `tsc -b` in strict mode                                                        |
 | `contracts:verify`        | Check vendored contract hashes (`-- --upstream` also compares with GitHub)     |
 | `contracts:update`        | Re-vendor `contracts/v1` (`-- --ref <sha>`)                                    |
-| `contracts:types`         | Regenerate TypeScript types from the JSON Schemas                              |
+| `contracts:types`         | Regenerate TypeScript types, validators, and declarations from JSON Schemas    |
+| `contracts:inventory`     | Offline check of declared generator, constraints, provenance SHA, and outputs  |
 | `test`                    | Vitest unit and integration tests                                              |
 | `test:e2e`                | Playwright smoke and axe accessibility tests against `vite preview`            |
 | `audit`                   | `npm audit` for production dependencies (high and above)                       |
@@ -62,7 +64,7 @@ The contract is owned by the research repository. To adopt a new upstream versio
 
 1. Get the change merged upstream (governed by research issue #40).
 2. `npm run contracts:update -- --ref <new sha>` then `npm run contracts:types`.
-3. Fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
+3. Run `npm run contracts:inventory` (checks generator, runtime/lockfile pins, `PROVENANCE.json` agreement, and declared outputs), fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
 
 See `docs/DATA_INTEGRATION.md` for the full process.
 
@@ -95,6 +97,11 @@ including unresolved, vacant, pending-acceptance or inaccessible roles; membersh
 team-management status and repository permissions do not establish accepted
 operational ownership. Keep owner placeholders for the final fallback. Do not
 silently skip an unresolved role or treat a proposed mapping as accepted.
+
+The `Main Website` team has no GitHub team maintainer yet, so the maintainer stage
+is vacant. Its [approved interim fallback](https://github.com/Pick-Your-AI/.github/blob/main/docs/governance/DECISIONS.md#interim-fallbacks)
+is `Lead Maintainers - Main Website`, which also reviews changes under `CODEOWNERS`.
+Record the vacancy when you use it.
 
 An operator with read access must refresh the private snapshot before resolving:
 
