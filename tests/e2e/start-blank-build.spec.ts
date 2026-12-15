@@ -22,11 +22,12 @@ test('the landing call to action starts a blank build, not a preselected stack',
   // An empty canvas: the status strip reports incompleteness, not a compatibility verdict.
   const status = page.getByTestId('overall-status');
   await expect(status).toContainText('Incomplete');
-  await expect(status).toContainText('0 of 4 required choices made');
+  await expect(status).toContainText('required choices are still open');
 
   // No component row carries a selection, so nothing was seeded.
-  const selected = await page.getByRole('region', { name: 'Scrollable parts table' }).innerText();
-  expect(selected).not.toMatch(/Remove .* from your stack/);
+  // An empty build opens on the first-run panel, which exists only at zero selections.
+  await expect(page.getByRole('heading', { name: 'What are you building?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /from your stack/ })).toHaveCount(0);
 
   // And the selected-row count in the status strip is zero.
   const summary = await status.innerText();
