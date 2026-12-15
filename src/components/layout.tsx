@@ -4,6 +4,7 @@ import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
 import { useBuilder } from '../app/builder-context';
+import { applyRouteMeta } from '../app/route-meta';
 import { LAYERS } from '../lib/layers';
 import { Icon, IconSprite } from './icon';
 import { ToastProvider } from './feedback';
@@ -254,6 +255,15 @@ export function RouteFocus() {
   return null;
 }
 
+/** Synchronizes document title, description, canonical, OG/Twitter, and robots metadata on navigation. */
+export function RouteMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    applyRouteMeta(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function Layout() {
   return (
     <ToastProvider>
@@ -269,6 +279,7 @@ export function Layout() {
       <Footer />
       <ScrollRestoration />
       <RouteFocus />
+      <RouteMeta />
     </ToastProvider>
   );
 }
