@@ -157,14 +157,46 @@ describe('builder selection controls', () => {
     expect(screen.queryByRole('button', { name: 'Restore revision 2 as new revision' })).toBeNull();
   });
 
+  it('re-enables a switched-off required kind from the next-step row', async () => {
+    const build = setEnabled(apiChat(), 'sel_model', false);
+    const { apply } = show(build);
+
+    const next = await screen.findByTestId('next-step');
+    expect(next).toHaveTextContent(/Re-enable .* it is turned off/i);
+    await userEvent.click(within(next).getByRole('button', { name: /Re-enable/ }));
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    const [change, summary] = apply.mock.calls[0] as [(b: BuildSnapshot) => BuildSnapshot, string];
+    expect(summary).toMatch(/Enabled/);
+    expect(change(build).selections.find((s) => s.id === 'sel_model')?.enabled).toBe(true);
+  });
+
+  it('keeps the waiting-on hint when only a secondary of the kind is enabled', async () => {
+    const build = addOrReplace(
+      setEnabled(apiChat(), 'sel_model', false),
+      item('model', 'open-8b'),
+      BY_ID,
+      { additional: true },
+    );
+    show(build);
+    expect(
+      await screen.findAllByText(/waiting on: .*AI Model/i, {}, { timeout: 5000 }),
+    ).not.toHaveLength(0);
+  });
+
   it('reports why a draft cannot be shared instead of throwing', async () => {
     // One selection: a schema-valid BuildSnapshot needs two, so export (and therefore the share
     // fragment) is rejected.
-    const build = createBuild({
-      id: 'build.test.one',
-      catalogSnapshotId: 'catalog.demo.1',
-      now: NOW,
-    });
+    // (An empty draft opens on the first-run panel, which hides share/export entirely.)
+    const build = addOrReplace(
+      createBuild({
+        id: 'build.test.one',
+        catalogSnapshotId: 'catalog.demo.1',
+        now: NOW,
+      }),
+      item('workload', 'support-chat'),
+      BY_ID,
+    );
     const { apply } = show(build);
 
     await userEvent.click(await screen.findByRole('button', { name: /Copy share link/ }));
