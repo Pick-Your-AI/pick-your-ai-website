@@ -8,6 +8,7 @@ import { applyRouteMeta } from '../app/route-meta';
 import { LAYERS } from '../lib/layers';
 import { Icon, IconSprite } from './icon';
 import { ToastProvider } from './feedback';
+import { CrmRecognition } from './crm';
 
 const NAV = [
   { to: '/', label: 'Discover', end: true },
@@ -275,6 +276,7 @@ export function Layout() {
       </a>
       <DemoBanner />
       <Header />
+      <CrmRecognition />
       <main id="main">
         <Outlet />
       </main>
