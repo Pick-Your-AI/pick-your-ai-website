@@ -31,7 +31,7 @@ test('CES demo: one-GPU starter shows the scripted verdict and cost', async ({ p
   await expect(page).toHaveURL(/\/builder$/);
 
   // The builder must open at the top with focus on its heading, so the status strip is in view.
-  await expect(page.getByRole('heading', { level: 1, name: 'Choose your parts' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Build your stack' })).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
   // Step 3: "three of the seven layers" and the status strip verdict. The verdict and the cost
@@ -49,7 +49,8 @@ test('CES demo: one-GPU starter shows the scripted verdict and cost', async ({ p
   for (const rule of UNKNOWN_RULES) {
     const finding = page.locator('.pfinding', { hasText: rule });
     await expect(finding).toBeVisible();
-    await expect(finding.locator('.pfinding-meta')).toHaveText(/^\s*Error\s*Unknown\s*$/);
+    await expect(finding.locator('.pfinding-meta')).toHaveText(/^\s*Unknown\s*$/);
+    await expect(finding.locator('.pfinding-why')).toContainText(`${rule} · severity error`);
   }
 
   // Step 5: the total keeps its synthetic labels next to the amount.

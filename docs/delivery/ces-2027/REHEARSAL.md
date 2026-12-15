@@ -9,10 +9,10 @@ Status: **rehearsal evidence for review**, for [website #359](https://github.com
 The guard fails if one of these values changes:
 
 - The starter card price: "$793.00 per 30 days · illustrative".
-- After Enter on **Use this build**: `/builder` opens at the top, with focus on the "Choose your parts" heading.
+- After Enter on **Use this build**: `/builder` opens at the top, with focus on the "Build your stack" heading.
 - The header layer counter: "3 of 7 layers selected".
 - The status strip: "Unknowns — 2 checks unknown", "Unknown is not a pass.", Required 9/9, Selected 10, Est. monthly $793.00, Unknown checks 2.
-- The two findings `rule.vram.estimate.fit` and `rule.vram.per.device.fit`, each with severity Error and outcome Unknown.
+- The two findings `rule.vram.estimate.fit` and `rule.vram.per.device.fit`, each with outcome `Unknown` on the badge and `{rule_id} · severity error` inside collapsed **Why this applies**.
 - The total: "$793.00", "/30 days · synthetic estimate", "Not a quote · synthetic demo pricebook".
 - On `/summary`, opened with the Summary link: "45 rule outcomes for revision 1: 19 pass, 0 fail, 2 unknown, 24 not applicable. Readiness: Blocked."; the parts Demo Open 8B, Demo Serve and Demo C24 GPU; "Requested context tokens: 4,096"; "$793.00 / 30 days"; the compute row 720 GPU-hours × $1.10 = $792.00; the "Demo data." notice.
 
@@ -39,7 +39,7 @@ Steps:
 
 ## Rehearsal — 2026-12-10
 
-Build checked: `https://pickyour.ai/version.json` reported commit `e455d97c7900616451bd08b7fbeb9e5031a23474`, built 2026-12-09T14:53:12Z, `dataMode: "fixture"`, contract `1.0.0` @ `d4bdca479f78`. This was `main` at the time of the run.
+Build checked: `https://pickyour.ai/version.json` reported commit `e455d97c7900616451bd08b7fbeb9e5031a23474`, built 2026-12-09T14:53:12Z, `dataMode: "fixture"`, contract `1.0.0` @ `d4bdca479f78`. This was `main` at the time of the run; this 2026-12-10 live run (`e455d97`) predates PR #399 (merged 2026-12-14), which updated the builder heading to "Build your stack" and moved finding severity into collapsed **Why this applies**.
 
 The offline card and the PR #367 checklist name the older build `9d0558bb1be3c2633d94bebb3dcaf030e5957419`. All values that they quote still matched at `e455d97`. A person must approve any change to the build line on the card.
 
@@ -61,12 +61,13 @@ We also ran an extra script, not in the repository, on the local build. It used 
   - **Until the fix is deployed,** if the builder opens in the middle of the page, scroll to the top before you point at the status strip. After deploy, check this again on the live site and on a real phone.
 - On a phone-size screen, the status strip and the total are not on the screen at the same time. Scroll down to the total after you read the verdict.
 - The starter card shows "—" until its price loads. Wait for "$793.00" before you point at it.
-- The two findings show severity **Error** and outcome **Unknown**. Say "an error-level rule that we could not decide", not "it failed".
+- The two findings display outcome **Unknown** on the badge, while severity **error** lives inside collapsed **Why this applies**. Say "two unknown checks that block readiness", or expand **Why this applies** before citing error-level severity.
 
 ### Not done
 
 These items in #359 stay open. A person must do them.
 
+- **Fresh live rehearsal after PR #399.** The 2026-12-10 live run (`e455d97`) predates PR #399 (merged 2026-12-14). A fresh live rehearsal on a post-`#399` build is required before CES.
 - **Physical phone.** Row 2 and the local runs are emulation only. Rehearse on a real phone and record the model, OS version and browser version.
 - **Fresh desktop VM.** Row 1 used an existing browser profile with no site storage, not a fresh VM.
 - **Safari and Firefox.** We used only Chromium-based browsers.
