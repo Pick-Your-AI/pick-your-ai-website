@@ -57,7 +57,7 @@ describe('CRM recognition consent', () => {
   });
 
   it('stays quiet on a first visit with the CRM source but no medium', () => {
-    show(`/${EMAIL}`);
+    show('/?utm_source=pickyour-crm');
     expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
     expect(crmScripts()).toHaveLength(0);
     expect((window as { mt?: unknown }).mt).toBeUndefined();
