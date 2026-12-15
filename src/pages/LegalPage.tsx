@@ -9,7 +9,7 @@ import { teamApiUrl } from '../data/team';
 
 const TEAM_HOST = new URL(teamApiUrl()).host;
 
-const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const ORG_URL = 'https://github.com/Pick-Your-AI';
 const ORG_REPO = 'https://github.com/Pick-Your-AI/.github';
 
