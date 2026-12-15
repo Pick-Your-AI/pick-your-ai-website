@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router';
 import {
   CONSENT_EVENT,
   NOTE_SLOT,
+  hasFragment,
   loadCrm,
   readConsent,
   shouldAsk,
@@ -17,12 +18,17 @@ import {
 export function useCrmConsent(): CrmConsent {
   const [consent, setConsent] = useState<CrmConsent>(() => readConsent());
   useEffect(() => {
-    const onChange = () => setConsent(readConsent());
-    window.addEventListener(CONSENT_EVENT, onChange);
-    window.addEventListener('storage', onChange);
+    // Use the choice the event carries: if storage could not save it, re-reading storage would be stale.
+    const onChoice = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      setConsent(detail === 'yes' || detail === 'no' ? detail : readConsent());
+    };
+    const onStorage = () => setConsent(readConsent());
+    window.addEventListener(CONSENT_EVENT, onChoice);
+    window.addEventListener('storage', onStorage);
     return () => {
-      window.removeEventListener(CONSENT_EVENT, onChange);
-      window.removeEventListener('storage', onChange);
+      window.removeEventListener(CONSENT_EVENT, onChoice);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
   return consent;
@@ -34,12 +40,14 @@ export function CrmRecognition() {
   const location = useLocation();
   const [asking] = useState(() => shouldAsk(location.search, consent));
   const [answered, setAnswered] = useState(false);
+  const fragment = hasFragment(location.hash);
 
   useEffect(() => {
-    if (consent !== 'yes') return;
+    // A share link carries the build in its fragment, and a page view would send the full address.
+    if (consent !== 'yes' || fragment) return;
     loadCrm();
     trackPage();
-  }, [consent, location.pathname]);
+  }, [consent, location.pathname, fragment]);
 
   if (!asking || answered) return null;
   const choose = (value: 'yes' | 'no') => {
