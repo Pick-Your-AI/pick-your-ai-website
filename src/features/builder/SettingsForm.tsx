@@ -5,6 +5,8 @@ import { type FieldDef, settingsFields } from '../../lib/schema-fields';
 
 type Values = Record<string, unknown>;
 
+const DECIMAL_INPUT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
 function toInput(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (Array.isArray(value)) return value.join(', ');
@@ -17,9 +19,9 @@ function parse(field: FieldDef, raw: string): unknown {
   switch (field.type) {
     case 'integer':
     case 'number':
-      // Number() reads the whole entry. parseInt() stopped at the first other character, so
-      // "2,000" became 2 and "1.5" became 1 with no message.
-      return Number(v);
+      // Validate decimal/exponent grammar before Number() so non-decimal literals (0x/0b/0o)
+      // pasted into the text field are rejected instead of silently converted.
+      return DECIMAL_INPUT.test(v) ? Number(v) : Number.NaN;
     case 'boolean':
       return v === 'true';
     case 'string-array':
@@ -122,7 +124,9 @@ export function SettingsForm({
               <input
                 {...common}
                 className="control-input"
-                inputMode={f.type === 'integer' || f.type === 'number' ? 'decimal' : undefined}
+                inputMode={
+                  f.type === 'integer' ? 'numeric' : f.type === 'number' ? 'decimal' : undefined
+                }
                 value={draft[f.key] ?? ''}
                 placeholder={
                   f.key.includes('credential') || f.key.endsWith('_key_ref')

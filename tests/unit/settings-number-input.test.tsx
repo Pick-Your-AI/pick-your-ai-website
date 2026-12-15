@@ -30,6 +30,34 @@ describe('SettingsForm number fields', () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it.each(['0x10', '0XFF', '0b101', '0o77', '-0x10'])(
+    'rejects pasted non-decimal literal "%s" instead of converting it',
+    async (pasted) => {
+      const user = userEvent.setup();
+      const onApply = vi.fn();
+      render(<SettingsForm kind="workload" values={{}} onApply={onApply} onCancel={() => {}} />);
+      const input = screen.getByLabelText(/requests per day/i);
+      await user.click(input);
+      await user.paste(pasted);
+      await user.click(screen.getByRole('button', { name: 'Apply settings' }));
+      expect(onApply).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Enter a number.')).toBeInTheDocument();
+    },
+  );
+
+  it('rejects pasted hex literals in decimal number fields too', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<SettingsForm kind="storage" values={{}} onApply={onApply} onCancel={() => {}} />);
+    const input = screen.getByLabelText(/provisioned/i);
+    await user.click(input);
+    await user.paste('0x1a');
+    await user.click(screen.getByRole('button', { name: 'Apply settings' }));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('still accepts valid entries', async () => {
     const onApply = await submit('workload', /requests per day/i, ' 2000 ');
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: 2000 }));
