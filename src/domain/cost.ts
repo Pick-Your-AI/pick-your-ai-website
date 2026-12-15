@@ -26,7 +26,11 @@ interface Projection {
   assumptions: string[];
 }
 
-function trimDecimal(n: number): string {
+const OVERFLOW_MESSAGE =
+  'Projected usage exceeds the supported numeric range; left unpriced rather than estimated.';
+
+function trimDecimal(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
   // Usage projections are counts/ratios of integers; format to at most 6 places.
   return decimalString(Number(n.toFixed(6)), 6).replace(/\.?0+$/, '') || '0';
 }
@@ -50,26 +54,33 @@ function project(
       if (requests === undefined || per === undefined) {
         return 'Set requests per day and average tokens in the build objectives to project token usage.';
       }
+      const quantity = trimDecimal((requests * periodDays * per) / 1_000_000);
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal((requests * periodDays * per) / 1_000_000),
+        quantity,
         assumptions: [
           `${requests} requests/day × ${periodDays} days × ${per} ${meter === 'output_tokens_1m' ? 'output' : 'input'} tokens; no caching or retries modelled.`,
         ],
       };
     }
-    case 'request':
+    case 'request': {
       if (requests === undefined) return 'Set requests per day to project request volume.';
+      const projected = requests * periodDays;
+      if (!Number.isFinite(projected)) return OVERFLOW_MESSAGE;
       return {
-        quantity: String(requests * periodDays),
+        quantity: decimalString(projected, 0),
         assumptions: [`${requests} requests/day × ${periodDays} days.`],
       };
+    }
     case 'gpu_hour': {
       if (item.kind === 'training_compute') {
         const budget = settings.gpu_hours_budget;
         if (budget === undefined)
           return 'Set a GPU-hours budget on the training compute selection.';
+        const quantity = trimDecimal(budget);
+        if (quantity === null) return OVERFLOW_MESSAGE;
         return {
-          quantity: trimDecimal(budget),
+          quantity,
           assumptions: ['Training GPU hours equal the selected budget.'],
         };
       }
@@ -77,8 +88,10 @@ function project(
       // Both explicit and default hours are monthly before the period is prorated below.
       const hours = settings.reserved_hours_per_month ?? 24 * 30;
       const devices = typeof spec.accelerator_count === 'number' ? spec.accelerator_count : 1;
+      const quantity = trimDecimal(instances * devices * hours * (periodDays / 30));
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal(instances * devices * hours * (periodDays / 30)),
+        quantity,
         assumptions: [
           `${instances} instance(s) × ${devices} accelerator(s) × ${hours} h/month; always-on.`,
         ],
@@ -87,16 +100,20 @@ function project(
     case 'cpu_hour': {
       const instances = settings.instances ?? 1;
       const hours = settings.reserved_hours_per_month ?? 24 * 30;
+      const quantity = trimDecimal(instances * hours * (periodDays / 30));
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal(instances * hours * (periodDays / 30)),
+        quantity,
         assumptions: ['Always-on instances.'],
       };
     }
     case 'storage_gb_month': {
       const gb = settings.provisioned_gb;
       if (gb === undefined) return 'Set provisioned GB on the storage selection.';
+      const quantity = trimDecimal(gb * (periodDays / 30));
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal(gb * (periodDays / 30)),
+        quantity,
         assumptions: [`${gb} GB provisioned for the period.`],
       };
     }
