@@ -671,9 +671,15 @@ export function PartList({
                           </td>
                           <td className="num" data-label="Est. cost">
                             {price.amount === null ? (
-                              <span className="pchip pchip-unknown" title={price.note}>
-                                Unknown
-                              </span>
+                              /* Design phase 6: an Unknown states its cause, not just the word. */
+                              <>
+                                <span className="pchip pchip-unknown" title={price.note}>
+                                  Unknown
+                                </span>
+                                {price.note ? (
+                                  <span className="pchip-cause">{price.note}</span>
+                                ) : null}
+                              </>
                             ) : price.included ? (
                               <span
                                 className={price.label.endsWith('*') ? 'pchip' : 'dim'}

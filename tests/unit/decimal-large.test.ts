@@ -57,4 +57,47 @@ describe('cost estimate with schema-valid huge settings', () => {
     );
     expect(validateContract('CostEstimate', q).ok).toBe(true);
   });
+
+  it('leaves overflowing projections unpriced with a warning instead of throwing', () => {
+    const base = apiChat();
+    const b = {
+      ...base,
+      objectives: {
+        ...base.objectives,
+        requests_per_day: 1e308,
+        avg_input_tokens: 1_000_000,
+        avg_output_tokens: 1_000_000,
+      },
+    };
+    const q = estimateCost(b, BY_ID, DEMO_PRICEBOOK, { now: NOW, periodDays: 30 });
+    expect(q.line_items).toEqual([]);
+    expect(q.coverage).toBe('unknown');
+    expect(q.unpriced_selection_ids).toContain('sel_model');
+    expect(q.warnings.some((w) => w.includes('exceeds the supported numeric range'))).toBe(true);
+    expect(validateContract('CostEstimate', q).ok).toBe(true);
+  });
+
+  it('leaves overflowing request-meter projections unpriced without throwing', () => {
+    const base = apiChat();
+    const sel = base.selections.find((s) => s.kind === 'model')!;
+    const requestRate = {
+      ...DEMO_PRICEBOOK.rates[0]!,
+      id: 'rate.demo.aurora-large.request',
+      catalog_item_id: sel.catalog_item_id,
+      catalog_item_version: sel.catalog_item_version,
+      meter: 'request' as const,
+      unit_price: { amount: '0.01', currency: 'USD' },
+    };
+    const pricebook = { ...DEMO_PRICEBOOK, rates: [requestRate] };
+    const b = {
+      ...base,
+      objectives: { ...base.objectives, requests_per_day: 1e308 },
+    };
+    const q = estimateCost(b, BY_ID, pricebook, { now: NOW, periodDays: 30 });
+    expect(q.line_items).toEqual([]);
+    expect(q.coverage).toBe('unknown');
+    expect(q.unpriced_selection_ids).toContain(sel.id);
+    expect(q.warnings.some((w) => w.includes('exceeds the supported numeric range'))).toBe(true);
+    expect(validateContract('CostEstimate', q).ok).toBe(true);
+  });
 });
