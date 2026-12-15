@@ -1,0 +1,75 @@
+{
+  "inventoryVersion": "1.0.0",
+  "family": "website-contract-artifacts",
+  "generator": {
+    "path": "scripts/generate-contract-types.mjs",
+    "packageScript": "contracts:types",
+    "scriptCommand": "node scripts/generate-contract-types.mjs",
+    "regenerateCommand": "npm run contracts:types",
+    "verifyCommand": "npm run contracts:inventory"
+  },
+  "runtimeConstraints": {
+    "enginesNode": ">=22",
+    "nvmrc": "22",
+    "ciNodeVersion": "22",
+    "packageManager": "npm",
+    "installCommand": "npm ci",
+    "lockfile": "package-lock.json",
+    "lockfileVersion": 3
+  },
+  "tooling": {
+    "dependencies": {
+      "ajv": "8.20.0",
+      "ajv-formats": "3.0.1"
+    },
+    "devDependencies": {
+      "json-schema-to-typescript": "16.0.0",
+      "prettier": "3.10.2"
+    },
+    "prettier": {
+      "configFile": ".prettierrc.json",
+      "ignoreFile": ".prettierignore",
+      "generatorInlineOptions": {
+        "parser": "typescript",
+        "singleQuote": true,
+        "printWidth": 100
+      }
+    },
+    "eslint": {
+      "configFile": "eslint.config.js",
+      "ignoredDirectory": "src/contracts/generated"
+    }
+  },
+  "provenance": {
+    "provenanceFile": "contracts/PROVENANCE.json",
+    "sourceRepository": "Pick-Your-AI/pick-your-ai-research",
+    "sourcePath": "contracts/v1",
+    "schemaDirectory": "contracts/v1/schemas",
+    "sourceShaSource": "contracts/PROVENANCE.json#sourceSha",
+    "inputsSource": "contracts/PROVENANCE.json#files (contracts/v1/schemas/)"
+  },
+  "outputDirectory": "src/contracts/generated",
+  "outputs": [
+    {
+      "path": "src/contracts/generated/contract-types.ts",
+      "kind": "typescript-types",
+      "description": "Generated TypeScript interfaces for all 13 top-level schemas plus CatalogSpecMap and SelectionSettingsMap."
+    },
+    {
+      "path": "src/contracts/generated/validators.js",
+      "kind": "javascript-validators",
+      "description": "Ahead-of-time compiled Ajv standalone ESM validators for all 13 top-level schemas (CSP-safe, no runtime code generation)."
+    },
+    {
+      "path": "src/contracts/generated/validators.d.ts",
+      "kind": "typescript-declarations",
+      "description": "TypeScript declarations for standalone validator exports in validators.js."
+    }
+  ],
+  "ownership": {
+    "codeownersFile": "CODEOWNERS",
+    "upstreamSource": "Pick-Your-AI/pick-your-ai-research#40",
+    "contractsReviewOwners": "@CompleteDotTech",
+    "defaultReviewOwners": "@CompleteDotTech @Pick-Your-AI/lead-maintainers-main-website"
+  }
+}
