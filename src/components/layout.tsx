@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
@@ -258,7 +258,8 @@ export function RouteFocus() {
 /** Synchronizes document title, description, canonical, OG/Twitter, and robots metadata on navigation. */
 export function RouteMeta() {
   const { pathname } = useLocation();
-  useEffect(() => {
+  // Layout effect ensures route-level defaults run before child detail effects refine item heads.
+  useLayoutEffect(() => {
     applyRouteMeta(pathname);
   }, [pathname]);
   return null;

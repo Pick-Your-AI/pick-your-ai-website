@@ -1,7 +1,7 @@
 /*
  * Per-route document metadata and indexability definitions aligned with `src/app/routes.tsx`.
- * `index.html` sets the root fallback; `<RouteMeta />` updates `<title>`, description, canonical,
- * Open Graph, Twitter, and robots tags on client-side navigation.
+ * `index.html` holds the root fallback without a shared canonical; `<RouteMeta />` updates
+ * `<title>`, description, canonical, Open Graph, Twitter, and robots tags on navigation.
  */
 import { KIND_LABELS, isComponentKind, kindFromSlug } from '../contracts';
 import type { ComponentKind } from '../contracts';
@@ -132,7 +132,7 @@ export const INDEXABLE_PATHS: readonly string[] = STATIC_ROUTE_META.filter(
 ).map((entry) => entry.path);
 
 const STATIC_BY_PATH = new Map<string, RouteMetaEntry>(
-  STATIC_ROUTE_META.map((entry) => [entry.path, entry]),
+  STATIC_ROUTE_META.map((entry) => [entry.path.toLowerCase(), entry]),
 );
 
 function normalizePathname(pathname: string): string {
@@ -156,9 +156,45 @@ function safeDecodeSegment(segment: string): string | null {
   }
 }
 
+export function buildNotFoundMeta(pathname: string): ResolvedRouteMeta {
+  const normalized = normalizePathname(pathname);
+  const notFoundTitle = `Page not found — ${SITE_NAME}`;
+  const notFoundDescription = `There is no page at this path on ${SITE_NAME}.`;
+  return {
+    title: notFoundTitle,
+    ogTitle: notFoundTitle,
+    description: notFoundDescription,
+    ogDescription: notFoundDescription,
+    canonicalUrl: null,
+    ogUrl: `${SITE_ORIGIN}${normalized}`,
+    robots: 'noindex',
+  };
+}
+
+export function buildCatalogItemMeta(
+  kindSlug: string,
+  itemSlug: string,
+  item: { name: string; kind: ComponentKind },
+): ResolvedRouteMeta {
+  const label = KIND_LABELS[item.kind];
+  const canonicalUrl = `${SITE_ORIGIN}/catalog/${kindSlug}/${itemSlug}`;
+  const title = `${item.name} — ${label} — ${SITE_NAME}`;
+  const description = `Inspect specifications, compatibility checks, and pricing details for ${item.name} (${label}). Preview with synthetic data.`;
+  return {
+    title,
+    ogTitle: title,
+    description,
+    ogDescription: description,
+    canonicalUrl,
+    ogUrl: canonicalUrl,
+    robots: null,
+  };
+}
+
 export function resolveRouteMeta(pathname: string): ResolvedRouteMeta {
   const normalized = normalizePathname(pathname);
-  const exact = STATIC_BY_PATH.get(normalized);
+  // React Router matches static route segments case-insensitively by default.
+  const exact = STATIC_BY_PATH.get(normalized.toLowerCase());
   if (exact) {
     const canonicalUrl = `${SITE_ORIGIN}${exact.path}`;
     return {
@@ -173,7 +209,11 @@ export function resolveRouteMeta(pathname: string): ResolvedRouteMeta {
   }
 
   const segments = normalized.split('/').filter(Boolean);
-  if (segments[0] === 'catalog' && segments.length >= 2 && segments.length <= 3) {
+  if (
+    (segments[0] ?? '').toLowerCase() === 'catalog' &&
+    segments.length >= 2 &&
+    segments.length <= 3
+  ) {
     const kind = resolveKindSlug(segments[1] ?? '');
     if (kind) {
       const label = KIND_LABELS[kind];
@@ -193,7 +233,7 @@ export function resolveRouteMeta(pathname: string): ResolvedRouteMeta {
       }
       const decodedItem = safeDecodeSegment(segments[2] ?? '');
       if (decodedItem) {
-        const canonicalUrl = `${SITE_ORIGIN}/catalog/${segments[1]}/${segments[2]}`;
+        // Stay noindex without a canonical until ComponentDetailPage verifies item existence.
         const title = `${label} component — ${SITE_NAME}`;
         const description = `Inspect specifications, compatibility checks, and pricing details for this ${label} component. Preview with synthetic data.`;
         return {
@@ -201,25 +241,15 @@ export function resolveRouteMeta(pathname: string): ResolvedRouteMeta {
           ogTitle: title,
           description,
           ogDescription: description,
-          canonicalUrl,
-          ogUrl: canonicalUrl,
-          robots: null,
+          canonicalUrl: null,
+          ogUrl: `${SITE_ORIGIN}/catalog/${segments[1]}/${segments[2]}`,
+          robots: 'noindex',
         };
       }
     }
   }
 
-  const notFoundTitle = `Page not found — ${SITE_NAME}`;
-  const notFoundDescription = `There is no page at this path on ${SITE_NAME}.`;
-  return {
-    title: notFoundTitle,
-    ogTitle: notFoundTitle,
-    description: notFoundDescription,
-    ogDescription: notFoundDescription,
-    canonicalUrl: null,
-    ogUrl: `${SITE_ORIGIN}${normalized}`,
-    robots: 'noindex',
-  };
+  return buildNotFoundMeta(normalized);
 }
 
 function upsertMeta(doc: Document, attr: 'name' | 'property', key: string, content: string): void {
@@ -252,9 +282,7 @@ function upsertCanonical(doc: Document, href: string | null): void {
   doc.head.appendChild(link);
 }
 
-/** Applies the resolved route metadata onto `document.head` without duplicating static tags. */
-export function applyRouteMeta(pathname: string, doc: Document = document): ResolvedRouteMeta {
-  const meta = resolveRouteMeta(pathname);
+function writeHeadMeta(meta: ResolvedRouteMeta, doc: Document): ResolvedRouteMeta {
   doc.title = meta.title;
   upsertMeta(doc, 'name', 'description', meta.description);
   upsertMeta(doc, 'property', 'og:title', meta.ogTitle);
@@ -269,4 +297,43 @@ export function applyRouteMeta(pathname: string, doc: Document = document): Reso
     removeMeta(doc, 'name', 'robots');
   }
   return meta;
+}
+
+/** Applies the resolved route metadata onto `document.head` without duplicating static tags. */
+export function applyRouteMeta(pathname: string, doc: Document = document): ResolvedRouteMeta {
+  return writeHeadMeta(resolveRouteMeta(pathname), doc);
+}
+
+/** Applies verified component metadata once `ComponentDetailPage` resolves a valid catalog item. */
+export function applyCatalogItemMeta(
+  kindSlug: string,
+  itemSlug: string,
+  item: { name: string; kind: ComponentKind },
+  doc: Document = document,
+): ResolvedRouteMeta {
+  return writeHeadMeta(buildCatalogItemMeta(kindSlug, itemSlug, item), doc);
+}
+
+/** Applies 404 `noindex` metadata when a dynamic lookup resolves to no matching record. */
+export function applyNotFoundMeta(pathname: string, doc: Document = document): ResolvedRouteMeta {
+  return writeHeadMeta(buildNotFoundMeta(pathname), doc);
+}
+
+/** Applies `noindex` metadata when the router error boundary renders outside `Layout`. */
+export function applyErrorMeta(pathname: string, doc: Document = document): ResolvedRouteMeta {
+  const normalized = normalizePathname(pathname);
+  const title = `Something went wrong — ${SITE_NAME}`;
+  const description = `An error occurred while loading this page on ${SITE_NAME}.`;
+  return writeHeadMeta(
+    {
+      title,
+      ogTitle: title,
+      description,
+      ogDescription: description,
+      canonicalUrl: null,
+      ogUrl: `${SITE_ORIGIN}${normalized}`,
+      robots: 'noindex',
+    },
+    doc,
+  );
 }

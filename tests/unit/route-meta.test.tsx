@@ -1,9 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
-import { act } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, waitFor } from '@testing-library/react';
+import {
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  createMemoryRouter,
+  useNavigate,
+} from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DataContext } from '../../src/app/data-context';
 import {
   INDEXABLE_PATHS,
   SITE_ORIGIN,
@@ -12,19 +20,67 @@ import {
   resolveRouteMeta,
 } from '../../src/app/route-meta';
 import { routes } from '../../src/app/routes';
+import { ToastProvider } from '../../src/components/feedback';
 import { RouteMeta } from '../../src/components/layout';
+import { createFixtureProviders } from '../../src/data/fixture/providers';
+import { createDraft } from '../../src/domain/build';
+import ComponentDetailPage from '../../src/features/catalog/ComponentDetailPage';
+import { RouteError } from '../../src/pages/RouteError';
+import { BY_ID, NOW, apiChat } from './scenarios';
+
+vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
+
+import { useBuilder } from '../../src/app/builder-context';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
-function resetHeadFromIndexHtml(): void {
+function resetHeadFromIndexHtml(): string {
   const html = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   document.head.innerHTML = parsed.head.innerHTML;
+  return html;
+}
+
+function renderCatalogDetail(initialPath: string) {
+  vi.mocked(useBuilder).mockReturnValue({
+    draft: createDraft(apiChat()),
+    ready: true,
+    catalogById: BY_ID,
+    lastChange: null,
+    saveState: { status: 'saved' },
+    apply: vi.fn(),
+    startNew: vi.fn(),
+    open: vi.fn(),
+    restore: vi.fn(),
+  });
+  const providers = createFixtureProviders({ now: () => NOW });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <DataContext.Provider value={providers}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <ToastProvider>
+            <RouteMeta />
+            <Routes>
+              <Route path="/catalog/:kindSlug/:itemSlug" element={<ComponentDetailPage />} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>
+      </DataContext.Provider>
+    </QueryClientProvider>,
+  );
 }
 
 describe('route metadata, sitemap, and robots consistency', () => {
+  let indexHtml = '';
+
   beforeEach(() => {
-    resetHeadFromIndexHtml();
+    indexHtml = resetHeadFromIndexHtml();
+  });
+
+  it('omits a static canonical in index.html so non-root SPA responses do not alias to /', () => {
+    expect(indexHtml).not.toMatch(/<link\b[^>]*rel=["']canonical["']/i);
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
   });
 
   it('covers every static route defined in src/app/routes.tsx without drift', () => {
@@ -55,7 +111,7 @@ describe('route metadata, sitemap, and robots consistency', () => {
     expect(robots).toMatch(/^Sitemap:\s*https:\/\/pickyour\.ai\/sitemap\.xml$/m);
   });
 
-  it('uses "Pick Your AI" consistently without brand drift and preserves home head alignment', () => {
+  it('uses "Pick Your AI" consistently without brand drift and aligns home head metadata', () => {
     const home = STATIC_ROUTE_META.find((entry) => entry.path === '/')!;
     applyRouteMeta('/');
     expect(document.title).toBe(home.title);
@@ -95,6 +151,9 @@ describe('route metadata, sitemap, and robots consistency', () => {
 
     expect(document.title).toBe('Pick Your AI — Build an AI stack that fits');
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      'https://pickyour.ai/',
+    );
 
     act(() => navigateFn('/methodology'));
     expect(document.title).toBe('Methodology — Pick Your AI');
@@ -138,26 +197,87 @@ describe('route metadata, sitemap, and robots consistency', () => {
     );
   });
 
-  it('resolves catalog kind/item routes, trailing slashes, and malformed slugs safely', () => {
+  it('resolves static routes case-insensitively and preserves kind slug casing rules', () => {
     expect(resolveRouteMeta('/methodology/').canonicalUrl).toBe('https://pickyour.ai/methodology');
 
-    const kindMeta = resolveRouteMeta('/catalog/model');
-    expect(kindMeta.title).toBe('AI Model catalog — Pick Your AI');
-    expect(kindMeta.canonicalUrl).toBe('https://pickyour.ai/catalog/model');
-    expect(kindMeta.robots).toBeNull();
+    const aboutUpper = resolveRouteMeta('/About');
+    expect(aboutUpper.title).toBe('About — Pick Your AI');
+    expect(aboutUpper.canonicalUrl).toBe('https://pickyour.ai/about');
+    expect(aboutUpper.ogUrl).toBe('https://pickyour.ai/about');
+    expect(aboutUpper.robots).toBeNull();
 
-    const itemMeta = resolveRouteMeta('/catalog/model/demo~model~aurora-large');
-    expect(itemMeta.title).toBe('AI Model component — Pick Your AI');
-    expect(itemMeta.canonicalUrl).toBe('https://pickyour.ai/catalog/model/demo~model~aurora-large');
-    expect(itemMeta.robots).toBeNull();
+    const builderUpper = resolveRouteMeta('/Builder/');
+    expect(builderUpper.title).toBe('Builder — Pick Your AI');
+    expect(builderUpper.canonicalUrl).toBe('https://pickyour.ai/builder');
+    expect(builderUpper.robots).toBeNull();
+
+    const catalogKindUpper = resolveRouteMeta('/Catalog/model');
+    expect(catalogKindUpper.title).toBe('AI Model catalog — Pick Your AI');
+    expect(catalogKindUpper.canonicalUrl).toBe('https://pickyour.ai/catalog/model');
+    expect(catalogKindUpper.robots).toBeNull();
+
+    const unknownKindCase = resolveRouteMeta('/catalog/Model');
+    expect(unknownKindCase.title).toBe('Page not found — Pick Your AI');
+    expect(unknownKindCase.canonicalUrl).toBeNull();
+    expect(unknownKindCase.robots).toBe('noindex');
+
+    const provisionalItem = resolveRouteMeta('/catalog/model/demo~model~aurora-mini');
+    expect(provisionalItem.canonicalUrl).toBeNull();
+    expect(provisionalItem.robots).toBe('noindex');
 
     const malformed = resolveRouteMeta('/catalog/model/%E0%A4%A');
     expect(malformed.title).toBe('Page not found — Pick Your AI');
     expect(malformed.canonicalUrl).toBeNull();
     expect(malformed.robots).toBe('noindex');
+  });
 
-    const unknownKind = resolveRouteMeta('/catalog/not-a-kind');
-    expect(unknownKind.title).toBe('Page not found — Pick Your AI');
-    expect(unknownKind.robots).toBe('noindex');
+  it('sets verified item title and canonical when ComponentDetailPage finds an item', async () => {
+    renderCatalogDetail('/catalog/model/demo~model~aurora-mini');
+    await waitFor(() => expect(document.title).toBe('Demo Aurora Mini — AI Model — Pick Your AI'));
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      'https://pickyour.ai/catalog/model/demo~model~aurora-mini',
+    );
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.head.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(
+      'Demo Aurora Mini — AI Model — Pick Your AI',
+    );
+  });
+
+  it('marks missing or mismatched catalog items noindex without canonical', async () => {
+    renderCatalogDetail('/catalog/model/nonexistent');
+    await waitFor(() => expect(document.title).toBe('Page not found — Pick Your AI'));
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
+      'noindex',
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+
+    renderCatalogDetail('/catalog/accelerator/demo~model~aurora-mini');
+    await waitFor(() => expect(document.title).toBe('Page not found — Pick Your AI'));
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
+      'noindex',
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  });
+
+  it('updates metadata to noindex on RouteError outside Layout', async () => {
+    applyRouteMeta('/about');
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/broken',
+          loader: () => {
+            throw new Error('Unavailable');
+          },
+          errorElement: <RouteError />,
+        },
+      ],
+      { initialEntries: ['/broken'] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(document.title).toBe('Something went wrong — Pick Your AI'));
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
+      'noindex',
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
   });
 });
