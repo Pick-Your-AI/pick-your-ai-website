@@ -49,6 +49,39 @@ test.describe('builder first run', () => {
     await expect(strip).toContainText('0/5');
   });
 
+  test('a switched-off required part is turned back on, not sent to the catalog', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name.startsWith('mobile'), 'the dense table is a desktop layout');
+    await page.goto('/catalog/workload?show=all');
+    await page
+      .getByRole('row', { name: /Demo Customer Support Chat/ })
+      .getByRole('button', { name: 'Add' })
+      .click();
+    await page.goto('/catalog/model?show=all');
+    await page.getByRole('button', { name: 'Add' }).first().click();
+    await page.goto('/builder');
+
+    const row = page.locator('.pt tbody tr[data-kind="model"]').first();
+    await row.getByRole('button', { name: /^Disable / }).click();
+    await expect(row).toHaveClass(/is-disabled/);
+
+    // The sentence and its button name the same fix; the catalog cannot fix a switched-off row.
+    const next = page.getByTestId('next-step');
+    await expect(next).toContainText(/Re-enable an? AI model/);
+    const fix = next.getByRole('button', { name: /Re-enable AI model/ });
+    await expect(fix).toBeVisible();
+    await expect(next.getByRole('button', { name: /Go/ })).toHaveCount(0);
+    // The masthead never offers a catalog link for a switched-off part. This build still has two
+    // valid selections, so it can export and Export keeps the one filled button.
+    await expect(page.locator('.pbtn-primary')).toHaveCount(1);
+    await expect(page.locator('.pbtn-primary')).not.toContainText(/Choose/);
+
+    await fix.click();
+    await expect(page).toHaveURL(/\/builder/);
+    await expect(row).not.toHaveClass(/is-disabled/);
+    await expect(next).not.toContainText(/Re-enable/);
+  });
   test('adds the first pick without losing the next step', async ({ page }) => {
     await page.goto('/builder');
     await page.locator('.pbtn-primary').click();
