@@ -160,4 +160,62 @@ describe('local build save under a full storage quota', () => {
     expect((await repo.get('build.a')).build.revision).toBe(1);
     expect((await repo.get('build.other')).build.id).toBe('build.other');
   });
+
+  it('preserves a second save interleaved between rollback read and index restore', async () => {
+    const records = new Map<string, string>();
+    const otherBuild = createDraft(snapshot('build.other'));
+    let failedBodyWrite = false;
+    let interleavedDuringRestoreRead = false;
+    const storage: KeyValueStorage = {
+      getItem: (key) => {
+        const value = records.get(key) ?? null;
+        if (key === indexKey && failedBodyWrite && !interleavedDuringRestoreRead) {
+          interleavedDuringRestoreRead = true;
+          const current = JSON.parse(value ?? '[]') as string[];
+          records.set(indexKey, JSON.stringify(['build.other', ...current]));
+          records.set(bodyKey('build.other'), JSON.stringify(otherBuild));
+        }
+        return value;
+      },
+      setItem: (key, value) => {
+        if (key === bodyKey('build.new')) {
+          failedBodyWrite = true;
+          throw quotaError();
+        }
+        records.set(key, value);
+      },
+      removeItem: (key) => void records.delete(key),
+    };
+    const repo = new LocalBuildRepository(storage);
+    await expect(repo.save(createDraft(snapshot('build.new')), null)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect(interleavedDuringRestoreRead).toBe(true);
+    expect(JSON.parse(records.get(indexKey) ?? '[]')).toEqual(['build.other']);
+    expect((await repo.list()).map((entry) => entry.id)).toEqual(['build.other']);
+    expect((await repo.get('build.other')).build.id).toBe('build.other');
+  });
+
+  it('serializes concurrent saves across repository writers on shared storage', async () => {
+    const records = new Map<string, string>();
+    const sharedStorage: KeyValueStorage = {
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === bodyKey('build.fail')) throw quotaError();
+        records.set(key, value);
+      },
+      removeItem: (key) => void records.delete(key),
+    };
+    const writerA = new LocalBuildRepository(sharedStorage);
+    const writerB = new LocalBuildRepository(sharedStorage);
+
+    const [resA, resB] = await Promise.allSettled([
+      writerA.save(createDraft(snapshot('build.fail')), null),
+      writerB.save(createDraft(snapshot('build.ok')), null),
+    ]);
+    expect(resA.status).toBe('rejected');
+    expect(resB.status).toBe('fulfilled');
+    expect(JSON.parse(records.get(indexKey) ?? '[]')).toEqual(['build.ok']);
+    expect((await writerB.list()).map((entry) => entry.id)).toEqual(['build.ok']);
+  });
 });

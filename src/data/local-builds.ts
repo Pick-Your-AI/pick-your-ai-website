@@ -117,6 +117,19 @@ function parseStoredBuildForId(raw: string, buildId: string): StoredBuild {
   return stored;
 }
 
+const storageQueues = new WeakMap<KeyValueStorage, Promise<void>>();
+
+function withStorageLock<T>(storage: KeyValueStorage, task: () => Promise<T>): Promise<T> {
+  const prev = storageQueues.get(storage) ?? Promise.resolve();
+  const run = prev.then(task, task);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  storageQueues.set(storage, tail);
+  return run;
+}
+
 export class LocalBuildRepository implements BuildRepository {
   private readonly storage: KeyValueStorage;
   constructor(storage: KeyValueStorage = defaultStorage()) {
@@ -155,13 +168,21 @@ export class LocalBuildRepository implements BuildRepository {
    */
   private restoreIndex(previous: string | null, written: string, id: string, wasIndexed: boolean) {
     try {
+      if (previous === written) return;
       if (this.storage.getItem(INDEX_KEY) === written) {
-        if (previous === null) this.storage.removeItem(INDEX_KEY);
-        else this.storage.setItem(INDEX_KEY, previous);
-        return;
+        // Confirm the index did not change during the read before replacing it.
+        if (this.storage.getItem(INDEX_KEY) === written) {
+          if (previous === null) this.storage.removeItem(INDEX_KEY);
+          else this.storage.setItem(INDEX_KEY, previous);
+          return;
+        }
       }
       if (!wasIndexed && this.storage.getItem(PREFIX + id) === null) {
-        this.writeIndex(this.index().filter((x) => x !== id));
+        const current = this.index();
+        if (!current.includes(id)) return;
+        const next = current.filter((x) => x !== id);
+        if (next.length === 0 && previous === null) this.storage.removeItem(INDEX_KEY);
+        else this.writeIndex(next);
       }
     } catch {
       // The caller reports the save error; that is the error the user needs to see.
@@ -206,45 +227,50 @@ export class LocalBuildRepository implements BuildRepository {
 
   async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
     await validatorsReady;
-    const id = stored.build.id;
-    const raw = this.storage.getItem(PREFIX + id);
-    if (raw !== null) {
-      // Even unconditional saves must preserve malformed or foreign existing records.
-      const current = parseStoredBuildForId(raw, id).build.revision;
-      if (expectedRevision !== null && current !== expectedRevision) {
-        throw new DataError(
-          'conflict',
-          `This build was changed in another tab (revision ${current}); reload it before saving.`,
-          { status: 409 },
-        );
+    return withStorageLock(this.storage, async () => {
+      const id = stored.build.id;
+      const raw = this.storage.getItem(PREFIX + id);
+      if (raw !== null) {
+        // Even unconditional saves must preserve malformed or foreign existing records.
+        const current = parseStoredBuildForId(raw, id).build.revision;
+        if (expectedRevision !== null && current !== expectedRevision) {
+          throw new DataError(
+            'conflict',
+            `This build was changed in another tab (revision ${current}); reload it before saving.`,
+            { status: 409 },
+          );
+        }
       }
-    }
-    const problem = validateDraftBuild(stored.build);
-    if (problem) throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
-    // An unreadable index is not an empty one. Resolve it before changing any record.
-    const index = this.index();
-    const wasIndexed = index.includes(id);
-    // Write the index before the record: list() skips an indexed ID without a record,
-    // but a record without an index entry cannot be shown or deleted in My Builds.
-    const previousIndex = this.storage.getItem(INDEX_KEY);
-    let writtenIndex: string;
-    try {
-      writtenIndex = this.writeIndex([id, ...index]);
-    } catch (cause) {
-      throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
-    }
-    try {
-      this.storage.setItem(PREFIX + id, JSON.stringify(stored));
-    } catch (cause) {
-      this.restoreIndex(previousIndex, writtenIndex, id, wasIndexed);
-      throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
-    }
-    return stored;
+      const problem = validateDraftBuild(stored.build);
+      if (problem)
+        throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
+      // An unreadable index is not an empty one. Resolve it before changing any record.
+      const index = this.index();
+      const wasIndexed = index.includes(id);
+      // Write the index before the record: list() skips an indexed ID without a record,
+      // but a record without an index entry cannot be shown or deleted in My Builds.
+      const previousIndex = this.storage.getItem(INDEX_KEY);
+      let writtenIndex: string;
+      try {
+        writtenIndex = this.writeIndex([id, ...index]);
+      } catch (cause) {
+        throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
+      }
+      try {
+        this.storage.setItem(PREFIX + id, JSON.stringify(stored));
+      } catch (cause) {
+        this.restoreIndex(previousIndex, writtenIndex, id, wasIndexed);
+        throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
+      }
+      return stored;
+    });
   }
 
   async remove(buildId: string): Promise<void> {
-    const index = this.index();
-    this.storage.removeItem(PREFIX + buildId);
-    this.writeIndex(index.filter((x) => x !== buildId));
+    return withStorageLock(this.storage, async () => {
+      const index = this.index();
+      this.storage.removeItem(PREFIX + buildId);
+      this.writeIndex(index.filter((x) => x !== buildId));
+    });
   }
 }
