@@ -12,7 +12,8 @@ This is the interface between the site build (this repository's `ci.yml`, owned 
 
 ## Output: `dist/`
 
-- `index.html` — SPA entry. All client routes are history-API routes and need an Apache fallback to `/index.html`.
+- `index.html` - SPA entry and fallback for unknown/dynamic routes (Apache fallback to `/index.html`). It carries no canonical, so fallback responses do not alias to `/`.
+- `<route>/index.html` for each non-root static route (`builder/`, `catalog/`, `compare/`, `templates/`, `methodology/`, `about/`, `team/`, `legal/`, `builds/`, `summary/`, `shared/`, `ascii-study/`) - prerendered copies of the SPA entry with that route's title, description, canonical, Open Graph/Twitter, and robots tags in the static HTML, so link previews from clients that do not run JavaScript show the page, not the homepage. Apache serves the real directory directly; no fallback rule change is needed. `route-heads.json` records the emitted routes and heads; `scripts/check-dist.mjs` verifies each file and `sitemap.xml` against it.
 - `version.json`:
 
   ```json

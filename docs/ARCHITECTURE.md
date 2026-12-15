@@ -71,7 +71,7 @@ The website does **not** own compatibility policy. `src/domain/evaluator.ts` int
 
 ## Build output
 
-`npm run build` runs `tsc -b`, then `vite build`, writing `dist/` with `index.html`, hashed `assets/*`, `version.json` (`commit`, `builtAt`, `contractVersion`, `contractSourceSha`, `dataMode`) and the `public/` files. `scripts/check-dist.mjs` enforces the contract in `DEPLOYMENT_CONTRACT.md`.
+`npm run build` runs `tsc -b`, then `vite build`, writing `dist/` with `index.html`, a prerendered `<route>/index.html` per non-root static route (per-route head tags for non-JS link previews; see `src/app/route-meta-manifest.ts` and `scripts/prerender-heads-plugin.ts`), `route-heads.json`, hashed `assets/*`, `version.json` (`commit`, `builtAt`, `contractVersion`, `contractSourceSha`, `dataMode`) and the `public/` files. `scripts/check-dist.mjs` enforces the contract in `DEPLOYMENT_CONTRACT.md`.
 
 ## Environment variables
 
