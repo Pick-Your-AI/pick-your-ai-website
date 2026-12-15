@@ -162,7 +162,15 @@ test('builder: a disabled selection stays visible with enable and remove control
   await expect(row).not.toHaveClass(/is-disabled/);
 });
 
-test('builder: a blank build explains why it cannot be shared', async ({ page }) => {
+test('builder: a one-pick build explains why it cannot be shared', async ({ page }) => {
+  // A blank build no longer offers sharing at all (design phase 3); one pick brings it back.
+  await page.goto('/builder');
+  await expect(page.getByRole('button', { name: /Copy share link/ })).toHaveCount(0);
+  await page.goto('/catalog/workload?show=all');
+  await page
+    .getByRole('row', { name: /Demo Customer Support Chat/ })
+    .getByRole('button', { name: /^Add$/ })
+    .click();
   await page.goto('/builder');
   await page.getByRole('button', { name: /Copy share link/ }).click();
 
