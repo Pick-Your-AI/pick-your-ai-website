@@ -141,11 +141,12 @@ Each card has `id`, `name`, `role`, `bio`, `highlights` (`contributions[]`, opti
 `src/data/team.ts` validates the payload: an unknown `schemaVersion` is an error, malformed cards
 are skipped, only http(s) links and https photos are kept, and all text renders as text.
 
-| Variable            | Default                                                           |
-| ------------------- | ----------------------------------------------------------------- |
-| `VITE_TEAM_API_URL` | `https://pick-your-ai-discord-bridge.completedottech.workers.dev` |
+| Variable            | Default                      |
+| ------------------- | ---------------------------- |
+| `VITE_TEAM_API_URL` | `https://bridge.pickyour.ai` |
 
-**Hosting change required.** The production CSP (`public/.htaccess`, owned by operations) is
-`connect-src 'self'; img-src 'self' data:`, so until the bridge origin is added to both
-directives the page shows its error state in production. The privacy notice on `/legal` already
-discloses the request. E2E tests answer the bridge request themselves, so CI never contacts it.
+**CSP coupling.** The production CSP (`public/.htaccess`, owned by operations) allows the bridge
+origin in both `connect-src` (the `/team.json` fetch) and `img-src` (`/team/photo/*`). Moving
+`VITE_TEAM_API_URL` to another host needs both directives changed in the same release, or the
+page shows its error state in production. The privacy notice on `/legal` discloses the request.
+E2E tests answer the bridge request themselves, so CI never contacts it.
