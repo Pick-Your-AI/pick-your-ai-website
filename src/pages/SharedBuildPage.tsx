@@ -1,3 +1,4 @@
+import '../styles/dense.css';
 /*
  * Shared build (read-only preview). The build travels in the URL fragment (#b1.…), which browsers
  * never send to the server, or comes from a local export file. Previewing never touches the
@@ -18,6 +19,7 @@ import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
 import { Icon } from '../components/icon';
+import { MiniBuild } from '../components/parts';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
 import { costHeadline, flaggedFindings, nextAction, overall } from '../features/builder/analysis';
@@ -197,8 +199,9 @@ function SharedPreview({
         {filePicker}
       </div>
       <p className="hint-text">
-        Importing creates a new build in this browser and opens it in the builder. The original link
-        is unchanged.
+        Importing saves a copy as a new build in this browser and opens it in the builder. Your
+        current build is not changed or deleted; it stays in <Link to="/builds">My Builds</Link>.
+        The original link is unchanged.
       </p>
 
       {warnings.length ? (
@@ -226,6 +229,28 @@ function SharedPreview({
           ? ` This build is locked to snapshot ${build.locks.catalog_snapshot_id}; this site has ${catalog.data.id}. A different snapshot alone does not invalidate this build.`
           : ''}
       </p>
+
+      {/* Design phase 5: the same "Your stack" block as the builder's catalog rail. */}
+      <div className="summary-stack">
+        <MiniBuild
+          statusTestId="stack-status"
+          selected={build.selections.filter((s) => s.enabled).length}
+          required={{ done: cov.needed.length - cov.missing.length, total: cov.needed.length }}
+          outcome={
+            report?.summary.failed
+              ? 'fail'
+              : report?.summary.unknown
+                ? 'unknown'
+                : report
+                  ? 'pass'
+                  : 'none'
+          }
+          cost={cost}
+          conflicts={report?.summary.failed ?? 0}
+          unknown={report?.summary.unknown ?? 0}
+          incomplete={incomplete ?? undefined}
+        />
+      </div>
 
       <div
         className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete ? ' warning' : ''}`}

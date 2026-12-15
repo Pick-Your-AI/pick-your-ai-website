@@ -236,6 +236,46 @@
  * the strip wraps, that pushed the whole parts table down by ~32 px on mobile. Reserve the taller
  * state so the row count of the page is stable while that async result arrives.
  */
+/*
+ * The one next step. Its own full-width row, because the status strip is a flex row whose stats
+ * squeeze a long sentence into 320px and clip it; guidance must never be clipped.
+ */
+.pnext {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  font-size: 12px;
+  line-height: 1.5;
+  flex-wrap: wrap;
+}
+.pnext-label {
+  flex: none;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+  font: 700 9px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.pnext-value {
+  flex: 1 1 240px;
+  min-width: 0;
+  color: var(--text);
+  /*
+   * Belt and braces for below 760 px, where `.pt` becomes `display: block` and each row takes the
+   * width of its widest unbreakable child. The current copy wraps, but a longer `nextAction()`
+   * sentence containing an unbreakable token must not be able to widen the document.
+   */
+  overflow-wrap: anywhere;
+}
+.pnext-go {
+  flex: none;
+}
 @media (max-width: 700px) {
   .pstatus-main {
     min-height: calc(4 * 1.45em + 22px);
@@ -1611,9 +1651,9 @@ html.light .pt tbody tr.pt-group:hover {
   border-color: var(--line);
 }
 
-/* Compact controls inside table rows. */
+/* Compact controls inside table rows. 24px is the WCAG 2.2 (2.5.8) minimum target size. */
 .pt .pbtn {
-  min-height: 23px;
+  min-height: 24px;
   padding: 2px 7px;
   font-size: 10.5px;
 }
@@ -1622,7 +1662,7 @@ html.light .pt tbody tr.pt-group:hover {
   height: 11px;
 }
 .pt .pbtn-icon {
-  width: 23px;
+  width: 24px;
 }
 
 /* Facet disclosure caret (rotates rather than swapping glyphs). */
@@ -1653,4 +1693,182 @@ html.light .pt tbody tr.pt-group:hover {
     padding: 10px;
     margin-bottom: 10px;
   }
+}
+
+/*
+ * Builder entry state (design phase 3): layer rail, first-run panel, register disclosure.
+ * Tokens only; tints via color-mix so no new colour enters the palette.
+ */
+.bf-rail {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bf-rail-item a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 12px;
+}
+.bf-rail-item.is-required a {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.bf-rail-item.is-done a {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg2));
+}
+.bf-rail-tier {
+  font: 700 9px var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+.bf-rail-item small {
+  font: 400 10px var(--mono);
+  opacity: 0.75;
+}
+.pfirst {
+  margin: 12px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg2);
+}
+.pfirst-h {
+  margin: 0;
+  font-size: 18px;
+}
+.pfirst-sub {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.pfirst-cards {
+  display: grid;
+  gap: 8px;
+}
+.pfirst-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pfirst-card:hover {
+  border-color: var(--accent);
+}
+.pfirst-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+.pfirst-card-text strong {
+  font-size: 13px;
+}
+.pfirst-card-meta {
+  flex: none;
+  font: 400 10px var(--mono);
+  color: var(--accent);
+}
+.pfirst-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 12px;
+}
+.pregister {
+  margin: 10px 0 0;
+}
+.pregister > summary {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 400 11px var(--mono);
+  cursor: pointer;
+}
+.pregister[open] > summary {
+  margin-bottom: 8px;
+}
+@media (max-width: 760px) {
+  .bf-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pfirst-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/*
+ * Phase 0: the compact rule above used to come after the mobile block and win at every width.
+ * Re-assert the larger mobile tap target last so the cascade order can no longer undo it.
+ */
+@media (max-width: 760px) {
+  .pt .pbtn {
+    min-height: 30px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .pt .pbtn-icon {
+    width: 30px;
+  }
+}
+
+/*
+ * Phase 0: grid children default to `min-width: auto`, so one long token can force a track wider
+ * than the viewport (the same defect `.parts-cols > *` fixes). Let every grid child here shrink.
+ */
+.parts-sections > *,
+.pfacet-body > *,
+.pfinding > *,
+.pfirst-cards > *,
+.bf-rail > * {
+  min-width: 0;
+}
+
+/* Design phase 4: finding kicker and rule disclosure. */
+.pfinding-kicker {
+  margin: 0 0 2px;
+  font: 600 10px var(--mono);
+  color: var(--accent);
+}
+.pfinding-why > summary {
+  cursor: pointer;
+  font-size: 11px;
+}
+
+/* Design phase 5: the shared "Your stack" block on /summary and /shared. */
+.summary-stack {
+  max-width: 360px;
+  margin: 12px 0;
+}
+
+/* Design phase 6: the cause behind an Unknown chip, visible rather than tooltip-only. */
+.pchip-cause {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: normal;
+  color: var(--muted);
 }

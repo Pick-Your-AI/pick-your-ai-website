@@ -104,7 +104,7 @@ rather than committed here, so the images stay out of the tree.
 Pick Your AI / Builder
 Build your stack
 Make the required choices and you have a stack: what it costs, what conflicts,
-and the rule behind every verdict.                             [ Templates ]
+and the rule behind every verdict.                                          [ Templates ]
 
 T0 0/2   T1 0/3   T2 mode   T3 opt   T4 opt   T5 opt   T6 opt     <- LayerRail
 
@@ -159,7 +159,9 @@ labelled where it appears. The strip becomes `0 of 5 required choices made`, and
 
 One outcome word per finding (`Pass` / `Fail` / `Unknown` / `Skipped`). The severity chip leaves the
 card — on all 45 rules it is `error`, so it carries nothing — and stays in the disclosure. An
-`unknown` finding gains a derived kicker from `affected_kinds ∩ unchosen kinds`:
+`unknown` finding gains a derived kicker from the kinds the rule's expressions read that have no
+enabled primary selection yet (required in the current mode); an external-estimate metric adds no
+kinds, since no pick can resolve it:
 _"Can't tell yet — waiting on: Deployment mode."_ The rule id moves behind `Why this applies >`,
 which links to `/methodology#compatibility`.
 
@@ -244,13 +246,13 @@ Each phase leaves the site shippable and independently reviewable.
 
 | Phase | Scope                                                                                                                                   | Touches                                                   | Cost | Status              |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- | ------------------- |
-| 0     | Fix the two `dense.css` defects (tap target cascade, `min-width` on grid children), re-baseline visual tests                            | `dense.css`                                               | S    | Not started         |
+| 0     | Fix the two `dense.css` defects (tap target cascade, `min-width` on grid children), re-baseline visual tests                            | `dense.css`                                               | S    | **Shipped in #399** |
 | 1     | Copy and hierarchy: outcome sentence, one `NEXT` line, disclaimer removed, one required count, four tests updated                       | `BuilderPage`, `analysis.ts`, tests                       | S    | **Shipped in #399** |
 | 2     | Masthead actions become conditional; `Export` primary only when it can succeed                                                          | `BuilderPage`, `share.ts` (no API change)                 | S    | **Shipped in #399** |
-| 3     | First-run panel + `LayerRail` behind one flag; register behind a disclosure at zero selections                                          | new `features/builder/FirstRunPanel.tsx`, `LayerRail.tsx` | M    |                     |
-| 4     | Findings: one outcome word, derived "waiting on" kicker, rule id behind a disclosure                                                    | `parts.tsx:393-450`, `analysis.ts`                        | M    |                     |
-| 5     | The five-line "Your stack" block shared by builder, `/summary`, `/shared`; import semantics fixed                                       | `BuilderPage`, `BuildSummaryPage`, `SharedBuildPage`      | M    |                     |
-| 6     | Input fixes: an `Unknown` option states its cause instead of a bare Unknown; the context policy shows the tokens it actually configures | `PartList`, `build.ts` defaults                           | M    |                     |
+| 3     | First-run panel + `LayerRail` behind one flag; register behind a disclosure at zero selections                                          | new `features/builder/FirstRunPanel.tsx`, `LayerRail.tsx` | M    | **Shipped in #399** |
+| 4     | Findings: one outcome word, derived "waiting on" kicker, rule id behind a disclosure                                                    | `parts.tsx:393-450`, `analysis.ts`                        | M    | **Shipped in #399** |
+| 5     | The five-line "Your stack" block shared by builder, `/summary`, `/shared`; import semantics fixed                                       | `BuilderPage`, `BuildSummaryPage`, `SharedBuildPage`      | M    | **Shipped in #399** |
+| 6     | Input fixes: an `Unknown` option states its cause instead of a bare Unknown; the context policy shows the tokens it actually configures | `PartList`, `build.ts` defaults                           | M    | **Shipped in #399** |
 
 ## Open questions
 

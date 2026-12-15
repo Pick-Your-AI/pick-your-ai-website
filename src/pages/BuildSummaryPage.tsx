@@ -1,3 +1,4 @@
+import '../styles/dense.css';
 import type { ComponentKind } from '../contracts';
 /*
  * Full, printable summary of the current draft: locks, selections by tier, objectives, findings,
@@ -20,6 +21,7 @@ import { itemPath } from '../lib/catalog-view';
 import { formatValue, humanize, settingsFields } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
 import { Icon } from '../components/icon';
+import { MiniBuild } from '../components/parts';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
 import { buildMarkdown, download } from '../features/builder/BuildToolbar';
@@ -160,6 +162,28 @@ export default function BuildSummaryPage() {
             real products, quotes or measurements.
           </Notice>
         ) : null}
+
+        {/* Design phase 5: the same "Your stack" block as the builder's catalog rail. */}
+        <div className="summary-stack">
+          <MiniBuild
+            statusTestId="stack-status"
+            selected={build.selections.filter((s) => s.enabled).length}
+            required={{ done: cov.needed.length - cov.missing.length, total: cov.needed.length }}
+            outcome={
+              report?.summary.failed
+                ? 'fail'
+                : report?.summary.unknown
+                  ? 'unknown'
+                  : report
+                    ? 'pass'
+                    : 'none'
+            }
+            cost={cost}
+            conflicts={report?.summary.failed ?? 0}
+            unknown={report?.summary.unknown ?? 0}
+            incomplete={incomplete ?? undefined}
+          />
+        </div>
 
         <div
           className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete ? ' warning' : ''}`}
