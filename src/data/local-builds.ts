@@ -117,6 +117,35 @@ function parseStoredBuildForId(raw: string, buildId: string): StoredBuild {
   return stored;
 }
 
+const storageQueues = new WeakMap<KeyValueStorage, Promise<void>>();
+
+function withStorageLock<T>(storage: KeyValueStorage, task: () => Promise<T>): Promise<T> {
+  const prev = storageQueues.get(storage) ?? Promise.resolve();
+  const run = prev.then(task, task);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  storageQueues.set(storage, tail);
+  return run;
+}
+
+async function withCrossTabLock<T>(storage: KeyValueStorage, task: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  if (typeof locks?.request === 'function') {
+    let entered = false;
+    try {
+      return await locks.request('pyai.local-builds.v1', () => {
+        entered = true;
+        return withStorageLock(storage, task);
+      });
+    } catch (error) {
+      if (entered) throw error;
+    }
+  }
+  return withStorageLock(storage, task);
+}
+
 export class LocalBuildRepository implements BuildRepository {
   private readonly storage: KeyValueStorage;
   constructor(storage: KeyValueStorage = defaultStorage()) {
@@ -143,8 +172,21 @@ export class LocalBuildRepository implements BuildRepository {
     return parsed;
   }
 
-  private writeIndex(ids: string[]) {
-    this.storage.setItem(INDEX_KEY, JSON.stringify([...new Set(ids)]));
+  private writeIndex(ids: string[]): string {
+    const serialized = JSON.stringify([...new Set(ids)]);
+    this.storage.setItem(INDEX_KEY, serialized);
+    return serialized;
+  }
+
+  /** Best effort: revert only our own unindexed record write if indexing fails, leaving newer concurrent writes untouched. */
+  private restoreRecord(id: string, previous: string | null, written: string) {
+    try {
+      if (this.storage.getItem(PREFIX + id) !== written) return;
+      if (previous === null) this.storage.removeItem(PREFIX + id);
+      else this.storage.setItem(PREFIX + id, previous);
+    } catch {
+      // The caller reports the save error; that is the error the user needs to see.
+    }
   }
 
   async list(): Promise<SavedBuildSummary[]> {
@@ -185,35 +227,50 @@ export class LocalBuildRepository implements BuildRepository {
 
   async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
     await validatorsReady;
-    const id = stored.build.id;
-    const raw = this.storage.getItem(PREFIX + id);
-    if (raw !== null) {
-      // Even unconditional saves must preserve malformed or foreign existing records.
-      const current = parseStoredBuildForId(raw, id).build.revision;
-      if (expectedRevision !== null && current !== expectedRevision) {
-        throw new DataError(
-          'conflict',
-          `This build was changed in another tab (revision ${current}); reload it before saving.`,
-          { status: 409 },
-        );
+    return withCrossTabLock(this.storage, async () => {
+      const id = stored.build.id;
+      const raw = this.storage.getItem(PREFIX + id);
+      if (raw !== null) {
+        // Even unconditional saves must preserve malformed or foreign existing records.
+        const current = parseStoredBuildForId(raw, id).build.revision;
+        if (expectedRevision !== null && current !== expectedRevision) {
+          throw new DataError(
+            'conflict',
+            `This build was changed in another tab (revision ${current}); reload it before saving.`,
+            { status: 409 },
+          );
+        }
       }
-    }
-    const problem = validateDraftBuild(stored.build);
-    if (problem) throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
-    // An unreadable index is not an empty one. Resolve it before changing any record.
-    const index = this.index();
-    try {
-      this.storage.setItem(PREFIX + id, JSON.stringify(stored));
-    } catch (cause) {
-      throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
-    }
-    this.writeIndex([id, ...index]);
-    return stored;
+      const problem = validateDraftBuild(stored.build);
+      if (problem)
+        throw new DataError('malformed', `Refusing to save an invalid build: ${problem}`);
+      // An unreadable index is not an empty one. Resolve it before changing any record.
+      this.index();
+      // Write the record first, then re-read and update the index so quota failures never
+      // require restoring or deleting the shared index across tabs.
+      const written = JSON.stringify(stored);
+      try {
+        this.storage.setItem(PREFIX + id, written);
+      } catch (cause) {
+        throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
+      }
+      try {
+        const currentIndex = this.index();
+        this.writeIndex([id, ...currentIndex]);
+      } catch (cause) {
+        this.restoreRecord(id, raw, written);
+        if (cause instanceof DataError) throw cause;
+        throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
+      }
+      return stored;
+    });
   }
 
   async remove(buildId: string): Promise<void> {
-    const index = this.index();
-    this.storage.removeItem(PREFIX + buildId);
-    this.writeIndex(index.filter((x) => x !== buildId));
+    return withCrossTabLock(this.storage, async () => {
+      const index = this.index();
+      this.storage.removeItem(PREFIX + buildId);
+      this.writeIndex(index.filter((x) => x !== buildId));
+    });
   }
 }

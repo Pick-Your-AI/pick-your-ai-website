@@ -123,18 +123,17 @@ describe('browser cache ordering and Forget (synthetic only)', () => {
     expect(await h.repo.list()).toEqual([]);
   });
 
-  it('characterizes local partial-write recovery: a failed index write advances body and stale retry conflicts', async () => {
+  it('keeps the body unchanged after a failed index write, so a retry needs no reload', async () => {
     const h = storageHarness();
     await h.local.save(createDraft(snapshot(1)), null);
     h.faults.failIndexWrite = true;
-    await expect(h.local.save(createDraft(snapshot(2)), 1)).rejects.toThrow();
-    expect((await h.local.get(id)).build.revision).toBe(2);
-    h.faults.failIndexWrite = false;
     await expect(h.local.save(createDraft(snapshot(2)), 1)).rejects.toMatchObject({
-      kind: 'conflict',
+      kind: 'unsupported',
     });
-    await h.local.save(createDraft(snapshot(3)), 2);
-    expect((await h.local.get(id)).build.revision).toBe(3);
+    expect((await h.local.get(id)).build.revision).toBe(1);
+    h.faults.failIndexWrite = false;
+    await h.local.save(createDraft(snapshot(2)), 1);
+    expect((await h.local.get(id)).build.revision).toBe(2);
   });
 
   it('keeps GET read-only even with an invalid browser index', async () => {

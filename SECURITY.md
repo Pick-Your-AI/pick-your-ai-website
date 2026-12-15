@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through [GitHub security advisories](https://github.com/Pick-Your-AI/pickyour.ai/security/advisories/new). Do not open a public issue. We aim to acknowledge reports within five business days.
+Report vulnerabilities privately through [GitHub security advisories](https://github.com/Pick-Your-AI/pick-your-ai-website/security/advisories/new). Do not open a public issue. We aim to acknowledge reports within five business days.
 
 ## Scope
 

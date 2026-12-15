@@ -9,7 +9,7 @@
 - [`ROADMAP.md`](ROADMAP.md): Repository milestones grounded in open issues (`#354`–`#357`, `#359`, `#382`–`#386`).
 - [`AGENTS.md`](AGENTS.md): Contributor and agent invariants, verification gates, ownership boundaries, `Knowledge-Base` dictionary link, and untrusted external text rules (`data-quality#9`).
 - [`CODEOWNERS`](CODEOWNERS): Default and scoped review ownership rules (`#384`).
-- `public/llms.txt` and `public/llms-full.txt` _(pending in open PR `#389` for `#386`; not yet on `main`)_: Proposed curated AI-reader entry points and external-text handling guidance for the static build.
+- [`public/llms.txt`](public/llms.txt) and [`public/llms-full.txt`](public/llms-full.txt) (added by `#389` for `#386`): Curated AI-reader entry points and external-text handling guidance for the static build.
 
 ## Upstream dictionary (pinned Knowledge-Base reference)
 
@@ -97,3 +97,4 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`CHANGELOG.md`](CHANGELOG.md) & [`CONTRIBUTING.md`](CONTRIBUTING.md): Release history, contributor roles, and routing escalation procedure.
 - [`scripts/contracts.mjs`](scripts/contracts.mjs), [`scripts/generate-contract-types.mjs`](scripts/generate-contract-types.mjs), [`scripts/version-plugin.ts`](scripts/version-plugin.ts), [`scripts/check-dist.mjs`](scripts/check-dist.mjs): Contract verification, codegen, `version.json` emission, and dist validation.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml) & [`.github/workflows/pullfrog.yml`](.github/workflows/pullfrog.yml): CI quality/test/build/e2e/audit gates and Pullfrog workflow.
+- [`.github/workflows/deploy-production.yml`](.github/workflows/deploy-production.yml) & [`.github/workflows/e2e-live.yml`](.github/workflows/e2e-live.yml): Production deploy from `main` (with manual redeploy and rollback) and read-only Playwright checks against the live site after a deploy, daily and on demand.
