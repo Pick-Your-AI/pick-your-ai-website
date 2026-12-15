@@ -9,7 +9,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const BRIDGE = 'https://pick-your-ai-discord-bridge.completedottech.workers.dev';
+const BRIDGE = 'https://bridge.pickyour.ai';
 
 // 1×1 PNG, so the photo path is exercised without any binary fixture.
 const PIXEL = Buffer.from(

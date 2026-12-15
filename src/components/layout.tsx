@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
 import { useBuilder } from '../app/builder-context';
+import { applyRouteMeta } from '../app/route-meta';
 import { LAYERS } from '../lib/layers';
 import { Icon, IconSprite } from './icon';
 import { ToastProvider } from './feedback';
@@ -18,7 +19,7 @@ const NAV = [
   { to: '/about', label: 'About' },
 ];
 
-const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
 const LEADERBOARD_URL = 'https://leaderboard.pickyour.ai';
 
@@ -192,6 +193,7 @@ function Footer() {
             <Link to="/methodology#compatibility">Compatibility rules</Link>
             <Link to="/methodology">How it works</Link>
             <Link to="/about">About the concept</Link>
+            <Link to="/team">Team</Link>
             <Link to="/legal">Privacy &amp; terms</Link>
           </div>
           <div className="footer-column">
@@ -254,6 +256,16 @@ export function RouteFocus() {
   return null;
 }
 
+/** Synchronizes document title, description, canonical, OG/Twitter, and robots metadata on navigation. */
+export function RouteMeta() {
+  const { pathname } = useLocation();
+  // Layout effect ensures route-level defaults run before child detail effects refine item heads.
+  useLayoutEffect(() => {
+    applyRouteMeta(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function Layout() {
   return (
     <ToastProvider>
@@ -269,6 +281,7 @@ export function Layout() {
       <Footer />
       <ScrollRestoration />
       <RouteFocus />
+      <RouteMeta />
     </ToastProvider>
   );
 }
