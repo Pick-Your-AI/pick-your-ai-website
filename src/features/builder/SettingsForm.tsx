@@ -6,20 +6,30 @@ import { type FieldDef, settingsFields } from '../../lib/schema-fields';
 type Values = Record<string, unknown>;
 
 const DECIMAL_INPUT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-const DECIMAL_PARTS = /^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+const DECIMAL_PARTS = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+const MIN_SAFE_BIG = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_BIG = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_SAFE_DIGITS = 16;
 
-function isExactIntegerLiteral(raw: string): boolean {
+function parseExactSafeInteger(raw: string): bigint | 'not-integer' | 'unsafe' {
   const v = raw.trim();
-  if (!DECIMAL_INPUT.test(v)) return false;
+  if (!DECIMAL_INPUT.test(v)) return 'not-integer';
   const match = DECIMAL_PARTS.exec(v);
-  if (!match) return false;
-  const intPart = match[1] ?? '';
-  const fracPart = (match[2] ?? '').replace(/0+$/, '');
-  const exp = match[3] ? Number(match[3]) : 0;
-  if (fracPart.length > 0) return exp >= fracPart.length;
-  if (intPart.replace(/^0+/, '') === '') return true;
-  const trailingIntZeros = intPart.length - intPart.replace(/0+$/, '').length;
-  return exp >= -trailingIntZeros;
+  if (!match) return 'not-integer';
+  const sign = match[1] === '-' ? '-' : '';
+  const intRaw = match[2] ?? '';
+  const fracRaw = match[3] ?? '';
+  const exp = match[4] ? Number(match[4]) : 0;
+  const digits = (intRaw + fracRaw).replace(/^0+/, '');
+  if (digits === '') return 0n;
+  if (!Number.isSafeInteger(exp)) return exp < 0 ? 'not-integer' : 'unsafe';
+  const trimmed = digits.replace(/0+$/, '');
+  const netExp = exp - fracRaw.length + (digits.length - trimmed.length);
+  if (netExp < 0) return 'not-integer';
+  if (trimmed.length + netExp > MAX_SAFE_DIGITS) return 'unsafe';
+  const exact = BigInt(`${sign}${trimmed}${'0'.repeat(netExp)}`);
+  if (exact < MIN_SAFE_BIG || exact > MAX_SAFE_BIG) return 'unsafe';
+  return exact;
 }
 
 function toInput(value: unknown): string {
@@ -54,8 +64,18 @@ function validate(field: FieldDef, value: unknown, raw = ''): string | null {
   if (value === undefined) return field.required ? 'Required by the contract.' : null;
   if ((field.type === 'integer' || field.type === 'number') && !Number.isFinite(value))
     return 'Enter a number.';
-  if (field.type === 'integer' && (!isExactIntegerLiteral(raw) || !Number.isInteger(value)))
-    return 'Enter a whole number.';
+  if (field.type === 'integer') {
+    const exact = parseExactSafeInteger(raw);
+    if (exact === 'not-integer') return 'Enter a whole number.';
+    if (
+      exact === 'unsafe' ||
+      typeof value !== 'number' ||
+      !Number.isSafeInteger(value) ||
+      BigInt(value) !== exact
+    ) {
+      return 'Enter a whole number between -9007199254740991 and 9007199254740991.';
+    }
+  }
   if (typeof value === 'number' && field.minimum !== undefined && value < field.minimum)
     return `Minimum is ${field.minimum}.`;
   if (typeof value === 'number' && field.maximum !== undefined && value > field.maximum)

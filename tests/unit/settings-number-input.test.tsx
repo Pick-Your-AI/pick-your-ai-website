@@ -25,6 +25,18 @@ describe('SettingsForm number fields', () => {
     },
   );
 
+  it.each(['9007199254740993', '1e16', '-9007199254740992'])(
+    'rejects the unsafe integer entry "%s" instead of saving a rounded value',
+    async (typed) => {
+      const onApply = await submit('workload', /requests per day/i, typed);
+      expect(onApply).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/requests per day/i)).toHaveAttribute('aria-invalid', 'true');
+      expect(
+        screen.getByText('Enter a whole number between -9007199254740991 and 9007199254740991.'),
+      ).toBeInTheDocument();
+    },
+  );
+
   it.each(['Infinity', '1e400'])('rejects the non-finite number entry "%s"', async (typed) => {
     const onApply = await submit('storage', /provisioned/i, typed);
     expect(onApply).not.toHaveBeenCalled();
@@ -68,6 +80,7 @@ describe('SettingsForm number fields', () => {
     ['1.5e1', 15],
     ['100e-2', 1],
     ['0e-3', 0],
+    ['9007199254740991', 9007199254740991],
   ])('reads exact integer exponent notation "%s" as %i', async (typed, expected) => {
     const onApply = await submit('workload', /requests per day/i, typed);
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: expected }));
