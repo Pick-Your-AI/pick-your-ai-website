@@ -6,6 +6,21 @@ import { type FieldDef, settingsFields } from '../../lib/schema-fields';
 type Values = Record<string, unknown>;
 
 const DECIMAL_INPUT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const DECIMAL_PARTS = /^[+-]?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+
+function isExactIntegerLiteral(raw: string): boolean {
+  const v = raw.trim();
+  if (!DECIMAL_INPUT.test(v)) return false;
+  const match = DECIMAL_PARTS.exec(v);
+  if (!match) return false;
+  const intPart = match[1] ?? '';
+  const fracPart = (match[2] ?? '').replace(/0+$/, '');
+  const exp = match[3] ? Number(match[3]) : 0;
+  if (fracPart.length > 0) return exp >= fracPart.length;
+  if (intPart.replace(/^0+/, '') === '') return true;
+  const trailingIntZeros = intPart.length - intPart.replace(/0+$/, '').length;
+  return exp >= -trailingIntZeros;
+}
 
 function toInput(value: unknown): string {
   if (value === undefined || value === null) return '';
@@ -35,11 +50,12 @@ function parse(field: FieldDef, raw: string): unknown {
   }
 }
 
-function validate(field: FieldDef, value: unknown): string | null {
+function validate(field: FieldDef, value: unknown, raw = ''): string | null {
   if (value === undefined) return field.required ? 'Required by the contract.' : null;
   if ((field.type === 'integer' || field.type === 'number') && !Number.isFinite(value))
     return 'Enter a number.';
-  if (field.type === 'integer' && !Number.isInteger(value)) return 'Enter a whole number.';
+  if (field.type === 'integer' && (!isExactIntegerLiteral(raw) || !Number.isInteger(value)))
+    return 'Enter a whole number.';
   if (typeof value === 'number' && field.minimum !== undefined && value < field.minimum)
     return `Minimum is ${field.minimum}.`;
   if (typeof value === 'number' && field.maximum !== undefined && value > field.maximum)
@@ -79,8 +95,9 @@ export function SettingsForm({
     const patch: Values = {};
     const errs: Record<string, string> = {};
     for (const f of fields) {
-      const value = parse(f, draft[f.key] ?? '');
-      const err = validate(f, value);
+      const raw = draft[f.key] ?? '';
+      const value = parse(f, raw);
+      const err = validate(f, value, raw);
       if (err) errs[f.key] = err;
       patch[f.key] = value;
     }

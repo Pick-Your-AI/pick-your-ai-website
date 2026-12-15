@@ -16,8 +16,8 @@ async function submit(kind: 'workload' | 'storage', label: RegExp, typed: string
 }
 
 describe('SettingsForm number fields', () => {
-  it.each(['2,000', '1.5', '12abc'])(
-    'rejects the integer entry "%s" instead of saving a truncated value',
+  it.each(['2,000', '1.5', '12abc', '1.0000000000000001', '1e-1', '1.0000000000000001e15'])(
+    'rejects the integer entry "%s" instead of saving a truncated or rounded value',
     async (typed) => {
       const onApply = await submit('workload', /requests per day/i, typed);
       expect(onApply).not.toHaveBeenCalled();
@@ -63,9 +63,14 @@ describe('SettingsForm number fields', () => {
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: 2000 }));
   });
 
-  it('reads exponent notation as the whole number it names', async () => {
-    const onApply = await submit('workload', /requests per day/i, '1e3');
-    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: 1000 }));
+  it.each([
+    ['1e3', 1000],
+    ['1.5e1', 15],
+    ['100e-2', 1],
+    ['0e-3', 0],
+  ])('reads exact integer exponent notation "%s" as %i', async (typed, expected) => {
+    const onApply = await submit('workload', /requests per day/i, typed);
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ requests_per_day: expected }));
   });
 
   it('still accepts a decimal in a number field', async () => {
