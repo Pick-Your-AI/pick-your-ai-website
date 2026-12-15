@@ -1,3 +1,4 @@
+import '../styles/dense.css';
 /*
  * Shared build (read-only preview). The build travels in the URL fragment (#b1.…), which browsers
  * never send to the server, or comes from a local export file. Previewing never touches the
@@ -12,14 +13,16 @@ import { useValidatorsReady } from '../app/validators';
 import { decodeShareFragment, importBuild, type ImportResult } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
-import { useBuildAnalysis, useCatalog, useRuleset } from '../app/queries';
+import { useBuildAnalysis, useCatalog, useGraph, useRuleset } from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
+import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
 import { Icon } from '../components/icon';
+import { MiniBuild } from '../components/parts';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
-import { costHeadline, flaggedFindings, overall } from '../features/builder/analysis';
+import { costHeadline, flaggedFindings, nextAction, overall } from '../features/builder/analysis';
 import { incompleteBuild } from '../features/builder/incomplete';
 
 const PREVIEW_NOTE = 'Shared builds are previews; there is no server-side sharing yet.';
@@ -160,6 +163,7 @@ function SharedPreview({
 }) {
   const catalog = useCatalog();
   const ruleset = useRuleset();
+  const graph = useGraph();
   const analysis = useBuildAnalysis(build);
   const { startNew } = useBuilder();
   const { mode } = useData();
@@ -170,11 +174,22 @@ function SharedPreview({
   if (!catalog.data) return <Loading label="Loading catalog…" />;
 
   const byId = catalog.byId;
-  const staleness = buildStaleness(build, catalog.data);
+  // Only fixture mode evaluates with this site's ruleset and graph. In http mode the server's
+  // report is accepted only if it matches the build's own locks, so there is nothing to compare.
+  const compareRules = mode === 'fixture';
+  const staleness = buildStaleness(
+    build,
+    catalog.data,
+    compareRules ? { ruleset: ruleset.data, graph: graph.data } : {},
+  );
+  const rulesChecking = compareRules && (ruleset.isPending || graph.isPending);
+  const rulesFailed = compareRules && !rulesChecking && (ruleset.isError || graph.isError);
   const unresolved = build.selections.filter((s) => !byId.has(s.catalog_item_id)).length;
   const headline = costHeadline(analysis.costIsCurrent ? analysis.cost : undefined);
   const report = analysis.reportIsCurrent ? analysis.report : undefined;
   const incomplete = incompleteBuild(build, report, ruleset.data);
+  const cov = coverage(build, buildContext(build, catalog.byId));
+  const cost = analysis.costIsCurrent ? analysis.cost : undefined;
   const outcome = overall(report);
   const flagged = flaggedFindings(report);
 
@@ -194,8 +209,9 @@ function SharedPreview({
         {filePicker}
       </div>
       <p className="hint-text">
-        Importing creates a new build in this browser and opens it in the builder. The original link
-        is unchanged.
+        Importing saves a copy as a new build in this browser and opens it in the builder. Your
+        current build is not changed or deleted; it stays in <Link to="/builds">My Builds</Link>.
+        The original link is unchanged.
       </p>
 
       {warnings.length ? (
@@ -215,6 +231,21 @@ function SharedPreview({
           author saw.
         </Notice>
       ) : null}
+      {rulesChecking ? (
+        <p className="hint-text">Checking the rules this build was locked to…</p>
+      ) : null}
+      {rulesFailed ? (
+        <Notice tone="warning" title="Could not check the rules.">
+          This site&apos;s rules could not be loaded, so it is not known whether this build was
+          locked to different ones. Results below may differ from what the author saw.
+        </Notice>
+      ) : null}
+      {staleness.lockMismatches.length ? (
+        <Notice tone="warning" title="Checked with different rules.">
+          This build is locked to {staleness.lockMismatches.join(' and ')}. Results below use this
+          site&apos;s rules and may differ from what the author saw.
+        </Notice>
+      ) : null}
       <p className="text-sm">
         Catalog captured{' '}
         <time dateTime={catalog.data.captured_at}>{catalog.data.captured_at.slice(0, 10)}</time>.
@@ -223,6 +254,28 @@ function SharedPreview({
           ? ` This build is locked to snapshot ${build.locks.catalog_snapshot_id}; this site has ${catalog.data.id}. A different snapshot alone does not invalidate this build.`
           : ''}
       </p>
+
+      {/* Design phase 5: the same "Your stack" block as the builder's catalog rail. */}
+      <div className="summary-stack">
+        <MiniBuild
+          statusTestId="stack-status"
+          selected={build.selections.filter((s) => s.enabled).length}
+          required={{ done: cov.needed.length - cov.missing.length, total: cov.needed.length }}
+          outcome={
+            report?.summary.failed
+              ? 'fail'
+              : report?.summary.unknown
+                ? 'unknown'
+                : report
+                  ? 'pass'
+                  : 'none'
+          }
+          cost={cost}
+          conflicts={report?.summary.failed ?? 0}
+          unknown={report?.summary.unknown ?? 0}
+          incomplete={incomplete ?? undefined}
+        />
+      </div>
 
       <div
         className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete ? ' warning' : ''}`}
@@ -245,7 +298,7 @@ function SharedPreview({
           {!report
             ? 'Evaluating this build…'
             : incomplete
-              ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made`
+              ? 'Incomplete — required choices are still open'
               : outcome === 'fail'
                 ? `${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                 : outcome === 'unknown'
@@ -256,7 +309,7 @@ function SharedPreview({
           {!report
             ? 'The published rules are being evaluated against this site’s catalog.'
             : incomplete
-              ? `${incomplete.remediation} Provisional inference from presence rules; the contract findings below are unchanged.`
+              ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
               : outcome === 'fail'
                 ? 'This stack is not compatible as configured.'
                 : outcome === 'unknown'
