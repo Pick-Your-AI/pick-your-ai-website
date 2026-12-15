@@ -192,6 +192,7 @@ function Footer() {
             <Link to="/methodology#compatibility">Compatibility rules</Link>
             <Link to="/methodology">How it works</Link>
             <Link to="/about">About the concept</Link>
+            <Link to="/team">Team</Link>
             <Link to="/legal">Privacy &amp; terms</Link>
           </div>
           <div className="footer-column">
