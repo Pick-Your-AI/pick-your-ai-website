@@ -60,6 +60,9 @@ export function findHostDetails(text: string): string[] {
     for (const match of line.matchAll(IPV4)) {
       const octets = match.slice(1, 5).map(Number) as [number, number, number, number];
       if (octets.some((n) => n > 255)) continue;
+      // A product version such as `Chrome/156.0.0.0` in a user agent is not an address.
+      const at = match.index ?? 0;
+      if (line[at - 1] === '/' && /[A-Za-z]/.test(line[at - 2] ?? '')) continue;
       if (!isPublishableIpv4(octets)) {
         problems.push(`line ${index + 1}: non-publishable IPv4 address`);
       }
@@ -92,6 +95,7 @@ describe('public docs leave out host details', () => {
       'private `10.0.0.1`, `172.16.0.1`, `192.168.1.1`, loopback `127.0.0.1`, any `0.0.0.0`',
       'docroot `/home/<account>/public_html/pickyour.ai`, runner `/home/runner/work`',
       'rsync 3.1.3, version 1.2.3.4.5',
+      'user agent `Mozilla/5.0 (Linux; Android 14) Chrome/156.0.0.0 Mobile Safari/537.36`',
     ].join('\n');
     expect(findHostDetails(text)).toEqual([]);
   });
