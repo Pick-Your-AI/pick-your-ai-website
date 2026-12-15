@@ -1,10 +1,10 @@
-# PickYour.AI: expanded reader guidance
+# Pick Your AI: expanded reader guidance
 
 > This is expanded guidance for reading the website and its sources. It is not a complete catalog, benchmark collection, API response or evidence of production data availability.
 
 ## What the website provides
 
-PickYour.AI is a static, browser-rendered AI stack planner. Its default build uses synthetic fixture components, prices and compatibility examples. Do not present those examples as real products, measured performance, current offers or verified recommendations. The catalog and builder pages are interactive interfaces, not downloadable data APIs.
+Pick Your AI is a static, browser-rendered AI stack planner. Its default build uses synthetic fixture components, prices and compatibility examples. Do not present those examples as real products, measured performance, current offers or verified recommendations. The catalog and builder pages are interactive interfaces, not downloadable data APIs.
 
 - [Home](https://pickyour.ai/): product and preview context.
 - [Catalog](https://pickyour.ai/catalog): component exploration.

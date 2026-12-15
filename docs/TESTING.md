@@ -32,10 +32,12 @@ The tests fix the clock, locale, timezone, viewport, reduced motion, and theme;
 wait for route content, the homepage's resolved fixture cost and evaluation, network idle, and fonts; and mask only the changing build
 SHA. Fresh browser contexts keep saved drafts out of the baselines.
 
-The screenshot environment uses the lockfile-pinned Playwright Chromium and
-DejaVu Sans / DejaVu Sans Mono through the application's font variables. CI runs
-on `ubuntu-24.04` and explicitly installs `fonts-dejavu-core`. This normalizes
-system font selection without changing production CSS. Chromium LCD text rendering
+The screenshot environment uses the lockfile-pinned Playwright Chromium. Text
+renders in the brand kit's self-hosted fonts (`--font-display`, `--font-body`,
+`--font-mono` from `src/styles/brand/tokens.css`), so screenshots do not depend on
+system fonts; the tests do not override the font variables. CI runs on
+`ubuntu-24.04` and explicitly installs `fonts-dejavu-core`, so the generic
+last-resort families resolve the same way. Chromium LCD text rendering
 is disabled to avoid host-specific colored subpixel fringes. Other operating systems,
 font versions, and browser versions can still render differently. Review any
 runner-specific differences; do not raise tolerances to hide them. Pixel diffs

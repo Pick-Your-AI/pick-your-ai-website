@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const PAGES: [string, RegExp][] = [
   ['/', /Great AI starts\s*with the right stack/i],
-  ['/builder', /Choose your parts/i],
+  ['/builder', /Build your stack/i],
   ['/catalog', /All components/i],
   ['/catalog?layer=T1', /Choose models/i],
   ['/catalog/model', /Choose an AI model/i],
@@ -53,20 +53,63 @@ async function axe(page: Page) {
   ).toEqual([]);
 }
 
-test('expanded mobile navigation has a valid control relationship and passes axe', async ({
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`expanded mobile navigation has a valid control relationship and passes axe (${colorScheme} system theme)`, async ({
+    page,
+  }, info) => {
+    test.skip(!info.project.name.startsWith('mobile'), 'mobile navigation control');
+    // A visitor whose system is light now gets the light theme by default, menu included.
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await expect(navigation).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
+    await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+      'href',
+      'https://leaderboard.pickyour.ai',
+    );
+    await axe(page);
+    await page.getByRole('button', { name: 'Close navigation' }).click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+}
+
+test('tablet navigation collapses cleanly at 920px and stays inline without overflow at 921px', async ({
   page,
 }, info) => {
-  test.skip(!info.project.name.startsWith('mobile'), 'mobile navigation control');
+  test.skip(info.project.name.startsWith('mobile'), 'desktop viewport resize check');
+
+  await page.setViewportSize({ width: 921, height: 800 });
   await page.goto('/');
-  const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(navigation).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
-  await expect(navigation).toBeVisible();
-  await axe(page);
-  await page.getByRole('button', { name: 'Close navigation' }).click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#mainNav').getByRole('link', { name: 'Leaderboard' })).toBeVisible();
+  await expect(page.locator('button.hamburger')).toBeHidden();
+  const inlineOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(inlineOverflow).toBeLessThanOrEqual(1);
+
+  for (const width of [920, 820]) {
+    await page.setViewportSize({ width, height: 800 });
+    const toggle = page.getByRole('button', { name: 'Open navigation' });
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    const nav = page.locator('#mainNav');
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+      'href',
+      'https://leaderboard.pickyour.ai',
+    );
+    const drawerOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(drawerOverflow).toBeLessThanOrEqual(1);
+    await axe(page);
+    await page.getByRole('button', { name: 'Close navigation' }).click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  }
 });
 
 for (const [path, heading] of PAGES) {
@@ -101,6 +144,28 @@ test('light theme passes axe on every route too', async ({ page }, info) => {
     await page.waitForLoadState('networkidle');
     await axe(page);
   }
+});
+
+test('theme: the system setting applies until a click, and a click is remembered', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name.startsWith('mobile'), 'the header toggle is the same component');
+  // Brand kit decision 0004: follow the system setting until the visitor picks, then keep the pick.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const stored = () => page.evaluate(() => localStorage.getItem('pyai.theme'));
+  await expect(html).toHaveClass(/light/);
+  expect(await stored()).toBeNull();
+
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(html).toHaveClass(/dark/);
+  await expect.poll(stored).toBe('dark');
+
+  // The stored choice outranks the light system setting on the next load.
+  await page.reload();
+  await expect(html).toHaveClass(/dark/);
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
 });
 
 test('a page load makes no third-party request (CSP stays self-only)', async ({ page }) => {
@@ -141,7 +206,7 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
   test.skip(info.project.name.startsWith('mobile'), 'the nav collapses into a menu on mobile');
   await page.goto('/');
   const header = page.locator('header.site-header');
-  await expect(header.getByRole('link', { name: /PickYourAI/ })).toBeVisible();
+  await expect(header.getByRole('link', { name: /Pick Your AI/ })).toBeVisible();
   for (const label of [
     'Discover',
     'Builder',
@@ -150,9 +215,17 @@ test('the shell matches the design mock: banner, nav, stack counter, footer buil
     'My Builds',
     'Methodology',
     'About',
+    'Leaderboard',
   ]) {
     await expect(header.getByRole('link', { name: label })).toBeVisible();
   }
+  await expect(header.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute(
+    'href',
+    'https://leaderboard.pickyour.ai',
+  );
+  await expect(
+    page.locator('footer').getByRole('link', { name: 'Contributor leaderboard' }),
+  ).toHaveAttribute('href', 'https://leaderboard.pickyour.ai');
   await expect(header.locator('.header-build')).toContainText('Your stack');
   await expect(page.locator('footer .footer-bottom')).toContainText('DEMONSTRATION ONLY');
   // The mock's design system is loaded (semantic classes, not utility classes).
@@ -176,7 +249,7 @@ test('builder: parts table, running total, findings, export and theme', async ({
   await page.getByRole('button', { name: /^Add$/ }).first().click();
 
   await page.goto('/builder');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Choose your parts/i);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Build your stack/i);
 
   // One group row per layer, in dependency order.
   const groups = page.locator('.pt tbody tr.pt-group');
@@ -350,9 +423,13 @@ test('mobile: the shell collapses to a hamburger and the builder stacks its colu
   await menu.click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   await page.getByRole('link', { name: 'Builder' }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Choose your parts/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Build your stack/);
+  // The register is behind a disclosure at zero selections (design phase 3).
+  await page.locator('.pregister > summary').click();
   // The parts table becomes stacked cards on mobile: the head is hidden, rows are blocks.
-  await expect(page.locator('.pt thead')).toBeHidden();
+  await expect(
+    page.getByRole('region', { name: 'Scrollable parts table' }).locator('thead'),
+  ).toBeHidden();
   await expect(page.locator('.pt tbody tr.pt-group').first()).toBeVisible();
   await expect(page.getByTestId('overall-status')).toBeVisible();
   await axe(page);
@@ -368,31 +445,40 @@ test('incomplete guidance survives choosing, reloading and sharing without blami
   );
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/builder');
-  await expect(page.getByTestId('overall-status')).toContainText('0 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await expect(page.getByTestId('overall-status')).toContainText('Provisional inference');
   await page.goto('/catalog/workload?show=all');
   await page
     .getByRole('row', { name: /Demo Customer Support Chat/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
-  await expect(page.getByTestId('overall-status')).toContainText('1 of 4 required choices made');
+  /*
+   * Still on the catalog route, so this is MiniBuild's box. It states the presence rule's verdict
+   * without repeating a count: the "Required" row above it owns that, from coverage.
+   */
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   // The dense catalog adds in place; the row-level blame check belongs on the builder.
   await page.goto('/builder');
   await expect(page.locator('[data-kind="workload"]')).not.toContainText('Fail');
-  await expect(page.getByText('rule.required.foundation', { exact: true })).toBeVisible();
+  // The rule id sits behind "Why this applies" (design phase 4).
+  await page.locator('.pfinding-why > summary').first().click();
+  await expect(page.getByText(/rule\.required\.foundation/).first()).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('overall-status')).toContainText('1 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/catalog/deployment-mode?show=all');
   await page
     // Contract semantics (research #297): `api` is a provider API on shared capacity.
     .getByRole('row', { name: /Provider API \(shared capacity\)/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
-  await expect(page.getByTestId('overall-status')).toContainText('2 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   await page.goto('/builder');
   await page.getByRole('button', { name: 'Copy share link' }).click();
   await expect(page.getByText(/Share link copied/)).toBeVisible();
   const url = await page.evaluate(() => navigator.clipboard.readText());
   await page.goto(url);
-  await expect(page.getByTestId('overall-status')).toContainText('2 of 4 required choices made');
+  // The read-only shared view states the verdict without a count of its own; the guidance names
+  // the next needed kind from coverage, which is how "a model provider" appears here.
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
+  await expect(page.getByTestId('overall-status')).toContainText('model provider');
 });

@@ -1,0 +1,10 @@
+# brand-check configuration (Pick Your AI brand kit, decision 0005).
+# https://github.com/Pick-Your-AI/pick-your-ai-brand-kit/blob/main/decisions/0005-enforcement.md
+# Warn mode while the site moves its hard-coded colours onto the kit tokens (#394).
+
+ignore:
+  - docs/design/** # the approved design mock, kept verbatim as the fidelity reference
+  - src/styles/mock-legacy.css # never imported, ships nothing (see its header)
+  - tests/e2e/concept-contract.spec.ts # asserts that requests to Google Fonts are blocked
+
+allow: []

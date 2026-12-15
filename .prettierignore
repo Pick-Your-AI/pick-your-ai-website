@@ -14,3 +14,7 @@ docs/research/pcpartpicker-*
 
 # Keep the standalone design concept's compact source formatting; review semantic edits directly.
 docs/design/pickyourai-complete.html
+
+# Vendored, unmodified brand kit release files (pick-your-ai-brand-kit); update through its release PRs.
+src/styles/brand/
+public/brand/

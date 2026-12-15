@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
@@ -20,15 +20,14 @@ const NAV = [
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
+const LEADERBOARD_URL = 'https://leaderboard.pickyour.ai';
 
 export function Brand({ className = 'brand' }: { className?: string }) {
   return (
     <Link to="/" className={className}>
-      <span className="brand-mark" aria-hidden="true">
-        P
-      </span>
+      <img className="brand-logo" src="/brand/mark.svg" alt="" width={34} height={34} />
       <span className="brand-name">
-        PickYour<span>AI</span>
+        Pick Your <span>AI</span>
       </span>
     </Link>
   );
@@ -65,11 +64,14 @@ function ThemeToggle() {
   const [light, setLight] = useState(
     () => typeof document !== 'undefined' && document.documentElement.classList.contains('light'),
   );
+  // Only a click stores a choice; until then the system setting applies (brand kit decision 0004).
+  const chosen = useRef(false);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('light', light);
     root.classList.toggle('dark', !light);
     root.style.colorScheme = light ? 'light' : 'dark';
+    if (!chosen.current) return;
     try {
       localStorage.setItem('pyai.theme', light ? 'light' : 'dark');
     } catch {
@@ -82,7 +84,10 @@ function ThemeToggle() {
       className="icon-button"
       type="button"
       title="Toggle light and dark theme"
-      onClick={() => setLight((v) => !v)}
+      onClick={() => {
+        chosen.current = true;
+        setLight((v) => !v);
+      }}
     >
       <Icon name={light ? 'moon' : 'sun'} />
     </button>
@@ -121,6 +126,9 @@ function Header() {
               {n.label}
             </NavLink>
           ))}
+          <a href={LEADERBOARD_URL} className="nav-link">
+            Leaderboard
+          </a>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
@@ -186,6 +194,7 @@ function Footer() {
             <Link to="/builder">Stack builder</Link>
             <Link to="/catalog">Component catalog</Link>
             <Link to="/templates">Starter stacks</Link>
+            <a href={LEADERBOARD_URL}>Contributor leaderboard</a>
           </div>
           <div className="footer-column">
             <h2>Learn</h2>
@@ -203,7 +212,7 @@ function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 PickYourAI · Interactive website design concept</span>
+          <span>© 2026 Pick Your AI · Interactive website design concept</span>
           <span>
             BUILD <span data-testid="build-sha">{shortSha(buildVersion.commit)}</span> · DATA{' '}
             <span data-testid="data-mode">{buildVersion.dataMode}</span> · CONTRACT v

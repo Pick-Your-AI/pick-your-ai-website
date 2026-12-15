@@ -197,14 +197,21 @@ export function MiniBuild({
   unknown,
   incomplete,
   synthetic = true,
+  statusTestId = 'overall-status',
 }: {
+  /** Pages that already have an `overall-status` panel pass a distinct id here. */
+  statusTestId?: string;
   selected: number;
   required: { done: number; total: number };
   outcome: 'pass' | 'fail' | 'unknown' | 'none';
   cost: CostEstimate | undefined;
   conflicts: number;
   unknown: number;
-  /** Presence-only incompleteness (#294): a missing required pick is not an incompatibility. */
+  /**
+   * Presence-only incompleteness (#294): a missing required pick is not an incompatibility. The
+   * verdict is all that is rendered — the "Required" row above owns the count, and this box must
+   * not put a second, differently-sourced number beside it.
+   */
   incomplete?: { chosen: number; total: number; remediation: string } | undefined;
   /** Whether the catalog being presented is the synthetic fixture. Real sourced records say so. */
   synthetic?: boolean;
@@ -240,9 +247,17 @@ export function MiniBuild({
         whole table down by ~47 px on mobile (CLS 0.066, the largest layout shift on the parts routes).
         Reserving the taller box keeps the row count stable through that transition.
       */}
-      <p className="pbox-note pbox-note-reserved" data-testid="overall-status">
+      <p className="pbox-note pbox-note-reserved" data-testid={statusTestId}>
         {incomplete
-          ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made. ${incomplete.remediation} Provisional inference from presence rules; the contract finding is unchanged.`
+          ? /*
+             * No number here on purpose. The "Required" row directly above already counts from
+             * coverage(), which is mode-aware (five kinds in API mode, eight when hosting, compute
+             * and engine become required); the "Incomplete" verdict comes from the frozen presence
+             * rule, which asserts four. Printing either count here puts two numbers for one word in
+             * one box, and printing both is worse. The row carries the count, the sentence carries
+             * the verdict and names where it comes from.
+             */
+            `Incomplete — required choices are still open. Provisional inference from presence rules; the contract finding is unchanged.`
           : outcome === 'fail'
             ? 'Failing checks block this configuration.'
             : outcome === 'unknown'
@@ -398,9 +413,15 @@ export function ActiveFilters({
 export function Findings({
   report,
   lettered,
+  waitingOn,
 }: {
   report: EvaluationReport | undefined;
   lettered: { rule_id: string; letter: string }[];
+  /**
+   * Rule id → labels of the kinds the rule reads that have no enabled primary (design phase 4).
+   * External-estimate metrics add no kinds, since no pick can resolve them.
+   */
+  waitingOn?: Record<string, string[]>;
 }) {
   const letters = new Map(lettered.map((l) => [l.rule_id, l.letter]));
   const rows =
@@ -426,25 +447,29 @@ export function Findings({
               {letter}
             </span>
             <div className="pfinding-body">
+              {/*
+                Design phase 4: an unknown finding says what it is waiting on, derived from the
+                kinds the rule reads that have no enabled primary yet. Severity and rule id move into the
+                disclosure; on the shipped ruleset every severity is `error`, so it carried nothing.
+              */}
+              {f.outcome === 'unknown' && waitingOn?.[f.rule_id]?.length ? (
+                <p className="pfinding-kicker">
+                  Can't tell yet — waiting on: {waitingOn[f.rule_id]!.join(', ')}.
+                </p>
+              ) : null}
               <strong>{f.message}</strong>
               <p>{f.remediation}</p>
-              <p className="dim mono" style={{ fontSize: 10 }}>
-                {f.rule_id}
-              </p>
+              <details className="pfinding-why">
+                <summary>Why this applies</summary>
+                <p className="dim mono" style={{ fontSize: 10 }}>
+                  {f.rule_id} · severity {f.severity} ·{' '}
+                  <Link to="/methodology#compatibility">how checks work</Link>
+                </p>
+              </details>
             </div>
             <div className="pfinding-meta">
-              <span
-                className={
-                  f.severity === 'error'
-                    ? 'pchip pchip-fail'
-                    : f.severity === 'warning'
-                      ? 'pchip pchip-unknown'
-                      : 'pchip'
-                }
-              >
-                {f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Info'}
-              </span>
               <span className={f.outcome === 'fail' ? 'pchip pchip-fail' : 'pchip pchip-unknown'}>
+                <Icon name={f.outcome === 'fail' ? 'x-circle' : 'alert'} />
                 {f.outcome === 'fail' ? 'Fail' : 'Unknown'}
               </span>
             </div>

@@ -25,7 +25,7 @@ const SAMPLES = [
   'Hamburgefonstiv',
   'The quick brown fox jumps over the lazy dog',
   '0123456789 $1,234.56',
-  'Choose your parts',
+  'Build your stack',
   'Synthetic demo estimates — not a quote',
 ];
 

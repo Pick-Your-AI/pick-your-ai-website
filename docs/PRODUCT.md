@@ -1,6 +1,6 @@
 # Product overview
 
-**PickYour.AI is a parts list for AI systems.** Users pick components across seven tiers (T0 Requirements → T6 Operations). The builder then shows what is selected, what is still needed, which choices are incompatible and why, what is **unknown**, and what the stack may cost when prices are evidenced.
+**Pick Your AI is a parts list for AI systems.** Users pick components across seven tiers (T0 Requirements → T6 Operations). The builder then shows what is selected, what is still needed, which choices are incompatible and why, what is **unknown**, and what the stack may cost when prices are evidenced.
 
 It is a decision-support tool, not a chatbot, and it does not try to be a model leaderboard. Its job is to keep a traceable, revisioned record of a configuration and the evidence behind each verdict. The market research supports this positioning as a hypothesis; see `RESEARCH_MAPPING.md`.
 

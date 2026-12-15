@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const routes = [
   { name: 'home', path: '/', heading: /Great AI starts\s*with the right stack/i },
-  { name: 'builder', path: '/builder', heading: /Choose your parts/i },
+  { name: 'builder', path: '/builder', heading: /Build your stack/i },
   { name: 'catalog-model', path: '/catalog/model', heading: /Choose an AI model/i },
 ];
 
@@ -22,10 +22,9 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(preview.locator('.preview-stamp')).toHaveText('0 detected conflicts');
       }
       await page.waitForLoadState('networkidle');
-      // Standardize the system-font aliases across Linux runners; keep mono text mono.
-      await page.addStyleTag({
-        content: ':root { --font-sans: "DejaVu Sans"; --font-mono: "DejaVu Sans Mono"; }',
-      });
+      // Text uses the brand kit's self-hosted fonts (--font-display, --font-body, --font-mono), so no
+      // system-font override is needed. Overriding --font-mono here would swap the kit's IBM Plex Mono
+      // for a system font whose hinting differs between Linux hosts.
       await page.evaluate(() => document.fonts.ready);
       await expect(page).toHaveScreenshot(`${route.name}-${theme}.png`, {
         fullPage: true,

@@ -124,7 +124,7 @@ export function decodeShareFragment(
 ): ImportResult {
   const raw = fragment.replace(/^#/, '');
   if (!raw.startsWith('b1.'))
-    return { ok: false, error: 'This link does not contain a PickYour.AI build.' };
+    return { ok: false, error: 'This link does not contain a Pick Your AI build.' };
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(raw.slice(3)));

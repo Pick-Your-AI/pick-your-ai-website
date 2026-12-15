@@ -403,7 +403,7 @@ function Confidence() {
             Know what works. <span className="text-accent">Know what doesn&apos;t.</span>
           </h2>
           <p>
-            A stack that looks good on paper can fall apart at deployment. PickYour.AI is designed
+            A stack that looks good on paper can fall apart at deployment. Pick Your AI is designed
             to surface dependencies, contradictions and unknowns before you commit.
           </p>
           <div className="confidence-points">
