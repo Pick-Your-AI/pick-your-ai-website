@@ -6,8 +6,8 @@
  * provenance freshness and the illustrative price. Nothing is invented and every price comes from
  * the preview estimator.
  */
-import { Fragment, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Fragment, useEffect, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   KIND_LABELS,
   TIER_LABELS,
@@ -21,6 +21,7 @@ import { addOrReplace } from '../../domain/build';
 import { evidenceDateLabel, itemFreshness } from '../../domain/freshness';
 import { useBuilder } from '../../app/builder-context';
 import { useCatalog, useCompatibleOptions, usePricebook } from '../../app/queries';
+import { applyCatalogItemMeta, applyNotFoundMeta } from '../../app/route-meta';
 import { ErrorState, Loading, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { BILLING_LABELS, idToSlug, itemPath, slugToId } from '../../lib/catalog-view';
@@ -31,6 +32,7 @@ import NotFoundPage from '../../pages/NotFoundPage';
 import { accessSummary, licenseLine, strongestVerification, verificationLabel } from './shared';
 
 export default function ComponentDetailPage() {
+  const { pathname } = useLocation();
   const { kindSlug = '', itemSlug = '' } = useParams();
   const rawKind = kindFromSlug(kindSlug);
   const kind = isComponentKind(rawKind) ? rawKind : null;
@@ -43,6 +45,16 @@ export default function ComponentDetailPage() {
   const navigate = useNavigate();
   const build = draft?.build ?? null;
   const options = useCompatibleOptions(kind ? build : null, kind ?? 'workload');
+  const item = catalog.byId.get(itemId);
+
+  useEffect(() => {
+    if (catalog.isPending || catalog.isError) return;
+    if (!kind || !item || item.kind !== kind) {
+      applyNotFoundMeta(pathname);
+      return;
+    }
+    applyCatalogItemMeta(kindSlug, itemSlug, item);
+  }, [catalog.isPending, catalog.isError, item, kind, kindSlug, itemSlug, pathname]);
 
   if (catalog.isPending)
     return (
@@ -62,7 +74,6 @@ export default function ComponentDetailPage() {
       </div>
     );
 
-  const item = catalog.byId.get(itemId);
   if (!kind || !item || item.kind !== kind) return <NotFoundPage />;
 
   const label = KIND_LABELS[item.kind];

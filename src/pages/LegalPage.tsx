@@ -142,9 +142,18 @@ export default function LegalPage() {
               Discord and GitHub accounts.
             </li>
             <li>
-              <strong>What it does not read.</strong> The bot does not read message content, direct
-              messages, voice, or your other Discord servers. It reads only the pinned status posts
-              it wrote itself.
+              <strong>What it does not read.</strong> The bot does not read direct messages, voice,
+              or your other Discord servers. It reads message content only in threads of the
+              #resources channel (below). Elsewhere it reads only the pinned status posts it wrote
+              itself.
+            </li>
+            <li>
+              <strong>#resources links.</strong> In #resources threads the bot reads each post to
+              find its links. It removes posts without a link, and posts whose link is broken or
+              belongs in another thread. It fetches each linked page and sends the page&apos;s
+              address, title and a short excerpt, with the thread names, to TypeSafe, whose Jev
+              model judges whether the link fits the thread. Post text is never stored or logged.
+              The links wait in a queue for at most a day until they are checked.
             </li>
             <li>
               <strong>How links are made.</strong> A Discord account is linked to a GitHub username

@@ -52,7 +52,8 @@ Access levels were read back from GitHub on 2026-12-14; current team and reposit
 | `typecheck`               | `tsc -b` in strict mode                                                        |
 | `contracts:verify`        | Check vendored contract hashes (`-- --upstream` also compares with GitHub)     |
 | `contracts:update`        | Re-vendor `contracts/v1` (`-- --ref <sha>`)                                    |
-| `contracts:types`         | Regenerate TypeScript types from the JSON Schemas                              |
+| `contracts:types`         | Regenerate TypeScript types, validators, and declarations from JSON Schemas    |
+| `contracts:inventory`     | Offline check of declared generator, constraints, provenance SHA, and outputs  |
 | `test`                    | Vitest unit and integration tests                                              |
 | `test:e2e`                | Playwright smoke and axe accessibility tests against `vite preview`            |
 | `audit`                   | `npm audit` for production dependencies (high and above)                       |
@@ -63,7 +64,7 @@ The contract is owned by the research repository. To adopt a new upstream versio
 
 1. Get the change merged upstream (governed by research issue #40).
 2. `npm run contracts:update -- --ref <new sha>` then `npm run contracts:types`.
-3. Fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
+3. Run `npm run contracts:inventory` (checks generator, runtime/lockfile pins, `PROVENANCE.json` agreement, and declared outputs), fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
 
 See `docs/DATA_INTEGRATION.md` for the full process.
 
