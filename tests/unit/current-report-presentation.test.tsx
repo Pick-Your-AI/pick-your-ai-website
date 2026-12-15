@@ -35,7 +35,7 @@ describe('current report presentation', () => {
     const chosen = coverage(build, buildContext(build, BY_ID));
     expect(chosen.missing).toEqual([]);
     expect(chosen.dependsOnMode).toEqual([]);
-    expect(nextAction(build, chosen, undefined, undefined)).toBe(
+    expect(nextAction(chosen, undefined, undefined)).toBe(
       'Compatibility results for this build are not available yet.',
     );
   });

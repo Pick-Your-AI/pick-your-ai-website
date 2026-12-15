@@ -96,12 +96,12 @@ test('study navigation preserves the main design and starts a blank build explic
   await page.locator('.starter-open').first().click();
   await expect(page).toHaveURL(/\/builder$/);
   await expect(page.getByTestId('overall-status')).not.toContainText(
-    '0 of 4 required choices made',
+    'required choices are still open',
   );
   await page.goto('/ascii-study');
   await page.getByRole('button', { name: 'Start a stack' }).click();
   await expect(page).toHaveURL(/\/builder$/);
-  await expect(page.getByTestId('overall-status')).toContainText('0 of 4 required choices made');
+  await expect(page.getByTestId('overall-status')).toContainText('required choices are still open');
   // Client navigation keeps lazy CSS loaded: it must still have no effect outside the study.
   await page.locator('header a.brand').click();
   await expect(page).toHaveURL(/\/$/);
