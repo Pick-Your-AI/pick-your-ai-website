@@ -1,5 +1,5 @@
 /* Synthetic quota failures: a failed save must leave browser storage consistent. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { validatorsReady } from '../../src/contracts';
 import { LocalBuildRepository, type KeyValueStorage } from '../../src/data/local-builds';
 import { createBuild, createDraft } from '../../src/domain/build';
@@ -223,5 +223,75 @@ describe('local build save under a full storage quota', () => {
     expect(resB.status).toBe('fulfilled');
     expect(JSON.parse(records.get(indexKey) ?? '[]')).toEqual(['build.ok']);
     expect((await writerB.list()).map((entry) => entry.id)).toEqual(['build.ok']);
+  });
+
+  it('does not revert a newer concurrent revision when its own index write fails', async () => {
+    const records = new Map<string, string>();
+    const storage: KeyValueStorage = {
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => void records.set(key, value),
+      removeItem: (key) => void records.delete(key),
+    };
+    const writerB = new LocalBuildRepository(storage);
+    await writerB.save(createDraft(snapshot('build.a', 1)), null);
+
+    let interleaved = false;
+    const writerA = new LocalBuildRepository({
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === indexKey) {
+          if (!interleaved) {
+            interleaved = true;
+            const rev2 = JSON.parse(records.get(bodyKey('build.a')) ?? '{}') as {
+              build?: { revision?: number };
+            };
+            expect(rev2.build?.revision).toBe(2);
+            records.set(bodyKey('build.a'), JSON.stringify(createDraft(snapshot('build.a', 3))));
+            records.set(indexKey, JSON.stringify(['build.a']));
+          }
+          throw quotaError();
+        }
+        records.set(key, value);
+      },
+      removeItem: (key) => void records.delete(key),
+    });
+
+    await expect(writerA.save(createDraft(snapshot('build.a', 2)), 1)).rejects.toMatchObject({
+      kind: 'unsupported',
+    });
+    expect(interleaved).toBe(true);
+    expect((await writerB.get('build.a')).build.revision).toBe(3);
+    expect(JSON.parse(records.get(indexKey) ?? '[]')).toEqual(['build.a']);
+  });
+
+  it('uses navigator.locks.request when available and falls back if unavailable', async () => {
+    const records = new Map<string, string>();
+    const repo = new LocalBuildRepository({
+      getItem: (key) => records.get(key) ?? null,
+      setItem: (key, value) => void records.set(key, value),
+      removeItem: (key) => void records.delete(key),
+    });
+    const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => callback());
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks');
+    Object.defineProperty(globalThis.navigator, 'locks', {
+      configurable: true,
+      value: { request },
+    });
+    try {
+      await repo.save(createDraft(snapshot('build.locked', 1)), null);
+      await repo.remove('build.locked');
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls.map(([name]) => name)).toEqual([
+        'pyai.local-builds.v1',
+        'pyai.local-builds.v1',
+      ]);
+
+      request.mockRejectedValueOnce(new DOMException('Locks unavailable', 'SecurityError'));
+      await repo.save(createDraft(snapshot('build.fallback', 1)), null);
+      expect((await repo.get('build.fallback')).build.id).toBe('build.fallback');
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis.navigator, 'locks', descriptor);
+      else Reflect.deleteProperty(globalThis.navigator, 'locks');
+    }
   });
 });

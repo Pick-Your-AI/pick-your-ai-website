@@ -130,6 +130,22 @@ function withStorageLock<T>(storage: KeyValueStorage, task: () => Promise<T>): P
   return run;
 }
 
+async function withCrossTabLock<T>(storage: KeyValueStorage, task: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  if (typeof locks?.request === 'function') {
+    let entered = false;
+    try {
+      return await locks.request('pyai.local-builds.v1', () => {
+        entered = true;
+        return withStorageLock(storage, task);
+      });
+    } catch (error) {
+      if (entered) throw error;
+    }
+  }
+  return withStorageLock(storage, task);
+}
+
 export class LocalBuildRepository implements BuildRepository {
   private readonly storage: KeyValueStorage;
   constructor(storage: KeyValueStorage = defaultStorage()) {
@@ -162,9 +178,10 @@ export class LocalBuildRepository implements BuildRepository {
     return serialized;
   }
 
-  /** Best effort: revert only this build record if indexing fails, leaving INDEX_KEY untouched. */
-  private restoreRecord(id: string, previous: string | null) {
+  /** Best effort: revert only our own unindexed record write if indexing fails, leaving newer concurrent writes untouched. */
+  private restoreRecord(id: string, previous: string | null, written: string) {
     try {
+      if (this.storage.getItem(PREFIX + id) !== written) return;
       if (previous === null) this.storage.removeItem(PREFIX + id);
       else this.storage.setItem(PREFIX + id, previous);
     } catch {
@@ -210,7 +227,7 @@ export class LocalBuildRepository implements BuildRepository {
 
   async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
     await validatorsReady;
-    return withStorageLock(this.storage, async () => {
+    return withCrossTabLock(this.storage, async () => {
       const id = stored.build.id;
       const raw = this.storage.getItem(PREFIX + id);
       if (raw !== null) {
@@ -231,8 +248,9 @@ export class LocalBuildRepository implements BuildRepository {
       this.index();
       // Write the record first, then re-read and update the index so quota failures never
       // require restoring or deleting the shared index across tabs.
+      const written = JSON.stringify(stored);
       try {
-        this.storage.setItem(PREFIX + id, JSON.stringify(stored));
+        this.storage.setItem(PREFIX + id, written);
       } catch (cause) {
         throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
       }
@@ -240,7 +258,7 @@ export class LocalBuildRepository implements BuildRepository {
         const currentIndex = this.index();
         this.writeIndex([id, ...currentIndex]);
       } catch (cause) {
-        this.restoreRecord(id, raw);
+        this.restoreRecord(id, raw, written);
         if (cause instanceof DataError) throw cause;
         throw new DataError('unsupported', 'Browser storage is full or unavailable.', { cause });
       }
@@ -249,7 +267,7 @@ export class LocalBuildRepository implements BuildRepository {
   }
 
   async remove(buildId: string): Promise<void> {
-    return withStorageLock(this.storage, async () => {
+    return withCrossTabLock(this.storage, async () => {
       const index = this.index();
       this.storage.removeItem(PREFIX + buildId);
       this.writeIndex(index.filter((x) => x !== buildId));
