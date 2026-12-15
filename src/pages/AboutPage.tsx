@@ -8,7 +8,7 @@ import { Link } from 'react-router';
 import { Icon, type IconName } from '../components/icon';
 
 const ORG = 'https://github.com/Pick-Your-AI';
-const SITE_REPO = `${ORG}/pickyour.ai`;
+const SITE_REPO = `${ORG}/pick-your-ai-website`;
 const RESEARCH_REPO = `${ORG}/pick-your-ai-research`;
 
 const VALUES: { number: string; icon: IconName; title: string; copy: string }[] = [

@@ -1,5 +1,7 @@
 # Glossary — pick-your-ai-website (`draft`)
 
+**Branded copies:** [PDF, Word and web page](https://github.com/Pick-Your-AI/Knowledge-Base/tree/main/documents/glossaries/website)
+
 > **Status: `draft`.** This glossary maps website domain, compatibility, pricing, evidence, and UI terms to the pinned `Knowledge-Base` upper ontology and shared dictionary at commit [`2927363c509d91bd800086ca124be5f181ae9a02`](https://github.com/Pick-Your-AI/Knowledge-Base/tree/2927363c509d91bd800086ca124be5f181ae9a02/dictionary). Terms marked `draft` are awaiting lead maintainer review and freeze selection in `#385`; only `term.meta.index`, `term.meta.glossary`, `term.meta.dictionary`, `term.meta.codeowners`, and `term.meta.llms_txt` are currently `frozen` upstream.
 
 ## Shared `Knowledge-Base` meta and domain terms reused by this repository

@@ -8,7 +8,7 @@ was the kit's starting point: its navy and mint themes are the kit's interface t
 covers how the site applies the kit.
 
 The site has its own original identity, defined by the approved design mock
-(`docs/design/pickyourai-complete.html`, kept in the repository verbatim as the reference): a deep navy "space"
+(`docs/design/pickyourai-complete.html`, kept in the repository as the reference, and rebranded to the kit since approval): a deep navy "space"
 palette with a mint accent, Space Grotesk display type, DM Sans body text and IBM Plex Mono for
 labels, ids and figures. Nothing is copied from PCPartPicker, whose interaction patterns we take
 only from `research/pcpartpicker-ux-notes.md` as ADOPT/ADAPT items.
