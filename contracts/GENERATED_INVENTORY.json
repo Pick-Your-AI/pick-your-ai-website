@@ -1,0 +1,92 @@
+{
+  "inventoryVersion": "1.0.0",
+  "family": "website-contract-artifacts",
+  "generator": {
+    "path": "scripts/generate-contract-types.mjs",
+    "packageScript": "contracts:types",
+    "scriptCommand": "node scripts/generate-contract-types.mjs",
+    "regenerateCommand": "npm run contracts:types",
+    "verifyCommand": "npm run contracts:inventory"
+  },
+  "runtimeConstraints": {
+    "enginesNode": ">=22",
+    "nvmrc": "22",
+    "ciNodeVersion": "22",
+    "packageManager": "npm",
+    "installCommand": "npm ci",
+    "lockfile": "package-lock.json",
+    "lockfileVersion": 3
+  },
+  "tooling": {
+    "dependencies": {
+      "ajv": "8.20.0",
+      "ajv-formats": "3.0.1"
+    },
+    "devDependencies": {
+      "json-schema-to-typescript": "16.0.0",
+      "prettier": "3.10.2"
+    },
+    "prettier": {
+      "configFile": ".prettierrc.json",
+      "ignoreFile": ".prettierignore",
+      "generatorInlineOptions": {
+        "parser": "typescript",
+        "singleQuote": true,
+        "printWidth": 100
+      }
+    },
+    "eslint": {
+      "configFile": "eslint.config.js",
+      "ignoredDirectory": "src/contracts/generated"
+    }
+  },
+  "provenance": {
+    "provenanceFile": "contracts/PROVENANCE.json",
+    "sourceRepository": "Pick-Your-AI/pick-your-ai-research",
+    "sourcePath": "contracts/v1",
+    "contractVersion": "1.0.0",
+    "sourceSha": "d4bdca479f78439b3b98e7418b37acbaccbaa63c",
+    "schemaDirectory": "contracts/v1/schemas",
+    "inputs": [
+      "build.schema.json",
+      "catalog-item.schema.json",
+      "catalog-snapshot.schema.json",
+      "common.schema.json",
+      "component-registry.json",
+      "cost-estimate.schema.json",
+      "dependency-graph.schema.json",
+      "deployment-manifest.schema.json",
+      "evaluation-report.schema.json",
+      "event.schema.json",
+      "pricebook.schema.json",
+      "quality-evaluation-run.schema.json",
+      "resource-estimate.schema.json",
+      "ruleset.schema.json",
+      "selection.schema.json"
+    ]
+  },
+  "outputDirectory": "src/contracts/generated",
+  "outputs": [
+    {
+      "path": "src/contracts/generated/contract-types.ts",
+      "kind": "typescript-types",
+      "description": "Generated TypeScript interfaces for all 13 top-level schemas plus CatalogSpecMap and SelectionSettingsMap."
+    },
+    {
+      "path": "src/contracts/generated/validators.js",
+      "kind": "javascript-validators",
+      "description": "Ahead-of-time compiled Ajv standalone ESM validators for all 13 top-level schemas (CSP-safe, no runtime code generation)."
+    },
+    {
+      "path": "src/contracts/generated/validators.d.ts",
+      "kind": "typescript-declarations",
+      "description": "TypeScript declarations for standalone validator exports in validators.js."
+    }
+  ],
+  "ownership": {
+    "upstreamInputs": "@CompleteDotTech",
+    "inventory": "@CompleteDotTech",
+    "generatorAndOutputs": "@CompleteDotTech @Pick-Your-AI/lead-maintainers-main-website",
+    "codeownersFile": "CODEOWNERS"
+  }
+}

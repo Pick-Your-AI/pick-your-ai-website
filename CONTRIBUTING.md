@@ -52,7 +52,8 @@ Access levels were read back from GitHub on 2026-12-14; current team and reposit
 | `typecheck`               | `tsc -b` in strict mode                                                        |
 | `contracts:verify`        | Check vendored contract hashes (`-- --upstream` also compares with GitHub)     |
 | `contracts:update`        | Re-vendor `contracts/v1` (`-- --ref <sha>`)                                    |
-| `contracts:types`         | Regenerate TypeScript types from the JSON Schemas                              |
+| `contracts:types`         | Regenerate TypeScript types, validators, and declarations from JSON Schemas    |
+| `contracts:inventory`     | Offline check of declared generator, constraints, provenance SHA, and outputs  |
 | `test`                    | Vitest unit and integration tests                                              |
 | `test:e2e`                | Playwright smoke and axe accessibility tests against `vite preview`            |
 | `audit`                   | `npm audit` for production dependencies (high and above)                       |
