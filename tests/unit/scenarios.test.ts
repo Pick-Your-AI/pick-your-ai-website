@@ -209,6 +209,44 @@ describe('missing prices', () => {
     expect(q.warnings.join(' ')).toMatch(/expired/);
   });
 
+  it('an inapplicable sibling rate does not unprice a meter that another rate prices', () => {
+    const base = DEMO_PRICEBOOK.rates.find((r) => r.id === 'rate.demo.aurora-large.out')!;
+    const pricebook = {
+      ...DEMO_PRICEBOOK,
+      rates: [
+        ...DEMO_PRICEBOOK.rates,
+        // Same item + version + meter, but for another region and an earlier, expired window.
+        { ...base, id: 'rate.demo.aurora-large.out.eu', region: 'eu-west-demo' },
+        {
+          ...base,
+          id: 'rate.demo.aurora-large.out.old',
+          unit_price: { amount: '99.00', currency: 'USD' },
+          valid_from: '2026-01-01T00:00:00Z',
+          valid_until: '2026-06-30T23:59:59Z',
+        },
+      ],
+    };
+    const q = estimateCost(apiChat(), BY_ID, pricebook, { now: NOW });
+    expect(q.coverage).toBe('complete');
+    expect(q.unpriced_selection_ids).toEqual([]);
+    expect(q.total.amount).toBe('324.00');
+    expect(q.line_items.filter((l) => l.meter === 'output_tokens_1m')).toHaveLength(1);
+    expect(validateContract('CostEstimate', q).ok).toBe(true);
+  });
+
+  it('two rates that both apply to one meter are ambiguous, not double counted', () => {
+    const base = DEMO_PRICEBOOK.rates.find((r) => r.id === 'rate.demo.aurora-large.out')!;
+    const pricebook = {
+      ...DEMO_PRICEBOOK,
+      rates: [...DEMO_PRICEBOOK.rates, { ...base, id: 'rate.demo.aurora-large.out.dup' }],
+    };
+    const q = estimateCost(apiChat(), BY_ID, pricebook, { now: NOW });
+    expect(q.coverage).toBe('partial');
+    expect(q.unpriced_selection_ids).toContain('sel_model');
+    expect(q.line_items.filter((l) => l.meter === 'output_tokens_1m')).toHaveLength(0);
+    expect(q.warnings.join(' ')).toMatch(/2 applicable rates/);
+  });
+
   it('unknown billing class is never treated as zero', () => {
     const b = buildWith([['compute_profile', 'rack-2x-r48']], selfHosted());
     const q = estimateCost(b, BY_ID, DEMO_PRICEBOOK, { now: NOW });
