@@ -52,6 +52,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- **AI-reader notes and a drift check for `llms.txt` (#386).** `docs/AI_READERS.md` lists the published reader files, the agents and prompts here that read outside text, and the files that could carry injected text, as candidates for the Data Quality #9 adversarial fixtures. `tests/unit/llms-guides.test.ts` fails when `public/llms.txt` or `public/llms-full.txt` drift from the vendored contract revision or the Knowledge-Base dictionary pin, link a route that does not exist, advertise a JSON export, or when a Pullfrog prompt loses its untrusted-text rules.
 - **Alias domains.** `pickyour.si` and `pickyoursi.com`, with their subdomains, redirect to `pickyour.ai`. Configured in Cloudflare only; see `docs/operations/dns-and-ssl.md`.
 - Accepted English 1.0.0 display labels from Research #487, pinned independently of frozen v1 and imported without a duplicate kind table; normal contract verification checks the sidecar and its immutable upstream source.
 - Project bootstrap: Vite + React 19 + TypeScript (strict), React Router, TanStack Query, ESLint, Prettier, Vitest, Playwright with axe.

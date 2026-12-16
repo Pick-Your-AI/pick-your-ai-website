@@ -86,6 +86,10 @@ points, pinned contracts and vocabulary, and explain fixture limitations and
 untrusted external text. Refresh both files when those references or publication
 status change. Verify that `dist/` and the locally served responses match the
 source text; deployment remains the normal operations-owned process.
+[`docs/AI_READERS.md`](docs/AI_READERS.md) lists the agents and prompts here that read
+outside text and the files that could carry injected text, and
+`tests/unit/llms-guides.test.ts` keeps both guides on the current contract and dictionary
+pins.
 
 These guides are not generated catalog exports. The eligible release inputs,
 actual JSON export paths and pipeline generation requested in
