@@ -35,7 +35,9 @@ Keep actions pinned to full commit SHAs, and keep permissions at `contents: read
 
 ## Changing a security header or the CSP
 
-The site workstream asks in the coordination `HANDOFF.md`. Operations changes `public/.htaccess` in a PR, and the merge deploys it. `verify-live.sh` and the E2E live suite assert that the headers are present.
+Ask for the change in an issue or PR on this repository that names the header or CSP directive and the origin to allow, and why. Operations changes `public/.htaccess` in a PR (for example [#403](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/403), [#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433) and [#435](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/435)), and the merge deploys it. `verify-live.sh` and the E2E live suite assert that the headers are present.
+
+In the same PR, update the CSP table and add a dated "Changed" entry (before, after, why, PR) under [Security headers](dns-and-ssl.md#security-headers-origin) in `dns-and-ssl.md`. If the change follows a build input such as `VITE_TEAM_API_URL` or `VITE_API_BASE_URL`, change the build input and the CSP in the same release.
 
 ## Emergency
 
