@@ -1,21 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { BASELINE_RULESET } from '../../src/contracts';
 import { evaluateBuild } from '../../src/domain/evaluator';
-import { incompleteBuild } from '../../src/features/builder/incomplete';
+import {
+  disabledPresenceKinds,
+  incompleteBuild,
+  reEnableKinds,
+} from '../../src/features/builder/incomplete';
+import { primarySelection } from '../../src/domain/activation';
+import { setEnabled } from '../../src/domain/build';
 import { selectionOutcome } from '../../src/features/builder/analysis';
 import { apiChat, buildWith, CATALOG, contradictory } from './scenarios';
+
+const RAG_PICKS: [string, string][] = [
+  ['workload', 'document-qa'],
+  ['deployment_mode', 'api'],
+  ['model_provider', 'aurora'],
+  ['model', 'aurora-large'],
+  ['context_policy', 'standard-8k'],
+  ['data_source', 'file-share'],
+  ['knowledge_base', 'policies'],
+  ['embedding_model', 'embed-768'],
+  ['vector_database', 'vectorstore'],
+  ['rag_pipeline', 'dense'],
+];
 
 const evaluate = (build: ReturnType<typeof buildWith>) =>
   evaluateBuild({ build, catalog: CATALOG, ruleset: BASELINE_RULESET });
 
 describe('provisional incomplete presentation', () => {
-  it.each([0, 1])('counts required primary choices on a build with %i picks', (count) => {
+  it.each([0, 1])('flags the unmet presence rule on a build with %i picks', (count) => {
     const build = buildWith(count ? [['workload', 'support-chat']] : []);
     const report = evaluate(build);
     const before = JSON.stringify(report);
     const incomplete = incompleteBuild(build, report, BASELINE_RULESET);
-    expect(incomplete).toMatchObject({ chosen: count, total: 4 });
-    expect(incomplete?.remediation).toContain('Choose workload');
+    expect(incomplete?.ruleIds).toEqual(new Set(['rule.required.foundation']));
+    expect(
+      report.findings.find((f) => f.rule_id === 'rule.required.foundation')?.remediation,
+    ).toContain('Choose workload');
     expect(JSON.stringify(report)).toBe(before);
     expect(report.findings.find((f) => f.rule_id === 'rule.required.foundation')?.outcome).toBe(
       'fail',
@@ -34,13 +55,17 @@ describe('provisional incomplete presentation', () => {
     expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)).toBeUndefined();
   });
 
-  it('does not count disabled or secondary choices', () => {
-    const build = buildWith([['workload', 'support-chat']]);
-    build.selections[0]!.enabled = false;
-    expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)?.chosen).toBe(0);
-    build.selections[0]!.enabled = true;
-    build.selections[0]!.role = 'secondary';
-    expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)?.chosen).toBe(0);
+  it('does not count disabled or secondary choices as made', () => {
+    // A complete build with one required pick switched off or demoted is incomplete, not complete.
+    for (const change of ['disable', 'demote'] as const) {
+      const build = apiChat();
+      const workload = build.selections.find((s) => s.kind === 'workload')!;
+      if (change === 'disable') workload.enabled = false;
+      else workload.role = 'secondary';
+      expect(incompleteBuild(build, evaluate(build), BASELINE_RULESET)?.ruleIds).toEqual(
+        new Set(['rule.required.foundation']),
+      );
+    }
   });
 
   it('keeps actual conflicts incompatible even with required slots missing', () => {
@@ -83,7 +108,7 @@ describe('provisional incomplete presentation', () => {
     const build = buildWith([['model', 'aurora-large']]);
     const report = evaluate(build);
     expect(report.summary.unknown).toBeGreaterThan(0);
-    expect(incompleteBuild(build, report, BASELINE_RULESET)).toMatchObject({ chosen: 1, total: 4 });
+    expect(incompleteBuild(build, report, BASELINE_RULESET)).toBeDefined();
     expect(
       selectionOutcome(
         report,
@@ -98,5 +123,36 @@ describe('provisional incomplete presentation', () => {
     const ruleset = structuredClone(BASELINE_RULESET);
     ruleset.rules[0]!.assert = { op: 'eq', left: { literal: 1 }, right: { literal: 2 } };
     expect(incompleteBuild(build, evaluate(build), ruleset)).toBeUndefined();
+  });
+
+  describe('switched-off parts required by an active presence rule', () => {
+    const ragWithKnowledgeBaseOff = () => {
+      const base = buildWith(RAG_PICKS);
+      return setEnabled(base, primarySelection(base, 'knowledge_base')!.id, false);
+    };
+
+    it('names the knowledge base even though coverage never lists it as disabled', () => {
+      const build = ragWithKnowledgeBaseOff();
+      const report = evaluate(build);
+      expect(report.findings.find((f) => f.rule_id === 'rule.rag.knowledge')?.outcome).toBe('fail');
+      expect(disabledPresenceKinds(build, report, BASELINE_RULESET)).toEqual(['knowledge_base']);
+      expect(reEnableKinds(['workload'], build, report, BASELINE_RULESET)).toEqual([
+        'workload',
+        'knowledge_base',
+      ]);
+    });
+
+    it('stays empty when the part is on, absent, or the report is not current', () => {
+      const on = buildWith(RAG_PICKS);
+      expect(disabledPresenceKinds(on, evaluate(on), BASELINE_RULESET)).toEqual([]);
+
+      const absent = buildWith(RAG_PICKS.filter(([kind]) => kind !== 'knowledge_base'));
+      expect(disabledPresenceKinds(absent, evaluate(absent), BASELINE_RULESET)).toEqual([]);
+
+      const off = ragWithKnowledgeBaseOff();
+      const stale = { ...evaluate(off), build_revision: off.revision + 1 };
+      expect(disabledPresenceKinds(off, stale, BASELINE_RULESET)).toEqual([]);
+      expect(disabledPresenceKinds(off, undefined, BASELINE_RULESET)).toEqual([]);
+    });
   });
 });
