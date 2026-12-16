@@ -3,10 +3,13 @@
  * that define each one. Line citations drift silently when code moves, so this test reads the
  * glossary and checks, on every `npm test`:
  *  - every `path:lines` citation names a file in this repository and lines that exist in it;
- *  - every relative Markdown link points at a file that exists;
+ *  - every backticked repository path (under src/, contracts/, scripts/, tests/, docs/, public/)
+ *    and every relative Markdown link points at a file that exists;
  *  - every `term.website.*` row has a unique ID, one `upper.*` class and at least one citation;
- *  - the cited lines of each row, and of each cited bullet, still contain the identifiers the
- *    definition is about (ANCHORS / BULLET_ANCHORS below).
+ *  - line citations appear only in `term.website.*` rows and in bullets listed in BULLET_ANCHORS;
+ *  - the cited lines of each row and bullet still contain every identifier listed for it
+ *    (ANCHORS / BULLET_ANCHORS below), and each single citation contains at least one of them,
+ *    so no citation in a row can drift to unrelated lines unnoticed.
  *
  * When a citation fails, find where the identifier lives now and update the glossary row. When you
  * add a row or a cited bullet, add its anchors here too.
@@ -26,10 +29,14 @@ const ANCHORS: Record<string, RegExp[]> = {
   'term.website.display_label_sidecar': [/KIND_LABELS/],
   'term.website.catalog_item': [/"billing_class"/, /"provenance"/, /"updated_at"/],
   'term.website.catalog_snapshot': [/"captured_at"/, /"revision"/, /"catalog_snapshot_id"/],
-  'term.website.build_snapshot': [/MAX_REVISIONS_KEPT = 50/],
+  'term.website.build_snapshot': [/MAX_REVISIONS_KEPT = 50/, /"lifecycle"/, /"selections"/],
   'term.website.selection_role': [/role: "primary"/, /ROLE_SEQUENCE/, /additional-/],
   'term.website.cas_revision': [/expectedRevision/, /DataError\('conflict'\)/],
-  'term.website.starter_stack': [/STARTERS/, /\/templates/],
+  'term.website.starter_stack': [
+    /export const STARTERS/,
+    /Start a BLANK build/,
+    /Starting a build must be an explicit choice/,
+  ],
   'term.website.kind_need': [/kindNeed/, /'depends_on_mode'/],
   'term.website.rule_outcome': [/worstOutcome/, /fail > unknown > pass > skipped/],
   'term.website.rule_severity': [/const SEVERITY/],
@@ -97,6 +104,21 @@ function citedText(citations: Citation[]): string {
     .join('\n');
 }
 
+/** Every anchor is somewhere in the cited lines, and every single citation holds one of them. */
+function expectAnchored(label: string, citations: Citation[], anchors: RegExp[]) {
+  const all = citedText(citations);
+  for (const anchor of anchors) {
+    expect(all, `${label}: cited lines no longer contain ${anchor}`).toMatch(anchor);
+  }
+  for (const citation of citations) {
+    const own = citedText([citation]);
+    expect(
+      anchors.some((a) => a.test(own)),
+      `${label}: ${citation.raw} contains none of its anchors (${anchors.join(', ')})`,
+    ).toBe(true);
+  }
+}
+
 interface Row {
   id: string;
   upper: string;
@@ -131,6 +153,27 @@ describe('GLOSSARY.md citations (#383)', () => {
     }
   });
 
+  it('names only repository paths that exist', () => {
+    const roots = /^(src|contracts|scripts|tests|docs|public)\//;
+    const paths = [...GLOSSARY.matchAll(/`([A-Za-z0-9_./-]+\.[a-z]+)(?::[0-9][0-9,-]*)?`/g)]
+      .map((m) => m[1] as string)
+      .filter((p) => roots.test(p));
+    expect(paths.length).toBeGreaterThan(30);
+    for (const path of paths) {
+      expect(existsSync(join(ROOT, path)), `${path} is missing`).toBe(true);
+    }
+  });
+
+  it('keeps line citations to website rows and anchored bullets', () => {
+    for (const line of LINES) {
+      if (citationsIn(line).length === 0) continue;
+      const allowed =
+        line.startsWith('| `term.website.') ||
+        (line.startsWith('- ') && Object.keys(BULLET_ANCHORS).some((k) => line.includes(k)));
+      expect(allowed, `un-anchored line citation in: ${line.slice(0, 80)}`).toBe(true);
+    }
+  });
+
   it('links only to files that exist', () => {
     for (const m of GLOSSARY.matchAll(/\]\(([^)\s]+)\)/g)) {
       const target = (m[1] as string).split('#')[0] as string;
@@ -158,10 +201,7 @@ describe('GLOSSARY.md citations (#383)', () => {
   it.each(Object.entries(ANCHORS))('%s cites lines that still define it', (id, anchors) => {
     const row = ROWS.find((r) => r.id === id);
     expect(row, `${id} is missing from GLOSSARY.md`).toBeDefined();
-    const text = citedText(row!.citations);
-    for (const anchor of anchors) {
-      expect(text, `${id}: cited lines no longer contain ${anchor}`).toMatch(anchor);
-    }
+    expectAnchored(id, row!.citations, anchors);
   });
 
   it('checks every bullet that cites lines', () => {
@@ -173,10 +213,7 @@ describe('GLOSSARY.md citations (#383)', () => {
       expect(keys, `no BULLET_ANCHORS entry for: ${bullet.slice(0, 80)}`).toHaveLength(1);
       const key = keys[0] as string;
       used.add(key);
-      const text = citedText(citationsIn(bullet));
-      for (const anchor of BULLET_ANCHORS[key] as RegExp[]) {
-        expect(text, `${key}: cited lines no longer contain ${anchor}`).toMatch(anchor);
-      }
+      expectAnchored(key, citationsIn(bullet), BULLET_ANCHORS[key] as RegExp[]);
     }
     expect([...used].sort()).toEqual(Object.keys(BULLET_ANCHORS).sort());
   });
