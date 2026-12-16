@@ -49,6 +49,7 @@ import { ObjectivesForm } from './ObjectivesForm';
 import { SettingsForm } from './SettingsForm';
 import { BuilderLoading, BUILDER_DESCRIPTION } from './BuilderLoading';
 import { FirstRunPanel, LayerRail } from './FirstRunPanel';
+import { pricebookLabel } from '../../lib/catalog-view';
 
 function GroupRow({
   tier,
@@ -760,7 +761,7 @@ export default function BuilderPage() {
           <FirstRunPanel
             browseCount={catalog.data.items.length}
             onStarter={(template, starterName) => {
-              startNew(template, starterName);
+              startNew(template, starterName, { rebase: true });
               toast(`${starterName} opened. Change anything you like.`);
             }}
             onBlank={() => void navigate(firstMissingPath ?? '/catalog')}
@@ -860,7 +861,7 @@ export default function BuilderPage() {
                   : 'nothing priced yet'}
               </small>
             </div>
-            <span className="pbar-meta">Not a quote · synthetic demo pricebook</span>
+            <span className="pbar-meta">Not a quote · {pricebookLabel(pricebook.data)}</span>
           </div>
         </details>
 

@@ -1,3 +1,4 @@
+import { DEFAULT_PRICEBOOK_ID } from '../domain/build';
 import { specFields } from './schema-fields';
 import type { CatalogItem, ComponentKind } from '../contracts';
 import { KIND_LABELS, kindSlug } from '../contracts';
@@ -204,4 +205,15 @@ export function rowSubtitle(item: CatalogItem): string {
  * A sourced item is not labelled synthetic just because it lacks a price or independent review. */
 export function isSyntheticCatalog(items: readonly CatalogItem[] | undefined): boolean {
   return (items ?? []).some((item) => (item.tags ?? []).includes('synthetic'));
+}
+
+/**
+ * Footer label for the pricebook actually loaded. Only the bundled demo pricebook is called
+ * synthetic; a sourced one (e.g. the static mirror's `prices.pilot.1`) is named by its id.
+ */
+export function pricebookLabel(pricebook: { id: string } | undefined): string {
+  if (!pricebook) return 'pricebook not loaded';
+  return pricebook.id === DEFAULT_PRICEBOOK_ID
+    ? 'synthetic demo pricebook'
+    : `pricebook ${pricebook.id}`;
 }

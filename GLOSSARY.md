@@ -26,7 +26,7 @@ The website consumes these shared concepts directly from the vendored v1 researc
 - `term.model.release`, `term.model.artifact`, `term.model.format` (`upper.Artifact`, `contracts/v1/schemas/catalog-item.schema.json`)
 - `term.precision.weight`, `term.compute.backend`, `term.engine.inference_engine`, `term.compute.accelerator`, `term.compute.sku` (`upper.Classification` / `upper.Artifact`, `contracts/v1/schemas/catalog-item.schema.json`)
 - `term.memory.device_vram_gb`, `term.memory.total_selected_vram_gb`, `term.memory.required_vram_gb`, `term.compute.tensor_parallel_size`, `term.compute.device_count` (`upper.Measurement`, `contracts/v1/schemas/resource-estimate.schema.json`)
-- `term.deployment.serving_mode` (`upper.Classification`, `src/domain/activation.ts:13`), `term.embedding.dimensions`, `term.embedding.similarity_metric` (`upper.Measurement` / `upper.Classification`, `src/lib/catalog-view.ts:48`)
+- `term.deployment.serving_mode` (`upper.Classification`, `src/domain/activation.ts:13`), `term.embedding.dimensions`, `term.embedding.similarity_metric` (`upper.Measurement` / `upper.Classification`, `src/lib/catalog-view.ts:49`)
 - `term.cost.monthly_budget`, `term.cost.monthly_total` (`upper.Offering` / `upper.Measurement`, `contracts/v1/schemas/build.schema.json:51`, `contracts/v1/schemas/ruleset.schema.json`)
 
 ## Website domain, compatibility, and UI terms (`draft`, `term.website.*`)
