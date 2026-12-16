@@ -27,6 +27,13 @@ if (!assets.some((f) => /-[A-Za-z0-9_-]{8}\.js$/.test(f)))
 // non-JS link previews do not fall back to the homepage head. The plugin
 // records what it emitted in dist/route-heads.json; verify the files and
 // the sitemap against that record rather than duplicating the route list.
+// The plugin writes title/canonical through escapeText/escapeAttribute;
+// escape the expected values the same way before comparing, so a title
+// containing &, <, > or a quote does not fail the build misleadingly.
+const escapeText = (value) =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escapeAttribute = (value) => escapeText(value).replaceAll('"', '&quot;');
+
 if (!existsSync('dist/route-heads.json')) {
   errors.push('dist/route-heads.json missing (prerender-heads plugin did not run)');
 } else {
@@ -41,11 +48,15 @@ if (!existsSync('dist/route-heads.json')) {
         continue;
       }
       const html = readFileSync(file, 'utf8');
-      if (!html.includes(`<title>${route.title}</title>`))
+      if (!html.includes(`<title>${escapeText(route.title)}</title>`))
         errors.push(`${file} title is not "${route.title}"`);
-      if (!html.includes(`<link rel="canonical" href="${route.canonicalUrl}" />`))
+      if (!html.includes(`<link rel="canonical" href="${escapeAttribute(route.canonicalUrl)}" />`))
         errors.push(`${file} canonical is not ${route.canonicalUrl}`);
-      if (!html.includes(`<meta property="og:url" content="${route.canonicalUrl}" />`))
+      if (
+        !html.includes(
+          `<meta property="og:url" content="${escapeAttribute(route.canonicalUrl)}" />`,
+        )
+      )
         errors.push(`${file} og:url is not ${route.canonicalUrl}`);
       const hasNoindex = /<meta name="robots" content="noindex" \/>/.test(html);
       if (route.robots === 'noindex' && !hasNoindex)

@@ -86,6 +86,20 @@ describe('prerendered per-route heads (issue #441)', () => {
     expect(doc.head.querySelector('meta[name="robots"]')).toBeNull();
   });
 
+  it('does not expand dollar patterns in manifest text', () => {
+    const head = {
+      ...headFor('/about'),
+      title: "Costs $& and $' explained",
+      description: 'Pay $` now',
+    };
+    const html = renderPrerenderedHtml(shell, head);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.title).toBe("Costs $& and $' explained");
+    expect(doc.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'Pay $` now',
+    );
+  });
+
   it('fails the build loudly when the shell loses a required head tag', () => {
     const head = headFor('/about');
     expect(() => renderPrerenderedHtml(shell.replace(/<title>[^<]*<\/title>/, ''), head)).toThrow(

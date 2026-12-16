@@ -4,10 +4,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-### Fixed
-
-- **Prerendered per-route page heads (#441).** The build now emits `dist/<route>/index.html` for every non-root static route with that route's title, description, canonical, Open Graph/Twitter, and robots tags in the static HTML, so link previews from apps that do not run JavaScript show the shared page instead of the homepage. The runtime head manager and the prerender step read the same manifest (`src/app/route-meta-manifest.ts`); `scripts/check-dist.mjs` verifies the emitted files and sitemap against `dist/route-heads.json`.
-
 ### Security
 
 - **Origin lock.** `public/.htaccess` now returns 403 to any request that reaches the GoDaddy origin without coming through Cloudflare. It checks the connection's peer IP against Cloudflare's published ranges, so a forged `CF-Connecting-IP` header doesn't get through. `/.well-known/` and `/cgi-bin/` stay open for AutoSSL. See `docs/operations/dns-and-ssl.md`.
@@ -28,6 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Prerendered per-route page heads (#441).** The build now emits `dist/<route>/index.html` for every non-root static route with that route's title, description, canonical, Open Graph/Twitter, and robots tags in the static HTML, so link previews from apps that do not run JavaScript show the shared page instead of the homepage. The runtime head manager and the prerender step read the same manifest (`src/app/route-meta-manifest.ts`); `scripts/check-dist.mjs` verifies the emitted files and sitemap against `dist/route-heads.json`.
 - **Very large settings no longer crash the page.** A schema-valid number of 1e21 or more (for example 22-digit instances, provisioned GB or requests per day typed in the builder) prints in exponent form, which `toScaled` (`src/domain/decimal.ts`) rejected, so the cost estimator threw `Not a decimal` during render. Exponent-form numbers are now expanded exactly from their shortest decimal digits, and the request-meter quantity in `src/domain/cost.ts` goes through the same conversion.
 - **A catalog link with a stray "%" no longer crashes the page.** `slugToId` decoded the router's already-decoded value again, so `/catalog/model/100%25` or `/compare?ids=50%off` threw "URI malformed" and showed the error screen. A malformed value is now kept as it is: the detail page shows the 404 page and the compare slot stays empty.
 - `docs/operations/dns-and-ssl.md`: mail to `pickyour.si` is now delivered (SmarterMail domain alias added 2026-12-13), so it is no longer marked pending.

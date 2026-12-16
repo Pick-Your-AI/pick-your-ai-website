@@ -2,7 +2,7 @@
 
 ## Constraints that shaped it
 
-- **Hosting.** GoDaddy cPanel shared hosting runs Apache, PHP and SSH but no Node runtime. The site is therefore a fully static SPA. Apache rewrites client routes to `/index.html` (see `public/.htaccess`, which operations owns). Paths that end in something like a file extension are **not** rewritten, so routes never end in `.xyz` and catalog ids use `~` in place of `.` in URLs.
+- **Hosting.** GoDaddy cPanel shared hosting runs Apache, PHP and SSH but no Node runtime. The site is therefore a fully static SPA. Apache rewrites client routes that have no prerendered directory to `/index.html` (see `public/.htaccess`, which operations owns); the prerendered `<route>/index.html` directories depend on the operations serving change described in `DEPLOYMENT_CONTRACT.md`, without which `mod_dir` redirects `/<route>` to `/<route>/`. Paths that end in something like a file extension are **not** rewritten, so routes never end in `.xyz` and catalog ids use `~` in place of `.` in URLs.
 - **Contract first.** The research contract (`contracts/v1`, v1.0.0) is authoritative for ids, enums, payloads and compatibility policy. See `DATA_INTEGRATION.md`.
 - **Honesty.** Data is synthetic until real research lands. Unknown never renders as compatible.
 
@@ -67,11 +67,11 @@ The website does **not** own compatibility policy. `src/domain/evaluator.ts` int
 
 ## Routes (sitemap)
 
-`/` · `/builder` · `/catalog` · `/catalog/:kind` · `/catalog/:kind/:item` · `/compare` · `/summary` · `/builds` · `/shared` · `/methodology` · `/about` · `/legal` · `*` (404). All routes are lazy-loaded.
+`/` · `/builder` · `/catalog` · `/catalog/:kind` · `/catalog/:kind/:item` · `/compare` · `/summary` · `/builds` · `/shared` · `/methodology` · `/about` · `/legal` · `/templates` · `/team` · `/ascii-study` · `*` (404). All routes are lazy-loaded.
 
 ## Build output
 
-`npm run build` runs `tsc -b`, then `vite build`, writing `dist/` with `index.html`, a prerendered `<route>/index.html` per non-root static route (per-route head tags for non-JS link previews; see `src/app/route-meta-manifest.ts` and `scripts/prerender-heads-plugin.ts`), `route-heads.json`, hashed `assets/*`, `version.json` (`commit`, `builtAt`, `contractVersion`, `contractSourceSha`, `dataMode`) and the `public/` files. `scripts/check-dist.mjs` enforces the contract in `DEPLOYMENT_CONTRACT.md`.
+`npm run build` runs `tsc -b`, then `vite build`, writing `dist/` with `index.html`, a prerendered `<route>/index.html` per non-root static route in `src/app/route-meta-manifest.ts` (the manifest, kept in step with `src/app/routes.tsx` by `tests/unit/route-meta.test.tsx`, is the route list of record; per-route head tags for non-JS link previews; see `scripts/prerender-heads-plugin.ts`), `route-heads.json`, hashed `assets/*`, `version.json` (`commit`, `builtAt`, `contractVersion`, `contractSourceSha`, `dataMode`) and the `public/` files. `scripts/check-dist.mjs` enforces the contract in `DEPLOYMENT_CONTRACT.md`.
 
 ## Environment variables
 

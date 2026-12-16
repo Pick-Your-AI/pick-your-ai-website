@@ -12,10 +12,17 @@ import type { StaticRouteHead } from '../src/app/route-meta-manifest.ts';
  * previewing as the homepage. At build time this plugin copies the built
  * index.html to dist/<route>/index.html for each non-root static route with
  * that route's title, description, canonical, Open Graph, Twitter, and
- * robots tags already in the HTML. Apache serves a real directory's
- * index.html as-is (the SPA fallback in public/.htaccess only applies when
- * no file or directory exists), so no server config change is needed and
- * asset URLs stay absolute.
+ * robots tags already in the HTML. Asset URLs stay absolute.
+ *
+ * Serving dependency (operations-owned, not changed here): a real
+ * dist/<route>/ directory makes Apache mod_dir answer GET /<route> with
+ * 301 -> /<route>/ (DirectorySlash) unless the operations change lands
+ * first (DirectorySlash Off plus an internal rewrite of an existing
+ * directory request to <dir>/index.html, ahead of the SPA fallback).
+ * That keeps the no-slash canonical/og:url/sitemap form this manifest
+ * emits; without it, scripts/deploy/verify-live.sh step 4 (no redirect
+ * following, requires 200) fails and the deploy rolls back. This PR
+ * must not ship to production before that operations change.
  *
  * The root dist/index.html is deliberately left untouched: it is the
  * fallback for unknown and dynamic paths (e.g. /catalog/:kind/:item) and
@@ -51,10 +58,12 @@ function setMetaContent(
     throw new Error(`prerender-heads: index.html has no <meta ${attr}="${key}"> to update`);
   }
   const tag = match[0];
+  // Replacer functions throughout: manifest text may contain $&, $' or
+  // $` sequences, which String.replace would otherwise expand.
   const updated = /\bcontent="[^"]*"/i.test(tag)
-    ? tag.replace(/\bcontent="[^"]*"/i, `content="${escapeAttribute(content)}"`)
-    : tag.replace(/\s*\/?>$/, ` content="${escapeAttribute(content)}" />`);
-  return html.replace(tag, updated);
+    ? tag.replace(/\bcontent="[^"]*"/i, () => `content="${escapeAttribute(content)}"`)
+    : tag.replace(/\s*\/?>$/, () => ` content="${escapeAttribute(content)}" />`);
+  return html.replace(tag, () => updated);
 }
 
 /** Returns `html` with its head rewritten for one static route. Throws if a required tag is absent. */
@@ -62,7 +71,10 @@ export function renderPrerenderedHtml(html: string, head: StaticRouteHead): stri
   if (!/<title>[^<]*<\/title>/i.test(html)) {
     throw new Error('prerender-heads: index.html has no <title> to update');
   }
-  let out = html.replace(/<title>[^<]*<\/title>/i, `<title>${escapeText(head.title)}</title>`);
+  let out = html.replace(
+    /<title>[^<]*<\/title>/i,
+    () => `<title>${escapeText(head.title)}</title>`,
+  );
   out = setMetaContent(out, 'name', 'description', head.description);
   out = setMetaContent(out, 'property', 'og:title', head.ogTitle);
   out = setMetaContent(out, 'property', 'og:description', head.ogDescription);
@@ -81,7 +93,7 @@ export function renderPrerenderedHtml(html: string, head: StaticRouteHead): stri
   if (!out.includes('</head>')) {
     throw new Error('prerender-heads: index.html has no </head>');
   }
-  return out.replace('</head>', `${extra}\n  </head>`);
+  return out.replace('</head>', () => `${extra}\n  </head>`);
 }
 
 /** Output file (relative to dist/) serving one static route path. */
