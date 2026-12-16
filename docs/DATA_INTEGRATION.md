@@ -57,7 +57,7 @@ Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 
 `dist/version.json` records `dataMode`, and the footer shows it. In `http` mode the demo banner disappears, but synthetic tags on any item still render.
 
-**Hosting change required for `http` mode.** The production CSP is `connect-src 'self'`. Pointing at an API on another origin needs that origin added to `public/.htaccess`, which operations owns. Alternatively, serve the API under the same origin, for example `https://pickyour.ai/v1`.
+**Hosting change required for `http` mode.** The production CSP (`public/.htaccess`, owned by operations) limits `connect-src` to `'self'` and the few origins named there, such as the team bridge described under "Team page" below. Pointing at an API on any other origin needs that origin added to `public/.htaccess`. Alternatively, serve the API under the same origin, for example `https://pickyour.ai/v1`.
 
 ## 4. Real-data integration checklist
 
@@ -147,6 +147,9 @@ are skipped, only http(s) links and https photos are kept, and all text renders 
 
 **CSP coupling.** The production CSP (`public/.htaccess`, owned by operations) allows the bridge
 origin in both `connect-src` (the `/team.json` fetch) and `img-src` (`/team/photo/*`). Moving
-`VITE_TEAM_API_URL` to another host needs both directives changed in the same release, or the
-page shows its error state in production. The privacy notice on `/legal` discloses the request.
+`VITE_TEAM_API_URL` to another host needs both directives changed in the same release. Without
+the new host in `connect-src`, `/team` shows its error state in production. Without it in
+`img-src`, the list still loads but every photo silently falls back to initials. Photos are kept
+only when served from the same origin as `VITE_TEAM_API_URL`, so a photo on any other host also
+shows initials. The privacy notice on `/legal` discloses the request.
 E2E tests answer the bridge request themselves, so CI never contacts it.
