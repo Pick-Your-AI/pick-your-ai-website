@@ -25,7 +25,7 @@ import { MiniBuild } from '../components/parts';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
 import { buildMarkdown, download } from '../features/builder/BuildToolbar';
-import { incompleteBuild } from '../features/builder/incomplete';
+import { incompleteBuild, reEnableKinds } from '../features/builder/incomplete';
 import {
   costHeadline,
   flaggedFindings,
@@ -228,7 +228,7 @@ export default function BuildSummaryPage() {
             {!report
               ? 'Add components and the published rules will be evaluated for this revision.'
               : incomplete
-                ? `Next step: ${nextAction(cov, report, cost, cov.disabled)} Provisional inference from presence rules; the contract findings below are unchanged.`
+                ? `Next step: ${nextAction(cov, report, cost, reEnableKinds(cov.disabled, build, report, ruleset.data), 'in the builder')} Provisional inference from presence rules; the contract findings below are unchanged.`
                 : outcome === 'fail'
                   ? 'This stack is not compatible as configured. Fixes are listed below.'
                   : outcome === 'unknown'
