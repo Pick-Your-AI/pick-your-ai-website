@@ -4,12 +4,13 @@
 
 ## Local vocabulary and roadmap documents
 
-- [`INDEX.md`](INDEX.md): This location inventory (proposed for `#382`).
+- [`INDEX.md`](INDEX.md): This location inventory (`#382`). [`tests/unit/vocab-index.test.ts`](tests/unit/vocab-index.test.ts) fails CI when a link here stops resolving, a named code symbol or schema field leaves its file, or a new file in an indexed folder is not listed (see [Keeping this index current](#keeping-this-index-current)).
 - [`GLOSSARY.md`](GLOSSARY.md): Draft domain and UI glossary mapped to pinned `Knowledge-Base` `upper.*` classes and `term.*` IDs (`#383`).
 - [`ROADMAP.md`](ROADMAP.md): Repository milestones grounded in open issues (`#354`–`#357`, `#359`, `#382`–`#386`).
 - [`AGENTS.md`](AGENTS.md): Contributor and agent invariants, verification gates, ownership boundaries, `Knowledge-Base` dictionary link, and untrusted external text rules (`data-quality#9`).
 - [`CODEOWNERS`](CODEOWNERS): Default and scoped review ownership rules (`#384`).
-- `public/llms.txt` and `public/llms-full.txt` _(pending in open PR `#389` for `#386`; not yet on `main`)_: Proposed curated AI-reader entry points and external-text handling guidance for the static build.
+- [`public/llms.txt`](public/llms.txt) and [`public/llms-full.txt`](public/llms-full.txt) (added by `#389` for `#386`): Curated AI-reader entry points and external-text handling guidance for the static build.
+- [`docs/AI_READERS.md`](docs/AI_READERS.md): Published AI-reader files, the agents and prompts here that read outside text, and files that could carry injected text (`#386`, `data-quality#9`).
 
 ## Upstream dictionary (pinned Knowledge-Base reference)
 
@@ -21,6 +22,7 @@
 The research contract is authoritative for identifiers, component kinds, tiers, schemas, rules, and compatibility semantics; `contracts/v1/` is vendored verbatim from `Pick-Your-AI/pick-your-ai-research` at the commit recorded in `contracts/PROVENANCE.json` (`d4bdca479f78439b3b98e7418b37acbaccbaa63c`).
 
 - [`contracts/PROVENANCE.json`](contracts/PROVENANCE.json): Pinned research commit SHA, contract version (`1.0.0`), and per-file SHA-256 manifest.
+- [`contracts/GENERATED_INVENTORY.json`](contracts/GENERATED_INVENTORY.json): Declared contract generator inventory (`generator`, `runtimeConstraints`, inputs, and every generated output), checked by `npm run contracts:inventory` (`#450`).
 - [`contracts/v1/schemas/component-registry.json`](contracts/v1/schemas/component-registry.json): Canonical 29 `ComponentKind` identifiers, `T0`–`T6` tiers, cardinality (`one`/`many`), and activation classes (`always`/`non_api`/`self_hosted`/`optional`).
 - [`contracts/v1/schemas/catalog-item.schema.json`](contracts/v1/schemas/catalog-item.schema.json): `CatalogItem` envelope (`id`, `kind`, `tier`, `status`, `billing_class`, `spec`, `provenance`) and 29 per-kind `spec` schemas.
 - [`contracts/v1/schemas/catalog-snapshot.schema.json`](contracts/v1/schemas/catalog-snapshot.schema.json): Immutable `CatalogSnapshot` envelope (`id`, `captured_at`, `items`).
@@ -29,8 +31,8 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`contracts/v1/schemas/ruleset.schema.json`](contracts/v1/schemas/ruleset.schema.json): `Ruleset`, `Rule` (`applies_when`, `assert`, `on_unknown`), and expression/metric schema.
 - [`contracts/v1/schemas/dependency-graph.schema.json`](contracts/v1/schemas/dependency-graph.schema.json): `DependencyGraph` edges (`requires`/`constrains`/`informs`/`produces`) and edge `activation` enums.
 - [`contracts/v1/schemas/evaluation-report.schema.json`](contracts/v1/schemas/evaluation-report.schema.json): `EvaluationReport`, `result` (`valid`/`invalid`/`indeterminate`), `deployment_readiness`, and `findings` (`outcome`, `severity`, `code`, `evidence`).
-- [`contracts/v1/schemas/pricebook.schema.json`](contracts/v1/schemas/pricebook.schema.json): `Pricebook`, `rate`, `meter`, and `price_type` (`list`/`contract`/`estimate`).
-- [`contracts/v1/schemas/cost-estimate.schema.json`](contracts/v1/schemas/cost-estimate.schema.json): `CostEstimate`, `coverage`, `basis`, and `line_items`.
+- [`contracts/v1/schemas/pricebook.schema.json`](contracts/v1/schemas/pricebook.schema.json): `Pricebook`, `rates` (`meter`, `unit_price`, `valid_from`, `valid_until`), and `price_type` (`list`/`contract`/`estimate`).
+- [`contracts/v1/schemas/cost-estimate.schema.json`](contracts/v1/schemas/cost-estimate.schema.json): `CostEstimate`, `line_items` (`method`, `confidence`, `assumptions`), `coverage`, `unpriced_selection_ids`, and `warnings`.
 - [`contracts/v1/schemas/resource-estimate.schema.json`](contracts/v1/schemas/resource-estimate.schema.json): `ResourceEstimate`, capacity units (`gb`, `tokens_per_second`, `watt`, `gpu_hour`), and estimate verification statuses.
 - [`contracts/v1/schemas/common.schema.json`](contracts/v1/schemas/common.schema.json): Shared `id`, `semver`, `timestamp`, `decimal`, `currency`, `secret_ref`, `Provenance`, `verification_status`, and `x_*` extension rules.
 - [`contracts/v1/schemas/deployment-manifest.schema.json`](contracts/v1/schemas/deployment-manifest.schema.json): Deployment manifest schema.
@@ -50,25 +52,32 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 ## Generated contract bindings and presentation helpers (`src/contracts/`)
 
 - [`src/contracts/generated/contract-types.ts`](src/contracts/generated/contract-types.ts): Generated TypeScript types from `contracts/v1/schemas/*` (`npm run contracts:types`).
-- [`src/contracts/generated/validators.js`](src/contracts/generated/validators.js): Ahead-of-time Ajv standalone validators (no `eval`).
+- [`src/contracts/generated/validators.js`](src/contracts/generated/validators.js) and [`src/contracts/generated/validators.d.ts`](src/contracts/generated/validators.d.ts): Ahead-of-time Ajv standalone validators (no `eval`) and their type declarations.
+- [`src/contracts/index.ts`](src/contracts/index.ts): Public barrel that re-exports the generated types, `registry`, and `presentation`.
 - [`src/contracts/registry.ts`](src/contracts/registry.ts): `KINDS`, `TIERS`, `KIND_BY_ID`, `Cardinality`, and `KindActivation` wrappers.
 - [`src/contracts/presentation.ts`](src/contracts/presentation.ts): `TIER_LABELS`, `TIER_SUMMARIES`, frozen `KIND_LABELS` from the sidecar, and URL slug helpers (`kindSlug`/`kindFromSlug`).
 - [`src/contracts/baseline.ts`](src/contracts/baseline.ts): Imported baseline ruleset and dependency graph.
 - [`src/contracts/validation.ts`](src/contracts/validation.ts): `validateContract` and `assertContract` helpers.
+- [`src/contracts/after-first-paint.ts`](src/contracts/after-first-paint.ts): `afterFirstPaint`, which defers validator loading until the browser has painted and gone idle.
 
 ## Domain semantics and provider interfaces (`src/domain/`, `src/data/`, `src/lib/`, `src/components/`, `src/features/`)
 
 - [`src/data/types.ts`](src/data/types.ts): Provider seam interfaces (`CatalogRepository`, `BuildRepository`, `CompatibilityEvaluator`, `PricingProvider`, `ResourceEstimateProvider`, `EvidenceProvider`, `DataProviders`), `StoredBuild`, `CompatibilityVerdict`, and `CompatibleOption`.
 - [`src/data/config.ts`](src/data/config.ts): Build-time `VITE_DATA_MODE` (`fixture` | `http`) and `VITE_*` endpoint configuration.
+- [`src/data/shared.ts`](src/data/shared.ts): `ProvenanceEvidenceProvider` (used by both the fixture and HTTP providers) and the fixture evaluator's `compatibleOptionsLocal`.
+- [`src/data/team.ts`](src/data/team.ts): Team page data read live from the Discord bridge (`DEFAULT_TEAM_API_URL`, `TEAM_SCHEMA_VERSION`, `TeamMember`, `TeamList`, `LINK_KEYS`, `LINK_LABELS`).
 - [`src/data/errors.ts`](src/data/errors.ts): Typed `DataError` kinds (`conflict`, network/validation failures).
 - [`src/data/local-builds.ts`](src/data/local-builds.ts): Browser `localStorage` `BuildRepository` with compare-and-swap revisions.
 - [`src/data/http/providers.ts`](src/data/http/providers.ts): HTTP provider implementations validating responses against contract schemas.
+- [`src/data/http/client.ts`](src/data/http/client.ts): `ContractHttpClient` and `idempotencyKey`, the validated fetch layer under the HTTP providers.
+- [`src/data/fixture/providers.ts`](src/data/fixture/providers.ts): `createFixtureProviders` and the in-browser fixture implementations (`FixtureCatalogRepository`, `LocalCompatibilityEvaluator`, `FixturePricingProvider`, `UnavailableResourceEstimateProvider`).
 - [`src/data/fixture/catalog.ts`](src/data/fixture/catalog.ts): Synthetic demonstration catalog items (`demo.*`, `tags: ['synthetic']`).
-- [`src/data/fixture/pricebook.ts`](src/data/fixture/pricebook.ts): Synthetic demonstration pricebook (`prices.demo.1`).
+- [`src/data/fixture/pricebook.ts`](src/data/fixture/pricebook.ts): Synthetic demonstration pricebook with `rate.demo.*` rates, filed under `DEFAULT_PRICEBOOK_ID` (defined in `src/domain/build.ts`).
 - [`src/data/fixture/starters.ts`](src/data/fixture/starters.ts): Synthetic demonstration starter builds.
 - [`src/domain/activation.ts`](src/domain/activation.ts): `DeploymentModeValue`, `BuildContext`, `edgeActive`, `KindNeed`, `KIND_NEED_LABEL`, and `Coverage`.
 - [`src/domain/build.ts`](src/domain/build.ts): Immutable `BuildSnapshot` revisioning (`MAX_REVISIONS_KEPT = 50`, `MIN_SELECTIONS_FOR_SNAPSHOT = 2`, `DEFAULT_PRICEBOOK_ID`).
 - [`src/domain/cost.ts`](src/domain/cost.ts): Preview cost estimator (`estimateCost`, coverage, billing-class admission).
+- [`src/domain/date-time.ts`](src/domain/date-time.ts): `compareDateTimes` for contract timestamps (offsets, fractional seconds, and leap seconds).
 - [`src/domain/decimal.ts`](src/domain/decimal.ts): Exact decimal-string arithmetic for money calculations.
 - [`src/domain/evaluation-number.ts`](src/domain/evaluation-number.ts): Private-branded `EvaluationNumber` exact decimal representation for rule evaluation.
 - [`src/domain/evaluator.ts`](src/domain/evaluator.ts): Three-valued `RuleEvaluator` (`UNKNOWN` symbol, parity-tested against `reference/evaluate.py`).
@@ -77,23 +86,55 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/domain/share.ts`](src/domain/share.ts): `BuildExport` (`pickyour.ai/build-export` v1), `MAX_IMPORT_BYTES` (512 KiB), and `#b1.` URL-fragment sharing.
 - [`src/lib/layers.ts`](src/lib/layers.ts): Seven UI `LAYERS` mapped 1:1 to contract `T0`–`T6` tiers.
 - [`src/lib/catalog-view.ts`](src/lib/catalog-view.ts): `idToSlug`/`slugToId` (`~` dot encoding), `KEY_FIELDS`, `BILLING_LABELS`, and `rowSubtitle`.
+- [`src/lib/schema-fields.ts`](src/lib/schema-fields.ts): `FieldDef`, `specFields`, `settingsFields`, and `formatValue`, derived from the contract schemas for facets, spec tables, and settings forms.
+- [`src/lib/crm-tracking.ts`](src/lib/crm-tracking.ts): Optional CRM recognition consent (`CONSENT_KEY`, `CrmConsent`, `CRM_SOURCE`, `CRM_MEDIUM`, `shouldAsk`, `loadCrm`).
+- [`src/lib/ascii-stack.ts`](src/lib/ascii-stack.ts): `renderStack` and `StackFrame` for the original text-art stack (see `docs/ASSETS.md`).
 - [`src/lib/compat.ts`](src/lib/compat.ts): `useCompatByKind` and `VerdictMap` query helpers.
 - [`src/lib/item-cost.ts`](src/lib/item-cost.ts): Per-item probe pricing (`ItemPrice`, lower-bound `≥` formatting, `Included`/`Included*`/`Unknown`).
 - [`src/lib/version.ts`](src/lib/version.ts): Runtime `buildVersion` metadata (`__PYAI_VERSION__`).
 - [`src/components/status.tsx`](src/components/status.tsx): `OutcomeBadge`, `SeverityLabel`, `VerdictBadge`, and `SyntheticBadge`.
+- [`src/components/parts.tsx`](src/components/parts.tsx): Parts-list primitives (`Verdict`, `CompatChip`, `BillingChip`, `CompatFilter`, `Bucket`, `Facet`).
+- [`src/features/catalog/shared.ts`](src/features/catalog/shared.ts): Catalog presentation helpers (`accessSummary`, `verificationLabel`, `recordLine`, `licenseLine`, `specChips`) that derive every line from contract fields and never invent a vendor.
 - [`src/features/builder/evidence.ts`](src/features/builder/evidence.ts): `evidenceLine` (`Recorded: verified` / `unverified` provenance wording).
 - [`src/features/builder/incomplete.ts`](src/features/builder/incomplete.ts): `incompleteBuild` presentation inference from primary selection-presence rules.
 - [`src/features/builder/analysis.ts`](src/features/builder/analysis.ts): `flaggedFindings`, `costHeadline`, and `nextAction` builder summaries.
+
+## Routes and page metadata (`src/app/`)
+
+- [`src/app/routes.tsx`](src/app/routes.tsx): The route table (`routes`, `createRouter`).
+- [`src/app/route-meta.ts`](src/app/route-meta.ts): Per-route titles, descriptions, canonical and Open Graph tags (`SITE_NAME`, `SITE_ORIGIN`, `STATIC_ROUTE_META`, `INDEXABLE_PATHS`, `resolveRouteMeta`).
+- [`src/app/queries.ts`](src/app/queries.ts): Query hooks keyed by build id and revision (`useCatalog`, `useBuildAnalysis`, `useCompatibleOptions`).
+- [`src/app/builder-context.tsx`](src/app/builder-context.tsx): The working build (`BuilderProvider`, `useBuilder`, `LastChange`).
+- [`src/app/data-context.tsx`](src/app/data-context.tsx): `DataContext` and `useData`, the provider seam every data hook reads from.
+- [`src/app/validators.ts`](src/app/validators.ts): `useValidatorsReady`, which re-renders a component once the lazy contract validators have loaded.
+- [`src/app/App.tsx`](src/app/App.tsx): The `App` root component.
 
 ## Documentation, build tooling, and CI
 
 - [`docs/PRODUCT.md`](docs/PRODUCT.md): Product scope, sitemap, user journeys, and UI terminology rules.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): Static SPA constraints, layer boundaries, state keys, and routes.
 - [`docs/DATA_INTEGRATION.md`](docs/DATA_INTEGRATION.md): Real-data intake pipeline, `VITE_*` flags, v1 API gaps, and accepted display-label receiving record.
+- [`docs/PILOT_EVIDENCE.md`](docs/PILOT_EVIDENCE.md): Bounded real-data pilot inventory (`catalog.pilot.open-1`, `prices.pilot.1`), evidence, and limits.
 - [`docs/RESEARCH_MAPPING.md`](docs/RESEARCH_MAPPING.md): Dated research reconciliation, architecture traceability, and source-use gates.
 - [`docs/EVALUATOR_NUMBERS.md`](docs/EVALUATOR_NUMBERS.md): Evaluator numeric representation and regression scope.
 - [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md): Build inputs (`PYAI_COMMIT_SHA`, `VITE_DATA_MODE`), `dist/version.json`, and CI job contract.
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) & [`docs/TESTING.md`](docs/TESTING.md): Design system, accessibility, unit, parity, and Playwright/axe test strategy.
+- [`docs/ASSETS.md`](docs/ASSETS.md) & [`docs/ASCII_ART_DIRECTION.md`](docs/ASCII_ART_DIRECTION.md): Image provenance and the ASCII art direction study.
+- [`docs/operations/README.md`](docs/operations/README.md): Operations runbooks (deploy, rollback, DNS and SSL, environment variables, troubleshooting); owned by the operations workstream.
+- [`docs/research/pcpartpicker-ux-notes.md`](docs/research/pcpartpicker-ux-notes.md) & [`docs/design/builder-first-run.md`](docs/design/builder-first-run.md): Observed interaction patterns and the first-run builder design (shipped in #399; the doc's own status header predates that).
 - [`CHANGELOG.md`](CHANGELOG.md) & [`CONTRIBUTING.md`](CONTRIBUTING.md): Release history, contributor roles, and routing escalation procedure.
-- [`scripts/contracts.mjs`](scripts/contracts.mjs), [`scripts/generate-contract-types.mjs`](scripts/generate-contract-types.mjs), [`scripts/version-plugin.ts`](scripts/version-plugin.ts), [`scripts/check-dist.mjs`](scripts/check-dist.mjs): Contract verification, codegen, `version.json` emission, and dist validation.
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) & [`.github/workflows/pullfrog.yml`](.github/workflows/pullfrog.yml): CI quality/test/build/e2e/audit gates and Pullfrog workflow.
+- [`scripts/contracts.mjs`](scripts/contracts.mjs), [`scripts/generate-contract-types.mjs`](scripts/generate-contract-types.mjs), [`scripts/version-plugin.ts`](scripts/version-plugin.ts), [`scripts/check-dist.mjs`](scripts/check-dist.mjs), [`scripts/check-contract-inventory.mjs`](scripts/check-contract-inventory.mjs): Contract verification, codegen, `version.json` emission, dist validation, and the generator inventory check.
+- [`scripts/subset-fonts.mjs`](scripts/subset-fonts.mjs), [`scripts/font-charset.mjs`](scripts/font-charset.mjs), [`scripts/lighthouse.mjs`](scripts/lighthouse.mjs), [`scripts/lighthouse-budget.mjs`](scripts/lighthouse-budget.mjs): Self-hosted font subsetting and the Lighthouse budget.
+- [`scripts/deploy/`](scripts/deploy/): Deploy, live admission, and live verification scripts; owned by the operations workstream.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) & [`.github/workflows/pullfrog.yml`](.github/workflows/pullfrog.yml) & [`.github/workflows/pullfrog-specialists.yml`](.github/workflows/pullfrog-specialists.yml): CI quality/test/build/e2e/audit gates, the Pullfrog workflow, and the Pullfrog specialist reviews pilot.
+- [`.github/workflows/deploy-production.yml`](.github/workflows/deploy-production.yml) & [`.github/workflows/e2e-live.yml`](.github/workflows/e2e-live.yml): Production deploy from `main` (with manual redeploy and rollback) and read-only Playwright checks against the live site after a deploy, daily and on demand.
+
+## Keeping this index current
+
+[`tests/unit/vocab-index.test.ts`](tests/unit/vocab-index.test.ts) runs with `npm test` and checks three things:
+
+1. Every relative link above points to a file or folder that exists.
+2. Every backticked identifier on a line that links source code (`src/`, `scripts/`) still appears in that file, and every snake_case field on a line that links a contract JSON file still appears in it as a quoted key or value.
+3. Every file in these folders is linked here: `src/contracts/` (top level), `src/data/`, `src/domain/`, `src/lib/`, `contracts/` (top-level JSON), `contracts/v1/schemas/`, `.github/workflows/`, and top-level `docs/*.md`.
+
+When you add a file in one of those folders, add a line here that says what it defines. When `#382`'s handback in `Knowledge-Base/vocab/pick-your-ai-website.yaml` is completed, its `index:` entries are meant to be copied from this file. That file is still `handback: draft` and has its own wording, so it does not yet match this index. `src/app/` is not in the list above yet because open PRs for `#441` add files there.

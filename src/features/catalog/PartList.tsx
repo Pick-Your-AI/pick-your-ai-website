@@ -42,7 +42,8 @@ import {
   type SortDir,
   type Verdict,
 } from '../../components/parts';
-import { incompleteBuild } from '../builder/incomplete';
+import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
+import { nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import {
   KEY_FIELDS,
@@ -417,6 +418,13 @@ export function PartList({
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
             synthetic={containsSynthetic}
+            nextStep={nextAction(
+              cov,
+              report,
+              analysis.costIsCurrent ? analysis.cost : undefined,
+              reEnableKinds(cov.disabled, build, report, ruleset.data),
+              'in the builder',
+            )}
           />
 
           <CompatFilter

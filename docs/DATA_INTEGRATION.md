@@ -4,7 +4,7 @@ This explains how real research output replaces the synthetic fixtures without r
 
 GitHub status reconciled with a **2026-10-19 09:15 UTC cutoff**, alongside research [`9db556b7fca485c8eb4396f9ee2ceeacdc119d79`](https://github.com/Pick-Your-AI/pick-your-ai-research/commit/9db556b7fca485c8eb4396f9ee2ceeacdc119d79); see `RESEARCH_MAPPING.md` for the dated merge/closure inventory and final #39–#42 research completion receipts. Completed research does not publish production data or implement the receiving website features. The website remains on contract **1.0.0**, pinned at `d4bdca479f78439b3b98e7418b37acbaccbaa63c`, with synthetic fixtures and unavailable resource estimates.
 
-The acceptance gates in [website #15](https://github.com/Pick-Your-AI/pickyour.ai/issues/15), [#16](https://github.com/Pick-Your-AI/pickyour.ai/issues/16), [#17](https://github.com/Pick-Your-AI/pickyour.ai/issues/17) and [#18](https://github.com/Pick-Your-AI/pickyour.ai/issues/18) remain in force. The 09:15 refresh changed documentation only; the later accepted-label receiving implementation is recorded separately in section 9.
+The acceptance gates in [website #15](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/15), [#16](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/16), [#17](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/17) and [#18](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/18) remain in force. The 09:15 refresh changed documentation only; the later accepted-label receiving implementation is recorded separately in section 9.
 
 ## 1. The pipeline
 
@@ -62,7 +62,7 @@ Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 
 `dist/version.json` records `dataMode`, and the footer shows it. In `http` mode the demo banner disappears, but synthetic tags on any item still render.
 
-**Hosting change required for `http` mode.** The production CSP is `connect-src 'self'`. Pointing at an API on another origin needs that origin added to `public/.htaccess`, which operations owns. Alternatively, serve the API under the same origin, for example `https://pickyour.ai/v1`.
+**Hosting change required for `http` mode.** The production CSP (`public/.htaccess`, owned by operations) limits `connect-src` to `'self'` and the few origins named there, such as the team bridge described under "Team page" below. Pointing at an API on any other origin needs that origin added to `public/.htaccess`. Alternatively, serve the API under the same origin, for example `https://pickyour.ai/v1`.
 
 ## 4. Real-data integration checklist
 
@@ -91,6 +91,7 @@ Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 3. CI's `contracts:verify --upstream` re-downloads the pinned SHA and fails on any byte difference. It also checks the frozen baseline against `UPSTREAM_SHA256SUMS`.
 4. Regenerate the types and validators (`npm run contracts:types`). CI fails if the generated files drift.
 5. Adjust the presentation only where new fields or kinds need display.
+6. Point `public/llms.txt` and `public/llms-full.txt` at the new SHA and contract version ([`AI_READERS.md`](AI_READERS.md)). `tests/unit/llms-guides.test.ts` fails until they match `contracts/PROVENANCE.json`.
 
 ## 7. Required backend endpoints and known v1 gaps
 
@@ -146,11 +147,15 @@ Each card has `id`, `name`, `role`, `bio`, `highlights` (`contributions[]`, opti
 `src/data/team.ts` validates the payload: an unknown `schemaVersion` is an error, malformed cards
 are skipped, only http(s) links and https photos are kept, and all text renders as text.
 
-| Variable            | Default                                                           |
-| ------------------- | ----------------------------------------------------------------- |
-| `VITE_TEAM_API_URL` | `https://pick-your-ai-discord-bridge.completedottech.workers.dev` |
+| Variable            | Default                      |
+| ------------------- | ---------------------------- |
+| `VITE_TEAM_API_URL` | `https://bridge.pickyour.ai` |
 
-**Hosting change required.** The production CSP (`public/.htaccess`, owned by operations) is
-`connect-src 'self'; img-src 'self' data:`, so until the bridge origin is added to both
-directives the page shows its error state in production. The privacy notice on `/legal` already
-discloses the request. E2E tests answer the bridge request themselves, so CI never contacts it.
+**CSP coupling.** The production CSP (`public/.htaccess`, owned by operations) allows the bridge
+origin in both `connect-src` (the `/team.json` fetch) and `img-src` (`/team/photo/*`). Moving
+`VITE_TEAM_API_URL` to another host needs both directives changed in the same release. Without
+the new host in `connect-src`, `/team` shows its error state in production. Without it in
+`img-src`, the list still loads but every photo silently falls back to initials. Photos are kept
+only when served from the same origin as `VITE_TEAM_API_URL`, so a photo on any other host also
+shows initials. The privacy notice on `/legal` discloses the request.
+E2E tests answer the bridge request themselves, so CI never contacts it.

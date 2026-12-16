@@ -197,6 +197,7 @@ export function MiniBuild({
   unknown,
   incomplete,
   synthetic = true,
+  nextStep,
   statusTestId = 'overall-status',
 }: {
   /** Pages that already have an `overall-status` panel pass a distinct id here. */
@@ -212,7 +213,13 @@ export function MiniBuild({
    * verdict is all that is rendered — the "Required" row above owns the count, and this box must
    * not put a second, differently-sourced number beside it.
    */
-  incomplete?: { chosen: number; total: number; remediation: string } | undefined;
+  incomplete?: { ruleIds: ReadonlySet<string> } | undefined;
+  /**
+   * The same `nextAction()` sentence the builder's NEXT row shows. Rendered with an incomplete
+   * verdict so the rail names what is still open (a RAG pipeline with no knowledge base reads
+   * Required 5/5 and would otherwise give no hint which choice is missing).
+   */
+  nextStep?: string | undefined;
   /** Whether the catalog being presented is the synthetic fixture. Real sourced records say so. */
   synthetic?: boolean;
 }) {
@@ -257,7 +264,7 @@ export function MiniBuild({
              * one box, and printing both is worse. The row carries the count, the sentence carries
              * the verdict and names where it comes from.
              */
-            `Incomplete — required choices are still open. Provisional inference from presence rules; the contract finding is unchanged.`
+            `Incomplete — required choices are still open.${nextStep ? ` Next step: ${nextStep}` : ''} Provisional inference from presence rules; the contract finding is unchanged.`
           : outcome === 'fail'
             ? 'Failing checks block this configuration.'
             : outcome === 'unknown'

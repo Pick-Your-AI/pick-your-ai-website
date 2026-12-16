@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
 import { useBuilder } from '../app/builder-context';
+import { applyRouteMeta } from '../app/route-meta';
 import { LAYERS } from '../lib/layers';
 import { Icon, IconSprite } from './icon';
 import { ToastProvider } from './feedback';
+import { CrmRecognition } from './crm';
 
 const NAV = [
   { to: '/', label: 'Discover', end: true },
@@ -18,7 +20,7 @@ const NAV = [
   { to: '/about', label: 'About' },
 ];
 
-const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const RESEARCH_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-research';
 const LEADERBOARD_URL = 'https://leaderboard.pickyour.ai';
 
@@ -201,6 +203,7 @@ function Footer() {
             <Link to="/methodology#compatibility">Compatibility rules</Link>
             <Link to="/methodology">How it works</Link>
             <Link to="/about">About the concept</Link>
+            <Link to="/team">Team</Link>
             <Link to="/legal">Privacy &amp; terms</Link>
           </div>
           <div className="footer-column">
@@ -223,6 +226,64 @@ function Footer() {
       </div>
     </footer>
   );
+}
+
+/** Frames (about 160 ms) during which a route change holds its scroll position. */
+const ROUTE_SCROLL_HOLD_FRAMES = 10;
+
+/**
+ * Makes the router's scroll reset on a route change instant. Render it before
+ * `<ScrollRestoration />`: sibling layout effects run in order, so this runs first.
+ *
+ * `html { scroll-behavior: smooth }` is for in-page links, but it also turned `ScrollRestoration`'s
+ * `window.scrollTo` into a ~0.5 s animation. Lazy page content that loads during that animation
+ * changes the page height, and in a phone-size rehearsal the builder once opened part-way down the
+ * page (website #359).
+ */
+export function InstantRouteScroll() {
+  const location = useLocation();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.scrollBehavior = 'auto';
+    // Chromium reads scroll-behavior from the last computed style, so apply the change now.
+    void getComputedStyle(root).scrollBehavior;
+  }, [location]);
+  return null;
+}
+
+/**
+ * Holds the position that `<ScrollRestoration />` chose for a few frames, then gives smooth
+ * scrolling back to in-page links. Render it after `<ScrollRestoration />`.
+ *
+ * A smooth scroll that started on the previous page (for example, focus moving to the button that
+ * was activated) keeps running after the route changes and moves the new page away from the top.
+ * Any visitor input during the hold ends it, so it never fights a visitor who scrolls at once.
+ */
+export function HoldRouteScroll() {
+  const location = useLocation();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const target = window.scrollY;
+    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    let frames = 0;
+    let frame = 0;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      for (const type of inputs) window.removeEventListener(type, stop, true);
+      root.style.scrollBehavior = '';
+    };
+    const hold = () => {
+      if (window.scrollY !== target) window.scrollTo(0, target);
+      frames += 1;
+      if (frames < ROUTE_SCROLL_HOLD_FRAMES) frame = requestAnimationFrame(hold);
+      else stop();
+    };
+    for (const type of inputs)
+      window.addEventListener(type, stop, { capture: true, passive: true });
+    frame = requestAnimationFrame(hold);
+    return stop;
+  }, [location]);
+  return null;
 }
 
 /** Moves focus to the main heading after client-side navigation (screen-reader friendly). */
@@ -263,6 +324,16 @@ export function RouteFocus() {
   return null;
 }
 
+/** Synchronizes document title, description, canonical, OG/Twitter, and robots metadata on navigation. */
+export function RouteMeta() {
+  const { pathname } = useLocation();
+  // Layout effect ensures route-level defaults run before child detail effects refine item heads.
+  useLayoutEffect(() => {
+    applyRouteMeta(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function Layout() {
   return (
     <ToastProvider>
@@ -272,12 +343,16 @@ export function Layout() {
       </a>
       <DemoBanner />
       <Header />
+      <CrmRecognition />
       <main id="main">
         <Outlet />
       </main>
       <Footer />
+      <InstantRouteScroll />
       <ScrollRestoration />
+      <HoldRouteScroll />
       <RouteFocus />
+      <RouteMeta />
     </ToastProvider>
   );
 }

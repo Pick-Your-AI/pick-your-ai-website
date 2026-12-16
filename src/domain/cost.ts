@@ -6,7 +6,7 @@
  *  - free/included classifications bypass rate lookup only if verified, or if the build policy
  *    explicitly allows unverified catalog items (then a warning is recorded);
  *  - rates must match item id + version, be currently valid, match region when set, and use the
- *    build currency (no conversion is invented);
+ *    build currency (no conversion is invented); exactly one rate must apply per meter;
  *  - coverage is `complete` only if nothing billable is left unpriced.
  */
 import type { BuildSnapshot, CatalogItem, CostEstimate, Pricebook, Selection } from '../contracts';
@@ -26,7 +26,11 @@ interface Projection {
   assumptions: string[];
 }
 
-function trimDecimal(n: number): string {
+const OVERFLOW_MESSAGE =
+  'Projected usage exceeds the supported numeric range; left unpriced rather than estimated.';
+
+function trimDecimal(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
   // Usage projections are counts/ratios of integers; format to at most 6 places.
   return decimalString(Number(n.toFixed(6)), 6).replace(/\.?0+$/, '') || '0';
 }
@@ -50,26 +54,33 @@ function project(
       if (requests === undefined || per === undefined) {
         return 'Set requests per day and average tokens in the build objectives to project token usage.';
       }
+      const quantity = trimDecimal((requests * periodDays * per) / 1_000_000);
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal((requests * periodDays * per) / 1_000_000),
+        quantity,
         assumptions: [
           `${requests} requests/day × ${periodDays} days × ${per} ${meter === 'output_tokens_1m' ? 'output' : 'input'} tokens; no caching or retries modelled.`,
         ],
       };
     }
-    case 'request':
+    case 'request': {
       if (requests === undefined) return 'Set requests per day to project request volume.';
+      const projected = requests * periodDays;
+      if (!Number.isFinite(projected)) return OVERFLOW_MESSAGE;
       return {
-        quantity: String(requests * periodDays),
+        quantity: decimalString(projected, 0),
         assumptions: [`${requests} requests/day × ${periodDays} days.`],
       };
+    }
     case 'gpu_hour': {
       if (item.kind === 'training_compute') {
         const budget = settings.gpu_hours_budget;
         if (budget === undefined)
           return 'Set a GPU-hours budget on the training compute selection.';
+        const quantity = trimDecimal(budget);
+        if (quantity === null) return OVERFLOW_MESSAGE;
         return {
-          quantity: trimDecimal(budget),
+          quantity,
           assumptions: ['Training GPU hours equal the selected budget.'],
         };
       }
@@ -77,8 +88,10 @@ function project(
       // Both explicit and default hours are monthly before the period is prorated below.
       const hours = settings.reserved_hours_per_month ?? 24 * 30;
       const devices = typeof spec.accelerator_count === 'number' ? spec.accelerator_count : 1;
+      const quantity = trimDecimal(instances * devices * hours * (periodDays / 30));
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal(instances * devices * hours * (periodDays / 30)),
+        quantity,
         assumptions: [
           `${instances} instance(s) × ${devices} accelerator(s) × ${hours} h/month; always-on.`,
         ],
@@ -87,8 +100,10 @@ function project(
     case 'cpu_hour': {
       const instances = settings.instances ?? 1;
       const hours = settings.reserved_hours_per_month ?? 24 * 30;
+      const quantity = trimDecimal(instances * hours * (periodDays / 30));
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal(instances * hours * (periodDays / 30)),
+        quantity,
         assumptions: ['Always-on instances.'],
       };
     }
@@ -111,8 +126,10 @@ function project(
     case 'storage_gb_month': {
       const gb = settings.provisioned_gb;
       if (gb === undefined) return 'Set provisioned GB on the storage selection.';
+      const quantity = trimDecimal(gb * (periodDays / 30));
+      if (quantity === null) return OVERFLOW_MESSAGE;
       return {
-        quantity: trimDecimal(gb * (periodDays / 30)),
+        quantity,
         assumptions: [`${gb} GB provisioned for the period.`],
       };
     }
@@ -207,13 +224,29 @@ export function estimateCost(
       warnings.push(`${sel.id}: no rate for ${item.name} in pricebook ${pricebook.id}.`);
       continue;
     }
-    for (const r of candidates) {
-      const problem = rateApplies(r, sel, build, now);
-      if (problem) {
+    // Rates may differ by region or validity window (contract: item + version + meter + optional
+    // region, with a start and optional expiry), so applicability is decided per meter: a meter is
+    // unpriced only when none of its rates applies, or when more than one does (ambiguous).
+    const byMeter = new Map<Meter, typeof candidates>();
+    for (const r of candidates) byMeter.set(r.meter, [...(byMeter.get(r.meter) ?? []), r]);
+    for (const [meter, rates] of byMeter) {
+      const applicable = rates.filter((r) => rateApplies(r, sel, build, now) === null);
+      if (applicable.length !== 1) {
         unpriced.add(sel.id);
-        warnings.push(`${sel.id}: rate ${r.id} not applicable (${problem}).`);
+        if (applicable.length === 0) {
+          for (const r of rates) {
+            warnings.push(
+              `${sel.id}: rate ${r.id} not applicable (${rateApplies(r, sel, build, now)}).`,
+            );
+          }
+        } else {
+          warnings.push(
+            `${sel.id}: ${applicable.length} applicable rates for meter ${meter} (${applicable.map((r) => r.id).join(', ')}); left unpriced rather than choosing one.`,
+          );
+        }
         continue;
       }
+      const r = applicable[0]!;
       const p = project(r.meter, sel, item, build, periodDays);
       if (typeof p === 'string') {
         unpriced.add(sel.id);

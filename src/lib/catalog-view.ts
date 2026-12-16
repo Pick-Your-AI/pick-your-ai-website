@@ -10,7 +10,16 @@ import { layerOf } from './layers';
  * "~" in place of "." (a character the contract id pattern never uses).
  */
 export const idToSlug = (id: string) => id.replace(/\./g, '~');
-export const slugToId = (slug: string) => decodeURIComponent(slug).replace(/~/g, '.');
+/** Router params and search params are already decoded; a stray "%" must not throw. */
+export const slugToId = (slug: string) => {
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    /* malformed percent encoding: keep the text as it is, so no catalog item matches */
+  }
+  return decoded.replace(/~/g, '.');
+};
 
 export const kindPath = (kind: ComponentKind) => `/catalog/${kindSlug(kind)}`;
 export const itemPath = (item: Pick<CatalogItem, 'id' | 'kind'>) =>
