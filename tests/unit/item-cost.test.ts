@@ -158,6 +158,20 @@ describe('itemPrice aggregates every applicable meter', () => {
     expect(price.note).toMatch(/No usage basis for meter "vector_gb_month"/);
   });
 
+  it('collapses an ambiguous multi-rate meter warning without leaking rate ids', () => {
+    const large = item('model', 'aurora-large');
+    const base = PRICEBOOK.rates.find((rate) => rate.id === 'rate.demo.aurora-large.in')!;
+    const ambiguous: Pricebook = {
+      ...PRICEBOOK,
+      rates: [...PRICEBOOK.rates, { ...base, id: 'rate.demo.aurora-large.in.v2' }],
+    };
+    const price = itemPrice(large, build, BY_ID, ambiguous);
+    expect(price.partial).toBe(true);
+    expect(price.note).toMatch(/Lower bound/);
+    expect(price.note).toMatch(/no applicable rate/);
+    expect(price.note).not.toMatch(/rate\.demo|at least one meter was left unpriced/);
+  });
+
   it('keeps the current selection settings when pricing an already selected item', () => {
     const gpuHeavy = buildWith([
       ['workload', 'support-chat'],
@@ -275,6 +289,11 @@ describe('isRateWarning', () => {
   it('matches the estimator rate-problem shapes, not the word rate', () => {
     expect(isRateWarning('no rate for Aurora Mini in pricebook pb.')).toBe(true);
     expect(isRateWarning('rate rate.demo.x not applicable (expired 2026-06-30).')).toBe(true);
+    expect(
+      isRateWarning(
+        '2 applicable rates for meter input_tokens_1m (rate.demo.a, rate.demo.b); left unpriced rather than choosing one.',
+      ),
+    ).toBe(true);
     expect(isRateWarning('Set requests per day to project request volume.')).toBe(false);
     expect(isRateWarning('Set a rate-limit budget on the selection.')).toBe(false);
   });
