@@ -28,8 +28,9 @@ The guides must keep pointing at the same pins as the rest of the repository:
   `contractVersion`);
 - the Knowledge-Base dictionary commit that `AGENTS.md`, `INDEX.md` and `GLOSSARY.md` use.
 
-When either pin moves, update `public/llms.txt`, `public/llms-full.txt` and this page in the same
-pull request. The unit test fails until they agree.
+When either pin moves, update `public/llms.txt` and `public/llms-full.txt` in the same pull request.
+The unit test fails until they agree. The contract-change steps in `CONTRIBUTING.md` and
+`docs/DATA_INTEGRATION.md` §6 include this.
 
 ## Agents and prompts here that read outside text
 
