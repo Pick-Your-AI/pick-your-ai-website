@@ -10,6 +10,21 @@ import { expect, test } from '@playwright/test';
 
 const desktopOnly = (name: string) => name.startsWith('mobile');
 
+// Persistence is an async save queue: a full-page goto right after clicking
+// Add can reload before the save lands and lose the selection under CI load.
+// Wait until the stored draft reaches the expected revision before navigating.
+async function waitForStoredRevision(page: import('@playwright/test').Page, revision: number) {
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const id = localStorage.getItem('pyai.currentBuildId');
+        const stored = id ? localStorage.getItem(`pyai.build.${id}`) : null;
+        return stored ? JSON.parse(stored).build.revision : null;
+      }),
+    )
+    .toBe(revision);
+}
+
 test('builder: objectives mount on first expansion and preserve unsaved edits', async ({
   page,
 }) => {
@@ -79,10 +94,12 @@ test('catalog: add another permits the same product and keeps both selections', 
     .getByRole('row', { name: /Demo Web Search Tool/ })
     .getByRole('button', { name: 'Add' })
     .click();
+  await waitForStoredRevision(page, 2);
   await page.goto('/catalog/tool?show=all&add=1');
   const row = page.getByRole('row', { name: /Demo Web Search Tool/ });
   await expect(row.getByRole('button', { name: /Add|In stack/ })).toBeEnabled();
   await row.getByRole('button', { name: /Add|In stack/ }).click();
+  await waitForStoredRevision(page, 3);
   await page.goto('/builder');
   await expect(page.locator('.pt tbody tr[data-kind="tool"]')).toHaveCount(2);
   await expect(page.locator('.pt tbody tr[data-kind="tool"]')).toContainText([
@@ -114,6 +131,7 @@ test('builder: a many-kind selection offers an add-another path that appends', a
     .getByRole('row', { name: /Demo Web Search Tool/ })
     .getByRole('button', { name: 'Add' })
     .click();
+  await waitForStoredRevision(page, 2);
 
   await page.goto('/builder');
   await expect(page.locator('.pt tbody tr[data-kind="tool"]')).toHaveCount(1);
@@ -129,6 +147,7 @@ test('builder: a many-kind selection offers an add-another path that appends', a
     .getByRole('row', { name: /Demo Ticket Writer/ })
     .getByRole('button', { name: 'Add' })
     .click();
+  await waitForStoredRevision(page, 3);
 
   // The first tool is preserved; the second is added beside it.
   await page.goto('/builder');
