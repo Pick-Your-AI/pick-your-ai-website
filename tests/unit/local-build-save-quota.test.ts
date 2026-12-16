@@ -264,31 +264,26 @@ describe('local build save under a full storage quota', () => {
     expect(JSON.parse(records.get(indexKey) ?? '[]')).toEqual(['build.a']);
   });
 
-  it('uses navigator.locks.request when available and falls back if unavailable', async () => {
+  it('writes the build without waiting on navigator.locks, so a reload right after a change keeps it', async () => {
     const records = new Map<string, string>();
     const repo = new LocalBuildRepository({
       getItem: (key) => records.get(key) ?? null,
       setItem: (key, value) => void records.set(key, value),
       removeItem: (key) => void records.delete(key),
     });
-    const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => callback());
+    // A lock that is never granted: a save that waited on it would never finish.
+    const request = vi.fn(() => new Promise<never>(() => {}));
     const descriptor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks');
     Object.defineProperty(globalThis.navigator, 'locks', {
       configurable: true,
       value: { request },
     });
     try {
-      await repo.save(createDraft(snapshot('build.locked', 1)), null);
-      await repo.remove('build.locked');
-      expect(request).toHaveBeenCalledTimes(2);
-      expect(request.mock.calls.map(([name]) => name)).toEqual([
-        'pyai.local-builds.v1',
-        'pyai.local-builds.v1',
-      ]);
-
-      request.mockRejectedValueOnce(new DOMException('Locks unavailable', 'SecurityError'));
-      await repo.save(createDraft(snapshot('build.fallback', 1)), null);
-      expect((await repo.get('build.fallback')).build.id).toBe('build.fallback');
+      await repo.save(createDraft(snapshot('build.now', 1)), null);
+      expect((await repo.get('build.now')).build.id).toBe('build.now');
+      await repo.remove('build.now');
+      expect(records.has(bodyKey('build.now'))).toBe(false);
+      expect(request).not.toHaveBeenCalled();
     } finally {
       if (descriptor) Object.defineProperty(globalThis.navigator, 'locks', descriptor);
       else Reflect.deleteProperty(globalThis.navigator, 'locks');
