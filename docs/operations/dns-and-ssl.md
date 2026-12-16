@@ -12,7 +12,7 @@ State verified on 2026-10-16, except where a later date is given. **Change nothi
 |---|---|---|---|
 | `pickyour.ai` | A | GoDaddy origin (address kept out of this public repo; see `GODADDY_HOST` in [environment-variables.md](environment-variables.md)) | Proxied |
 | `www.pickyour.ai` | CNAME | `pickyour.ai` | Proxied |
-| `bridge.pickyour.ai` | Worker custom domain | Discord-GitHub bridge Worker ([`pick-your-ai-discord-github-bridge`](https://github.com/Pick-Your-AI/pick-your-ai-discord-github-bridge)) | Proxied |
+| `bridge.pickyour.ai` | Worker custom domain | Discord-GitHub bridge Worker ([`pick-your-ai-worker-discord-bridge`](https://github.com/Pick-Your-AI/pick-your-ai-worker-discord-bridge), a private repository) | Proxied |
 | `_dmarc.pickyour.ai` | TXT | `v=DMARC1; p=quarantine; …` | DNS only |
 
 `bridge.pickyour.ai`, changed 2026-12-14:
@@ -31,7 +31,7 @@ The zone also holds mail records (MX, SPF, DKIM, DMARC and `mail.pickyour.ai`; s
 | Browser → Cloudflare | Cloudflare Universal SSL, `*.pickyour.ai, pickyour.ai` (Let's Encrypt), expires 2027-01-14, auto-renews | Minimum TLS 1.2, TLS 1.3 on |
 | Cloudflare → origin | cPanel AutoSSL (Let's Encrypt), `pickyour.ai, www.pickyour.ai`, expires 2027-01-14, auto-renews | Validated by Cloudflare because SSL mode is **Full (strict)** |
 
-The table above predates the `bridge` record (2026-12-14). Adding a Worker custom domain can change which edge certificate Cloudflare serves for the apex and the new name, so re-check each hostname before relying on these rows: `openssl s_client -connect <host>:443 -servername <host> </dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName`.
+The table above predates the `bridge` record (2026-12-14) and is out of date. Automated review of [#461](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/461) reported on 2026-12-16 that `pickyour.ai` and `bridge.pickyour.ai` now get a Google Trust Services certificate (`pickyour.ai, bridge.pickyour.ai, *.bridge.pickyour.ai`, expires 2027-02-12) and `www.pickyour.ai` gets the Let's Encrypt `*.pickyour.ai` wildcard (expires 2027-03-07). Those values were not re-read for this file, so replace the browser row with one row per hostname group from a fresh probe: `openssl s_client -connect <host>:443 -servername <host> </dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName`.
 
 AutoSSL renews through `/.well-known/` in the docroot. The `.htaccess` never rewrites or redirects `/.well-known/`, and deploys never modify it.
 
@@ -112,7 +112,7 @@ CSP changes:
   - **Before:** `img-src` and `connect-src` allowed `https://pick-your-ai-discord-bridge.completedottech.workers.dev`.
   - **After:** they allow `https://bridge.pickyour.ai` instead. Photo URLs in `/team.json` come from the bridge's own origin, so only the new host is needed.
   - **Why:** the bridge moved to `bridge.pickyour.ai` (see Domain and DNS above).
-  - **Deployed:** merged 2026-12-15 20:40 UTC; [Deploy production run 49642385795](https://github.com/Pick-Your-AI/pick-your-ai-website/actions/runs/49642385795) succeeded.
+  - **Deployed:** merged 2026-12-15 20:41 UTC; [Deploy production run 49642385795](https://github.com/Pick-Your-AI/pick-your-ai-website/actions/runs/49642385795) succeeded.
 
 The other headers:
 
