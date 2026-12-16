@@ -63,7 +63,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 
 - [`src/data/types.ts`](src/data/types.ts): Provider seam interfaces (`CatalogRepository`, `BuildRepository`, `CompatibilityEvaluator`, `PricingProvider`, `ResourceEstimateProvider`, `EvidenceProvider`, `DataProviders`), `StoredBuild`, `CompatibilityVerdict`, and `CompatibleOption`.
 - [`src/data/config.ts`](src/data/config.ts): Build-time `VITE_DATA_MODE` (`fixture` | `http`) and `VITE_*` endpoint configuration.
-- [`src/data/shared.ts`](src/data/shared.ts): `ProvenanceEvidenceProvider` and `compatibleOptionsLocal`, shared by the fixture and HTTP providers.
+- [`src/data/shared.ts`](src/data/shared.ts): `ProvenanceEvidenceProvider` (used by both the fixture and HTTP providers) and the fixture evaluator's `compatibleOptionsLocal`.
 - [`src/data/team.ts`](src/data/team.ts): Team page data read live from the Discord bridge (`DEFAULT_TEAM_API_URL`, `TEAM_SCHEMA_VERSION`, `TeamMember`, `TeamList`, `LINK_KEYS`, `LINK_LABELS`).
 - [`src/data/errors.ts`](src/data/errors.ts): Typed `DataError` kinds (`conflict`, network/validation failures).
 - [`src/data/local-builds.ts`](src/data/local-builds.ts): Browser `localStorage` `BuildRepository` with compare-and-swap revisions.
@@ -104,6 +104,9 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/app/route-meta.ts`](src/app/route-meta.ts): Per-route titles, descriptions, canonical and Open Graph tags (`SITE_NAME`, `SITE_ORIGIN`, `STATIC_ROUTE_META`, `INDEXABLE_PATHS`, `resolveRouteMeta`).
 - [`src/app/queries.ts`](src/app/queries.ts): Query hooks keyed by build id and revision (`useCatalog`, `useBuildAnalysis`, `useCompatibleOptions`).
 - [`src/app/builder-context.tsx`](src/app/builder-context.tsx): The working build (`BuilderProvider`, `useBuilder`, `LastChange`).
+- [`src/app/data-context.tsx`](src/app/data-context.tsx): `DataContext` and `useData`, the provider seam every data hook reads from.
+- [`src/app/validators.ts`](src/app/validators.ts): `useValidatorsReady`, which re-renders a component once the lazy contract validators have loaded.
+- [`src/app/App.tsx`](src/app/App.tsx): The `App` root component.
 
 ## Documentation, build tooling, and CI
 
@@ -116,7 +119,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) & [`docs/TESTING.md`](docs/TESTING.md): Design system, accessibility, unit, parity, and Playwright/axe test strategy.
 - [`docs/ASSETS.md`](docs/ASSETS.md) & [`docs/ASCII_ART_DIRECTION.md`](docs/ASCII_ART_DIRECTION.md): Image provenance and the ASCII art direction study.
 - [`docs/operations/README.md`](docs/operations/README.md): Operations runbooks (deploy, rollback, DNS and SSL, environment variables, troubleshooting); owned by the operations workstream.
-- [`docs/research/pcpartpicker-ux-notes.md`](docs/research/pcpartpicker-ux-notes.md) & [`docs/design/builder-first-run.md`](docs/design/builder-first-run.md): Observed interaction patterns and the first-run builder proposal (not implemented).
+- [`docs/research/pcpartpicker-ux-notes.md`](docs/research/pcpartpicker-ux-notes.md) & [`docs/design/builder-first-run.md`](docs/design/builder-first-run.md): Observed interaction patterns and the first-run builder design (shipped in #399; the doc's own status header predates that).
 - [`CHANGELOG.md`](CHANGELOG.md) & [`CONTRIBUTING.md`](CONTRIBUTING.md): Release history, contributor roles, and routing escalation procedure.
 - [`scripts/contracts.mjs`](scripts/contracts.mjs), [`scripts/generate-contract-types.mjs`](scripts/generate-contract-types.mjs), [`scripts/version-plugin.ts`](scripts/version-plugin.ts), [`scripts/check-dist.mjs`](scripts/check-dist.mjs), [`scripts/check-contract-inventory.mjs`](scripts/check-contract-inventory.mjs): Contract verification, codegen, `version.json` emission, dist validation, and the generator inventory check.
 - [`scripts/subset-fonts.mjs`](scripts/subset-fonts.mjs), [`scripts/font-charset.mjs`](scripts/font-charset.mjs), [`scripts/lighthouse.mjs`](scripts/lighthouse.mjs), [`scripts/lighthouse-budget.mjs`](scripts/lighthouse-budget.mjs): Self-hosted font subsetting and the Lighthouse budget.
@@ -132,4 +135,4 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 2. Every backticked identifier on a line that links source code (`src/`, `scripts/`) still appears in that file, and every snake_case field on a line that links a contract JSON file still appears in it as a quoted key or value.
 3. Every file in these folders is linked here: `src/contracts/` (top level), `src/data/`, `src/domain/`, `src/lib/`, `contracts/` (top-level JSON), `contracts/v1/schemas/`, `.github/workflows/`, and top-level `docs/*.md`.
 
-When you add a file in one of those folders, add a line here that says what it defines. The shared hand-back in `Knowledge-Base/vocab/pick-your-ai-website.yaml` (`#382`) copies its `index:` entries from this file.
+When you add a file in one of those folders, add a line here that says what it defines. When `#382`'s handback in `Knowledge-Base/vocab/pick-your-ai-website.yaml` is completed, its `index:` entries are meant to be copied from this file. That file is still `handback: draft` and has its own wording, so it does not yet match this index. `src/app/` is not in the list above yet because open PRs for `#441` add files there.
