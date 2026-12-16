@@ -2,6 +2,10 @@
 // Verifies dist/ satisfies the INTERFACES.md build contract consumed by the deploy workflow.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
+const escapeAttr = (v) =>
+  v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const titleOf = (html) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
+
 const errors = [];
 if (!existsSync('dist/index.html')) errors.push('dist/index.html missing');
 
@@ -28,6 +32,9 @@ if (existsSync('dist/sitemap.xml')) {
   const locs = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     (m) => m[1],
   );
+  const rootTitle = existsSync('dist/index.html')
+    ? titleOf(readFileSync('dist/index.html', 'utf8'))
+    : undefined;
   for (const loc of locs) {
     const path = new URL(loc).pathname;
     if (path === '/') continue;
@@ -37,10 +44,13 @@ if (existsSync('dist/sitemap.xml')) {
       continue;
     }
     const html = readFileSync(file, 'utf8');
-    if (!html.includes(`<link rel="canonical" href="${loc}" />`))
+    const href = escapeAttr(loc);
+    if (!html.includes(`<link rel="canonical" href="${href}" />`))
       errors.push(`${file} canonical does not match ${loc}`);
-    if (!html.includes(`<meta property="og:url" content="${loc}" />`))
+    if (!html.includes(`<meta property="og:url" content="${href}" />`))
       errors.push(`${file} og:url does not match ${loc}`);
+    const title = titleOf(html);
+    if (!title || title === rootTitle) errors.push(`${file} has no route-specific <title>`);
   }
 } else {
   errors.push('dist/sitemap.xml missing');

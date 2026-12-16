@@ -11,7 +11,7 @@ function setMeta(html: string, attr: 'name' | 'property', key: string, content: 
   const re = new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*"\\s*/?>`);
   const tag = `<meta ${attr}="${key}" content="${escapeAttr(content)}" />`;
   if (!re.test(html)) throw new Error(`prerender-heads: index.html has no ${attr}="${key}" tag`);
-  return html.replace(re, tag);
+  return html.replace(re, () => tag);
 }
 
 /** Rewrites the static `index.html` head for one route. Exported for unit tests. */
@@ -23,7 +23,8 @@ export function renderHead(indexHtml: string, meta: ResolvedRouteMeta): string {
   );
   if (!/<title>[^<]*<\/title>/.test(html))
     throw new Error('prerender-heads: index.html has no <title>');
-  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeText(meta.title)}</title>`);
+  const title = `<title>${escapeText(meta.title)}</title>`;
+  html = html.replace(/<title>[^<]*<\/title>/, () => title);
   html = setMeta(html, 'name', 'description', meta.description);
   html = setMeta(html, 'property', 'og:title', meta.ogTitle);
   html = setMeta(html, 'property', 'og:description', meta.ogDescription);
@@ -32,11 +33,11 @@ export function renderHead(indexHtml: string, meta: ResolvedRouteMeta): string {
   html = setMeta(html, 'name', 'twitter:description', meta.ogDescription);
   const extra = [
     meta.canonicalUrl ? `<link rel="canonical" href="${escapeAttr(meta.canonicalUrl)}" />` : '',
-    meta.robots ? `<meta name="robots" content="${meta.robots}" />` : '',
+    meta.robots ? `<meta name="robots" content="${escapeAttr(meta.robots)}" />` : '',
   ]
     .filter(Boolean)
     .join('\n    ');
-  return extra ? html.replace('</head>', `  ${extra}\n  </head>`) : html;
+  return extra ? html.replace('</head>', () => `  ${extra}\n  </head>`) : html;
 }
 
 /** Writes `dist/<route>/index.html` with each static route's head, so non-JS scrapers see it. */
