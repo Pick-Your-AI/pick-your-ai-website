@@ -4,6 +4,11 @@
 
 Options -Indexes -MultiViews
 DirectoryIndex index.html
+# Keep /<route> answering 200 once prerendered dist/<route>/ directories exist (see the rewrite
+# for prerendered static routes below). Options -Indexes above stops any directory listing.
+<IfModule mod_dir.c>
+  DirectorySlash Off
+</IfModule>
 AddDefaultCharset utf-8
 AddType application/manifest+json .webmanifest
 AddType image/svg+xml .svg
@@ -64,6 +69,15 @@ AddType image/svg+xml .svg
 
   # Legacy contributor leaderboard path (bookmarks and older Discord DMs) -> dedicated subdomain (301).
   RewriteRule ^contributors/?$ https://leaderboard.pickyour.ai/ [R=301,L,NC,NE]
+
+  # Prerendered static routes (#441, #457): the build writes dist/<route>/index.html for each
+  # static route. Serve it with a 200 at the slash-less URL that canonical, og:url and the sitemap
+  # use, instead of mod_dir's 301 to /<route>/ (DirectorySlash is off below). A directory without
+  # its own index.html (for example /assets or /brand) is not matched and keeps the old behaviour.
+  RewriteCond %{REQUEST_URI} !^/assets(/|$)
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_FILENAME}/index.html -f
+  RewriteRule ^(.+?)/?$ $1/index.html [L]
 
   # SPA fallback: anything that is not a real file/dir and does not look like a static file
   # is served by index.html. Hashed assets, version.json and any path with a file extension
