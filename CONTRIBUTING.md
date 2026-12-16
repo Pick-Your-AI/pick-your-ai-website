@@ -64,7 +64,8 @@ The contract is owned by the research repository. To adopt a new upstream versio
 
 1. Get the change merged upstream (governed by research issue #40).
 2. `npm run contracts:update -- --ref <new sha>` then `npm run contracts:types`.
-3. Run `npm run contracts:inventory` (checks generator, runtime/lockfile pins, `PROVENANCE.json` agreement, and declared outputs), fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
+3. Point `public/llms.txt` and `public/llms-full.txt` at the new SHA, and update the contract version in `public/llms-full.txt` (see `docs/AI_READERS.md`). `npm test` fails until they match `contracts/PROVENANCE.json`.
+4. Run `npm run contracts:inventory` (checks generator, runtime/lockfile pins, `PROVENANCE.json` agreement, and declared outputs), fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
 
 See `docs/DATA_INTEGRATION.md` for the full process.
 
