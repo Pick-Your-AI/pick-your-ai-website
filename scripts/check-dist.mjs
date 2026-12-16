@@ -22,6 +22,30 @@ const assets = existsSync('dist/assets') ? readdirSync('dist/assets') : [];
 if (!assets.some((f) => /-[A-Za-z0-9_-]{8}\.js$/.test(f)))
   errors.push('no hashed JS asset in dist/assets');
 
+// Prerendered static-route heads (#441): each sitemap route needs its own dist/<route>/index.html
+// whose canonical matches the sitemap entry, so non-JS link previews see the right page.
+if (existsSync('dist/sitemap.xml')) {
+  const locs = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    (m) => m[1],
+  );
+  for (const loc of locs) {
+    const path = new URL(loc).pathname;
+    if (path === '/') continue;
+    const file = `dist${path}index.html`;
+    if (!existsSync(file)) {
+      errors.push(`${file} missing for sitemap entry ${loc}`);
+      continue;
+    }
+    const html = readFileSync(file, 'utf8');
+    if (!html.includes(`<link rel="canonical" href="${loc}" />`))
+      errors.push(`${file} canonical does not match ${loc}`);
+    if (!html.includes(`<meta property="og:url" content="${loc}" />`))
+      errors.push(`${file} og:url does not match ${loc}`);
+  }
+} else {
+  errors.push('dist/sitemap.xml missing');
+}
+
 if (errors.length) {
   console.error(`dist/ violates the build contract:\n  - ${errors.join('\n  - ')}`);
   process.exit(1);

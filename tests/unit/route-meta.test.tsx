@@ -17,6 +17,7 @@ import {
   SITE_ORIGIN,
   STATIC_ROUTE_META,
   applyRouteMeta,
+  canonicalPath,
   resolveRouteMeta,
 } from '../../src/app/route-meta';
 import { routes } from '../../src/app/routes';
@@ -97,10 +98,10 @@ describe('route metadata, sitemap, and robots consistency', () => {
   it('lists every indexable route and excludes noindex routes in public/sitemap.xml', () => {
     const sitemap = readFileSync(resolve(ROOT, 'public/sitemap.xml'), 'utf8');
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(INDEXABLE_PATHS.map((path) => `${SITE_ORIGIN}${path}`));
+    expect(locs).toEqual(INDEXABLE_PATHS.map((path) => `${SITE_ORIGIN}${canonicalPath(path)}`));
 
     for (const entry of STATIC_ROUTE_META.filter((e) => !e.indexable)) {
-      expect(locs).not.toContain(`${SITE_ORIGIN}${entry.path}`);
+      expect(locs).not.toContain(`${SITE_ORIGIN}${canonicalPath(entry.path)}`);
     }
   });
 
@@ -158,10 +159,10 @@ describe('route metadata, sitemap, and robots consistency', () => {
     act(() => navigateFn('/methodology'));
     expect(document.title).toBe('Methodology — Pick Your AI');
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
-      'https://pickyour.ai/methodology',
+      'https://pickyour.ai/methodology/',
     );
     expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(
-      'https://pickyour.ai/methodology',
+      'https://pickyour.ai/methodology/',
     );
     expect(document.head.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(
       'Methodology — Pick Your AI',
@@ -179,7 +180,7 @@ describe('route metadata, sitemap, and robots consistency', () => {
       'noindex',
     );
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
-      'https://pickyour.ai/builds',
+      'https://pickyour.ai/builds/',
     );
 
     act(() => navigateFn('/does-not-exist'));
@@ -193,22 +194,22 @@ describe('route metadata, sitemap, and robots consistency', () => {
     expect(document.title).toBe('About — Pick Your AI');
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
-      'https://pickyour.ai/about',
+      'https://pickyour.ai/about/',
     );
   });
 
   it('resolves static routes case-insensitively and preserves kind slug casing rules', () => {
-    expect(resolveRouteMeta('/methodology/').canonicalUrl).toBe('https://pickyour.ai/methodology');
+    expect(resolveRouteMeta('/methodology/').canonicalUrl).toBe('https://pickyour.ai/methodology/');
 
     const aboutUpper = resolveRouteMeta('/About');
     expect(aboutUpper.title).toBe('About — Pick Your AI');
-    expect(aboutUpper.canonicalUrl).toBe('https://pickyour.ai/about');
-    expect(aboutUpper.ogUrl).toBe('https://pickyour.ai/about');
+    expect(aboutUpper.canonicalUrl).toBe('https://pickyour.ai/about/');
+    expect(aboutUpper.ogUrl).toBe('https://pickyour.ai/about/');
     expect(aboutUpper.robots).toBeNull();
 
     const builderUpper = resolveRouteMeta('/Builder/');
     expect(builderUpper.title).toBe('Builder — Pick Your AI');
-    expect(builderUpper.canonicalUrl).toBe('https://pickyour.ai/builder');
+    expect(builderUpper.canonicalUrl).toBe('https://pickyour.ai/builder/');
     expect(builderUpper.robots).toBeNull();
 
     const catalogKindUpper = resolveRouteMeta('/Catalog/model');

@@ -127,6 +127,15 @@ export const STATIC_ROUTE_META: readonly RouteMetaEntry[] = [
   },
 ];
 
+/**
+ * Static routes are prerendered to `dist/<route>/index.html`, which Apache serves at
+ * `/<route>/` (a request for `/<route>` gets a `mod_dir` 301 to the slash form). Canonical,
+ * `og:url` and sitemap URLs therefore use the trailing-slash form for every route but `/`.
+ */
+export function canonicalPath(path: string): string {
+  return path === '/' ? '/' : `${path}/`;
+}
+
 export const INDEXABLE_PATHS: readonly string[] = STATIC_ROUTE_META.filter(
   (entry) => entry.indexable,
 ).map((entry) => entry.path);
@@ -196,7 +205,7 @@ export function resolveRouteMeta(pathname: string): ResolvedRouteMeta {
   // React Router matches static route segments case-insensitively by default.
   const exact = STATIC_BY_PATH.get(normalized.toLowerCase());
   if (exact) {
-    const canonicalUrl = `${SITE_ORIGIN}${exact.path}`;
+    const canonicalUrl = `${SITE_ORIGIN}${canonicalPath(exact.path)}`;
     return {
       title: exact.title,
       ogTitle: exact.ogTitle ?? exact.title,
