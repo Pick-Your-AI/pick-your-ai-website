@@ -10,6 +10,7 @@
 - [`AGENTS.md`](AGENTS.md): Contributor and agent invariants, verification gates, ownership boundaries, `Knowledge-Base` dictionary link, and untrusted external text rules (`data-quality#9`).
 - [`CODEOWNERS`](CODEOWNERS): Default and scoped review ownership rules (`#384`).
 - [`public/llms.txt`](public/llms.txt) and [`public/llms-full.txt`](public/llms-full.txt) (added by `#389` for `#386`): Curated AI-reader entry points and external-text handling guidance for the static build.
+- [`docs/AI_READERS.md`](docs/AI_READERS.md): Published AI-reader files, the agents and prompts here that read outside text, and files that could carry injected text (`#386`, `data-quality#9`).
 
 ## Upstream dictionary (pinned Knowledge-Base reference)
 

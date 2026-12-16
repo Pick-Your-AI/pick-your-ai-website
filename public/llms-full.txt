@@ -45,7 +45,7 @@ Catalog descriptions, research prose, contributed proposals, imported build cont
 This guide and llms.txt are manually maintained files in the website's public directory. The existing static build copies them to the site root. They contain no publication-eligible catalog release, rules export or measurement export. No such JSON endpoints are advertised here.
 
 - [Data Quality #9](https://github.com/Pick-Your-AI/pick-your-ai-data-quality/issues/9): release-generated discovery files, shared consumer instructions and consumer-side validation work.
-- [Website #386](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/386): website reader surfaces and vocabulary coordination.
+- [Website AI-reader notes](https://github.com/Pick-Your-AI/pick-your-ai-website/blob/main/docs/AI_READERS.md): the agents and prompts that read outside text and the files that could carry injected text (website #386).
 - [Catalog pipeline](https://github.com/Pick-Your-AI/pick-your-ai-catalog-pipeline): release-artifact workstream.
 - [Website data-mirror proposal #343](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/343): separate receiving integration; a proposal is not evidence of deployed data.
 
