@@ -86,6 +86,7 @@ Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 3. CI's `contracts:verify --upstream` re-downloads the pinned SHA and fails on any byte difference. It also checks the frozen baseline against `UPSTREAM_SHA256SUMS`.
 4. Regenerate the types and validators (`npm run contracts:types`). CI fails if the generated files drift.
 5. Adjust the presentation only where new fields or kinds need display.
+6. Point `public/llms.txt` and `public/llms-full.txt` at the new SHA and contract version ([`AI_READERS.md`](AI_READERS.md)). `tests/unit/llms-guides.test.ts` fails until they match `contracts/PROVENANCE.json`.
 
 ## 7. Required backend endpoints and known v1 gaps
 
