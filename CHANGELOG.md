@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **A regional or superseded rate no longer unprices a component that another rate prices.** The estimator (`src/domain/cost.ts`) marked a selection unpriced whenever any rate for its item was inapplicable (other region, expired, not yet valid, other currency), even when a sibling rate for the same meter applied, so a pricebook with regional or revised rates could never reach `coverage: complete`. Applicability is now decided per meter: a meter is unpriced only when no rate applies, and when two rates apply to one meter the meter is left unpriced with a warning instead of being charged twice.
+- **Very large settings no longer crash the page.** A schema-valid number of 1e21 or more (for example 22-digit instances, provisioned GB or requests per day typed in the builder) prints in exponent form, which `toScaled` (`src/domain/decimal.ts`) rejected, so the cost estimator threw `Not a decimal` during render. Exponent-form numbers are now expanded exactly from their shortest decimal digits, and the request-meter quantity in `src/domain/cost.ts` goes through the same conversion.
 - **A catalog link with a stray "%" no longer crashes the page.** `slugToId` decoded the router's already-decoded value again, so `/catalog/model/100%25` or `/compare?ids=50%off` threw "URI malformed" and showed the error screen. A malformed value is now kept as it is: the detail page shows the 404 page and the compare slot stays empty.
 - `docs/operations/dns-and-ssl.md`: mail to `pickyour.si` is now delivered (SmarterMail domain alias added 2026-12-13), so it is no longer marked pending.
 - **Per-item price no longer reports only the first billable meter.** A component can have several applicable meters (a model has input and output token rates), and the register showed the first line as if it were the whole monthly price. All lines are now summed with the estimator's exact decimal arithmetic, a partly-priced component is labelled a lower bound, and the build policy decides free/included admission rather than the item's billing class alone.
@@ -49,6 +51,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- **AI-reader notes and a drift check for `llms.txt` (#386).** `docs/AI_READERS.md` lists the published reader files, the agents and prompts here that read outside text, and the files that could carry injected text, as candidates for the Data Quality #9 adversarial fixtures. `tests/unit/llms-guides.test.ts` fails when `public/llms.txt` or `public/llms-full.txt` drift from the vendored contract revision or the Knowledge-Base dictionary pin, link a route that does not exist, advertise a JSON export, or when a Pullfrog prompt loses its untrusted-text rules.
 - **Alias domains.** `pickyour.si` and `pickyoursi.com`, with their subdomains, redirect to `pickyour.ai`. Configured in Cloudflare only; see `docs/operations/dns-and-ssl.md`.
 - Accepted English 1.0.0 display labels from Research #487, pinned independently of frozen v1 and imported without a duplicate kind table; normal contract verification checks the sidecar and its immutable upstream source.
 - Project bootstrap: Vite + React 19 + TypeScript (strict), React Router, TanStack Query, ESLint, Prettier, Vitest, Playwright with axe.

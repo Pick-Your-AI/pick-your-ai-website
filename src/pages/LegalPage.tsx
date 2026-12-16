@@ -6,10 +6,13 @@ import { Link } from 'react-router';
 import { PageHeader } from '../components/layout';
 import { Notice } from '../components/feedback';
 import { teamApiUrl } from '../data/team';
+import { CrmConsentControl } from '../components/crm';
+import { CRM_ORIGIN } from '../lib/crm-tracking';
 
 const TEAM_HOST = new URL(teamApiUrl()).host;
+const CRM_HOST = new URL(CRM_ORIGIN).host;
 
-const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const ORG_URL = 'https://github.com/Pick-Your-AI';
 const ORG_REPO = 'https://github.com/Pick-Your-AI/.github';
 
@@ -18,7 +21,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-13">2026-12-13</time>.
+        <time dateTime="2026-12-15">2026-12-15</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -34,8 +37,9 @@ export default function LegalPage() {
               <strong>No accounts.</strong> You do not sign up or sign in.
             </li>
             <li>
-              <strong>No cookies, analytics or trackers.</strong> The site loads no analytics,
-              advertising or third-party scripts. Typefaces are self-hosted.
+              <strong>No cookies, analytics or trackers by default.</strong> The site loads no
+              analytics, advertising or third-party scripts unless you turn on CRM recognition,
+              described below. Typefaces are self-hosted.
             </li>
             <li>
               <strong>Browser storage and API requests.</strong> By default, builds are saved in
@@ -71,6 +75,22 @@ export default function LegalPage() {
               host, that host can also observe connection and request metadata, including the client
               IP address and requested API routes, and may log it. This notice does not assert a
               particular retention policy for either host.
+            </li>
+            <li id="crm">
+              <strong>Optional CRM recognition.</strong> Off unless you turn it on. If you arrive
+              from one of our emails, the site asks once whether it may load the script of our CRM
+              (Mautic, at <code className="mono">{CRM_HOST}</code>). If you allow it, that script
+              sets cookies and browser storage, records the pages you visit on this site, and can
+              show a short note meant for you. Pages opened from a share link are not recorded, so a
+              shared build stays in your browser. The CRM links these visits to the contact record
+              we hold for you, which is how we know what to show. Turning it off stops the script
+              from the next page load and removes what it stored on this site. Forms and pages on{' '}
+              <code className="mono">{CRM_HOST}</code> have their own{' '}
+              <a className="text-link" href={`${CRM_ORIGIN}/privacy`}>
+                privacy notice for contacts
+              </a>
+              .
+              <CrmConsentControl />
             </li>
           </ul>
         </section>

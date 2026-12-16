@@ -31,9 +31,15 @@ import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../ap
 import { ErrorState, Loading, Modal, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { Findings, Money, NotEvaluated, PartsHead, StatusStrip } from '../../components/parts';
-import { flaggedFindings, costHeadline, nextAction, waitingOnByRule } from './analysis';
+import {
+  flaggedFindings,
+  costHeadline,
+  nextAction,
+  primaryAction,
+  waitingOnByRule,
+} from './analysis';
 import { evidenceLine } from './evidence';
-import { incompleteBuild } from './incomplete';
+import { incompleteBuild, reEnableKinds } from './incomplete';
 import { itemPrice } from '../../lib/item-cost';
 import { kindPath, rowSubtitle } from '../../lib/catalog-view';
 import { settingsFields } from '../../lib/schema-fields';
@@ -363,9 +369,40 @@ export default function BuilderPage() {
   const firstMissingLabel = firstMissing
     ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
     : undefined;
-  const nextStep = nextAction(cov, report, total, cov.disabled);
-  /* The switched-off required kind `nextAction()` names first, if any. */
-  const disabledFirst = cov.disabled[0] as ComponentKind | undefined;
+  /*
+   * A required kind that is switched off cannot be fixed from the catalog (see `Coverage`), and
+   * `nextAction()` names it first. The primary action and the NEXT row's button follow the same
+   * order and turn that selection back on, so the sentence and the buttons never point at
+   * different things, and a disabled-only build is not sent to a bare picker.
+   */
+  const offKinds = reEnableKinds(cov.disabled, build, report, ruleset.data);
+  const firstDisabledKind = offKinds[0];
+  const firstDisabled = firstDisabledKind
+    ? build.selections.find(
+        (s) => s.kind === firstDisabledKind && s.role === 'primary' && !s.enabled,
+      )
+    : undefined;
+  const reEnableLabel = firstDisabledKind
+    ? `Re-enable ${labelInSentence(KIND_LABELS[firstDisabledKind])}`
+    : undefined;
+  const primary = primaryAction({
+    exportProblem: canExportProblem,
+    reEnableLabel,
+    firstMissingLabel,
+    firstMissingPath,
+    selectedCount,
+  });
+  const reEnable = () => {
+    if (!firstDisabled || !firstDisabledKind) return;
+    const name = byId.get(firstDisabled.catalog_item_id)?.name ?? firstDisabled.catalog_item_id;
+    apply(
+      (b) => setEnabled(b, firstDisabled.id, true),
+      `Enabled ${KIND_LABELS[firstDisabledKind]}: ${name}`,
+      [firstDisabledKind],
+    );
+    toast(`${name} is included in checks again.`);
+  };
+  const nextStep = nextAction(cov, report, total, offKinds);
   /*
    * The entry state (design phase 3): a build with no selections at all — not even disabled ones —
    * opens on the first-run panel, with the register behind a disclosure. The first pick ends it.
@@ -534,13 +571,17 @@ export default function BuilderPage() {
                * contract will accept a snapshot.
                */
               <>
-                {canExportProblem ? (
+                {primary?.kind === 're-enable' ? (
+                  <button type="button" className="pbtn pbtn-primary" onClick={reEnable}>
+                    <Icon name="check" /> {primary.label}
+                  </button>
+                ) : primary?.kind === 'choose' ? (
                   <button
                     type="button"
                     className="pbtn pbtn-primary"
-                    onClick={() => void navigate(firstMissingPath ?? '/catalog')}
+                    onClick={() => void navigate(primary.path)}
                   >
-                    <Icon name="plus" /> {firstMissingLabel ?? 'Choose your first part'}
+                    <Icon name="plus" /> {primary.label}
                   </button>
                 ) : null}
                 <button type="button" className="pbtn" onClick={() => setJsonOpen(true)}>
@@ -734,22 +775,9 @@ export default function BuilderPage() {
             kind first ("Re-enable …"), and a catalog visit cannot fix that because reselecting
             keeps `enabled: false` — so Go re-enables that kind's selection in place.
           */}
-          {disabledFirst ? (
-            <button
-              type="button"
-              className="pbtn pnext-go"
-              onClick={() => {
-                const sel = build.selections.find(
-                  (x) => x.kind === disabledFirst && x.role === 'primary' && !x.enabled,
-                );
-                if (!sel) return;
-                apply((b) => setEnabled(b, sel.id, true), `Enabled ${KIND_LABELS[disabledFirst]}`, [
-                  disabledFirst,
-                ]);
-                toast(`${KIND_LABELS[disabledFirst]} is included in checks again.`);
-              }}
-            >
-              <Icon name="check" /> Re-enable
+          {reEnableLabel ? (
+            <button type="button" className="pbtn pnext-go" onClick={reEnable}>
+              <Icon name="check" /> {reEnableLabel}
             </button>
           ) : firstMissingPath ? (
             <button

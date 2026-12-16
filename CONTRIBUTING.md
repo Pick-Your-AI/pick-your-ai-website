@@ -64,13 +64,14 @@ The contract is owned by the research repository. To adopt a new upstream versio
 
 1. Get the change merged upstream (governed by research issue #40).
 2. `npm run contracts:update -- --ref <new sha>` then `npm run contracts:types`.
-3. Run `npm run contracts:inventory` (checks generator, runtime/lockfile pins, `PROVENANCE.json` agreement, and declared outputs), fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
+3. Point `public/llms.txt` and `public/llms-full.txt` at the new SHA, and update the contract version in `public/llms-full.txt` (see `docs/AI_READERS.md`). `npm test` fails until they match `contracts/PROVENANCE.json`.
+4. Run `npm run contracts:inventory` (checks generator, runtime/lockfile pins, `PROVENANCE.json` agreement, and declared outputs), fix any type errors and fixture validation failures, update `CHANGELOG.md`, and open a PR.
 
 See `docs/DATA_INTEGRATION.md` for the full process.
 
 ## Toolchain major upgrades
 
-[Issue #20](https://github.com/Pick-Your-AI/pickyour.ai/issues/20) tracks deliberate evaluation of major toolchain upgrades. The earlier Dependabot PRs [#3](https://github.com/Pick-Your-AI/pickyour.ai/pull/3), [#4](https://github.com/Pick-Your-AI/pickyour.ai/pull/4), [#5](https://github.com/Pick-Your-AI/pickyour.ai/pull/5) and [#6](https://github.com/Pick-Your-AI/pickyour.ai/pull/6) were closed because they targeted the pre-bootstrap tree; closing them did not establish upgrade compatibility. [PR #28](https://github.com/Pick-Your-AI/pickyour.ai/pull/28) added the current Dependabot major-version ignores for TypeScript, ESLint, `@eslint/js` and `@types/node`. Node types follow the Node 22 runtime baseline.
+[Issue #20](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/20) tracks deliberate evaluation of major toolchain upgrades. The earlier Dependabot PRs [#3](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/3), [#4](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/4), [#5](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/5) and [#6](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/6) were closed because they targeted the pre-bootstrap tree; closing them did not establish upgrade compatibility. [PR #28](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/28) added the current Dependabot major-version ignores for TypeScript, ESLint, `@eslint/js` and `@types/node`. Node types follow the Node 22 runtime baseline.
 
 Before adopting a major, record its migration requirements and compatibility with the actual runtime, TypeScript/ESLint configuration, plugins and generated contract tooling. Test the proposed lockfile with the full `AGENTS.md` checks, document failures or deferral reasons in #20, and submit a focused PR. The ignore rules are a deferral mechanism, not evidence that the evaluation is complete.
 
