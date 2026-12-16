@@ -6,9 +6,29 @@
  * comparison cells that dropped the pricing qualifiers or the cross-layer selections, a cleared
  * comparison that refilled itself, and a starter estimate that presented a lower bound as a total.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const desktopOnly = (name: string) => name.startsWith('mobile');
+
+/**
+ * Selections are saved asynchronously. A `page.goto` straight after a click can unload the page
+ * before the save reaches localStorage, so wait until the current build holds `count` selections
+ * (of `kind`, if given) before navigating away.
+ */
+async function waitForSaved(page: Page, count: number, kind?: string) {
+  await expect
+    .poll(() =>
+      page.evaluate((k) => {
+        const id = localStorage.getItem('pyai.currentBuildId');
+        const raw = id ? localStorage.getItem(`pyai.build.${id}`) : null;
+        if (!raw) return 0;
+        const sel = (JSON.parse(raw) as { build: { selections: { kind: string }[] } }).build
+          .selections;
+        return k ? sel.filter((x) => x.kind === k).length : sel.length;
+      }, kind ?? null),
+    )
+    .toBeGreaterThanOrEqual(count);
+}
 
 test('builder: objectives mount on first expansion and preserve unsaved edits', async ({
   page,
@@ -79,10 +99,12 @@ test('catalog: add another permits the same product and keeps both selections', 
     .getByRole('row', { name: /Demo Web Search Tool/ })
     .getByRole('button', { name: 'Add' })
     .click();
+  await waitForSaved(page, 1, 'tool');
   await page.goto('/catalog/tool?show=all&add=1');
   const row = page.getByRole('row', { name: /Demo Web Search Tool/ });
   await expect(row.getByRole('button', { name: /Add|In stack/ })).toBeEnabled();
   await row.getByRole('button', { name: /Add|In stack/ }).click();
+  await waitForSaved(page, 2, 'tool');
   await page.goto('/builder');
   await expect(page.locator('.pt tbody tr[data-kind="tool"]')).toHaveCount(2);
   await expect(page.locator('.pt tbody tr[data-kind="tool"]')).toContainText([
@@ -114,6 +136,7 @@ test('builder: a many-kind selection offers an add-another path that appends', a
     .getByRole('row', { name: /Demo Web Search Tool/ })
     .getByRole('button', { name: 'Add' })
     .click();
+  await waitForSaved(page, 1, 'tool');
 
   await page.goto('/builder');
   await expect(page.locator('.pt tbody tr[data-kind="tool"]')).toHaveCount(1);
@@ -129,6 +152,7 @@ test('builder: a many-kind selection offers an add-another path that appends', a
     .getByRole('row', { name: /Demo Ticket Writer/ })
     .getByRole('button', { name: 'Add' })
     .click();
+  await waitForSaved(page, 2, 'tool');
 
   // The first tool is preserved; the second is added beside it.
   await page.goto('/builder');
@@ -171,6 +195,7 @@ test('builder: a one-pick build explains why it cannot be shared', async ({ page
     .getByRole('row', { name: /Demo Customer Support Chat/ })
     .getByRole('button', { name: /^Add$/ })
     .click();
+  await waitForSaved(page, 1, 'workload');
   await page.goto('/builder');
   await page.getByRole('button', { name: /Copy share link/ }).click();
 
@@ -213,6 +238,7 @@ test('my builds: a saved build with an unpriced component shows a lower bound', 
     .locator('.template-showcase', { hasText: 'Document Q&A' })
     .getByRole('button', { name: /Use this build/ })
     .click();
+  await waitForSaved(page, 1);
 
   await page.goto('/builds');
   const card = page.locator('.saved-card', { hasText: 'Document Q&A' });
