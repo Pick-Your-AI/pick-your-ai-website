@@ -100,6 +100,16 @@ describe('prerendered per-route heads (issue #441)', () => {
     );
   });
 
+  it('escapes robots content as an attribute value', () => {
+    const robots = 'noindex" data-x="1 & <2>';
+    const head = { ...headFor('/builds'), robots: robots as 'noindex' };
+    const html = renderPrerenderedHtml(shell, head);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const meta = doc.head.querySelector('meta[name="robots"]');
+    expect(meta?.getAttribute('content')).toBe(robots);
+    expect(meta?.hasAttribute('data-x')).toBe(false);
+  });
+
   it('fails the build loudly when the shell loses a required head tag', () => {
     const head = headFor('/about');
     expect(() => renderPrerenderedHtml(shell.replace(/<title>[^<]*<\/title>/, ''), head)).toThrow(

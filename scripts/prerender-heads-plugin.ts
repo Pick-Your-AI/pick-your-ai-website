@@ -88,7 +88,9 @@ export function renderPrerenderedHtml(html: string, head: StaticRouteHead): stri
   out = out.replace(/\s*<meta\b[^>]*\bname="robots"[^>]*>/gi, '');
   const extra = [
     `    <link rel="canonical" href="${escapeAttribute(head.canonicalUrl)}" />`,
-    ...(head.robots ? [`    <meta name="robots" content="${head.robots}" />`] : []),
+    ...(head.robots
+      ? [`    <meta name="robots" content="${escapeAttribute(head.robots)}" />`]
+      : []),
   ].join('\n');
   if (!out.includes('</head>')) {
     throw new Error('prerender-heads: index.html has no </head>');

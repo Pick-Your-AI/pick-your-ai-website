@@ -74,7 +74,7 @@ if (!existsSync('dist/route-heads.json')) {
         'https://pickyour.ai/',
         ...routes.filter((r) => r.indexable).map((r) => r.canonicalUrl),
       ];
-      if (locs.join('\n') !== expected.join('\n'))
+      if (locs.join('\n') !== expected.map(escapeText).join('\n'))
         errors.push(
           `dist/sitemap.xml locs ${JSON.stringify(locs)} != indexable routes ${JSON.stringify(expected)}`,
         );
