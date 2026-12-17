@@ -23,7 +23,7 @@ export const DEMO_SNAPSHOT_ID = 'catalog.demo.1';
 export const DEMO_REGIONS = ['us-east-demo', 'eu-west-demo', 'onprem-demo'] as const;
 
 const PROVENANCE_NOTE =
-  'SYNTHETIC DEMO FIXTURE for the PickYour.AI preview. Not a real product, vendor specification, price or measurement.';
+  'SYNTHETIC DEMO FIXTURE for the Pick Your AI preview. Not a real product, vendor specification, price or measurement.';
 
 interface ItemInput<K extends ComponentKind> {
   slug: string;

@@ -2,10 +2,17 @@
  * Privacy and terms. The plain-language preview notice covers browser storage and the optional
  * API configuration without assuming a deployed service or its retention policy.
  */
+import { Link } from 'react-router';
 import { PageHeader } from '../components/layout';
 import { Notice } from '../components/feedback';
+import { teamApiUrl } from '../data/team';
+import { CrmConsentControl } from '../components/crm';
+import { CRM_ORIGIN } from '../lib/crm-tracking';
 
-const SITE_REPO = 'https://github.com/Pick-Your-AI/pickyour.ai';
+const TEAM_HOST = new URL(teamApiUrl()).host;
+const CRM_HOST = new URL(CRM_ORIGIN).host;
+
+const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const ORG_URL = 'https://github.com/Pick-Your-AI';
 const ORG_REPO = 'https://github.com/Pick-Your-AI/.github';
 
@@ -13,8 +20,8 @@ export default function LegalPage() {
   return (
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
-        A plain-language notice for the PickYour.AI preview. Last updated{' '}
-        <time dateTime="2026-12-04">2026-12-04</time>.
+        A plain-language notice for the Pick Your AI preview. Last updated{' '}
+        <time dateTime="2026-12-15">2026-12-15</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -30,8 +37,9 @@ export default function LegalPage() {
               <strong>No accounts.</strong> You do not sign up or sign in.
             </li>
             <li>
-              <strong>No cookies, analytics or trackers.</strong> The site loads no analytics,
-              advertising or third-party scripts. Typefaces are self-hosted.
+              <strong>No cookies, analytics or trackers by default.</strong> The site loads no
+              analytics, advertising or third-party scripts unless you turn on CRM recognition,
+              described below. Typefaces are self-hosted.
             </li>
             <li>
               <strong>Browser storage and API requests.</strong> By default, builds are saved in
@@ -46,6 +54,16 @@ export default function LegalPage() {
               those builds from the API.
             </li>
             <li>
+              <strong>Team page.</strong> Opening the{' '}
+              <Link className="text-link" to="/team">
+                Team page
+              </Link>{' '}
+              loads approved member profiles and photos from the Pick Your AI Discord bot, which
+              runs on Cloudflare Workers at <code className="mono">{TEAM_HOST}</code>. Like any web
+              host, it can observe connection metadata such as your IP address and user agent. The
+              request sends no cookies, builds or preferences. No other page contacts it.
+            </li>
+            <li>
               <strong>Share links carry the build in the URL fragment</strong> (the part after{' '}
               <code className="mono">#</code>). Browsers do not send the fragment to the server, so
               the build is only visible to people you give the link to.
@@ -57,6 +75,22 @@ export default function LegalPage() {
               host, that host can also observe connection and request metadata, including the client
               IP address and requested API routes, and may log it. This notice does not assert a
               particular retention policy for either host.
+            </li>
+            <li id="crm">
+              <strong>Optional CRM recognition.</strong> Off unless you turn it on. If you arrive
+              from one of our emails, the site asks once whether it may load the script of our CRM
+              (Mautic, at <code className="mono">{CRM_HOST}</code>). If you allow it, that script
+              sets cookies and browser storage, records the pages you visit on this site, and can
+              show a short note meant for you. Pages opened from a share link are not recorded, so a
+              shared build stays in your browser. The CRM links these visits to the contact record
+              we hold for you, which is how we know what to show. Turning it off stops the script
+              from the next page load and removes what it stored on this site. Forms and pages on{' '}
+              <code className="mono">{CRM_HOST}</code> have their own{' '}
+              <a className="text-link" href={`${CRM_ORIGIN}/privacy`}>
+                privacy notice for contacts
+              </a>
+              .
+              <CrmConsentControl />
             </li>
           </ul>
         </section>
@@ -75,8 +109,8 @@ export default function LegalPage() {
               important with the relevant vendor before you rely on it.
             </li>
             <li>
-              PickYour.AI is independent. Naming a vendor or product in future catalog data does not
-              imply any affiliation, sponsorship or endorsement.
+              Pick Your AI is independent. Naming a vendor or product in future catalog data does
+              not imply any affiliation, sponsorship or endorsement.
             </li>
             <li>
               The website source code is available under the{' '}
@@ -109,9 +143,18 @@ export default function LegalPage() {
               Discord and GitHub accounts.
             </li>
             <li>
-              <strong>What it does not read.</strong> The bot does not read message content, direct
-              messages, voice, or your other Discord servers. It reads only the pinned status posts
-              it wrote itself.
+              <strong>What it does not read.</strong> The bot does not read direct messages, voice,
+              or your other Discord servers. It reads message content only in threads of the
+              #resources channel (below). Elsewhere it reads only the pinned status posts it wrote
+              itself.
+            </li>
+            <li>
+              <strong>#resources links.</strong> In #resources threads the bot reads each post to
+              find its links. It removes posts without a link, and posts whose link is broken or
+              belongs in another thread. It fetches each linked page and sends the page&apos;s
+              address, title and a short excerpt, with the thread names, to TypeSafe, whose Jev
+              model judges whether the link fits the thread. Post text is never stored or logged.
+              The links wait in a queue for at most a day until they are checked.
             </li>
             <li>
               <strong>How links are made.</strong> A Discord account is linked to a GitHub username

@@ -1,13 +1,47 @@
 /*
- * PickYour.AI stylesheet.
+ * Pick Your AI stylesheet.
+ *
+ * Colours, type and focus come from the Pick Your AI brand kit: `brand/tokens.css` is a pinned,
+ * unmodified copy of the kit's `tokens/tokens.css` (keep its header line; update it with the kit's
+ * release pull requests, never by hand). See https://github.com/Pick-Your-AI/pick-your-ai-brand-kit.
  *
  * `mock.css` is the design system ported verbatim from the approved design mock
- * (`docs/design/pickyourai-complete.html`). Everything in this file is additive scaffolding the React shell
- * needs: accessibility helpers, loading/notice states and print rules. Keep new visual design in
- * mock.css so the site stays faithful to the mock; add only functional glue here.
+ * (`docs/design/pickyourai-complete.html`). Its custom properties are mapped onto the kit's tokens
+ * just below. Everything else in this file is additive scaffolding the React shell needs:
+ * accessibility helpers, loading/notice states and print rules. Keep new visual design in mock.css so
+ * the site stays faithful to the mock; add only functional glue here.
  */
+@import './brand/tokens.css';
 @import './fonts.css';
 @import './mock.css';
+
+/*
+ * The mock's custom properties take their values from the brand kit tokens. `html.light` is listed
+ * so this mapping also wins over the mock's own light-theme block. The kit's tokens switch with the
+ * same `light`/`dark` class that public/theme-init.js sets on <html>.
+ */
+:root,
+html.light {
+  --bg: var(--color-bg);
+  --bg2: var(--color-bg-subtle);
+  --surface: var(--color-surface);
+  --surface2: var(--color-surface-2);
+  --surface3: var(--color-surface-3);
+  --line: var(--color-border);
+  --line2: var(--color-border-2);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --dim: var(--color-text-dim);
+  --accent: var(--color-accent);
+  --accent2: var(--color-accent-2);
+  --on-accent: var(--color-on-accent);
+  --red: var(--color-severity-error);
+  --orange: var(--color-severity-warning);
+  --blue: var(--color-severity-info);
+  --display: var(--font-display);
+  --body: var(--font-body);
+  --mono: var(--font-mono);
+}
 /*
  * `mock-legacy.css` is deliberately never imported: it holds the mock's screens this app does not
  * implement. See its header for how those rules were verified dead.
@@ -566,6 +600,64 @@ html.light .data-table td {
   line-height: 1.7;
 }
 
+/* ---------- optional CRM recognition (src/components/crm.tsx) ---------- */
+.crm-consent {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+}
+.crm-consent-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.crm-consent-inner p {
+  margin: 0;
+  max-width: 72ch;
+}
+.crm-consent-inner strong {
+  color: var(--text);
+}
+.crm-consent-actions,
+.crm-consent-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.crm-consent-control {
+  margin: 10px 0 0;
+}
+/* The slot takes no space until the CRM puts a note in it. */
+.crm-note:empty {
+  display: none;
+}
+.crm-note {
+  margin: 24px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line2);
+  border-left: 4px solid var(--color-accent);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.crm-note .pya-note {
+  margin: 0;
+}
+.crm-note a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- legal / 404 ---------- */
 .legal-content {
   padding-top: 44px;
@@ -599,13 +691,11 @@ html.light .data-table td {
 
 /* ---------------------------------------------------------------------------------------------
  * Contrast floor (WCAG 2.2 AA, 4.5:1 for normal text).
- * The mock's palette uses two very low-contrast greys for micro-labels. They are lifted here to
- * the nearest tone that still reads as "dim" but passes on every dark surface in the design.
- * Values were measured against the darkest and lightest surfaces (#080e16 … #1a2939).
+ * The mock's palette uses two very low-contrast greys for micro-labels. The lifted `--dim` values
+ * (#809ba8 dark, was #627784; the muted grey on light, was #6c8784) now come from the brand kit's
+ * `--color-text-dim`, whose CI checks every text/background pair. Hard-coded micro-label tones
+ * are lifted here to the nearest tone that still reads as "dim" but passes on every surface.
  * ------------------------------------------------------------------------------------------- */
-:root {
-  --dim: #809ba8; /* was #627784: 3.2–4.1:1 */
-}
 .footer-bottom {
   color: #8da5b2; /* was #67818c: 3.6–4.5:1 */
 }
@@ -626,9 +716,6 @@ html.light .data-table td {
 }
 
 /* Light theme: the same floor against the light surfaces (#fff … #e9f0ee). */
-html.light {
-  --dim: #55706c; /* was #6c8784: 3.3–3.9:1 on white */
-}
 html.light .footer-bottom {
   color: #4d6b66;
 }
@@ -798,7 +885,8 @@ html.light .choice-cell select {
   color: var(--text);
   border-color: #9ebbb4;
 }
-/* Always-dark blocks keep the dark palette, including the lifted dim tone. */
+/* Always-dark blocks keep the dark palette, including the lifted dim tone and the kit's dark-theme
+   severity tones (the light-theme ones are dark and would vanish on these surfaces). */
 html.light .builder-shell,
 html.light .preview-panel,
 html.light .rule-board,
@@ -806,6 +894,16 @@ html.light .modal {
   --dim: #809ba8;
   --muted: #91a5b3;
   --text: #eaf2f3;
+  --red: var(--palette-red-300);
+  --orange: var(--palette-orange-300);
+  --blue: var(--palette-blue-300);
+}
+/* Template icons sit on fixed dark tiles in both themes, so they keep the dark-theme tones too. */
+.template-icon.gold {
+  --orange: var(--palette-orange-300);
+}
+.template-icon.blue {
+  --blue: var(--palette-blue-300);
 }
 html.light .builder-shell .btn-primary,
 html.light .preview-panel .btn-primary,
@@ -814,13 +912,8 @@ html.light .modal .btn-primary {
   color: #072b25;
 }
 
-/* Accent-coloured surfaces need their own foreground per theme (dark ink on mint, white on green). */
-:root {
-  --on-accent: #072b25;
-}
-html.light {
-  --on-accent: #ffffff;
-}
+/* Accent-coloured surfaces need their own foreground per theme (dark ink on mint, white on green):
+   `--on-accent` maps to the brand kit's `--color-on-accent` at the top of this file. */
 .summary-save,
 .component-card.selected .card-select {
   color: var(--on-accent);
@@ -1033,4 +1126,67 @@ html.light .detail-buy .status-bar.neutral {
 }
 .compat-panel.neutral p {
   color: var(--muted);
+}
+
+/* ---------- responsive main navigation with external Leaderboard link ---------- */
+/* With the Leaderboard link in #mainNav, collapse to the hamburger dropdown from 920px down
+   so tablet viewports never overflow horizontally, using brand kit surface/border tokens. */
+@media (max-width: 920px) {
+  .main-nav {
+    display: none;
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 0;
+    right: 0;
+    height: auto;
+    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    margin: 0;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: 0 18px 35px color-mix(in srgb, var(--palette-base-black) 45%, transparent);
+    padding: 12px 20px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  html.light .main-nav {
+    box-shadow: 0 18px 35px color-mix(in srgb, var(--palette-base-black) 12%, transparent);
+  }
+  .main-nav.open {
+    display: flex;
+  }
+  .main-nav .nav-link {
+    height: 42px;
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .main-nav .nav-link.active:after {
+    height: 1px;
+    left: 8px;
+    right: auto;
+    width: 40px;
+  }
+  .hamburger {
+    display: grid;
+  }
+}
+
+/* ---------- brand mark and wordmark (brand kit decision 0002) ---------- */
+/* The header shows the kit's mark file; the mock's CSS "P" tile (.brand-mark) is retired. */
+.brand-logo {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+.brand-name {
+  letter-spacing: var(--letter-spacing-tight);
+}
+@media (max-width: 760px) {
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
 }

@@ -17,7 +17,7 @@ for (const moveFocus of [false, true]) {
     await page.evaluate(() =>
       document.querySelector<HTMLAnchorElement>('a[href="/builder"]')!.click(),
     );
-    const heading = page.getByRole('heading', { level: 1, name: 'Choose your parts' });
+    const heading = page.getByRole('heading', { level: 1, name: 'Build your stack' });
     await expect(heading).toBeFocused();
     const oldHeading = await heading.elementHandle();
     const skip = page.getByRole('link', { name: 'Skip to content' });

@@ -42,7 +42,8 @@ import {
   type SortDir,
   type Verdict,
 } from '../../components/parts';
-import { incompleteBuild } from '../builder/incomplete';
+import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
+import { nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
 import { useCompatByKind, verdictFor } from '../../lib/compat';
@@ -155,7 +156,7 @@ export function PartList({
     <PartsHead
       crumbs={
         <>
-          <Link to="/">PickYour.AI</Link> <span>/</span>
+          <Link to="/">Pick Your AI</Link> <span>/</span>
           <Link to="/catalog">Component catalog</Link>
           {singleKind ? (
             <>
@@ -405,6 +406,13 @@ export function PartList({
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
+            nextStep={nextAction(
+              cov,
+              report,
+              analysis.costIsCurrent ? analysis.cost : undefined,
+              reEnableKinds(cov.disabled, build, report, ruleset.data),
+              'in the builder',
+            )}
           />
 
           <CompatFilter
@@ -671,9 +679,15 @@ export function PartList({
                           </td>
                           <td className="num" data-label="Est. cost">
                             {price.amount === null ? (
-                              <span className="pchip pchip-unknown" title={price.note}>
-                                Unknown
-                              </span>
+                              /* Design phase 6: an Unknown states its cause, not just the word. */
+                              <>
+                                <span className="pchip pchip-unknown" title={price.note}>
+                                  Unknown
+                                </span>
+                                {price.note ? (
+                                  <span className="pchip-cause">{price.note}</span>
+                                ) : null}
+                              </>
                             ) : price.included ? (
                               <span
                                 className={price.label.endsWith('*') ? 'pchip' : 'dim'}

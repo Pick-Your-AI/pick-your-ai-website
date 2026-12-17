@@ -1,13 +1,20 @@
 # Default review owners for this repository. Later, more specific rules take precedence.
 # These entries route reviews; repository access is governed by the organization contributing rules.
-*                     @CompleteDotTech @BunsDev
+# Every owner here must exist and have write access; GitHub silently drops owners that do not.
+*                     @CompleteDotTech @Pick-Your-AI/lead-maintainers-main-website
 
 # Vendored research contract: change only through `npm run contracts:update` at a reviewed upstream SHA.
-/contracts/           @CompleteDotTech @BunsDev
-/.github/workflows/   @CompleteDotTech @BunsDev
+/contracts/           @CompleteDotTech
+/.github/workflows/   @CompleteDotTech
 
 # Vocabulary foundation, glossary, roadmap, and agent instructions (branch-protection enforcement is configured separately).
 /INDEX.md             @Pick-Your-AI/lead-maintainers-main-website
 /GLOSSARY.md          @Pick-Your-AI/lead-maintainers-main-website
 /ROADMAP.md           @Pick-Your-AI/lead-maintainers-main-website
 /AGENTS.md            @Pick-Your-AI/lead-maintainers-main-website
+
+# Brand kit: exceptions in .brand-check.yml are approved by the site leads and the brand kit owners
+# (pick-your-ai-brand-kit decision 0005). Vendored kit files change only through kit releases.
+/.brand-check.yml     @Pick-Your-AI/lead-maintainers-main-website @zabyxc01
+/src/styles/brand/    @Pick-Your-AI/lead-maintainers-main-website @zabyxc01
+/public/brand/        @Pick-Your-AI/lead-maintainers-main-website @zabyxc01

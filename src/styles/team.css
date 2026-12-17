@@ -1,0 +1,121 @@
+/*
+ * Team page. Not part of the design mock: built from the mock's custom properties (mapped onto the
+ * brand kit tokens in index.css) and its value-tile pattern, and loaded only with the Team route so
+ * no other page's styles change. No new colours: tints are color-mix() of existing tokens.
+ */
+.team-content {
+  padding-top: 44px;
+  padding-bottom: 90px;
+}
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 13px;
+}
+.team-card {
+  background: var(--surface);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.team-card-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.team-card-head > div {
+  min-width: 0;
+}
+.team-card h2 {
+  font: 600 18px var(--display);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.team-role {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.team-photo {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface2);
+  border: 1px solid var(--line2);
+}
+.team-placeholder {
+  display: grid;
+  place-items: center;
+  font: 600 22px var(--display);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.team-tags,
+.team-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.team-tags li {
+  font: 500 11px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  color: var(--muted);
+}
+.team-bio,
+.team-highlights dd {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.team-highlights {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.team-highlights dt {
+  font: 500 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.team-highlights ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.team-links {
+  margin-top: auto;
+}
+.team-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.team-links a:hover {
+  color: var(--accent);
+}
+.team-links .ico {
+  width: 12px;
+  height: 12px;
+}

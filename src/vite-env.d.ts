@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_CATALOG_SNAPSHOT?: string;
   readonly VITE_PRICEBOOK_ID?: string;
   readonly VITE_BUILD_STORE?: 'local' | 'http';
+  /** Base URL of the Discord bridge that serves approved team profiles at `/team.json`. */
+  readonly VITE_TEAM_API_URL?: string;
 }
 
 interface ImportMeta {

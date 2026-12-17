@@ -1,20 +1,28 @@
 # DNS, SSL, redirects and caching
 
-State verified on 2026-10-16. **Change nothing here without recording the before and after state in this file.**
+State verified on 2026-10-16, except where a later date is given. **Change nothing here without recording the before and after state in this file.**
 
 ## Domain and DNS
 
 - Registrar: GoDaddy.com, LLC (RDAP). Registered 2026-10-16, expires 2028-10-16. The domain is **not** in the GoDaddy account that holds the hosting. It is registered elsewhere at GoDaddy.
-- Nameservers: Cloudflare (`cora.ns.cloudflare.com`, `nick.ns.cloudflare.com`). The zone `pickyour.ai` is on the Free plan and lives in the domain owner's Cloudflare account (account name kept out of this public repo).
-- Records (all three that exist):
+- Nameservers: Cloudflare (`arya.ns.cloudflare.com`, `bart.ns.cloudflare.com`; verified 2026-12-10). The zone `pickyour.ai` is on the Free plan and lives in the domain owner's Cloudflare account (account name kept out of this public repo).
+- Web records:
 
 | Name | Type | Content | Proxy |
 |---|---|---|---|
-| `pickyour.ai` | A | `107.180.118.46` (GoDaddy origin) | Proxied |
+| `pickyour.ai` | A | GoDaddy origin (address kept out of this public repo; see `GODADDY_HOST` in [environment-variables.md](environment-variables.md)) | Proxied |
 | `www.pickyour.ai` | CNAME | `pickyour.ai` | Proxied |
+| `bridge.pickyour.ai` | Worker custom domain | Discord-GitHub bridge Worker ([`pick-your-ai-worker-discord-bridge`](https://github.com/Pick-Your-AI/pick-your-ai-worker-discord-bridge), a private repository) | Proxied |
 | `_dmarc.pickyour.ai` | TXT | `v=DMARC1; p=quarantine; …` | DNS only |
 
-There are **no MX records** (and no `mail` record), so the domain receives no mail today. If mail is added later, leave those records alone in any web change.
+`bridge.pickyour.ai`, changed 2026-12-14:
+
+- **Before:** no `bridge` record. The bridge was reachable only at its `workers.dev` address (`pick-your-ai-discord-bridge.completedottech.workers.dev`), which the CSP allowed from 2026-12-10 ([#403](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/403)).
+- **After:** a Cloudflare Worker custom domain in the `pickyour.ai` zone serves the bridge. Cloudflare creates and manages the record for the Worker, so edit it from the Worker's settings rather than as a plain DNS record. The site reads the Team page list from `https://bridge.pickyour.ai/team.json` (`VITE_TEAM_API_URL`, see [environment-variables.md](environment-variables.md)).
+- **Why:** the bridge moved to the Pick Your AI Cloudflare account under the project's own domain. The site switched to it in [#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433).
+- **Source:** issue [#436](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/436) and PR [#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433). Recorded 2026-12-16 without re-reading the Cloudflare dashboard, so confirm the record type there at the next DNS check.
+
+The zone also holds mail records (MX, SPF, DKIM, DMARC and `mail.pickyour.ai`; seen 2026-12-10). Leave those alone in any web change.
 
 ## TLS
 
@@ -22,6 +30,8 @@ There are **no MX records** (and no `mail` record), so the domain receives no ma
 |---|---|---|
 | Browser → Cloudflare | Cloudflare Universal SSL, `*.pickyour.ai, pickyour.ai` (Let's Encrypt), expires 2027-01-14, auto-renews | Minimum TLS 1.2, TLS 1.3 on |
 | Cloudflare → origin | cPanel AutoSSL (Let's Encrypt), `pickyour.ai, www.pickyour.ai`, expires 2027-01-14, auto-renews | Validated by Cloudflare because SSL mode is **Full (strict)** |
+
+The table above predates the `bridge` record (2026-12-14) and is out of date. Automated review of [#461](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/461) reported on 2026-12-16 that `pickyour.ai` and `bridge.pickyour.ai` now get a Google Trust Services certificate (`pickyour.ai, bridge.pickyour.ai, *.bridge.pickyour.ai`, expires 2027-02-12) and `www.pickyour.ai` gets the Let's Encrypt `*.pickyour.ai` wildcard (expires 2027-03-07). Those values were not re-read for this file, so replace the browser row with one row per hostname group from a fresh probe: `openssl s_client -connect <host>:443 -servername <host> </dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName`.
 
 AutoSSL renews through `/.well-known/` in the docroot. The `.htaccess` never rewrites or redirects `/.well-known/`, and deploys never modify it.
 
@@ -33,7 +43,25 @@ AutoSSL renews through `/.well-known/` in the docroot. The `.htaccess` never rew
 | `https://www.pickyour.ai/…` | origin `.htaccess` | 301 → `https://pickyour.ai/…` (path and query kept) |
 | anything that reaches the origin without Cloudflare | origin `.htaccess` origin lock | 403 (`/.well-known/` and `/cgi-bin/` exempt) |
 
-Cloudflare has no Redirect Rules or Page Rules for this zone.
+The `pickyour.ai` zone has no Redirect Rules. The alias domains do: see below.
+
+## Alias domains: `pickyour.si` and `pickyoursi.com`
+
+Added 2026-12-10. Both domains send visitors to the matching page on `pickyour.ai`, which stays the only canonical host.
+
+| Request (the same for `pickyoursi.com`) | Result |
+|---|---|
+| `pickyour.si/…`, `www.pickyour.si/…` | 301 → `https://pickyour.ai/…` (path and query kept) |
+| `<name>.pickyour.si/…` | 301 → `https://<name>.pickyour.ai/…` (path and query kept) |
+
+- **Before:** registered at GoDaddy on 2026-12-09, parked on GoDaddy nameservers, no working HTTPS.
+- **After:** each domain is its own Cloudflare zone in the same account as `pickyour.ai`, on `arya.ns.cloudflare.com` and `bart.ns.cloudflare.com`. Universal SSL covers the apex and one level of subdomain.
+- **Why redirect:** serving the site on three hosts would split saved builds (kept in each host's `localStorage`) and search ranking.
+- **DNS:** the apex and `*` point at placeholder addresses (`192.0.2.1`, `100::`) and `www` is a CNAME to the apex, all proxied. There is no origin behind these zones: a Redirect Rule answers at the edge. Turning the proxy off breaks the domain, and nothing needs adding to cPanel or `public/.htaccess`.
+- **New subdomains:** a subdomain added to `pickyour.ai` works on both alias domains with no extra change. Deeper names (`a.b.pickyour.si`) get no certificate.
+- **Email:** MX is `mail.pickyour.ai`. Both domains are domain aliases in SmarterMail, so `name@` either domain reaches the `name@pickyour.ai` mailbox (`pickyoursi.com` since 2026-12-10, `pickyour.si` since 2026-12-13). Receive only: SPF (`-all`) and DMARC (`p=reject`) tell other servers to reject mail sent from these domains, so send from `@pickyour.ai`.
+
+Check it: `curl -sI 'https://www.pickyour.si/catalog?a=1'` should return 301 with `location: https://pickyour.ai/catalog?a=1`.
 
 ## Origin lock (Cloudflare only)
 
@@ -56,7 +84,35 @@ Changed 2026-12-04.
 
 ## Security headers (origin)
 
-The CSP is `default-src 'self'` with `script-src 'self'`, `style-src 'self'` and `img-src 'self' data:`. It also sets `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, `form-action 'self'` and `upgrade-insecure-requests`.
+The CSP, as deployed from `public/.htaccess` on `main` (last changed by [#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433), deployed 2026-12-15):
+
+| Directive | Value |
+|---|---|
+| `default-src` | `'self'` |
+| `script-src` | `'self' https://crm.pickyour.ai` |
+| `style-src` | `'self'` |
+| `img-src` | `'self' data: https://bridge.pickyour.ai https://crm.pickyour.ai` |
+| `font-src` | `'self'` |
+| `connect-src` | `'self' https://bridge.pickyour.ai https://crm.pickyour.ai` |
+| `manifest-src` | `'self'` |
+| `worker-src` | `'self'` |
+| `object-src` | `'none'` |
+| `base-uri` | `'self'` |
+| `frame-ancestors` | `'none'` |
+| `form-action` | `'self'` |
+| `upgrade-insecure-requests` | (no value) |
+
+`public/.htaccess` is the source of truth. If this table and the file disagree, the file wins and this table is stale. To read the live header: `curl -sI https://pickyour.ai/ | grep -i content-security-policy`.
+
+CSP changes:
+
+- **Changed 2026-12-10 ([#403](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/403)):** added the bridge's `workers.dev` address to `img-src` and `connect-src` for the Team page.
+- **Changed 2026-12-14 ([#435](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/435)):** added `https://crm.pickyour.ai` to `script-src`, `img-src` and `connect-src` for opt-in CRM recognition.
+- **Changed 2026-12-15 ([#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433)), operations record for issue [#436](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/436):**
+  - **Before:** `img-src` and `connect-src` allowed `https://pick-your-ai-discord-bridge.completedottech.workers.dev`.
+  - **After:** they allow `https://bridge.pickyour.ai` instead. Photo URLs in `/team.json` come from the bridge's own origin, so only the new host is needed.
+  - **Why:** the bridge moved to `bridge.pickyour.ai` (see Domain and DNS above).
+  - **Deployed:** merged 2026-12-15 20:41 UTC; [Deploy production run 49642385795](https://github.com/Pick-Your-AI/pick-your-ai-website/actions/runs/49642385795) succeeded.
 
 The other headers:
 
@@ -67,7 +123,7 @@ The other headers:
 - `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`
 - `Strict-Transport-Security: max-age=31536000`. There is no `includeSubDomains` or `preload`, because other subdomains (cPanel, mail) are outside this project.
 
-CSP changes are requested by the site workstream in the coordination `HANDOFF.md` and applied in `public/.htaccess`.
+To request or make a CSP change, follow [Changing a security header or the CSP](release-procedure.md#changing-a-security-header-or-the-csp).
 
 ### Platform-injected scripts
 

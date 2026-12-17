@@ -14,6 +14,7 @@ import { STARTERS, type Starter } from '../data/fixture/starters';
 import { itemPrice, costShort } from '../lib/item-cost';
 import { LAYERS } from '../lib/layers';
 import { Icon, type IconName } from '../components/icon';
+import { CrmNoteSlot } from '../components/crm';
 
 const STARTER_STYLE: Record<string, { icon: IconName; tone: string }> = {
   'api-support-chat': { icon: 'message', tone: '' },
@@ -403,7 +404,7 @@ function Confidence() {
             Know what works. <span className="text-accent">Know what doesn&apos;t.</span>
           </h2>
           <p>
-            A stack that looks good on paper can fall apart at deployment. PickYour.AI is designed
+            A stack that looks good on paper can fall apart at deployment. Pick Your AI is designed
             to surface dependencies, contradictions and unknowns before you commit.
           </p>
           <div className="confidence-points">
@@ -497,6 +498,7 @@ export default function HomePage() {
   return (
     <div className="app-page">
       <Hero />
+      <CrmNoteSlot />
       <StatsBand />
       <Templates />
       <CatalogRows />

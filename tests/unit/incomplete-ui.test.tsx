@@ -1,12 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { DataContext } from '../../src/app/data-context';
 import { createFixtureProviders } from '../../src/data/fixture/providers';
-import { createDraft } from '../../src/domain/build';
+import { primarySelection } from '../../src/domain/activation';
+import { createDraft, setEnabled } from '../../src/domain/build';
+import { PartList } from '../../src/features/catalog/PartList';
 import BuildSummaryPage from '../../src/pages/BuildSummaryPage';
-import { buildWith, BY_ID, contradictory, NOW } from './scenarios';
+import { apiChat, buildWith, BY_ID, contradictory, NOW } from './scenarios';
 
 vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
 
@@ -50,9 +52,10 @@ describe('incomplete build wording', () => {
     show();
     const panel = await screen.findByTestId('overall-status');
     await waitFor(() => expect(panel).toHaveTextContent('Incomplete'));
-    expect(panel).toHaveTextContent('0 of 4 required choices made');
+    expect(panel).toHaveTextContent('required choices are still open');
     expect(panel).toHaveTextContent('Provisional inference');
-    expect(panel).toHaveTextContent('Choose workload');
+    // Guidance now names the workload from coverage, and never lists the rule's four kinds.
+    expect(panel).toHaveTextContent('Choose the workload you want to support.');
     // The frozen presence rule still fails; incompleteness is presentation only.
     expect(await screen.findAllByText('Fail')).not.toHaveLength(0);
   });
@@ -62,5 +65,59 @@ describe('incomplete build wording', () => {
     const panel = await screen.findByTestId('overall-status');
     await waitFor(() => expect(panel).toHaveTextContent('Incompatible'));
     expect(panel).not.toHaveTextContent('Incomplete');
+  });
+
+  it('points summary and catalog views to the builder when a required choice is switched off', async () => {
+    const base = apiChat();
+    const disabled = setEnabled(base, primarySelection(base, 'workload')!.id, false);
+
+    const summary = show(disabled);
+    const summaryPanel = await screen.findByTestId('overall-status');
+    await waitFor(() =>
+      expect(summaryPanel).toHaveTextContent(/Re-enable a workload \/ use case in the builder/i),
+    );
+    expect(summaryPanel).not.toHaveTextContent(/parts table/i);
+    summary.unmount();
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const rail = render(
+      <QueryClientProvider client={client}>
+        <DataContext.Provider value={createFixtureProviders({ now: () => NOW })}>
+          <MemoryRouter initialEntries={['/catalog/model?show=all']}>
+            <PartList mode="kind" kind="model" />
+          </MemoryRouter>
+        </DataContext.Provider>
+      </QueryClientProvider>,
+    );
+    const railStatus = await within(rail.container).findByTestId('overall-status');
+    await waitFor(() =>
+      expect(railStatus).toHaveTextContent(/Re-enable a workload \/ use case in the builder/i),
+    );
+    expect(railStatus).not.toHaveTextContent(/parts table/i);
+  });
+
+  it('tells the user to re-enable a switched-off part that an active presence rule requires', async () => {
+    // The knowledge base is registry-optional, so coverage never lists it as disabled; the RAG
+    // pipeline's presence rule still requires it, and picking it again would keep it switched off.
+    const base = buildWith([
+      ['workload', 'document-qa'],
+      ['deployment_mode', 'api'],
+      ['model_provider', 'aurora'],
+      ['model', 'aurora-large'],
+      ['context_policy', 'standard-8k'],
+      ['data_source', 'file-share'],
+      ['knowledge_base', 'policies'],
+      ['embedding_model', 'embed-768'],
+      ['vector_database', 'vectorstore'],
+      ['rag_pipeline', 'dense'],
+    ]);
+    const disabled = setEnabled(base, primarySelection(base, 'knowledge_base')!.id, false);
+
+    show(disabled);
+    const panel = await screen.findByTestId('overall-status');
+    await waitFor(() =>
+      expect(panel).toHaveTextContent(/Re-enable a knowledge base in the builder/i),
+    );
+    expect(panel).not.toHaveTextContent(/Select a knowledge base/i);
   });
 });

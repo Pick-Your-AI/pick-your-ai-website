@@ -1,7 +1,13 @@
-import { Link, isRouteErrorResponse, useRouteError } from 'react-router';
+import { useEffect } from 'react';
+import { Link, isRouteErrorResponse, useLocation, useRouteError } from 'react-router';
+import { applyErrorMeta } from '../app/route-meta';
 
 /** Router-level error boundary: styled like the rest of the site, never a blank screen. */
 export function RouteError() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    applyErrorMeta(pathname);
+  }, [pathname]);
   const error = useRouteError();
   const message = isRouteErrorResponse(error)
     ? `${error.status} ${error.statusText}`

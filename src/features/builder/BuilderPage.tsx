@@ -14,7 +14,7 @@ import '../../styles/dense.css';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { BuildSnapshot, CatalogItem, ComponentKind, Tier } from '../../contracts';
-import { KIND_LABELS, kindDef, kindsInTier } from '../../contracts';
+import { KIND_LABELS, kindDef, kindsInTier, labelInSentence } from '../../contracts';
 import type { BuildContext } from '../../domain/activation';
 import { KIND_NEED_LABEL, buildContext, coverage, kindNeed } from '../../domain/activation';
 import {
@@ -31,9 +31,15 @@ import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../ap
 import { ErrorState, Loading, Modal, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { Findings, Money, NotEvaluated, PartsHead, StatusStrip } from '../../components/parts';
-import { flaggedFindings, costHeadline } from './analysis';
+import {
+  flaggedFindings,
+  costHeadline,
+  nextAction,
+  primaryAction,
+  waitingOnByRule,
+} from './analysis';
 import { evidenceLine } from './evidence';
-import { incompleteBuild } from './incomplete';
+import { incompleteBuild, reEnableKinds } from './incomplete';
 import { itemPrice } from '../../lib/item-cost';
 import { kindPath, rowSubtitle } from '../../lib/catalog-view';
 import { settingsFields } from '../../lib/schema-fields';
@@ -42,6 +48,7 @@ import { download } from './BuildToolbar';
 import { ObjectivesForm } from './ObjectivesForm';
 import { SettingsForm } from './SettingsForm';
 import { BuilderLoading, BUILDER_DESCRIPTION } from './BuilderLoading';
+import { FirstRunPanel, LayerRail } from './FirstRunPanel';
 
 function GroupRow({
   tier,
@@ -97,6 +104,7 @@ function ComponentRow({
   onConfigure,
   onToggleEnabled,
   onRemove,
+  configured,
 }: {
   kind: ComponentKind;
   selectionId: string;
@@ -109,6 +117,8 @@ function ComponentRow({
   onConfigure: () => void;
   onToggleEnabled: () => void;
   onRemove: () => void;
+  /** Design phase 6: what this selection actually configures, shown instead of the catalog max. */
+  configured?: string;
 }) {
   const evidence = item ? evidenceLine(item) : undefined;
   const logo = item ? itemLogo(item) : undefined;
@@ -132,13 +142,19 @@ function ComponentRow({
           {item ? (
             <span>
               <Link to={`${kindPath(kind)}/${item.id.replace(/\./g, '~')}`}>{item.name}</Link>
-              {rowSubtitle(item) ? <span className="pt-sub">{rowSubtitle(item)}</span> : null}
+              {configured ? (
+                <span className="pt-sub" data-testid="configured-tokens">
+                  {configured}
+                </span>
+              ) : rowSubtitle(item) ? (
+                <span className="pt-sub">{rowSubtitle(item)}</span>
+              ) : null}
               {enabled ? null : (
                 <span className="pchip pchip-unknown">Disabled — excluded from checks</span>
               )}
               {addAnother ? (
                 <Link className="pt-sub" to={`${kindPath(kind)}?add=1`}>
-                  <Icon name="plus" /> Add another {KIND_LABELS[kind].toLowerCase()}
+                  <Icon name="plus" /> Add another {labelInSentence(KIND_LABELS[kind])}
                 </Link>
               ) : null}
             </span>
@@ -258,6 +274,17 @@ function CostCell({
   return <Money amount={price.amount} currency={price.currency} />;
 }
 
+/** Context policy settings as the tokens they configure ("4,096 context · 512 reserved"). */
+function configuredTokens(settings: unknown): string | undefined {
+  const st = (settings ?? {}) as Record<string, unknown>;
+  const ctx = st.requested_context_tokens;
+  if (typeof ctx !== 'number') return undefined;
+  const out = st.reserved_output_tokens;
+  return `${ctx.toLocaleString('en-US')} context tokens${
+    typeof out === 'number' ? ` · ${out.toLocaleString('en-US')} reserved for output` : ''
+  }`;
+}
+
 function EmptyRow({ kind, onChoose }: { kind: ComponentKind; onChoose: () => void }) {
   return (
     <tr data-kind={kind}>
@@ -266,9 +293,14 @@ function EmptyRow({ kind, onChoose }: { kind: ComponentKind; onChoose: () => voi
           {KIND_LABELS[kind]}
         </span>
       </th>
+      {/*
+        The table has six columns: the row header, then selection, cost basis, evidence, estimated
+        cost and actions. An unchosen row has nothing to say in the middle four, so this cell spans
+        them (colSpan 4) and the Actions cell follows with the Required marker.
+      */}
       <td colSpan={4} data-label="Selection">
         <button type="button" className="pt-choose" onClick={onChoose}>
-          <Icon name="plus" /> Choose {KIND_LABELS[kind].toLowerCase()}
+          <Icon name="plus" /> Choose {labelInSentence(KIND_LABELS[kind])}
         </button>
       </td>
       <td data-label="Actions">
@@ -325,6 +357,57 @@ export default function BuilderPage() {
   const headline = costHeadline(total);
   const selectedCount = build.selections.filter((s) => s.enabled).length;
   const requiredDone = cov.needed.length - cov.missing.length;
+  /*
+   * Why the export is unavailable, if it is. `canExport` is the single source of truth: it encodes
+   * the contract's two-selection floor, so the masthead and the button handler cannot disagree.
+   */
+  const canExportProblem = canExport(build);
+  /* The first required kind still unchosen, in tier order — what the primary button should open. */
+  // A kind that is switched off counts as missing, but no catalog visit fixes it — see `Coverage`.
+  const firstMissing = cov.missing.find((kind) => !cov.disabled.includes(kind));
+  const firstMissingPath = firstMissing ? kindPath(firstMissing) : undefined;
+  const firstMissingLabel = firstMissing
+    ? `Choose ${labelInSentence(KIND_LABELS[firstMissing])}`
+    : undefined;
+  /*
+   * A required kind that is switched off cannot be fixed from the catalog (see `Coverage`), and
+   * `nextAction()` names it first. The primary action and the NEXT row's button follow the same
+   * order and turn that selection back on, so the sentence and the buttons never point at
+   * different things, and a disabled-only build is not sent to a bare picker.
+   */
+  const offKinds = reEnableKinds(cov.disabled, build, report, ruleset.data);
+  const firstDisabledKind = offKinds[0];
+  const firstDisabled = firstDisabledKind
+    ? build.selections.find(
+        (s) => s.kind === firstDisabledKind && s.role === 'primary' && !s.enabled,
+      )
+    : undefined;
+  const reEnableLabel = firstDisabledKind
+    ? `Re-enable ${labelInSentence(KIND_LABELS[firstDisabledKind])}`
+    : undefined;
+  const primary = primaryAction({
+    exportProblem: canExportProblem,
+    reEnableLabel,
+    firstMissingLabel,
+    firstMissingPath,
+    selectedCount,
+  });
+  const reEnable = () => {
+    if (!firstDisabled || !firstDisabledKind) return;
+    const name = byId.get(firstDisabled.catalog_item_id)?.name ?? firstDisabled.catalog_item_id;
+    apply(
+      (b) => setEnabled(b, firstDisabled.id, true),
+      `Enabled ${KIND_LABELS[firstDisabledKind]}: ${name}`,
+      [firstDisabledKind],
+    );
+    toast(`${name} is included in checks again.`);
+  };
+  const nextStep = nextAction(cov, report, total, offKinds);
+  /*
+   * The entry state (design phase 3): a build with no selections at all — not even disabled ones —
+   * opens on the first-run panel, with the register behind a disclosure. The first pick ends it.
+   */
+  const firstRun = build.selections.length === 0;
   /*
    * A build that is merely missing a required pick is *incomplete*, not incompatible: the frozen
    * presence rule legitimately fails its existence assertion, so the raw finding is preserved and
@@ -436,6 +519,7 @@ export default function BuilderPage() {
                 : undefined
             }
             enabled={selection.enabled}
+            configured={configuredTokens(selection.settings)}
             addAnother={many && index === selections.length - 1}
             onConfigure={() => setConfigure(selection.id)}
             onToggleEnabled={() => {
@@ -465,23 +549,61 @@ export default function BuilderPage() {
         <PartsHead
           crumbs={
             <>
-              <Link to="/">PickYour.AI</Link> <span>/</span> Builder
+              <Link to="/">Pick Your AI</Link> <span>/</span> Builder
             </>
           }
-          title="Choose your parts"
+          title="Build your stack"
           description={BUILDER_DESCRIPTION}
           actions={
-            <>
-              <button type="button" className="pbtn" onClick={() => setJsonOpen(true)}>
-                <Icon name="code" /> View JSON
-              </button>
-              <button type="button" className="pbtn" onClick={() => void share()}>
-                <Icon name="copy" /> Copy share link
-              </button>
-              <button type="button" className="pbtn pbtn-primary" onClick={exportJson}>
-                <Icon name="download" /> Export
-              </button>
-            </>
+            firstRun ? (
+              /*
+               * Entry state: nothing can be exported or shared yet, so those controls return with
+               * the first pick (design: "What moves where").
+               */
+              <Link className="pbtn" to="/templates">
+                Templates
+              </Link>
+            ) : (
+              /*
+               * One primary action, and only one that works. On a build that cannot export yet, the
+               * filled button is the first pick; View JSON / Copy share link / Export stay available
+               * but stop competing for the first click, and return to full strength the moment the
+               * contract will accept a snapshot.
+               */
+              <>
+                {primary?.kind === 're-enable' ? (
+                  <button type="button" className="pbtn pbtn-primary" onClick={reEnable}>
+                    <Icon name="check" /> {primary.label}
+                  </button>
+                ) : primary?.kind === 'choose' ? (
+                  <button
+                    type="button"
+                    className="pbtn pbtn-primary"
+                    onClick={() => void navigate(primary.path)}
+                  >
+                    <Icon name="plus" /> {primary.label}
+                  </button>
+                ) : null}
+                <button type="button" className="pbtn" onClick={() => setJsonOpen(true)}>
+                  <Icon name="code" /> View JSON
+                </button>
+                {/*
+                Kept reachable while the build cannot be exported, because trying and being told why
+                is more useful than a missing control — but never the filled button, which is what
+                made an empty build feel like a dead end.
+              */}
+                <button type="button" className="pbtn" onClick={() => void share()}>
+                  <Icon name="copy" /> Copy share link
+                </button>
+                <button
+                  type="button"
+                  className={canExportProblem ? 'pbtn' : 'pbtn pbtn-primary'}
+                  onClick={exportJson}
+                >
+                  <Icon name="download" /> Export
+                </button>
+              </>
+            )
           }
         />
 
@@ -528,8 +650,14 @@ export default function BuilderPage() {
         <StatusStrip
           outcome={outcome}
           headline={
+            /*
+             * No count under a presence-rule verdict. Coverage can read 5/5 while an applicable
+             * rule is still unmet — a RAG pipeline with no knowledge base — and "Incomplete —
+             * 5 of 5 required choices made" contradicts itself in one line. The REQUIRED stat
+             * beside it carries the coverage figure; this carries the verdict.
+             */
             incomplete
-              ? `Incomplete — ${incomplete.chosen} of ${incomplete.total} required choices made`
+              ? 'Incomplete — required choices are still open'
               : failed
                 ? `Incompatible — ${failed} compatibility error${failed === 1 ? '' : 's'}`
                 : unknown
@@ -542,7 +670,7 @@ export default function BuilderPage() {
           }
           detail={
             incomplete
-              ? `${incomplete.remediation} Provisional inference from presence rules; the contract finding below is unchanged.`
+              ? 'Provisional inference from presence rules; the contract finding below is unchanged.'
               : failed
                 ? 'See the compatibility notes below.'
                 : unknown
@@ -621,76 +749,146 @@ export default function BuilderPage() {
           </div>
         ) : null}
 
-        <div className="pt-wrap">
-          <div className="pt-scroll" tabIndex={0} role="region" aria-label="Scrollable parts table">
-            <table className="pt">
-              <caption>Stack components by layer · T0 to T6 · {selectedCount} selected</caption>
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span>Component</span>
-                  </th>
-                  <th scope="col">
-                    <span>Selection</span>
-                  </th>
-                  <th scope="col">
-                    <span>Cost basis</span>
-                  </th>
-                  <th scope="col">
-                    <span>Evidence</span>
-                  </th>
-                  <th scope="col" className="num">
-                    <span>Est. cost</span>
-                  </th>
-                  <th scope="col" className="num">
-                    <span>Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {LAYERS.map((layer) => {
-                  return [
-                    <GroupRow
-                      key={`${layer.tier}-group`}
-                      tier={layer.tier}
-                      ctx={ctx}
-                      build={build}
-                      onAdd={() => void navigate(`/catalog?layer=${layer.tier}`)}
-                    />,
-                    ...rowsFor(layer.tier),
-                  ];
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {/*
+          One next step, in a row of its own so it cannot compete with the status stats for space.
+          `nextAction()` already composed this sentence and was called from nowhere; this is the
+          only place the page tells the user what to do next.
+        */}
+        <LayerRail ctx={ctx} build={build} />
 
-        <div className="pt-foot">
-          <div className="total">
-            <span>Estimated total</span>
-            <strong>{total ? headline.text.split(' /')[0] : '—'}</strong>
-            <small>
-              {total
-                ? total.coverage === 'complete'
-                  ? `/${total.period_days} days · synthetic estimate`
-                  : `/${total.period_days} days · lower bound, ${total.unpriced_selection_ids.length} unpriced`
-                : 'nothing priced yet'}
-            </small>
+        {firstRun ? (
+          <FirstRunPanel
+            browseCount={catalog.data.items.length}
+            onStarter={(template, starterName) => {
+              startNew(template, starterName);
+              toast(`${starterName} opened. Change anything you like.`);
+            }}
+            onBlank={() => void navigate(firstMissingPath ?? '/catalog')}
+          />
+        ) : null}
+
+        <p className="pnext" data-testid="next-step">
+          <span className="pnext-label">Next</span>
+          <span className="pnext-value">{nextStep}</span>
+          {/*
+            Go performs the action the sentence names. `nextAction()` puts a switched-off required
+            kind first ("Re-enable …"), and a catalog visit cannot fix that because reselecting
+            keeps `enabled: false` — so Go re-enables that kind's selection in place.
+          */}
+          {reEnableLabel ? (
+            <button type="button" className="pbtn pnext-go" onClick={reEnable}>
+              <Icon name="check" /> {reEnableLabel}
+            </button>
+          ) : firstMissingPath ? (
+            <button
+              type="button"
+              className="pbtn pnext-go"
+              onClick={() => void navigate(firstMissingPath)}
+            >
+              <Icon name="arrow-right" /> Go
+            </button>
+          ) : null}
+        </p>
+
+        {/*
+          The register behind a disclosure at zero selections; open from the first pick on. `key`
+          remounts it so a build that gains its first selection opens the table automatically.
+        */}
+        <details className="pregister" open={!firstRun} key={firstRun ? 'closed' : 'open'}>
+          <summary>
+            Your stack — {requiredDone} of {cov.needed.length} required chosen · show all{' '}
+            {LAYERS.length} layers
+          </summary>
+          <div className="pt-wrap">
+            <div
+              className="pt-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Scrollable parts table"
+            >
+              <table className="pt">
+                <caption>Stack components by layer · T0 to T6 · {selectedCount} selected</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <span>Component</span>
+                    </th>
+                    <th scope="col">
+                      <span>Selection</span>
+                    </th>
+                    <th scope="col">
+                      <span>Cost basis</span>
+                    </th>
+                    <th scope="col">
+                      <span>Evidence</span>
+                    </th>
+                    <th scope="col" className="num">
+                      <span>Est. cost</span>
+                    </th>
+                    <th scope="col" className="num">
+                      <span>Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {LAYERS.map((layer) => {
+                    return [
+                      <GroupRow
+                        key={`${layer.tier}-group`}
+                        tier={layer.tier}
+                        ctx={ctx}
+                        build={build}
+                        onAdd={() => void navigate(`/catalog?layer=${layer.tier}`)}
+                      />,
+                      ...rowsFor(layer.tier),
+                    ];
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <span className="pbar-meta">Not a quote · synthetic demo pricebook</span>
-        </div>
+
+          <div className="pt-foot">
+            <div className="total">
+              <span>Estimated total</span>
+              <strong>{total ? headline.text.split(' /')[0] : '—'}</strong>
+              <small>
+                {total
+                  ? total.coverage === 'complete'
+                    ? `/${total.period_days} days · synthetic estimate`
+                    : `/${total.period_days} days · lower bound, ${total.unpriced_selection_ids.length} unpriced`
+                  : 'nothing priced yet'}
+              </small>
+            </div>
+            <span className="pbar-meta">Not a quote · synthetic demo pricebook</span>
+          </div>
+        </details>
 
         <div className="parts-sections">
           <section aria-labelledby="notes-heading">
             <h2 id="notes-heading" className="parts-h2">
               Compatibility notes
             </h2>
-            {!report && build.selections.length && !analysis.evaluation.isError ? (
+            {firstRun ? (
+              <p className="pnotice" data-testid="checks-empty">
+                Checks — nothing to check yet. They run automatically as you pick.
+              </p>
+            ) : !report && build.selections.length && !analysis.evaluation.isError ? (
               <Loading label={`Evaluating revision ${build.revision}…`} />
             ) : (
               <Findings
                 report={report}
                 lettered={flagged.map((f) => ({ rule_id: f.rule_id, letter: f.letter }))}
+                waitingOn={waitingOnByRule(
+                  ruleset.data?.rules,
+                  // Rules read the primary selection, so a kind counts only with an enabled primary.
+                  new Set(
+                    build.selections
+                      .filter((s) => s.enabled && s.role === 'primary')
+                      .map((s) => s.kind),
+                  ),
+                  (k) => kindNeed(k as ComponentKind, ctx.mode) === 'needed',
+                )}
               />
             )}
             <div style={{ marginTop: 8 }}>

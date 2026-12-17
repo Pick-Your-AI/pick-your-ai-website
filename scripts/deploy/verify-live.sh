@@ -58,11 +58,15 @@ done
 mcode="$(c -o /dev/null -w '%{http_code}' --max-time 15 "$BASE/assets/does-not-exist-$SHA.js")"
 [ "$mcode" = "404" ] && ok "missing asset → 404" || bad "missing asset → $mcode (expected 404)"
 
-# 5. Canonical redirects: http → https and www → apex.
+# 5. Canonical & legacy redirects: http → https, www → apex, /contributors → leaderboard.
 loc="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -A "$UA" --max-time 15 "http://$HOST/builder")"
 [[ "$loc" == 30[18]\ https://$HOST/builder ]] && ok "http → https ($loc)" || bad "http redirect: $loc"
 loc="$(c -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 "https://www.$HOST/builder?x=1")"
 [[ "$loc" == "301 https://$HOST/builder?x=1" ]] && ok "www → apex ($loc)" || bad "www redirect: $loc"
+for legacy in /contributors /contributors/; do
+  loc="$(c -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 "$BASE$legacy")"
+  [[ "$loc" == "301 https://leaderboard.pickyour.ai/" ]] && ok "$legacy → leaderboard ($loc)" || bad "$legacy redirect: $loc"
+done
 
 # 6. Preserved paths are not swallowed by the SPA fallback.
 wk="$(c -o /tmp/pyai-wk -w '%{http_code}' --max-time 15 "$BASE/.well-known/pyai-nonexistent")"
