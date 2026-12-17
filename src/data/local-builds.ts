@@ -117,6 +117,13 @@ function parseStoredBuildForId(raw: string, buildId: string): StoredBuild {
   return stored;
 }
 
+/*
+ * Saves and removals for one storage run one at a time, and each one runs in microtasks right
+ * after the change that asked for it. A cross-tab Web Lock was tried here (#427), but the browser
+ * grants it in a later task, so a reload or address-bar navigation straight after a change dropped
+ * the change before it was written. Keeping the write immediate matters more than serializing
+ * the rare save that lands in two tabs at the same moment.
+ */
 const storageQueues = new WeakMap<KeyValueStorage, Promise<void>>();
 
 function withStorageLock<T>(storage: KeyValueStorage, task: () => Promise<T>): Promise<T> {
@@ -128,22 +135,6 @@ function withStorageLock<T>(storage: KeyValueStorage, task: () => Promise<T>): P
   );
   storageQueues.set(storage, tail);
   return run;
-}
-
-async function withCrossTabLock<T>(storage: KeyValueStorage, task: () => Promise<T>): Promise<T> {
-  const locks = globalThis.navigator?.locks;
-  if (typeof locks?.request === 'function') {
-    let entered = false;
-    try {
-      return await locks.request('pyai.local-builds.v1', () => {
-        entered = true;
-        return withStorageLock(storage, task);
-      });
-    } catch (error) {
-      if (entered) throw error;
-    }
-  }
-  return withStorageLock(storage, task);
 }
 
 export class LocalBuildRepository implements BuildRepository {
@@ -227,7 +218,7 @@ export class LocalBuildRepository implements BuildRepository {
 
   async save(stored: StoredBuild, expectedRevision: number | null): Promise<StoredBuild> {
     await validatorsReady;
-    return withCrossTabLock(this.storage, async () => {
+    return withStorageLock(this.storage, async () => {
       const id = stored.build.id;
       const raw = this.storage.getItem(PREFIX + id);
       if (raw !== null) {
@@ -267,7 +258,7 @@ export class LocalBuildRepository implements BuildRepository {
   }
 
   async remove(buildId: string): Promise<void> {
-    return withCrossTabLock(this.storage, async () => {
+    return withStorageLock(this.storage, async () => {
       const index = this.index();
       this.storage.removeItem(PREFIX + buildId);
       this.writeIndex(index.filter((x) => x !== buildId));

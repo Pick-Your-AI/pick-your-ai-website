@@ -5,6 +5,33 @@ import { type FieldDef, settingsFields } from '../../lib/schema-fields';
 
 type Values = Record<string, unknown>;
 
+const DECIMAL_INPUT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const DECIMAL_PARTS = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+const MIN_SAFE_BIG = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_BIG = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_SAFE_DIGITS = 16;
+
+function parseExactSafeInteger(raw: string): bigint | 'not-integer' | 'unsafe' {
+  const v = raw.trim();
+  if (!DECIMAL_INPUT.test(v)) return 'not-integer';
+  const match = DECIMAL_PARTS.exec(v);
+  if (!match) return 'not-integer';
+  const sign = match[1] === '-' ? '-' : '';
+  const intRaw = match[2] ?? '';
+  const fracRaw = match[3] ?? '';
+  const exp = match[4] ? Number(match[4]) : 0;
+  const digits = (intRaw + fracRaw).replace(/^0+/, '');
+  if (digits === '') return 0n;
+  if (!Number.isSafeInteger(exp)) return exp < 0 ? 'not-integer' : 'unsafe';
+  const trimmed = digits.replace(/0+$/, '');
+  const netExp = exp - fracRaw.length + (digits.length - trimmed.length);
+  if (netExp < 0) return 'not-integer';
+  if (trimmed.length + netExp > MAX_SAFE_DIGITS) return 'unsafe';
+  const exact = BigInt(`${sign}${trimmed}${'0'.repeat(netExp)}`);
+  if (exact < MIN_SAFE_BIG || exact > MAX_SAFE_BIG) return 'unsafe';
+  return exact;
+}
+
 function toInput(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (Array.isArray(value)) return value.join(', ');
@@ -16,9 +43,10 @@ function parse(field: FieldDef, raw: string): unknown {
   if (v === '') return undefined;
   switch (field.type) {
     case 'integer':
-      return Number.parseInt(v, 10);
     case 'number':
-      return Number(v);
+      // Validate decimal/exponent grammar before Number() so non-decimal literals (0x/0b/0o)
+      // pasted into the text field are rejected instead of silently converted.
+      return DECIMAL_INPUT.test(v) ? Number(v) : Number.NaN;
     case 'boolean':
       return v === 'true';
     case 'string-array':
@@ -32,11 +60,22 @@ function parse(field: FieldDef, raw: string): unknown {
   }
 }
 
-function validate(field: FieldDef, value: unknown): string | null {
+function validate(field: FieldDef, value: unknown, raw = ''): string | null {
   if (value === undefined) return field.required ? 'Required by the contract.' : null;
-  if ((field.type === 'integer' || field.type === 'number') && Number.isNaN(value as number))
+  if ((field.type === 'integer' || field.type === 'number') && !Number.isFinite(value))
     return 'Enter a number.';
-  if (field.type === 'integer' && !Number.isInteger(value)) return 'Enter a whole number.';
+  if (field.type === 'integer') {
+    const exact = parseExactSafeInteger(raw);
+    if (exact === 'not-integer') return 'Enter a whole number.';
+    if (
+      exact === 'unsafe' ||
+      typeof value !== 'number' ||
+      !Number.isSafeInteger(value) ||
+      BigInt(value) !== exact
+    ) {
+      return 'Enter a whole number between -9007199254740991 and 9007199254740991.';
+    }
+  }
   if (typeof value === 'number' && field.minimum !== undefined && value < field.minimum)
     return `Minimum is ${field.minimum}.`;
   if (typeof value === 'number' && field.maximum !== undefined && value > field.maximum)
@@ -76,8 +115,9 @@ export function SettingsForm({
     const patch: Values = {};
     const errs: Record<string, string> = {};
     for (const f of fields) {
-      const value = parse(f, draft[f.key] ?? '');
-      const err = validate(f, value);
+      const raw = draft[f.key] ?? '';
+      const value = parse(f, raw);
+      const err = validate(f, value, raw);
       if (err) errs[f.key] = err;
       patch[f.key] = value;
     }
@@ -121,7 +161,9 @@ export function SettingsForm({
               <input
                 {...common}
                 className="control-input"
-                inputMode={f.type === 'integer' || f.type === 'number' ? 'decimal' : undefined}
+                inputMode={
+                  f.type === 'integer' ? 'numeric' : f.type === 'number' ? 'decimal' : undefined
+                }
                 value={draft[f.key] ?? ''}
                 placeholder={
                   f.key.includes('credential') || f.key.endsWith('_key_ref')
