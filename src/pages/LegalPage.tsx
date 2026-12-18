@@ -21,7 +21,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-15">2026-12-15</time>.
+        <time dateTime="2026-12-17">2026-12-17</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
