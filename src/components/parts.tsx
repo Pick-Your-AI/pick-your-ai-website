@@ -196,6 +196,7 @@ export function MiniBuild({
   conflicts,
   unknown,
   incomplete,
+  synthetic = true,
   nextStep,
   statusTestId = 'overall-status',
 }: {
@@ -219,6 +220,8 @@ export function MiniBuild({
    * Required 5/5 and would otherwise give no hint which choice is missing).
    */
   nextStep?: string | undefined;
+  /** Whether the catalog being presented is the synthetic fixture. Real sourced records say so. */
+  synthetic?: boolean;
 }) {
   // An empty stack has no cost yet — `$0.00` would read as a measured zero.
   const total = costShort(selected === 0 ? undefined : cost);
@@ -269,7 +272,9 @@ export function MiniBuild({
               : outcome === 'pass'
                 ? 'No published rule fails for this revision.'
                 : 'Not evaluated yet.'}{' '}
-        Estimates are synthetic demo data, not quotes.
+        {synthetic
+          ? 'Estimates are synthetic demo data, not quotes.'
+          : 'Estimates use the configured pricebook. An unknown cost is not zero or a quote.'}
       </p>
       <div style={{ padding: '0 10px 10px' }}>
         <Link className="pbtn" to="/builder" style={{ width: '100%' }}>

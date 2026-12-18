@@ -114,6 +114,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`docs/PRODUCT.md`](docs/PRODUCT.md): Product scope, sitemap, user journeys, and UI terminology rules.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): Static SPA constraints, layer boundaries, state keys, and routes.
 - [`docs/DATA_INTEGRATION.md`](docs/DATA_INTEGRATION.md): Real-data intake pipeline, `VITE_*` flags, v1 API gaps, and accepted display-label receiving record.
+- [`docs/PILOT_EVIDENCE.md`](docs/PILOT_EVIDENCE.md): Bounded real-data pilot inventory (`catalog.pilot.open-1`, `prices.pilot.1`), evidence, and limits.
 - [`docs/RESEARCH_MAPPING.md`](docs/RESEARCH_MAPPING.md): Dated research reconciliation, architecture traceability, and source-use gates.
 - [`docs/EVALUATOR_NUMBERS.md`](docs/EVALUATOR_NUMBERS.md): Evaluator numeric representation and regression scope.
 - [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md): Build inputs (`PYAI_COMMIT_SHA`, `VITE_DATA_MODE`), `dist/version.json`, and CI job contract.
