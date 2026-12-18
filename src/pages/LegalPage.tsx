@@ -145,10 +145,11 @@ export default function LegalPage() {
             <li>
               <strong>What it does not read.</strong> The bot does not read direct messages, voice,
               or your other Discord servers. It reads message content only in threads of the
-              #resources channel (to check links, below), and, for /search, in pinned messages of
-              non-sensitive channels and in public knowledge channels that maintainers have
-              explicitly added to the search allowlist (none by default). Regular chat anywhere else
-              is never archived or logged.
+              #resources channel (to check links, below), in /grill planning threads (only the
+              messages of the member who started that session, below), and, for /search, in pinned
+              messages of non-sensitive channels and in public knowledge channels that maintainers
+              have explicitly added to the search allowlist (none by default). Regular chat anywhere
+              else is never archived or logged.
             </li>
             <li>
               <strong>/search.</strong> The /search command looks things up in a search index the
@@ -178,6 +179,18 @@ export default function LegalPage() {
               model judges whether the link fits the thread. The text of your post is never stored
               or logged; only the link details above, with the thread name, go into the /search
               index. The links wait in a queue for at most a day until they are checked.
+            </li>
+            <li>
+              <strong>/grill planning.</strong> When you start /grill, the bot opens a thread in the
+              planning channel and interviews you about a project. It reads only your messages in
+              that thread and sends the conversation to the AI provider you picked (Anthropic,
+              OpenRouter, OpenAI or Google Gemini), which may look things up on the web, and then to
+              Anthropic to review the plan. Each provider handles the text under its own API terms.
+              A person with write access to the GitHub repository approves the plan before any issue
+              is created. The conversation is kept for up to 7 days after the session ends (30 days
+              at most) and is never logged. If you save your own provider key with /grill-key, it is
+              stored encrypted, used only for your sessions, never shown again, and deleted when you
+              remove it.
             </li>
             <li>
               <strong>How links are made.</strong> A Discord account is linked to a GitHub username
