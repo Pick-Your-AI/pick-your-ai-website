@@ -1,12 +1,59 @@
 {
-  "config_sha256": "bd2386d654a06b2602ae9a379db613a44b7718a69e59e596c1aa59b3a6519e56",
-  "fingerprint": "8c7bab214fd47be0794da71aa255622c6f09de4dedd409199ebcfd85ac0ae754",
+  "config_sha256": "300b5450ece5975a6c6b35a7550fd3e8921fad5cd5d31a727fdd69af2f4db4e1",
+  "evidence": {
+    "config_sha256": "300b5450ece5975a6c6b35a7550fd3e8921fad5cd5d31a727fdd69af2f4db4e1",
+    "inputs": {
+      "description": "Pick Your AI: a PCPartPicker-inspired builder for complete AI stacks. Explore components, compatibility, and costs in a preview using synthetic data.",
+      "icon_sha256": "3ada9138b97057d062d446887618e7c1abe57f7ada2de2ce232480ae0015992a",
+      "language": "TypeScript",
+      "license": "MIT",
+      "override_sha256": "c989dd7c01447bf9c8ff074102048a04f05eda70037c47666897592a61b8ed6d",
+      "owner": "Pick-Your-AI",
+      "repo": "pick-your-ai-website",
+      "topics": [
+        "ai",
+        "ai-infrastructure",
+        "ai-stack",
+        "builder",
+        "compatibility",
+        "llm",
+        "pcpartpicker",
+        "pick-your-ai",
+        "react",
+        "static-site",
+        "typescript"
+      ],
+      "type": "web-app",
+      "visibility": "public"
+    },
+    "missing": [
+      "generation:docs/images/banner.png",
+      "generation:docs/images/card.svg",
+      "staged:docs/images/banner.png",
+      "staged:docs/images/card.svg"
+    ],
+    "outputs": {
+      "README.md": {
+        "sha256": "ad87ad85056585bd6347052d8acc134502e483ac601a3f4cb72d12b4d751917d"
+      },
+      "docs/images/banner.png": {
+        "sha256": "0730a0267a4c94ce5ae474eb2b1991c1fe5dcc8cca11d8911bb6b50c76970470"
+      },
+      "docs/images/card.svg": {
+        "sha256": "b287d6b30504d2d31e1f9a80be0b948d209fdd53799f7827b4b70d6023ba7191"
+      }
+    },
+    "pending_jobs": false,
+    "scope": "recorded-outputs",
+    "version": 1
+  },
+  "fingerprint": "8c26f5eb830259f610873ec3301a5d5e65cebb4f2da2628cb8ab3780a7cda026",
   "inputs": {
     "description": "Pick Your AI: a PCPartPicker-inspired builder for complete AI stacks. Explore components, compatibility, and costs in a preview using synthetic data.",
-    "icon_sha256": "a04ccbaaa1a15faa256e4e900dfb548b7fb35eb8410436b865dfbbabb98fd21b",
+    "icon_sha256": "3ada9138b97057d062d446887618e7c1abe57f7ada2de2ce232480ae0015992a",
     "language": "TypeScript",
     "license": "MIT",
-    "override_sha256": "b8f8b5fdbdefd4fc1ab67b84b669bd36df2482cee70972adced7e3e68602a815",
+    "override_sha256": "c989dd7c01447bf9c8ff074102048a04f05eda70037c47666897592a61b8ed6d",
     "owner": "Pick-Your-AI",
     "repo": "pick-your-ai-website",
     "topics": [
@@ -27,7 +74,7 @@
   },
   "outputs": {
     "banner.png": {
-      "bytes": 95900,
+      "bytes": 113182,
       "chips": [
         {
           "box": [520, 243.0, 195.5, 38],
@@ -48,16 +95,45 @@
           "text": "TypeScript"
         }
       ],
-      "icon_source": "repo",
+      "fingerprint": "daa16ab56e8195943fe4a8fb22faf95ec63154ed34634cf4b7c3e9489364b3c0",
+      "icon_source": "override",
       "px": [2560, 720],
       "repository_id": 1422238606,
       "scale": 2,
-      "sha256": "144fc48d75baa6c9c138903627a0070ff415cbf78450f947cd31bbaffff77e1c"
+      "sha256": "0730a0267a4c94ce5ae474eb2b1991c1fe5dcc8cca11d8911bb6b50c76970470",
+      "staged_description": {
+        "live_description_sha256": "5ef13da2b4d036451d0e0777b1a47b21068c22f768a29d6f2b7e7cb41679aa23",
+        "sha256": "3e43aee25f812da3a68904a489fca526a3c2907e3b78b521fb565e7ca239a1d3",
+        "text": "PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data."
+      }
     },
     "card.svg": {
-      "bytes": 32158,
+      "bytes": 30770,
+      "fingerprint": "daa16ab56e8195943fe4a8fb22faf95ec63154ed34634cf4b7c3e9489364b3c0",
       "repository_id": 1422238606,
-      "sha256": "2e3b43e52e00f74b71d39986481792dada2aba1cb1a7403c1a9d84d5d8a790f7"
+      "sha256": "b287d6b30504d2d31e1f9a80be0b948d209fdd53799f7827b4b70d6023ba7191",
+      "staged_description": {
+        "live_description_sha256": "5ef13da2b4d036451d0e0777b1a47b21068c22f768a29d6f2b7e7cb41679aa23",
+        "sha256": "3e43aee25f812da3a68904a489fca526a3c2907e3b78b521fb565e7ca239a1d3",
+        "text": "PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data."
+      }
+    }
+  },
+  "provenance": {
+    "fingerprint": "8c26f5eb830259f610873ec3301a5d5e65cebb4f2da2628cb8ab3780a7cda026",
+    "first_run_at": "2026-12-18T02:05:49Z",
+    "last_changed_at": "2026-12-18T02:11:19Z",
+    "last_run_at": "2026-12-18T02:11:19Z",
+    "publisher": "CompleteTech LLC",
+    "run_count": 2,
+    "skill": "github-showcase-skill",
+    "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
+    "skill_version": "1.0.0",
+    "standard": "ct-std-v1",
+    "surfaces": ["README.md", "docs/images/banner.png", "docs/images/card.svg"],
+    "target": {
+      "id": "Pick-Your-AI/pick-your-ai-website",
+      "kind": "repo"
     }
   },
   "schema": 1,
