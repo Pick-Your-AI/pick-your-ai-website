@@ -109,7 +109,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu-latest-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: playwright-ubuntu-latest-${{ runner.os }}-
       - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - if: steps.playwright-cache.outputs.cache-hit == 'true'
@@ -148,7 +147,6 @@ jobs:
         with:
           path: /tmp/playwright-browsers
           key: playwright-ubuntu-24.04-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: playwright-ubuntu-24.04-${{ runner.os }}-
       - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - if: steps.playwright-cache.outputs.cache-hit == 'true'
