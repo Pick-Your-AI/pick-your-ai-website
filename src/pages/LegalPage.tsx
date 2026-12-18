@@ -145,8 +145,26 @@ export default function LegalPage() {
             <li>
               <strong>What it does not read.</strong> The bot does not read direct messages, voice,
               or your other Discord servers. It reads message content only in threads of the
-              #resources channel (below). Elsewhere it reads only the pinned status posts it wrote
-              itself.
+              #resources channel, in pinned messages of non-sensitive channels, and in public
+              knowledge channels that maintainers have explicitly added to the search allowlist
+              (none by default), all for /search (below). Regular chat anywhere else is never
+              archived or logged.
+            </li>
+            <li>
+              <strong>/search.</strong> The /search command looks things up in a search index the
+              bot keeps in Cloudflare D1 and can rebuild at any time. The index holds Pick Your AI
+              GitHub documentation; for #resources, each curated link&apos;s address, the fetched
+              page title and description, and the thread name; channel and thread names and pinned
+              messages from non-sensitive channels; and messages from allowlisted public knowledge
+              channels only. It never indexes &quot;Still missing&quot; status posts or lead,
+              moderator, owner, internal or other sensitive channels. When a message is deleted in
+              Discord, it is removed from the index immediately.
+            </li>
+            <li>
+              <strong>How /search answers.</strong> Replies are private (only you see them) and show
+              only what you can already open in Discord and GitHub. Search is deterministic: no AI
+              model sees your query or the matched text. Raw queries are never logged; a query is
+              kept for at most 15 minutes so you can page through results, then deleted.
             </li>
             <li>
               <strong>#resources links.</strong> In #resources threads the bot reads each post to
