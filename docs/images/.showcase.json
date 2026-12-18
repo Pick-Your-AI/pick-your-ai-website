@@ -3,7 +3,7 @@
   "evidence": {
     "config_sha256": "300b5450ece5975a6c6b35a7550fd3e8921fad5cd5d31a727fdd69af2f4db4e1",
     "inputs": {
-      "description": "Pick Your AI: a PCPartPicker-inspired builder for complete AI stacks. Explore components, compatibility, and costs in a preview using synthetic data.",
+      "description": "PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data.",
       "icon_sha256": "3ada9138b97057d062d446887618e7c1abe57f7ada2de2ce232480ae0015992a",
       "language": "TypeScript",
       "license": "MIT",
@@ -26,15 +26,10 @@
       "type": "web-app",
       "visibility": "public"
     },
-    "missing": [
-      "generation:docs/images/banner.png",
-      "generation:docs/images/card.svg",
-      "staged:docs/images/banner.png",
-      "staged:docs/images/card.svg"
-    ],
+    "missing": [],
     "outputs": {
       "README.md": {
-        "sha256": "ad87ad85056585bd6347052d8acc134502e483ac601a3f4cb72d12b4d751917d"
+        "sha256": "0bd046d06716bd2b9b5d6926c855a796dc05cafcd99f37f89b63f95557f9ee6e"
       },
       "docs/images/banner.png": {
         "sha256": "0730a0267a4c94ce5ae474eb2b1991c1fe5dcc8cca11d8911bb6b50c76970470"
@@ -47,9 +42,9 @@
     "scope": "recorded-outputs",
     "version": 1
   },
-  "fingerprint": "8c26f5eb830259f610873ec3301a5d5e65cebb4f2da2628cb8ab3780a7cda026",
+  "fingerprint": "daa16ab56e8195943fe4a8fb22faf95ec63154ed34634cf4b7c3e9489364b3c0",
   "inputs": {
-    "description": "Pick Your AI: a PCPartPicker-inspired builder for complete AI stacks. Explore components, compatibility, and costs in a preview using synthetic data.",
+    "description": "PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data.",
     "icon_sha256": "3ada9138b97057d062d446887618e7c1abe57f7ada2de2ce232480ae0015992a",
     "language": "TypeScript",
     "license": "MIT",
@@ -100,32 +95,22 @@
       "px": [2560, 720],
       "repository_id": 1422238606,
       "scale": 2,
-      "sha256": "0730a0267a4c94ce5ae474eb2b1991c1fe5dcc8cca11d8911bb6b50c76970470",
-      "staged_description": {
-        "live_description_sha256": "5ef13da2b4d036451d0e0777b1a47b21068c22f768a29d6f2b7e7cb41679aa23",
-        "sha256": "3e43aee25f812da3a68904a489fca526a3c2907e3b78b521fb565e7ca239a1d3",
-        "text": "PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data."
-      }
+      "sha256": "0730a0267a4c94ce5ae474eb2b1991c1fe5dcc8cca11d8911bb6b50c76970470"
     },
     "card.svg": {
       "bytes": 30770,
       "fingerprint": "daa16ab56e8195943fe4a8fb22faf95ec63154ed34634cf4b7c3e9489364b3c0",
       "repository_id": 1422238606,
-      "sha256": "b287d6b30504d2d31e1f9a80be0b948d209fdd53799f7827b4b70d6023ba7191",
-      "staged_description": {
-        "live_description_sha256": "5ef13da2b4d036451d0e0777b1a47b21068c22f768a29d6f2b7e7cb41679aa23",
-        "sha256": "3e43aee25f812da3a68904a489fca526a3c2907e3b78b521fb565e7ca239a1d3",
-        "text": "PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data."
-      }
+      "sha256": "b287d6b30504d2d31e1f9a80be0b948d209fdd53799f7827b4b70d6023ba7191"
     }
   },
   "provenance": {
-    "fingerprint": "8c26f5eb830259f610873ec3301a5d5e65cebb4f2da2628cb8ab3780a7cda026",
+    "fingerprint": "daa16ab56e8195943fe4a8fb22faf95ec63154ed34634cf4b7c3e9489364b3c0",
     "first_run_at": "2026-12-18T02:05:49Z",
-    "last_changed_at": "2026-12-18T02:11:19Z",
-    "last_run_at": "2026-12-18T02:11:19Z",
+    "last_changed_at": "2026-12-18T20:22:29Z",
+    "last_run_at": "2026-12-18T20:22:29Z",
     "publisher": "CompleteTech LLC",
-    "run_count": 2,
+    "run_count": 4,
     "skill": "github-showcase-skill",
     "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
     "skill_version": "1.0.0",

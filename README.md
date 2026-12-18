@@ -22,6 +22,7 @@
 <!-- showcase:badges:end -->
 
 <!-- showcase:tagline:start -->
+<!-- showcase:tagline:generated sha256=e569aedf3a8db7b4b22525b6d63d9411ccb2fcacab66fb2f518e333fe994b22b -->
 
 **PCPartPicker-inspired web builder for Pick Your AI stacks, previewing compatibility and costs with synthetic data.**
 <!-- showcase:tagline:end -->
