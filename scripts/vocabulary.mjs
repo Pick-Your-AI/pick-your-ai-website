@@ -9,6 +9,7 @@ import { isSeq, parseDocument, stringify } from 'yaml';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const KB = 'https://raw.githubusercontent.com/Pick-Your-AI/pick-your-ai-knowledge-base';
 const HANDBACK = 'vocab/pick-your-ai-website.yaml';
+const WEBSITE = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const READERS = ['AGENTS.md', 'INDEX.md', 'GLOSSARY.md', 'public/llms.txt', 'public/llms-full.txt'];
 const PIN =
   /https:\/\/github\.com\/Pick-Your-AI\/(?:pick-your-ai-)?Knowledge-Base\/(?:tree|blob)\/([a-f0-9]{40})\/dictionary(?=[/)#\s]|$)/gi;
@@ -56,7 +57,26 @@ export function indexEntries(markdown, root) {
   return [...entries.values()];
 }
 
-export function updateHandback(source, entries) {
+// A hand-back can still cite an older snapshot for its glossary and decisions. Identify
+// the exact source of the index separately, including when CI tests a synthetic merge.
+function indexSource(markdown, entries) {
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+  const revision = process.env.WEBSITE_INDEX_SHA || git('rev-parse', 'HEAD').trim();
+  if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Expected a full website commit SHA');
+  const paths = new Set(git('ls-tree', '-rtz', '--name-only', revision).split('\0'));
+  const tracked = entries.every(({ path }) => paths.has(path.replace(/\/$/, '')));
+  if (tracked && git('show', `${revision}:INDEX.md`) === markdown) {
+    return `${WEBSITE}/blob/${revision}/INDEX.md`;
+  }
+  if (process.env.WEBSITE_INDEX_SHA) {
+    throw new Error(
+      `INDEX.md or its paths differ from ${revision}. Refresh the branch and rerun CI.`,
+    );
+  }
+  return 'local preview (regenerate after committing the index and its files)';
+}
+
+export function updateHandback(source, entries, origin) {
   const doc = parseDocument(source);
   if (doc.errors.length) throw doc.errors[0];
   if (
@@ -74,10 +94,22 @@ export function updateHandback(source, entries) {
   const indent = source.slice(source.lastIndexOf('\n', start) + 1, start);
   const newline = source.includes('\r\n') ? '\r\n' : '\n';
   // The receiving dictionary gate uses PyYAML, which also recognizes YAML 1.1 scalars.
-  const body = stringify(entries, { lineWidth: 0, compat: 'yaml-1.1' })
-    .trimEnd()
-    .replaceAll('\n', newline + indent);
-  return source.slice(0, start) + body + newline + source.slice(end);
+  const body =
+    stringify(entries, { lineWidth: 0, compat: 'yaml-1.1' })
+      .trimEnd()
+      .replaceAll('\n', newline + indent) + newline;
+  const prefix = source.slice(0, start);
+  const marker = /(?:^|\n)[ \t]*# Website index source: ([^\r\n]+)\r?\n[ \t]*$/;
+  const previous = prefix.match(marker)?.[1];
+  // A later commit with the same rows does not warrant another patch.
+  if (
+    previous?.startsWith(WEBSITE + '/blob/') &&
+    /^[a-f0-9]{40}\/INDEX\.md$/.test(previous.slice(WEBSITE.length + '/blob/'.length)) &&
+    source.slice(start, end) === body
+  )
+    return source;
+  const comment = `# Website index source: ${origin}${newline}${indent}`;
+  return prefix.replace(marker, '\n' + indent) + comment + body + source.slice(end);
 }
 
 export function checkGlossary(glossary, terms, classes) {
@@ -171,11 +203,13 @@ function patch(before, after) {
 async function main([command, argument, ...extra]) {
   if (extra.length) throw new Error('Too many arguments');
   if (command === 'patch') {
-    const entries = indexEntries(readFileSync(join(ROOT, 'INDEX.md'), 'utf8'), ROOT);
+    const markdown = readFileSync(join(ROOT, 'INDEX.md'), 'utf8');
+    const entries = indexEntries(markdown, ROOT);
+    const origin = indexSource(markdown, entries);
     const source = argument
       ? readFileSync(join(argument, HANDBACK), 'utf8')
       : await upstream('main', HANDBACK);
-    const updated = updateHandback(source, entries);
+    const updated = updateHandback(source, entries, origin);
     const diff = patch({ [HANDBACK]: source }, { [HANDBACK]: updated });
     console.error(
       `${entries.length} paths. ${HANDBACK} ${diff ? 'needs an update' : 'is current'}.`,

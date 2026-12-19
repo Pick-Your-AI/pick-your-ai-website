@@ -16,6 +16,8 @@ import {
 } from '../../scripts/vocabulary.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
+const website = 'https://github.com/Pick-Your-AI/pick-your-ai-website/blob/';
+const origin = website + 'a'.repeat(40) + '/INDEX.md';
 const draft = `repo: pick-your-ai-website
 local_docs:
   index: INDEX.md
@@ -40,18 +42,28 @@ test('apply the website patch once, preserve the rest of the draft and emit noth
   mkdirSync(join(kb, 'vocab'));
   const handback = join(kb, 'vocab/pick-your-ai-website.yaml');
   writeFileSync(handback, draft);
-  const exportPatch = () =>
+  const exportPatch = (revision = '') =>
     execFileSync(process.execPath, ['scripts/vocabulary.mjs', 'patch', kb], {
       cwd: root,
+      env: { ...process.env, WEBSITE_INDEX_SHA: revision },
       encoding: 'utf8',
       stdio: 'pipe',
     });
+  assert.throws(() => exportPatch('main'), /full website commit SHA/);
   execFileSync('git', ['apply', '-'], { cwd: kb, input: exportPatch() });
   const updated = readFileSync(handback, 'utf8');
   assert.ok(updated.startsWith(draft.slice(0, draft.indexOf('  - path:'))));
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: root,
+    encoding: 'utf8',
+  }).trim();
+  const committed = execFileSync('git', ['show', 'HEAD:INDEX.md'], { cwd: root, encoding: 'utf8' });
+  const current = readFileSync(join(root, 'INDEX.md'), 'utf8');
+  const source = committed === current ? website + revision + '/INDEX.md' : 'local preview';
+  assert.ok(updated.includes('# Website index source: ' + source));
   assert.ok(updated.endsWith(draft.slice(draft.indexOf('# Lead-reviewed'))));
   const rows: { path: string; what: string }[] = parse(updated).index;
-  assert.deepEqual(rows, indexEntries(readFileSync(join(root, 'INDEX.md'), 'utf8'), root));
+  assert.deepEqual(rows, indexEntries(current, root));
   assert.ok(rows.some(({ path }) => path === 'public/llms-full.txt'));
   assert.ok(rows.every(({ path }) => !path.startsWith('https:')));
   assert.equal(exportPatch(), '');
@@ -64,7 +76,7 @@ test('one edit repairs a rename without losing punctuation or creating duplicate
   renameSync(join(dir, 'old.md'), join(dir, 'new.md'));
   assert.throws(() => indexEntries(line, dir), /INDEX.md:1: missing old.md/);
   const fixed = line.replaceAll('old.md', 'new.md');
-  const updated = updateHandback(draft, indexEntries(fixed, dir));
+  const updated = updateHandback(draft, indexEntries(fixed, dir), origin);
   assert.deepEqual(parse(updated).index, [{ path: 'new.md', what: 'Path: #123 and `id`.' }]);
   assert.throws(() => indexEntries(fixed + '\n' + fixed, dir), /duplicate/);
   assert.throws(
@@ -73,16 +85,27 @@ test('one edit repairs a rename without losing punctuation or creating duplicate
   );
   assert.throws(() => indexEntries(line.replaceAll('old.md', '../old.md'), dir), /relative path/);
   assert.throws(
-    () => updateHandback(draft.replace('pick-your-ai-website', 'other'), []),
+    () => updateHandback(draft.replace('pick-your-ai-website', 'other'), [], origin),
     /website hand-back/,
   );
 });
 
 test('keep YAML 1.1 words and dates as text for the Knowledge Base checker', () => {
   const entries = [{ path: 'on', what: '2026-12-19' }];
-  const updated = updateHandback(draft.replaceAll('\n', '\r\n'), entries);
+  const updated = updateHandback(draft.replaceAll('\n', '\r\n'), entries, origin);
   assert.deepEqual(parse(updated, { version: '1.1' }).index, entries);
-  assert.equal(updated, updateHandback(updated, entries));
+  const later = website + 'b'.repeat(40) + '/INDEX.md';
+  assert.equal(updateHandback(updated, entries, later), updated);
+  const preview = updateHandback(draft.replaceAll('\n', '\r\n'), entries, 'local preview');
+  assert.equal(updateHandback(preview, entries, origin), updated);
+  assert.equal(
+    updateHandback(updated.replace(origin, website + 'main/INDEX.md'), entries, origin),
+    updated,
+  );
+  const changed = updateHandback(updated, [{ path: 'new', what: 'Moved' }], later);
+  assert.ok(changed.includes(later));
+  assert.ok(!changed.includes(origin));
+  assert.equal(changed.match(/# Website index source:/g)?.length, 1);
 });
 
 test('resolve shared and local IDs, including changes to status and class', () => {

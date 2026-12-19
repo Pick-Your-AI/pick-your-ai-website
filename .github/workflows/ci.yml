@@ -44,6 +44,7 @@ jobs:
         if: github.workflow == 'CI' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          WEBSITE_INDEX_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # The PR merge commit includes the base as its first parent. Check multi-commit
           # pushes too when the previous tip falls outside the shallow checkout.

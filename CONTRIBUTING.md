@@ -74,7 +74,7 @@ npm run --silent vocab:patch -- ../Knowledge-Base > ../website-index.patch
 git -C ../Knowledge-Base apply --allow-empty ../website-index.patch
 ```
 
-An empty patch means the index already matches. The patch covers only `index`. Leads review definitions, freeze requests and readiness separately.
+An empty patch means the index already matches. The patch covers only `index` and records the website commit that supplies its rows. Other sections may cite older revisions. If the patch says `local preview`, regenerate it after committing the index and its files. Leads review definitions, freeze requests and readiness separately.
 
 To adopt a reviewed dictionary change, run `npm run vocab:pin -- <full-commit-sha>`. It checks shared IDs, deprecated concepts and the class and status of glossary meta terms before updating citations in `AGENTS.md`, `INDEX.md`, `GLOSSARY.md` and both public reader guides. Review any meaning changes and run `npm test`. Use `npm run vocab:check` for a read-only check of the current revision.
 
