@@ -54,9 +54,29 @@ Access levels were read back from GitHub on 2026-12-14; current team and reposit
 | `contracts:update`        | Re-vendor `contracts/v1` (`-- --ref <sha>`)                                    |
 | `contracts:types`         | Regenerate TypeScript types, validators, and declarations from JSON Schemas    |
 | `contracts:inventory`     | Offline check of declared generator, constraints, provenance SHA, and outputs  |
+| `vocab:patch`             | Generate a Knowledge Base patch from the website index                         |
+| `vocab:check`             | Check glossary references against the pinned Knowledge Base dictionary         |
+| `vocab:pin`               | Verify a reviewed dictionary revision and update its citations                 |
 | `test`                    | Vitest unit and integration tests                                              |
 | `test:e2e`                | Playwright smoke and axe accessibility tests against `vite preview`            |
 | `audit`                   | `npm audit` for production dependencies (high and above)                       |
+
+## Updating the vocabulary
+
+Edit [INDEX.md](INDEX.md) when a definition moves. Give each local file one bullet with a matching path and link label. Run `npm test` to check paths, identifiers, glossary citations, and the export.
+
+On vocabulary changes, CI checks the pinned dictionary and offers a `website-index` patch when the [Knowledge Base hand-back](https://github.com/Pick-Your-AI/pick-your-ai-knowledge-base/blob/main/vocab/pick-your-ai-website.yaml) differs. These cross-repository checks are advisory. Review the patch against the website revision being handed back. Run `git apply website-index.patch` from the Knowledge Base root, then review the diff in the existing hand-back PR.
+
+If that branch has its own edits, generate the patch against the local Knowledge Base checkout instead. From the website root, with the other checkout at `../Knowledge-Base`, run
+
+```sh
+npm run --silent vocab:patch -- ../Knowledge-Base > ../website-index.patch
+git -C ../Knowledge-Base apply --allow-empty ../website-index.patch
+```
+
+An empty patch means the index already matches. The patch covers only `index` and records the website commit that supplies its rows. Other sections may cite older revisions. If the patch says `local preview`, regenerate it after committing the index and its files. Leads review definitions, freeze requests and readiness separately.
+
+To adopt a reviewed dictionary change, run `npm run vocab:pin -- <full-commit-sha>`. It checks shared IDs, deprecated concepts and the class and status of glossary meta terms before updating citations in `AGENTS.md`, `INDEX.md`, `GLOSSARY.md` and both public reader guides. Review any meaning changes and run `npm test`. Use `npm run vocab:check` for a read-only check of the current revision.
 
 ## Changing the contract
 
