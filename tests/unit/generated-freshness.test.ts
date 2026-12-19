@@ -331,14 +331,14 @@ describe('generated-file freshness guard (#451)', () => {
   );
 
   it(
-    'flags output that differs between two runs with identical inputs',
+    'flags output that differs between two runs with identical inputs instead of stale-output',
     () => {
       patchGenerator(
         "writeFileSync(join(OUT_DIR, 'validators.d.ts'), dts);",
         "writeFileSync(join(OUT_DIR, 'validators.d.ts'), dts + `// ${process.hrtime.bigint()}\\n`);",
       );
       const result = check();
-      expect(kinds(result)).toContain(`local-generation:nondeterministic:${OUT}/validators.d.ts`);
+      expect(kinds(result)).toEqual([`local-generation:nondeterministic:${OUT}/validators.d.ts`]);
     },
     TIMEOUT,
   );

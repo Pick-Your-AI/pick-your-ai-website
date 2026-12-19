@@ -30,9 +30,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const DEFAULT_ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const DEFAULT_ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const INVENTORY_PATH = 'contracts/GENERATED_INVENTORY.json';
 const DIFF_LINE_LIMIT = 40;
 const DIFF_LINE_WIDTH = 200;
@@ -108,16 +108,22 @@ function readInventory(rootDir) {
   if (!existsSync(file)) return { error: `missing ${INVENTORY_PATH}` };
   try {
     const inventory = JSON.parse(readFileSync(file, 'utf8'));
+    const outputDirectory =
+      typeof inventory?.outputDirectory === 'string'
+        ? inventory.outputDirectory.replace(/\/+$/, '')
+        : '';
     const ok =
       typeof inventory?.generator?.path === 'string' &&
       typeof inventory?.generator?.regenerateCommand === 'string' &&
-      typeof inventory?.outputDirectory === 'string' &&
+      outputDirectory.length > 0 &&
       Array.isArray(inventory?.outputs) &&
-      inventory.outputs.every((o) => typeof o?.path === 'string') &&
+      inventory.outputs.every(
+        (o) => typeof o?.path === 'string' && o.path.startsWith(`${outputDirectory}/`),
+      ) &&
       typeof inventory?.provenance?.provenanceFile === 'string' &&
       typeof inventory?.provenance?.schemaDirectory === 'string';
     if (!ok) return { error: `${INVENTORY_PATH} lacks generator, outputs or provenance fields` };
-    return { inventory };
+    return { inventory: { ...inventory, outputDirectory } };
   } catch (error) {
     return { error: `invalid JSON in ${INVENTORY_PATH}: ${error.message}` };
   }
@@ -142,7 +148,11 @@ function checkVendor(rootDir, inventory, findings) {
     push('provenance-invalid', provenanceFile, `invalid JSON: ${error.message}`);
     return null;
   }
-  const recorded = new Map((provenance.files ?? []).map((f) => [f.path, f.sha256]));
+  if (!Array.isArray(provenance.files)) {
+    push('provenance-invalid', provenanceFile, 'PROVENANCE.json files must be an array');
+    return null;
+  }
+  const recorded = new Map(provenance.files.map((f) => [f.path, f.sha256]));
   const present = walkFiles(join(rootDir, vendorDir));
   for (const path of present) {
     if (!recorded.has(path)) {
@@ -167,33 +177,48 @@ function checkVendor(rootDir, inventory, findings) {
 /** Copy the generator's scripts and inputs into a fresh root that shares only node_modules. */
 function isolatedRoot(rootDir, inventory) {
   const dir = mkdtempSync(join(tmpdir(), 'pyai-freshness-'));
-  const generatorDir = dirname(inventory.generator.path);
-  cpSync(join(rootDir, generatorDir), join(dir, generatorDir), { recursive: true });
-  cpSync(
-    join(rootDir, dirname(inventory.provenance.provenanceFile)),
-    join(dir, dirname(inventory.provenance.provenanceFile)),
-    { recursive: true },
-  );
-  for (const file of ['package.json', '.prettierrc.json']) {
-    if (existsSync(join(rootDir, file))) cpSync(join(rootDir, file), join(dir, file));
+  try {
+    const generatorDir = dirname(inventory.generator.path);
+    cpSync(join(rootDir, generatorDir), join(dir, generatorDir), { recursive: true });
+    cpSync(
+      join(rootDir, dirname(inventory.provenance.provenanceFile)),
+      join(dir, dirname(inventory.provenance.provenanceFile)),
+      { recursive: true },
+    );
+    for (const file of ['package.json', '.prettierrc.json']) {
+      if (existsSync(join(rootDir, file))) cpSync(join(rootDir, file), join(dir, file));
+    }
+    symlinkSync(realpathSync(join(rootDir, 'node_modules')), join(dir, 'node_modules'), 'dir');
+    mkdirSync(join(dir, inventory.outputDirectory), { recursive: true });
+    return dir;
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
   }
-  symlinkSync(realpathSync(join(rootDir, 'node_modules')), join(dir, 'node_modules'), 'dir');
-  mkdirSync(join(dir, inventory.outputDirectory), { recursive: true });
-  return dir;
 }
 
 function runGenerator(rootDir, inventory, nodeBinary) {
   const dir = isolatedRoot(rootDir, inventory);
-  const result = spawnSync(nodeBinary, [join(dir, inventory.generator.path)], {
-    cwd: dir,
-    env: { PATH: process.env.PATH ?? '', HOME: dir, ...GENERATOR_ENV },
-    encoding: 'utf8',
-    timeout: 120_000,
-  });
-  const outputDir = join(dir, inventory.outputDirectory);
-  const files = new Map(walkFiles(outputDir).map((p) => [p, readFileSync(join(outputDir, p))]));
-  rmSync(dir, { recursive: true, force: true });
-  return { status: result.status, error: result.error, stderr: result.stderr ?? '', files };
+  try {
+    const result = spawnSync(nodeBinary, [join(dir, inventory.generator.path)], {
+      cwd: dir,
+      env: { PATH: process.env.PATH ?? '', HOME: dir, ...GENERATOR_ENV },
+      encoding: 'utf8',
+      timeout: 120_000,
+    });
+    const outputDir = join(dir, inventory.outputDirectory);
+    const files = new Map(walkFiles(outputDir).map((p) => [p, readFileSync(join(outputDir, p))]));
+    return {
+      status: result.status,
+      signal: result.signal,
+      error: result.error,
+      stderr: result.stderr ?? '',
+      stdout: result.stdout ?? '',
+      files,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function gitTrackedFiles(rootDir, outputDirectory) {
@@ -279,11 +304,20 @@ export function checkGeneratedFreshness({
     const result = runGenerator(rootDir, inventory, nodeBinary);
     summary.runs += 1;
     if (result.status !== 0) {
-      const tail = (result.error?.message ?? result.stderr).trim().split('\n').slice(-12);
+      const tail = (result.error?.message ?? (result.stderr || result.stdout))
+        .trim()
+        .split('\n')
+        .slice(-12);
+      const exitReason =
+        result.status !== null
+          ? `status ${result.status}`
+          : result.signal
+            ? `signal ${result.signal}`
+            : 'unknown error';
       local(
         'generator-failed',
         inventory.generator.path,
-        `generator exited with status ${result.status}`,
+        `generator exited with ${exitReason}`,
         `run ${regenerate} locally and fix the error`,
         tail.map(clip).join('\n'),
       );
@@ -293,15 +327,18 @@ export function checkGeneratedFreshness({
   }
 
   const [generated, ...repeats] = results;
+  const nondeterministicPaths = new Set();
   for (const [index, repeat] of repeats.entries()) {
     const paths = new Set([...generated.keys(), ...repeat.keys()]);
     for (const name of [...paths].sort()) {
       const a = generated.get(name);
       const b = repeat.get(name);
       if (!a || !b || !a.equals(b)) {
+        const path = `${outputDirectory}/${name}`;
+        nondeterministicPaths.add(path);
         local(
           'nondeterministic',
-          `${outputDirectory}/${name}`,
+          path,
           `run 1 and run ${index + 2} of the generator produced different bytes from identical inputs`,
           'remove timestamps, absolute paths, locale- or order-dependent output from the generator, or route this export through an explicit review method instead of a blocking check',
           a && b ? describeDifference(a, b) : undefined,
@@ -368,7 +405,7 @@ export function checkGeneratedFreshness({
         `git add ${path}`,
       );
     }
-    if (regenerated) {
+    if (regenerated && !nondeterministicPaths.has(path)) {
       const committed = readFileSync(join(rootDir, path));
       if (!committed.equals(regenerated)) {
         local(
