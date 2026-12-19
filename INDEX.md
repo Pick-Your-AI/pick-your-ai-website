@@ -79,7 +79,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/data/fixture/starters.ts`](src/data/fixture/starters.ts): Synthetic demonstration starter builds.
 - [`src/domain/activation.ts`](src/domain/activation.ts): `DeploymentModeValue`, `BuildContext`, `edgeActive`, `KindNeed`, `KIND_NEED_LABEL`, and `Coverage`.
 - [`src/domain/build.ts`](src/domain/build.ts): Immutable `BuildSnapshot` revisioning (`MAX_REVISIONS_KEPT = 50`, `MIN_SELECTIONS_FOR_SNAPSHOT = 2`, `DEFAULT_PRICEBOOK_ID`).
-- [`src/domain/cost.ts`](src/domain/cost.ts): Preview cost estimator (`estimateCost`, coverage, billing-class admission).
+- [`src/domain/cost.ts`](src/domain/cost.ts): Provisional preview cost estimator (`estimateCost`, coverage, billing-class admission).
 - [`src/domain/date-time.ts`](src/domain/date-time.ts): `compareDateTimes` for contract timestamps (offsets, fractional seconds, and leap seconds).
 - [`src/domain/decimal.ts`](src/domain/decimal.ts): Exact decimal-string arithmetic for money calculations.
 - [`src/domain/evaluation-number.ts`](src/domain/evaluation-number.ts): Private-branded `EvaluationNumber` exact decimal representation for rule evaluation.
@@ -99,7 +99,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/components/parts.tsx`](src/components/parts.tsx): Parts-list primitives (`Verdict`, `CompatChip`, `BillingChip`, `CompatFilter`, `Bucket`, `Facet`).
 - [`src/features/catalog/shared.ts`](src/features/catalog/shared.ts): Catalog presentation helpers (`accessSummary`, `verificationLabel`, `recordLine`, `licenseLine`, `specChips`) that derive every line from contract fields and never invent a vendor.
 - [`src/features/builder/evidence.ts`](src/features/builder/evidence.ts): `evidenceLine` (`Recorded: verified` / `unverified` provenance wording).
-- [`src/features/builder/incomplete.ts`](src/features/builder/incomplete.ts): `incompleteBuild` presentation inference from primary selection-presence rules.
+- [`src/features/builder/incomplete.ts`](src/features/builder/incomplete.ts): Provisional `incompleteBuild` presentation inference from primary selection-presence rules.
 - [`src/features/builder/analysis.ts`](src/features/builder/analysis.ts): `flaggedFindings`, `costHeadline`, and `nextAction` builder summaries.
 
 ## Routes and page metadata (`src/app/`)
