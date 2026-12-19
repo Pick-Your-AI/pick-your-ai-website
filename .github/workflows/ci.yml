@@ -174,8 +174,8 @@ jobs:
   brand-check:
     # Pick Your AI brand kit (decision 0005). Warn mode: annotations and a summary, never fails.
     # Not part of ci-required until the warning period ends (pick-your-ai-brand-kit#22).
-    # Called by the kit's major tag rather than a commit SHA, as decision 0005 asks of every
-    # caller, with the same ref as kit-ref.
+    # Pinned to the verified brand-kit hub commit SHA (brand-kit#48), with the same ref as
+    # kit-ref.
     uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@565eda4400e3b813a83e972c481a79468612d6d3 # main (brand-kit#48)
     with:
       mode: warn
