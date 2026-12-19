@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -38,6 +39,34 @@ jobs:
             npm run contracts:types
             git diff --exit-code -- src/contracts/generated
           fi
+      - name: Check shared vocabulary and prepare the Knowledge Base update (advisory)
+        id: handback
+        if: github.workflow == 'CI' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # The PR merge commit includes the base as its first parent. Check multi-commit
+          # pushes too when the previous tip falls outside the shallow checkout.
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE" HEAD -- INDEX.md GLOSSARY.md AGENTS.md 'public/llms*.txt' scripts/vocabulary.mjs; then
+            exit 0
+          fi
+          npm run vocab:check || echo "::warning file=GLOSSARY.md::Could not verify shared concepts. See the log and run npm run vocab:check."
+          patch="$RUNNER_TEMP/website-index.patch"
+          if ! npm run --silent vocab:patch > "$patch"; then
+            echo "::warning file=INDEX.md::Could not prepare the Knowledge Base update. See the log and run npm run vocab:patch."
+          elif [ -s "$patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo 'The website index differs from the Knowledge Base. Review the `website-index` patch before applying it to the Knowledge Base branch.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the proposed index patch
+        if: steps.handback.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-index
+          path: ${{ runner.temp }}/website-index.patch
+          retention-days: 7
 
   unit:
     name: unit & integration tests

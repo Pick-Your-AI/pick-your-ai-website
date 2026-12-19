@@ -4,12 +4,14 @@
 
 ## Local vocabulary and roadmap documents
 
-- [`INDEX.md`](INDEX.md): This location inventory (`#382`). [`tests/unit/vocab-index.test.ts`](tests/unit/vocab-index.test.ts) fails CI when a link here stops resolving, a named code symbol or schema field leaves its file, or a new file in an indexed folder is not listed (see [Keeping this index current](#keeping-this-index-current)).
+- [`INDEX.md`](INDEX.md): Locations of website definitions, contracts, and contributor guidance (`#382`).
+- [`tests/unit/vocab-index.test.ts`](tests/unit/vocab-index.test.ts): Checks index links, code symbols, schema fields, and coverage of the folders listed below.
 - [`GLOSSARY.md`](GLOSSARY.md): Draft domain and UI glossary mapped to pinned `Knowledge-Base` `upper.*` classes and `term.*` IDs (`#383`).
 - [`ROADMAP.md`](ROADMAP.md): Repository milestones grounded in open issues (`#354`–`#357`, `#359`, `#382`–`#386`).
 - [`AGENTS.md`](AGENTS.md): Contributor and agent invariants, verification gates, ownership boundaries, `Knowledge-Base` dictionary link, and untrusted external text rules (`data-quality#9`).
 - [`CODEOWNERS`](CODEOWNERS): Default and scoped review ownership rules (`#384`).
-- [`public/llms.txt`](public/llms.txt) and [`public/llms-full.txt`](public/llms-full.txt) (added by `#389` for `#386`): Curated AI-reader entry points and external-text handling guidance for the static build.
+- [`public/llms.txt`](public/llms.txt): Curated entry points for AI readers of the static site (`#389` for `#386`).
+- [`public/llms-full.txt`](public/llms-full.txt): Expanded source interpretation, publication limits, and external-text handling guidance.
 - [`docs/AI_READERS.md`](docs/AI_READERS.md): Published AI-reader files, the agents and prompts here that read outside text, and files that could carry injected text (`#386`, `data-quality#9`).
 
 ## Upstream dictionary (pinned Knowledge-Base reference)
@@ -52,7 +54,8 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 ## Generated contract bindings and presentation helpers (`src/contracts/`)
 
 - [`src/contracts/generated/contract-types.ts`](src/contracts/generated/contract-types.ts): Generated TypeScript types from `contracts/v1/schemas/*` (`npm run contracts:types`).
-- [`src/contracts/generated/validators.js`](src/contracts/generated/validators.js) and [`src/contracts/generated/validators.d.ts`](src/contracts/generated/validators.d.ts): Ahead-of-time Ajv standalone validators (no `eval`) and their type declarations.
+- [`src/contracts/generated/validators.js`](src/contracts/generated/validators.js): Ahead-of-time Ajv standalone validators (no `eval`).
+- [`src/contracts/generated/validators.d.ts`](src/contracts/generated/validators.d.ts): Type declarations for the standalone validators.
 - [`src/contracts/index.ts`](src/contracts/index.ts): Public barrel that re-exports the generated types, `registry`, and `presentation`.
 - [`src/contracts/registry.ts`](src/contracts/registry.ts): `KINDS`, `TIERS`, `KIND_BY_ID`, `Cardinality`, and `KindActivation` wrappers.
 - [`src/contracts/presentation.ts`](src/contracts/presentation.ts): `TIER_LABELS`, `TIER_SUMMARIES`, frozen `KIND_LABELS` from the sidecar, and URL slug helpers (`kindSlug`/`kindFromSlug`).
@@ -117,16 +120,31 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`docs/RESEARCH_MAPPING.md`](docs/RESEARCH_MAPPING.md): Dated research reconciliation, architecture traceability, and source-use gates.
 - [`docs/EVALUATOR_NUMBERS.md`](docs/EVALUATOR_NUMBERS.md): Evaluator numeric representation and regression scope.
 - [`docs/DEPLOYMENT_CONTRACT.md`](docs/DEPLOYMENT_CONTRACT.md): Build inputs (`PYAI_COMMIT_SHA`, `VITE_DATA_MODE`), `dist/version.json`, and CI job contract.
-- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) & [`docs/TESTING.md`](docs/TESTING.md): Design system, accessibility, unit, parity, and Playwright/axe test strategy.
-- [`docs/ASSETS.md`](docs/ASSETS.md) & [`docs/ASCII_ART_DIRECTION.md`](docs/ASCII_ART_DIRECTION.md): Image provenance and the ASCII art direction study.
+- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md): Design system and accessibility requirements.
+- [`docs/TESTING.md`](docs/TESTING.md): Unit, parity, and Playwright/axe test strategy.
+- [`docs/ASSETS.md`](docs/ASSETS.md): Image provenance.
+- [`docs/ASCII_ART_DIRECTION.md`](docs/ASCII_ART_DIRECTION.md): ASCII art direction study.
 - [`docs/operations/README.md`](docs/operations/README.md): Operations runbooks (deploy, rollback, DNS and SSL, environment variables, troubleshooting); owned by the operations workstream.
-- [`docs/research/pcpartpicker-ux-notes.md`](docs/research/pcpartpicker-ux-notes.md) & [`docs/design/builder-first-run.md`](docs/design/builder-first-run.md): Observed interaction patterns and the first-run builder design (shipped in #399; the doc's own status header predates that).
-- [`CHANGELOG.md`](CHANGELOG.md) & [`CONTRIBUTING.md`](CONTRIBUTING.md): Release history, contributor roles, and routing escalation procedure.
-- [`scripts/contracts.mjs`](scripts/contracts.mjs), [`scripts/generate-contract-types.mjs`](scripts/generate-contract-types.mjs), [`scripts/version-plugin.ts`](scripts/version-plugin.ts), [`scripts/check-dist.mjs`](scripts/check-dist.mjs), [`scripts/check-contract-inventory.mjs`](scripts/check-contract-inventory.mjs): Contract verification, codegen, `version.json` emission, dist validation, and the generator inventory check.
-- [`scripts/subset-fonts.mjs`](scripts/subset-fonts.mjs), [`scripts/font-charset.mjs`](scripts/font-charset.mjs), [`scripts/lighthouse.mjs`](scripts/lighthouse.mjs), [`scripts/lighthouse-budget.mjs`](scripts/lighthouse-budget.mjs): Self-hosted font subsetting and the Lighthouse budget.
+- [`docs/research/pcpartpicker-ux-notes.md`](docs/research/pcpartpicker-ux-notes.md): Observed interaction patterns.
+- [`docs/design/builder-first-run.md`](docs/design/builder-first-run.md): First-run builder design (shipped in #399, after the document's status header).
+- [`CHANGELOG.md`](CHANGELOG.md): Release history.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): Contributor roles, verification commands, and escalation procedure.
+- [`scripts/contracts.mjs`](scripts/contracts.mjs): Verification and updates of the research contract and display labels.
+- [`scripts/generate-contract-types.mjs`](scripts/generate-contract-types.mjs): Contract type and validator generation.
+- [`scripts/version-plugin.ts`](scripts/version-plugin.ts): Build metadata in `version.json`.
+- [`scripts/check-dist.mjs`](scripts/check-dist.mjs): Static build validation.
+- [`scripts/check-contract-inventory.mjs`](scripts/check-contract-inventory.mjs): Generator inventory check.
+- [`scripts/vocabulary.mjs`](scripts/vocabulary.mjs): Knowledge Base index export, shared concept checks, and dictionary revision updates.
+- [`scripts/subset-fonts.mjs`](scripts/subset-fonts.mjs): Self-hosted font subsetting.
+- [`scripts/font-charset.mjs`](scripts/font-charset.mjs): Character coverage for font subsets.
+- [`scripts/lighthouse.mjs`](scripts/lighthouse.mjs): Lighthouse measurements.
+- [`scripts/lighthouse-budget.mjs`](scripts/lighthouse-budget.mjs): Lighthouse performance budgets.
 - [`scripts/deploy/`](scripts/deploy/): Deploy, live admission, and live verification scripts; owned by the operations workstream.
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) & [`.github/workflows/pullfrog.yml`](.github/workflows/pullfrog.yml) & [`.github/workflows/pullfrog-specialists.yml`](.github/workflows/pullfrog-specialists.yml): CI quality/test/build/e2e/audit gates, the Pullfrog workflow, and the Pullfrog specialist reviews pilot.
-- [`.github/workflows/deploy-production.yml`](.github/workflows/deploy-production.yml) & [`.github/workflows/e2e-live.yml`](.github/workflows/e2e-live.yml): Production deploy from `main` (with manual redeploy and rollback) and read-only Playwright checks against the live site after a deploy, daily and on demand.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): CI quality, test, build, browser, and audit gates.
+- [`.github/workflows/pullfrog.yml`](.github/workflows/pullfrog.yml): Pullfrog review workflow.
+- [`.github/workflows/pullfrog-specialists.yml`](.github/workflows/pullfrog-specialists.yml): Pullfrog specialist reviews pilot.
+- [`.github/workflows/deploy-production.yml`](.github/workflows/deploy-production.yml): Production deploy from `main` with manual redeploy and rollback.
+- [`.github/workflows/e2e-live.yml`](.github/workflows/e2e-live.yml): Read-only Playwright checks against the live site after a deploy, daily and on demand.
 
 ## Keeping this index current
 
@@ -136,4 +154,4 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 2. Every backticked identifier on a line that links source code (`src/`, `scripts/`) still appears in that file, and every snake_case field on a line that links a contract JSON file still appears in it as a quoted key or value.
 3. Every file in these folders is linked here: `src/contracts/` (top level), `src/data/`, `src/domain/`, `src/lib/`, `contracts/` (top-level JSON), `contracts/v1/schemas/`, `.github/workflows/`, and top-level `docs/*.md`.
 
-When you add a file in one of those folders, add a line here that says what it defines. When `#382`'s handback in `Knowledge-Base/vocab/pick-your-ai-website.yaml` is completed, its `index:` entries are meant to be copied from this file. That file is still `handback: draft` and has its own wording, so it does not yet match this index. `src/app/` is not in the list above yet because open PRs for `#441` add files there.
+Give each local file its own bullet with a matching link label and path, followed by a short description on the same line. The [Knowledge Base export](CONTRIBUTING.md#updating-the-vocabulary) turns these bullets into the `index` entries for #382. External dictionary links stay here. Coverage of `src/app/` is pending the route changes for #441.

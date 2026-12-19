@@ -15,6 +15,7 @@ This repository is the Pick Your AI website: a static React + TypeScript SPA ser
 
 ## Vocabulary and Knowledge-Base alignment
 
+- **Update vocabulary once.** Edit the local index when a definition moves. Use the [vocabulary commands](CONTRIBUTING.md#updating-the-vocabulary) to generate its Knowledge Base patch and refresh shared dictionary citations.
 - **Repository index, glossary, and roadmap.** Consult [`INDEX.md`](INDEX.md) for where contracts, schemas, domain types, and rules live, [`GLOSSARY.md`](GLOSSARY.md) (`draft`) for website term mappings, and [`ROADMAP.md`](ROADMAP.md) for active milestones.
 - **Pinned Knowledge-Base dictionary.** Shared cross-repo terms and upper-ontology classes live in [`Pick-Your-AI/Knowledge-Base/dictionary`](https://github.com/Pick-Your-AI/Knowledge-Base/tree/2927363c509d91bd800086ca124be5f181ae9a02/dictionary) (pinned at `2927363c509d91bd800086ca124be5f181ae9a02`). Inspect each term's `status` (`frozen`, `draft`, `deprecated`) before relying on it; do not treat `draft` entries as frozen.
 
