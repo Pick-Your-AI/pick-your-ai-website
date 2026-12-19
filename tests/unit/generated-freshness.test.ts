@@ -435,6 +435,72 @@ describe('generated-file freshness guard (#451)', () => {
       rmSync(outside, { recursive: true, force: true });
     }
   });
+
+  it('rejects nonexistent outputDirectory beneath shared node_modules without writing to repo node_modules', () => {
+    const inventoryFile = join(fixture, 'contracts/GENERATED_INVENTORY.json');
+    const bad = JSON.parse(readFileSync(inventoryFile, 'utf8')) as {
+      outputDirectory: string;
+      outputs: { path: string }[];
+    };
+    const probeDir = 'node_modules/freshness-output-regression';
+    const repoProbePath = join(repository, probeDir);
+    const fixtureProbePath = join(fixture, probeDir);
+    rmSync(repoProbePath, { recursive: true, force: true });
+
+    try {
+      bad.outputDirectory = probeDir;
+      bad.outputs = bad.outputs.map((o) => ({
+        ...o,
+        path: `${probeDir}/${o.path.split('/').pop()}`,
+      }));
+      writeFileSync(inventoryFile, JSON.stringify(bad, null, 2) + '\n');
+
+      const result = check();
+      expect(result.ok).toBe(false);
+      expect(kinds(result)).toEqual([
+        'inventory:inventory-invalid:contracts/GENERATED_INVENTORY.json',
+      ]);
+      expect(result.summary.runs).toBe(0);
+      expect(existsSync(repoProbePath)).toBe(false);
+      expect(existsSync(fixtureProbePath)).toBe(false);
+    } finally {
+      rmSync(repoProbePath, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects nonexistent outputDirectory beneath a symlinked or dangling ancestor', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'website-outside-ancestor-'));
+    const inventoryFile = join(fixture, 'contracts/GENERATED_INVENTORY.json');
+    const baseline = JSON.parse(readFileSync(inventoryFile, 'utf8')) as {
+      outputDirectory: string;
+      outputs: { path: string }[];
+    };
+    try {
+      symlinkSync(outside, join(fixture, 'linked-parent'), 'dir');
+      symlinkSync(join(outside, 'dangling-target'), join(fixture, 'dangling-parent'), 'dir');
+
+      for (const dirName of ['linked-parent/freshness-out', 'dangling-parent/freshness-out']) {
+        const bad = structuredClone(baseline);
+        bad.outputDirectory = dirName;
+        bad.outputs = bad.outputs.map((o) => ({
+          ...o,
+          path: `${dirName}/${o.path.split('/').pop()}`,
+        }));
+        writeFileSync(inventoryFile, JSON.stringify(bad, null, 2) + '\n');
+
+        const result = check();
+        expect(result.ok, dirName).toBe(false);
+        expect(kinds(result), dirName).toEqual([
+          'inventory:inventory-invalid:contracts/GENERATED_INVENTORY.json',
+        ]);
+        expect(result.summary.runs, dirName).toBe(0);
+        expect(existsSync(join(outside, 'freshness-out')), dirName).toBe(false);
+        expect(existsSync(join(outside, 'dangling-target')), dirName).toBe(false);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('evidence: the previous CI step missed drift that the guard catches (#453)', () => {

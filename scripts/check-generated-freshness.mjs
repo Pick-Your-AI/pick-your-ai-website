@@ -123,6 +123,11 @@ function parseContainedRelativePath(raw, fieldName, { requireParentDir = false }
   if (requireParentDir && segments.length < 2) {
     return { error: `${INVENTORY_PATH} ${fieldName} must live inside a subdirectory (${raw})` };
   }
+  if (segments[0] === 'node_modules') {
+    return {
+      error: `${INVENTORY_PATH} ${fieldName} must not target shared node_modules (${raw})`,
+    };
+  }
   if (pathPosix.normalize(trimmed) !== trimmed) {
     return { error: `${INVENTORY_PATH} ${fieldName} must be a normalized relative path (${raw})` };
   }
@@ -136,18 +141,32 @@ function assertContainedPath(baseDir, relPath, label, { checkRealpath = false } 
   if (!rel || rel === '.' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     return { error: `${label} escapes base directory (${relPath})` };
   }
-  if (checkRealpath && existsSync(base) && existsSync(target)) {
+  if (checkRealpath && existsSync(base)) {
     const realBase = realpathSync(base);
-    const realTarget = realpathSync(target);
-    const realRel = relative(realBase, realTarget);
-    if (
-      !realRel ||
-      realRel === '.' ||
-      realRel === '..' ||
-      realRel.startsWith(`..${sep}`) ||
-      isAbsolute(realRel)
-    ) {
-      return { error: `${label} resolves via symlink outside base directory (${relPath})` };
+    let cursor = base;
+    for (const segment of rel.split(sep)) {
+      cursor = join(cursor, segment);
+      let stat;
+      try {
+        stat = lstatSync(cursor);
+      } catch (err) {
+        if (err?.code === 'ENOENT') break;
+        throw err;
+      }
+      if (stat.isSymbolicLink() && !existsSync(cursor)) {
+        return { error: `${label} traverses a dangling symlink (${relPath})` };
+      }
+      const realCursor = realpathSync(cursor);
+      const realRel = relative(realBase, realCursor);
+      if (
+        !realRel ||
+        realRel === '.' ||
+        realRel === '..' ||
+        realRel.startsWith(`..${sep}`) ||
+        isAbsolute(realRel)
+      ) {
+        return { error: `${label} resolves via symlink outside base directory (${relPath})` };
+      }
     }
   }
   return { fullPath: target };
@@ -318,23 +337,32 @@ function isolatedRoot(rootDir, inventory) {
       requireContained(rootDir, generatorDir, 'generator source directory', {
         checkRealpath: true,
       }),
-      requireContained(dir, generatorDir, 'isolated generator directory'),
+      requireContained(dir, generatorDir, 'isolated generator directory', {
+        checkRealpath: true,
+      }),
       { recursive: true },
     );
     cpSync(
       requireContained(rootDir, provenanceDir, 'provenance source directory', {
         checkRealpath: true,
       }),
-      requireContained(dir, provenanceDir, 'isolated provenance directory'),
+      requireContained(dir, provenanceDir, 'isolated provenance directory', {
+        checkRealpath: true,
+      }),
       { recursive: true },
     );
     for (const file of ['package.json', '.prettierrc.json']) {
       if (existsSync(join(rootDir, file))) cpSync(join(rootDir, file), join(dir, file));
     }
     symlinkSync(realpathSync(join(rootDir, 'node_modules')), join(dir, 'node_modules'), 'dir');
-    mkdirSync(requireContained(dir, inventory.outputDirectory, 'isolated outputDirectory'), {
-      recursive: true,
-    });
+    mkdirSync(
+      requireContained(dir, inventory.outputDirectory, 'isolated outputDirectory', {
+        checkRealpath: true,
+      }),
+      {
+        recursive: true,
+      },
+    );
     return dir;
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
@@ -345,13 +373,24 @@ function isolatedRoot(rootDir, inventory) {
 function runGenerator(rootDir, inventory, nodeBinary) {
   const dir = isolatedRoot(rootDir, inventory);
   try {
-    const result = spawnSync(nodeBinary, [join(dir, inventory.generator.path)], {
+    const genCheck = assertContainedPath(dir, inventory.generator.path, 'isolated generator.path', {
+      checkRealpath: true,
+    });
+    if (genCheck.error) throw new Error(genCheck.error);
+    const result = spawnSync(nodeBinary, [genCheck.fullPath], {
       cwd: dir,
       env: { PATH: process.env.PATH ?? '', HOME: dir, ...GENERATOR_ENV },
       encoding: 'utf8',
       timeout: 120_000,
     });
-    const outputDir = join(dir, inventory.outputDirectory);
+    const outCheck = assertContainedPath(
+      dir,
+      inventory.outputDirectory,
+      'isolated outputDirectory',
+      { checkRealpath: true },
+    );
+    if (outCheck.error) throw new Error(outCheck.error);
+    const outputDir = outCheck.fullPath;
     const files = new Map(walkFiles(outputDir).map((p) => [p, readFileSync(join(outputDir, p))]));
     return {
       status: result.status,
