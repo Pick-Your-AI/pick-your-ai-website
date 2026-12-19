@@ -29,7 +29,7 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, posix as pathPosix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DEFAULT_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -103,27 +103,140 @@ export function describeDifference(committed, regenerated) {
   return lines.join('\n');
 }
 
+function parseContainedRelativePath(raw, fieldName, { requireParentDir = false } = {}) {
+  if (typeof raw !== 'string' || raw.length === 0) {
+    return { error: `${INVENTORY_PATH} ${fieldName} must be a non-empty relative path` };
+  }
+  if (raw.includes('\0') || raw.includes('\\') || /^[A-Za-z]:/.test(raw) || isAbsolute(raw)) {
+    return { error: `${INVENTORY_PATH} ${fieldName} must be a relative POSIX path (${raw})` };
+  }
+  const trimmed = raw.replace(/\/+$/, '');
+  if (!trimmed) {
+    return { error: `${INVENTORY_PATH} ${fieldName} must not be root or empty` };
+  }
+  const segments = trimmed.split('/');
+  if (segments.some((seg) => seg === '' || seg === '.' || seg === '..')) {
+    return {
+      error: `${INVENTORY_PATH} ${fieldName} contains disallowed path traversal or empty segments (${raw})`,
+    };
+  }
+  if (requireParentDir && segments.length < 2) {
+    return { error: `${INVENTORY_PATH} ${fieldName} must live inside a subdirectory (${raw})` };
+  }
+  if (pathPosix.normalize(trimmed) !== trimmed) {
+    return { error: `${INVENTORY_PATH} ${fieldName} must be a normalized relative path (${raw})` };
+  }
+  return { path: trimmed };
+}
+
+function assertContainedPath(baseDir, relPath, label, { checkRealpath = false } = {}) {
+  const base = resolve(baseDir);
+  const target = resolve(base, relPath);
+  const rel = relative(base, target);
+  if (!rel || rel === '.' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return { error: `${label} escapes base directory (${relPath})` };
+  }
+  if (checkRealpath && existsSync(base) && existsSync(target)) {
+    const realBase = realpathSync(base);
+    const realTarget = realpathSync(target);
+    const realRel = relative(realBase, realTarget);
+    if (
+      !realRel ||
+      realRel === '.' ||
+      realRel === '..' ||
+      realRel.startsWith(`..${sep}`) ||
+      isAbsolute(realRel)
+    ) {
+      return { error: `${label} resolves via symlink outside base directory (${relPath})` };
+    }
+  }
+  return { fullPath: target };
+}
+
 function readInventory(rootDir) {
   const file = join(rootDir, INVENTORY_PATH);
   if (!existsSync(file)) return { error: `missing ${INVENTORY_PATH}` };
   try {
     const inventory = JSON.parse(readFileSync(file, 'utf8'));
-    const outputDirectory =
-      typeof inventory?.outputDirectory === 'string'
-        ? inventory.outputDirectory.replace(/\/+$/, '')
-        : '';
-    const ok =
-      typeof inventory?.generator?.path === 'string' &&
-      typeof inventory?.generator?.regenerateCommand === 'string' &&
-      outputDirectory.length > 0 &&
-      Array.isArray(inventory?.outputs) &&
-      inventory.outputs.every(
-        (o) => typeof o?.path === 'string' && o.path.startsWith(`${outputDirectory}/`),
-      ) &&
-      typeof inventory?.provenance?.provenanceFile === 'string' &&
-      typeof inventory?.provenance?.schemaDirectory === 'string';
-    if (!ok) return { error: `${INVENTORY_PATH} lacks generator, outputs or provenance fields` };
-    return { inventory: { ...inventory, outputDirectory } };
+    if (
+      typeof inventory?.generator?.regenerateCommand !== 'string' ||
+      inventory.generator.regenerateCommand.trim().length === 0 ||
+      !Array.isArray(inventory?.outputs)
+    ) {
+      return { error: `${INVENTORY_PATH} lacks generator, outputs or provenance fields` };
+    }
+
+    const genPath = parseContainedRelativePath(inventory.generator.path, 'generator.path', {
+      requireParentDir: true,
+    });
+    if (genPath.error) return { error: genPath.error };
+    const outDir = parseContainedRelativePath(inventory.outputDirectory, 'outputDirectory');
+    if (outDir.error) return { error: outDir.error };
+    const provFile = parseContainedRelativePath(
+      inventory.provenance?.provenanceFile,
+      'provenance.provenanceFile',
+      { requireParentDir: true },
+    );
+    if (provFile.error) return { error: provFile.error };
+    const schemaDir = parseContainedRelativePath(
+      inventory.provenance?.schemaDirectory,
+      'provenance.schemaDirectory',
+      { requireParentDir: true },
+    );
+    if (schemaDir.error) return { error: schemaDir.error };
+
+    for (const [relPath, label] of [
+      [genPath.path, 'generator.path'],
+      [pathPosix.dirname(genPath.path), 'generator directory'],
+      [outDir.path, 'outputDirectory'],
+      [provFile.path, 'provenance.provenanceFile'],
+      [pathPosix.dirname(provFile.path), 'provenance directory'],
+      [schemaDir.path, 'provenance.schemaDirectory'],
+      [pathPosix.dirname(schemaDir.path), 'vendor directory'],
+    ]) {
+      const check = assertContainedPath(rootDir, relPath, label, { checkRealpath: true });
+      if (check.error) return { error: check.error };
+    }
+
+    const normalizedOutputs = [];
+    for (const output of inventory.outputs) {
+      const outPath = parseContainedRelativePath(output?.path, 'outputs[].path');
+      if (outPath.error) return { error: outPath.error };
+      const relToOut = pathPosix.relative(outDir.path, outPath.path);
+      if (
+        !relToOut ||
+        relToOut === '.' ||
+        relToOut === '..' ||
+        relToOut.startsWith('../') ||
+        pathPosix.isAbsolute(relToOut)
+      ) {
+        return {
+          error: `${INVENTORY_PATH} output ${outPath.path} is outside outputDirectory ${outDir.path}`,
+        };
+      }
+      const contained = assertContainedPath(
+        join(rootDir, outDir.path),
+        relToOut,
+        `outputs[${outPath.path}]`,
+        { checkRealpath: true },
+      );
+      if (contained.error) return { error: contained.error };
+      normalizedOutputs.push({ ...output, path: outPath.path });
+    }
+
+    return {
+      inventory: {
+        ...inventory,
+        outputDirectory: outDir.path,
+        generator: { ...inventory.generator, path: genPath.path },
+        provenance: {
+          ...inventory.provenance,
+          provenanceFile: provFile.path,
+          schemaDirectory: schemaDir.path,
+        },
+        outputs: normalizedOutputs,
+      },
+    };
   } catch (error) {
     return { error: `invalid JSON in ${INVENTORY_PATH}: ${error.message}` };
   }
@@ -152,8 +265,24 @@ function checkVendor(rootDir, inventory, findings) {
     push('provenance-invalid', provenanceFile, 'PROVENANCE.json files must be an array');
     return null;
   }
-  const recorded = new Map(provenance.files.map((f) => [f.path, f.sha256]));
-  const present = walkFiles(join(rootDir, vendorDir));
+  const recorded = new Map();
+  const vendorBase = join(rootDir, vendorDir);
+  for (const entry of provenance.files) {
+    const parsed = parseContainedRelativePath(entry?.path, 'PROVENANCE.json files[].path');
+    if (parsed.error) {
+      push('provenance-invalid', provenanceFile, parsed.error);
+      return null;
+    }
+    const contained = assertContainedPath(vendorBase, parsed.path, parsed.path, {
+      checkRealpath: true,
+    });
+    if (contained.error) {
+      push('provenance-invalid', provenanceFile, contained.error);
+      return null;
+    }
+    recorded.set(parsed.path, entry.sha256);
+  }
+  const present = walkFiles(vendorBase);
   for (const path of present) {
     if (!recorded.has(path)) {
       push('vendored-unlisted', `${vendorDir}/${path}`, 'file is not listed in PROVENANCE.json');
@@ -178,18 +307,34 @@ function checkVendor(rootDir, inventory, findings) {
 function isolatedRoot(rootDir, inventory) {
   const dir = mkdtempSync(join(tmpdir(), 'pyai-freshness-'));
   try {
-    const generatorDir = dirname(inventory.generator.path);
-    cpSync(join(rootDir, generatorDir), join(dir, generatorDir), { recursive: true });
+    const requireContained = (baseDir, relPath, label, opts) => {
+      const check = assertContainedPath(baseDir, relPath, label, opts);
+      if (check.error) throw new Error(check.error);
+      return check.fullPath;
+    };
+    const generatorDir = pathPosix.dirname(inventory.generator.path);
+    const provenanceDir = pathPosix.dirname(inventory.provenance.provenanceFile);
     cpSync(
-      join(rootDir, dirname(inventory.provenance.provenanceFile)),
-      join(dir, dirname(inventory.provenance.provenanceFile)),
+      requireContained(rootDir, generatorDir, 'generator source directory', {
+        checkRealpath: true,
+      }),
+      requireContained(dir, generatorDir, 'isolated generator directory'),
+      { recursive: true },
+    );
+    cpSync(
+      requireContained(rootDir, provenanceDir, 'provenance source directory', {
+        checkRealpath: true,
+      }),
+      requireContained(dir, provenanceDir, 'isolated provenance directory'),
       { recursive: true },
     );
     for (const file of ['package.json', '.prettierrc.json']) {
       if (existsSync(join(rootDir, file))) cpSync(join(rootDir, file), join(dir, file));
     }
     symlinkSync(realpathSync(join(rootDir, 'node_modules')), join(dir, 'node_modules'), 'dir');
-    mkdirSync(join(dir, inventory.outputDirectory), { recursive: true });
+    mkdirSync(requireContained(dir, inventory.outputDirectory, 'isolated outputDirectory'), {
+      recursive: true,
+    });
     return dir;
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
@@ -250,7 +395,7 @@ export function checkGeneratedFreshness({
   if (!inventory) {
     findings.push({
       category: 'inventory',
-      kind: 'inventory-missing',
+      kind: error.startsWith('missing ') ? 'inventory-missing' : 'inventory-invalid',
       path: INVENTORY_PATH,
       message: error,
       repair: `restore ${INVENTORY_PATH} and run npm run contracts:inventory`,

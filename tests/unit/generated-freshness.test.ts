@@ -12,6 +12,7 @@ import {
   appendFileSync,
   copyFileSync,
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -342,6 +343,98 @@ describe('generated-file freshness guard (#451)', () => {
     },
     TIMEOUT,
   );
+
+  it('rejects escaping or non-normalized inventory paths without creating files or running the generator', () => {
+    const inventoryFile = join(fixture, 'contracts/GENERATED_INVENTORY.json');
+    const baseline = JSON.parse(readFileSync(inventoryFile, 'utf8')) as {
+      outputDirectory: string;
+      generator: { path: string; regenerateCommand: string };
+      provenance: { provenanceFile: string; schemaDirectory: string };
+      outputs: { path: string; kind: string; description: string }[];
+    };
+    const siblingName = `pyai-escape-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const siblingInTmp = join(tmpdir(), siblingName);
+    const siblingOfFixture = join(fixture, '..', siblingName);
+
+    const cases: { name: string; mutate: (inv: typeof baseline) => void }[] = [
+      {
+        name: 'parent-traversal outputDirectory',
+        mutate: (inv) => {
+          inv.outputDirectory = `../${siblingName}`;
+          inv.outputs = inv.outputs.map((o) => ({
+            ...o,
+            path: `../${siblingName}/${o.path.split('/').pop()}`,
+          }));
+        },
+      },
+      {
+        name: 'parent-traversal declared output path',
+        mutate: (inv) => {
+          inv.outputs[0]!.path = `${OUT}/../../escaped.ts`;
+        },
+      },
+      {
+        name: 'absolute outputDirectory',
+        mutate: (inv) => {
+          inv.outputDirectory = siblingInTmp;
+          inv.outputs = inv.outputs.map((o) => ({
+            ...o,
+            path: `${siblingInTmp}/${o.path.split('/').pop()}`,
+          }));
+        },
+      },
+      {
+        name: 'parent-traversal generator path',
+        mutate: (inv) => {
+          inv.generator.path = '../scripts/generate-contract-types.mjs';
+        },
+      },
+      {
+        name: 'parent-traversal provenanceFile',
+        mutate: (inv) => {
+          inv.provenance.provenanceFile = '../contracts/PROVENANCE.json';
+        },
+      },
+      {
+        name: 'parent-traversal schemaDirectory',
+        mutate: (inv) => {
+          inv.provenance.schemaDirectory = '../contracts/v1/schemas';
+        },
+      },
+    ];
+
+    for (const { name, mutate } of cases) {
+      const bad = structuredClone(baseline);
+      mutate(bad);
+      writeFileSync(inventoryFile, JSON.stringify(bad, null, 2) + '\n');
+      const result = check();
+      expect(result.ok, name).toBe(false);
+      expect(kinds(result), name).toEqual([
+        'inventory:inventory-invalid:contracts/GENERATED_INVENTORY.json',
+      ]);
+      expect(result.summary.runs, name).toBe(0);
+      expect(existsSync(siblingInTmp), `${name}: must not create in tmpdir`).toBe(false);
+      expect(existsSync(siblingOfFixture), `${name}: must not create sibling of rootDir`).toBe(
+        false,
+      );
+    }
+  });
+
+  it('rejects symlinked outputDirectory escaping the repository root', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'website-outside-'));
+    try {
+      rmSync(join(fixture, OUT), { recursive: true, force: true });
+      symlinkSync(outside, join(fixture, OUT), 'dir');
+      const result = check();
+      expect(result.ok).toBe(false);
+      expect(kinds(result)).toEqual([
+        'inventory:inventory-invalid:contracts/GENERATED_INVENTORY.json',
+      ]);
+      expect(result.summary.runs).toBe(0);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('evidence: the previous CI step missed drift that the guard catches (#453)', () => {
