@@ -101,6 +101,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/features/builder/evidence.ts`](src/features/builder/evidence.ts): `evidenceLine` (`Recorded: verified` / `unverified` provenance wording).
 - [`src/features/builder/incomplete.ts`](src/features/builder/incomplete.ts): Provisional `incompleteBuild` presentation inference from primary selection-presence rules.
 - [`src/features/builder/analysis.ts`](src/features/builder/analysis.ts): `flaggedFindings`, `costHeadline`, and `nextAction` builder summaries.
+- [`src/features/builder/numeric-input.ts`](src/features/builder/numeric-input.ts): Decimal syntax (`DECIMAL_INPUT`) and exact integer parsing (`parseExactSafeInteger`) for builder objectives and settings.
 
 ## Routes and page metadata (`src/app/`)
 
@@ -152,6 +153,6 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 
 1. Every relative link above points to a file or folder that exists.
 2. Every backticked identifier on a line that links source code (`src/`, `scripts/`) still appears in that file, and every snake_case field on a line that links a contract JSON file still appears in it as a quoted key or value.
-3. Every file in these folders is linked here: `src/contracts/` (top level), `src/data/`, `src/domain/`, `src/lib/`, `contracts/` (top-level JSON), `contracts/v1/schemas/`, `.github/workflows/`, and top-level `docs/*.md`.
+3. Coverage includes top-level `src/contracts/` files, all files under `src/data/`, `src/domain/` and `src/lib/`, and `.ts` helpers under `src/features/`. It also includes top-level `contracts/*.json`, `contracts/v1/schemas/`, `.github/workflows/` and top-level `docs/*.md`.
 
 Give each local file its own bullet with a matching link label and path, followed by a short description on the same line. The [Knowledge Base export](CONTRIBUTING.md#updating-the-vocabulary) turns these bullets into the `index` entries for #382. External dictionary links stay here. Coverage of `src/app/` is pending the route changes for #441.
