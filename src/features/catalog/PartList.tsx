@@ -248,14 +248,14 @@ export function PartList({
       .includes(query);
   });
 
-  const value = (r: Row, key: string): string | number => {
+  const value = (r: Row, key: string): string | number | null => {
     if (key === 'name') return r.item.name.toLowerCase();
-    if (key === 'cost') return r.price.amount === null ? Infinity : Number(r.price.amount);
+    if (key === 'cost') return r.price.amount === null ? null : Number(r.price.amount);
     if (key === 'outcome') return VERDICT_RANK[r.verdict];
     if (key === 'kind') return KIND_LABELS[r.item.kind];
     if (key.startsWith('spec:')) {
       const v = specValue(r.item, key.slice(5));
-      if (v === undefined || v === null) return Infinity; // unknown values sort last
+      if (v === undefined || v === null) return null;
       if (Array.isArray(v)) return v.length;
       if (typeof v === 'boolean') return v ? 1 : 0;
       if (typeof v === 'number') return v;
@@ -272,7 +272,13 @@ export function PartList({
     } else {
       const av = value(a, sort);
       const bv = value(b, sort);
-      cmp = av < bv ? -1 : av > bv ? 1 : a.item.name.localeCompare(b.item.name);
+      // Missing prices and specs stay last in both directions.
+      if (av === null || bv === null) {
+        if (av !== bv) return av === null ? 1 : -1;
+      } else {
+        cmp = av < bv ? -1 : av > bv ? 1 : 0;
+      }
+      if (cmp === 0) cmp = a.item.name.localeCompare(b.item.name);
       if (dir === 'desc') cmp = -cmp;
     }
     return cmp;
@@ -351,6 +357,19 @@ export function PartList({
 
   const layerOfRow = (tier: Tier) => layerOf(tier);
   const single = singleKind;
+  // The same sort fields power the table headers and the mobile card list (§4.9).
+  const sortColumns = [
+    { key: 'name', label: 'Component', asc: 'A to Z', desc: 'Z to A' },
+    ...(single ? [] : [{ key: 'kind', label: 'Kind', asc: 'A to Z', desc: 'Z to A' }]),
+    ...specFields.map((field) => ({
+      key: `spec:${field}`,
+      label: humanize(field),
+      asc: 'ascending',
+      desc: 'descending',
+    })),
+    { key: 'outcome', label: 'Compatibility', asc: 'best first', desc: 'worst first' },
+    { key: 'cost', label: 'Est. cost', asc: 'low to high', desc: 'high to low' },
+  ];
 
   const requiredFor = (k: ComponentKind) => kindNeed(k, ctx.mode) === 'needed';
 
@@ -498,6 +517,27 @@ export function PartList({
                 style={{ fontWeight: 400 }}
               />
             </div>
+            <label className="pt-card-sort">
+              Sort by
+              <select
+                className="form-select"
+                value={sort === 'recommended' ? '' : `${dir}:${sort}`}
+                onChange={(event) => {
+                  const [direction, ...field] = event.target.value.split(':');
+                  update({ sort: field.join(':'), dir: direction || null });
+                }}
+              >
+                <option value="">Recommended</option>
+                {sortColumns.flatMap(({ key, label, asc, desc }) => [
+                  <option key={`asc:${key}`} value={`asc:${key}`}>
+                    {label}, {asc}
+                  </option>,
+                  <option key={`desc:${key}`} value={`desc:${key}`}>
+                    {label}, {desc}
+                  </option>,
+                ])}
+              </select>
+            </label>
             <div className="pbar-actions">
               <button
                 type="button"
@@ -544,47 +584,17 @@ export function PartList({
                     <th scope="col" style={{ width: 34 }}>
                       <span className="sr-only">Compare</span>
                     </th>
-                    <SortHeader
-                      label="Component"
-                      sortKey="name"
-                      sort={sort}
-                      dir={dir}
-                      onSort={onSort}
-                    />
-                    {single ? null : (
+                    {sortColumns.map(({ key, label }) => (
                       <SortHeader
-                        label="Kind"
-                        sortKey="kind"
+                        key={key}
+                        label={label}
+                        sortKey={key}
                         sort={sort}
                         dir={dir}
                         onSort={onSort}
-                      />
-                    )}
-                    {specFields.map((f) => (
-                      <SortHeader
-                        key={f}
-                        label={humanize(f)}
-                        sortKey={`spec:${f}`}
-                        sort={sort}
-                        dir={dir}
-                        onSort={onSort}
+                        numeric={key === 'cost'}
                       />
                     ))}
-                    <SortHeader
-                      label="Compatibility"
-                      sortKey="outcome"
-                      sort={sort}
-                      dir={dir}
-                      onSort={onSort}
-                    />
-                    <SortHeader
-                      label="Est. cost"
-                      sortKey="cost"
-                      sort={sort}
-                      dir={dir}
-                      onSort={onSort}
-                      numeric
-                    />
                     <th scope="col" className="num">
                       <span>Add</span>
                     </th>

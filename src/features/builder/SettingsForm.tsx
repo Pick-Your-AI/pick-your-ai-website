@@ -2,6 +2,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { ComponentKind } from '../../contracts';
 import { type FieldDef, settingsFields } from '../../lib/schema-fields';
+import { DECIMAL_INPUT, parseExactSafeInteger } from './numeric-input';
 
 type Values = Record<string, unknown>;
 
@@ -16,9 +17,10 @@ function parse(field: FieldDef, raw: string): unknown {
   if (v === '') return undefined;
   switch (field.type) {
     case 'integer':
-      return Number.parseInt(v, 10);
     case 'number':
-      return Number(v);
+      // Validate decimal/exponent grammar before Number() so non-decimal literals (0x/0b/0o)
+      // pasted into the text field are rejected instead of silently converted.
+      return DECIMAL_INPUT.test(v) ? Number(v) : Number.NaN;
     case 'boolean':
       return v === 'true';
     case 'string-array':
@@ -32,11 +34,22 @@ function parse(field: FieldDef, raw: string): unknown {
   }
 }
 
-function validate(field: FieldDef, value: unknown): string | null {
+function validate(field: FieldDef, value: unknown, raw = ''): string | null {
   if (value === undefined) return field.required ? 'Required by the contract.' : null;
-  if ((field.type === 'integer' || field.type === 'number') && Number.isNaN(value as number))
+  if ((field.type === 'integer' || field.type === 'number') && !Number.isFinite(value))
     return 'Enter a number.';
-  if (field.type === 'integer' && !Number.isInteger(value)) return 'Enter a whole number.';
+  if (field.type === 'integer') {
+    const exact = parseExactSafeInteger(raw);
+    if (exact === 'not-integer') return 'Enter a whole number.';
+    if (
+      exact === 'unsafe' ||
+      typeof value !== 'number' ||
+      !Number.isSafeInteger(value) ||
+      BigInt(value) !== exact
+    ) {
+      return 'Enter a whole number between -9007199254740991 and 9007199254740991.';
+    }
+  }
   if (typeof value === 'number' && field.minimum !== undefined && value < field.minimum)
     return `Minimum is ${field.minimum}.`;
   if (typeof value === 'number' && field.maximum !== undefined && value > field.maximum)
@@ -76,8 +89,9 @@ export function SettingsForm({
     const patch: Values = {};
     const errs: Record<string, string> = {};
     for (const f of fields) {
-      const value = parse(f, draft[f.key] ?? '');
-      const err = validate(f, value);
+      const raw = draft[f.key] ?? '';
+      const value = parse(f, raw);
+      const err = validate(f, value, raw);
       if (err) errs[f.key] = err;
       patch[f.key] = value;
     }
@@ -121,7 +135,9 @@ export function SettingsForm({
               <input
                 {...common}
                 className="control-input"
-                inputMode={f.type === 'integer' || f.type === 'number' ? 'decimal' : undefined}
+                inputMode={
+                  f.type === 'integer' ? 'numeric' : f.type === 'number' ? 'decimal' : undefined
+                }
                 value={draft[f.key] ?? ''}
                 placeholder={
                   f.key.includes('credential') || f.key.endsWith('_key_ref')

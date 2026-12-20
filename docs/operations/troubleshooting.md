@@ -34,7 +34,7 @@ curl -sI --resolve "pickyour.ai:443:$GODADDY_HOST" https://pickyour.ai/   # expe
 | Missing `/assets/*.js` returns HTML instead of 404 | Fallback rewrote an asset path | Check the `RewriteCond %{REQUEST_URI} !^/assets/` rule |
 | Browser shows an old version after a deploy | Old `index.html` cached | `index.html` is `no-cache`, so a hard refresh fixes it. If Cloudflare shows `HIT` on HTML, someone added a cache rule. Remove it. |
 | Console: CSP blocked `img1.wsimg.com/...tccl.min.js`, an inline script, or `static.cloudflareinsights.com` | GoDaddy's origin traffic script / Cloudflare Web Analytics injection | Expected and harmless (blocked). To remove: GoDaddy support opt-out, or disable Cloudflare Web Analytics automatic setup. |
-| Console: CSP blocked something from our own bundle | App uses inline script or style, or a new origin | Site workstream requests a CSP change in HANDOFF.md. Don't loosen the CSP blindly. |
+| Console: CSP blocked something from our own bundle | App uses inline script or style, or a new origin | Request a CSP change as [release-procedure.md](release-procedure.md#changing-a-security-header-or-the-csp) describes. Don't loosen the CSP blindly. |
 | AutoSSL renewal failing | `.well-known` blocked or redirected | `.htaccess` must keep `RewriteRule ^(\.well-known|cgi-bin)(/|$) - [L]` first. Deploys never touch `.well-known`. |
 | `timed out waiting for release lock` | Another release operation is running or stuck | Wait. A stale lock clears when its SSH session ends (`flock` on fd 9). |
 | Two deploys queued | Expected | The `production` concurrency group runs them one at a time. A newer pending run replaces an older pending one. |

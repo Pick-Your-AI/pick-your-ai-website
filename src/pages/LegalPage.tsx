@@ -21,7 +21,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-15">2026-12-15</time>.
+        <time dateTime="2026-12-17">2026-12-17</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -145,16 +145,39 @@ export default function LegalPage() {
             <li>
               <strong>What it does not read.</strong> The bot does not read direct messages, voice,
               or your other Discord servers. It reads message content only in threads of the
-              #resources channel (below). Elsewhere it reads only the pinned status posts it wrote
-              itself.
+              #resources channel (to check links, below), and, for /search, in pinned messages of
+              non-sensitive channels and in public knowledge channels that maintainers have
+              explicitly added to the search allowlist (none by default). Regular chat anywhere else
+              is never archived or logged.
+            </li>
+            <li>
+              <strong>/search.</strong> The /search command looks things up in a search index the
+              bot keeps in Cloudflare D1 and can rebuild at any time. The index holds Pick Your AI
+              GitHub documentation; for #resources, each curated link&apos;s address, the fetched
+              page&apos;s title, description and a short excerpt, and the thread name; channel and
+              thread names and pinned messages from non-sensitive channels; and messages from
+              allowlisted public knowledge channels only. It never indexes &quot;Still missing&quot;
+              status posts or lead, moderator, owner, internal or other sensitive channels. A
+              message deleted in Discord is removed from the index immediately; deleted channels and
+              threads, unpinned messages and channels taken off the allowlist drop out at the next
+              hourly sync. Cloudflare keeps restorable backups of the index for up to 30 days, after
+              which removed entries are gone.
+            </li>
+            <li>
+              <strong>How /search answers.</strong> Replies are private (only you see them) and show
+              only what you can already open in Discord and GitHub. Search is deterministic: no AI
+              model sees your query or the matched text. Raw queries are never logged; a query is
+              kept for 15 minutes so you can page through results, and is deleted within the hour
+              after that.
             </li>
             <li>
               <strong>#resources links.</strong> In #resources threads the bot reads each post to
               find its links. It removes posts without a link, and posts whose link is broken or
               belongs in another thread. It fetches each linked page and sends the page&apos;s
               address, title and a short excerpt, with the thread names, to TypeSafe, whose Jev
-              model judges whether the link fits the thread. Post text is never stored or logged.
-              The links wait in a queue for at most a day until they are checked.
+              model judges whether the link fits the thread. The text of your post is never stored
+              or logged; only the link details above, with the thread name, go into the /search
+              index. The links wait in a queue for at most a day until they are checked.
             </li>
             <li>
               <strong>How links are made.</strong> A Discord account is linked to a GitHub username
