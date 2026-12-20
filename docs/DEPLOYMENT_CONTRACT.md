@@ -13,7 +13,8 @@ This is the interface between the site build (this repository's `ci.yml`, owned 
 
 ## Output: `dist/`
 
-- `index.html` — SPA entry. All client routes are history-API routes and need an Apache fallback to `/index.html`.
+- `index.html` - SPA entry and fallback for unknown/dynamic routes (Apache fallback to `/index.html`). It carries no canonical, so fallback responses do not alias to `/`.
+- `<route>/index.html` for each non-root static route (`builder/`, `catalog/`, `compare/`, `templates/`, `methodology/`, `about/`, `team/`, `legal/`, `builds/`, `summary/`, `shared/`, `ascii-study/`) - prerendered copies of the SPA entry with that route's title, description, canonical, Open Graph/Twitter, and robots tags in the static HTML, so link previews from clients that do not run JavaScript show the page, not the homepage. Serving dependency: a real `<route>/` directory makes Apache `mod_dir` answer `GET /<route>` with `301 -> /<route>/` (`DirectorySlash`) unless operations first lands `DirectorySlash Off` plus an internal rewrite of an existing directory request to `<dir>/index.html` ahead of the SPA fallback in the operations-owned `.htaccess`. That keeps the no-slash canonical/`og:url`/sitemap form; without it `scripts/deploy/verify-live.sh` step 4 (no redirect following, requires `200`) fails and the deploy rolls back, so this output must not reach production before that operations change. `route-heads.json` records the emitted routes and heads; `scripts/check-dist.mjs` verifies each file and `sitemap.xml` against it.
 - `version.json`:
 
   ```json
