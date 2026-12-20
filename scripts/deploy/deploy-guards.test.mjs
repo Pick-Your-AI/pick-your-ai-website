@@ -117,10 +117,14 @@ test('check-not-older: refuses a commit older than the live one, allows newer or
 
     const nonGitDir = await mkdtemp(join(tmpdir(), 'pyai-order-nogit-'));
     try {
-      const noGit = spawnSync('bash', [repoFile('scripts/deploy/check-not-older.sh'), newer, older], {
-        cwd: nonGitDir,
-        encoding: 'utf8',
-      });
+      const noGit = spawnSync(
+        'bash',
+        [repoFile('scripts/deploy/check-not-older.sh'), newer, older],
+        {
+          cwd: nonGitDir,
+          encoding: 'utf8',
+        },
+      );
       assert.equal(noGit.status, 1);
       assert.match(noGit.stdout, /^::error title=Commit order check failed::/m);
     } finally {
@@ -145,7 +149,11 @@ test('deploy workflow: ordered runs, authorisation job, and an order check befor
   assert.match(wf.jobs.ci.if, /needs\.authorize\.outputs\.allowed == 'true'/, 'ci');
 
   assert.match(wf.jobs.authorize.steps.at(-1).run, /scripts\/deploy\/authorize-run\.sh/);
-  assert.equal(wf.jobs.authorize.steps.at(-1).env.RUN_ATTEMPT, '${{ github.run_attempt }}', 'authorize');
+  assert.equal(
+    wf.jobs.authorize.steps.at(-1).env.RUN_ATTEMPT,
+    '${{ github.run_attempt }}',
+    'authorize',
+  );
   for (const name of ['deploy', 'rollback']) {
     const job = wf.jobs[name];
     assert.ok([job.needs].flat().includes('authorize'), name);
