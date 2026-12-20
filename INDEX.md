@@ -142,6 +142,8 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`scripts/deploy/`](scripts/deploy/): Deploy, live admission, and live verification scripts; owned by the operations workstream.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): CI quality, test, build, browser, and audit gates.
 - [`.github/workflows/pullfrog.yml`](.github/workflows/pullfrog.yml): Pullfrog review workflow.
+- [`.github/workflows/pullfrog-routine.yml`](.github/workflows/pullfrog-routine.yml): Runs targeted reviews of pull request changes and publishes code findings.
+- [`.github/workflows/pullfrog-final.yml`](.github/workflows/pullfrog-final.yml): Runs independent reviews of the merge candidate and reports the final verdict.
 - [`.github/workflows/pullfrog-specialists.yml`](.github/workflows/pullfrog-specialists.yml): Pullfrog specialist reviews pilot.
 - [`.github/workflows/deploy-production.yml`](.github/workflows/deploy-production.yml): Production deploy from `main` with manual redeploy and rollback.
 - [`.github/workflows/e2e-live.yml`](.github/workflows/e2e-live.yml): Read-only Playwright checks against the live site after a deploy, daily and on demand.
