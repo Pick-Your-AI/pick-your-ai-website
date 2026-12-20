@@ -10,7 +10,12 @@ import { parse } from 'yaml';
 const repoFile = (name) => fileURLToPath(new URL(`../../${name}`, import.meta.url));
 
 function authorize(env) {
-  const base = { PATH: process.env.PATH, REF: 'refs/heads/main', ACTOR: 'merger' };
+  const base = {
+    PATH: process.env.PATH,
+    REF: 'refs/heads/main',
+    ACTOR: 'merger',
+    RUN_ATTEMPT: '1',
+  };
   return spawnSync('bash', [repoFile('scripts/deploy/authorize-run.sh')], {
     env: { ...base, ...env },
     encoding: 'utf8',
@@ -39,12 +44,21 @@ test('authorize: an unlisted dispatcher or re-runner fails visibly instead of sk
     { EVENT_NAME: 'workflow_dispatch', ACTOR: 'carol', TRIGGERING_ACTOR: 'carol' },
     { EVENT_NAME: 'workflow_dispatch', ACTOR: 'al', TRIGGERING_ACTOR: 'al' },
     { EVENT_NAME: 'push', ACTOR: 'merger', TRIGGERING_ACTOR: 'carol' },
+    { EVENT_NAME: 'push', ACTOR: 'merger', TRIGGERING_ACTOR: 'merger', RUN_ATTEMPT: '2' },
   ];
   for (const c of cases) {
     const r = authorize({ ...c, DEPLOY_DISPATCHERS: 'alice, bob' });
     assert.equal(r.status, 1, JSON.stringify(c));
     assert.match(r.stdout, /^::error .*not in the DEPLOY_DISPATCHERS/m);
   }
+  const allowedRerun = authorize({
+    EVENT_NAME: 'push',
+    ACTOR: 'alice',
+    TRIGGERING_ACTOR: 'alice',
+    RUN_ATTEMPT: '2',
+    DEPLOY_DISPATCHERS: 'alice, bob',
+  });
+  assert.equal(allowedRerun.status, 0, allowedRerun.stdout + allowedRerun.stderr);
   const empty = authorize({
     EVENT_NAME: 'workflow_dispatch',
     TRIGGERING_ACTOR: 'alice',
@@ -92,7 +106,26 @@ test('check-not-older: refuses a commit older than the live one, allows newer or
     assert.equal(check(newer, older).status, 0);
     assert.equal(check(newer, newer).status, 0);
     assert.equal(check(newer, '').status, 0);
-    assert.equal(check(newer, 'f'.repeat(40)).status, 0);
+
+    const unknownLive = check(newer, 'f'.repeat(40));
+    assert.equal(unknownLive.status, 1);
+    assert.match(unknownLive.stdout, /^::error title=Commit order check failed::/m);
+
+    const unknownTarget = check('e'.repeat(40), newer);
+    assert.equal(unknownTarget.status, 1);
+    assert.match(unknownTarget.stdout, /^::error title=Commit order check failed::/m);
+
+    const nonGitDir = await mkdtemp(join(tmpdir(), 'pyai-order-nogit-'));
+    try {
+      const noGit = spawnSync('bash', [repoFile('scripts/deploy/check-not-older.sh'), newer, older], {
+        cwd: nonGitDir,
+        encoding: 'utf8',
+      });
+      assert.equal(noGit.status, 1);
+      assert.match(noGit.stdout, /^::error title=Commit order check failed::/m);
+    } finally {
+      await rm(nonGitDir, { recursive: true, force: true });
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -112,6 +145,7 @@ test('deploy workflow: ordered runs, authorisation job, and an order check befor
   assert.match(wf.jobs.ci.if, /needs\.authorize\.outputs\.allowed == 'true'/, 'ci');
 
   assert.match(wf.jobs.authorize.steps.at(-1).run, /scripts\/deploy\/authorize-run\.sh/);
+  assert.equal(wf.jobs.authorize.steps.at(-1).env.RUN_ATTEMPT, '${{ github.run_attempt }}', 'authorize');
   for (const name of ['deploy', 'rollback']) {
     const job = wf.jobs[name];
     assert.ok([job.needs].flat().includes('authorize'), name);
@@ -128,6 +162,7 @@ test('deploy workflow: ordered runs, authorisation job, and an order check befor
     const ssh = jobSteps.findIndex((s) => /setup-ssh\.sh/.test(s.run ?? ''));
     assert.ok(check >= 0 && check < ssh, `${name}: own authorize check before Configure SSH`);
     assert.equal(jobSteps[check].env.TRIGGERING_ACTOR, '${{ github.triggering_actor }}', name);
+    assert.equal(jobSteps[check].env.RUN_ATTEMPT, '${{ github.run_attempt }}', name);
     assert.equal(jobSteps[check].env.DEPLOY_DISPATCHERS, '${{ vars.DEPLOY_DISPATCHERS }}', name);
     // Nothing before the check may read a secret.
     assert.doesNotMatch(JSON.stringify(jobSteps.slice(0, check)), /secrets\./, name);

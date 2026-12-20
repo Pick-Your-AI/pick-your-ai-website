@@ -55,6 +55,7 @@ jobs:
           REF: ${{ github.ref }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
           DEPLOY_DISPATCHERS: ${{ vars.DEPLOY_DISPATCHERS }}
         run: bash scripts/deploy/authorize-run.sh
     outputs:
@@ -94,6 +95,7 @@ jobs:
           REF: ${{ github.ref }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
           DEPLOY_DISPATCHERS: ${{ vars.DEPLOY_DISPATCHERS }}
         run: bash scripts/deploy/authorize-run.sh
 
@@ -205,6 +207,7 @@ jobs:
           REF: ${{ github.ref }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
           DEPLOY_DISPATCHERS: ${{ vars.DEPLOY_DISPATCHERS }}
         run: bash scripts/deploy/authorize-run.sh
 

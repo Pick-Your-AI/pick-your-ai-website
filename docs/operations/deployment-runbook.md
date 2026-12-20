@@ -7,7 +7,7 @@
 | Push to `main` (every merged PR) | CI → build → deploy → verify. Fully automatic. |
 | `workflow_dispatch` on `main`, `rollback_to` empty | Redeploys the current `main` commit (CI runs again first). |
 | `workflow_dispatch` on `main`, `rollback_to=<sha>` | Re-activates a retained release, then verifies it. No build. See [backup-and-rollback.md](backup-and-rollback.md). |
-| Dispatch or re-run by someone not in `DEPLOY_DISPATCHERS` | Never deploys or rolls back. The `authorize` job fails, so the run ends red with the reason in its annotation. Only a merge to `main`, run as the merging user, deploys without the allowlist. The list is comma-separated logins; spaces around them are ignored and case does not matter. |
+| Dispatch or re-run by someone not in `DEPLOY_DISPATCHERS` | Never deploys or rolls back. The `authorize` job fails, so the run ends red with the reason in its annotation. Only the first attempt (`run_attempt == 1`) of a merge to `main`, run as the merging user, deploys without the allowlist; re-runs (even by the original merging user) require `DEPLOY_DISPATCHERS`. The list is comma-separated logins; spaces around them are ignored and case does not matter. |
 | PRs, feature branches, dispatch on any other ref | Never deploy. The `authorize` job fails on any ref but `refs/heads/main`, the `deploy` and `rollback` jobs require it too, and the `production` environment only admits `main`. |
 
 ## Workflow: `.github/workflows/deploy-production.yml`
@@ -22,7 +22,7 @@ Whole runs share the workflow-level concurrency group `deploy-production-runs` (
    3. `scripts/deploy/setup-ssh.sh` writes the key and pinned host keys from secrets, defines the `pyai-prod` alias, and tests login. Nothing is echoed.
    4. Upload. `remote-release.sh prepare <sha>` seeds `~/pickyour-releases/.incoming-<sha>` from the live release. `rsync --delete` from `dist/` then sends only what changed, and `finalize` renames the directory to `~/pickyour-releases/<sha>`.
    5. `validate <sha>` checks for `index.html`, `.htaccess`, `assets/*.js`, that every `/assets/...` referenced by `index.html` is present, and that `version.json` is stamped with this SHA.
-   6. Order check. `scripts/deploy/check-not-older.sh` reads the live sha from `status`, fetches `main`, and fails the step when `<sha>` is an ancestor of the live release. A newer commit is then already live, and the older one is not activated. Nothing on the host changes and no restore runs. To go back on purpose, use `rollback_to`, which skips this check.
+   6. Order check. `scripts/deploy/check-not-older.sh` reads the live sha from `status`, fetches `main`, and fails closed if `<sha>` is an ancestor of the live release or if either commit cannot be resolved or ordered in git history. When it refuses, the live docroot is unchanged and no restore runs (the uploaded release directory stays inert under `~/pickyour-releases/<sha>` until pruned). To go back on purpose, use `rollback_to`, which skips this check.
    7. `activate <sha>`:
       - takes a host-side `flock` (a second safety net beside the GitHub concurrency group)
       - records what is live in `.state/restore`
