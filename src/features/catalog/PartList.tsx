@@ -248,14 +248,14 @@ export function PartList({
       .includes(query);
   });
 
-  const value = (r: Row, key: string): string | number => {
+  const value = (r: Row, key: string): string | number | null => {
     if (key === 'name') return r.item.name.toLowerCase();
-    if (key === 'cost') return r.price.amount === null ? Infinity : Number(r.price.amount);
+    if (key === 'cost') return r.price.amount === null ? null : Number(r.price.amount);
     if (key === 'outcome') return VERDICT_RANK[r.verdict];
     if (key === 'kind') return KIND_LABELS[r.item.kind];
     if (key.startsWith('spec:')) {
       const v = specValue(r.item, key.slice(5));
-      if (v === undefined || v === null) return Infinity; // unknown values sort last
+      if (v === undefined || v === null) return null;
       if (Array.isArray(v)) return v.length;
       if (typeof v === 'boolean') return v ? 1 : 0;
       if (typeof v === 'number') return v;
@@ -272,7 +272,13 @@ export function PartList({
     } else {
       const av = value(a, sort);
       const bv = value(b, sort);
-      cmp = av < bv ? -1 : av > bv ? 1 : a.item.name.localeCompare(b.item.name);
+      // Missing prices and specs stay last in both directions.
+      if (av === null || bv === null) {
+        if (av !== bv) return av === null ? 1 : -1;
+      } else {
+        cmp = av < bv ? -1 : av > bv ? 1 : 0;
+      }
+      if (cmp === 0) cmp = a.item.name.localeCompare(b.item.name);
       if (dir === 'desc') cmp = -cmp;
     }
     return cmp;
