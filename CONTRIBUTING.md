@@ -65,7 +65,9 @@ Access levels were read back from GitHub on 2026-12-14; current team and reposit
 
 Edit [INDEX.md](INDEX.md) when a definition moves. Give each local file one bullet with a matching path and link label. Run `npm test` to check paths, identifiers, glossary citations, and the export.
 
-On vocabulary changes, CI checks the pinned dictionary and offers a `website-index` patch when the [Knowledge Base hand-back](https://github.com/Pick-Your-AI/pick-your-ai-knowledge-base/blob/main/vocab/pick-your-ai-website.yaml) differs. These cross-repository checks are advisory. Review the patch against the website revision being handed back. Run `git apply website-index.patch` from the Knowledge Base root, then review the diff in the existing hand-back PR.
+On vocabulary changes, CI checks the pinned dictionary and offers a `website-index` patch when the [Knowledge Base hand-back](https://github.com/Pick-Your-AI/pick-your-ai-knowledge-base/blob/main/vocab/pick-your-ai-website.yaml) differs. These cross-repository checks are advisory.
+
+Preview the patch in the pull request’s **CI** run. After merge, download the artifact from **Deploy production** for the merged revision. Review the source commit and the changed rows, then run `git apply website-index.patch` from the Knowledge Base root. Review the diff in the existing hand-back PR.
 
 If that branch has its own edits, generate the patch against the local Knowledge Base checkout instead. From the website root, with the other checkout at `../Knowledge-Base`, run
 
