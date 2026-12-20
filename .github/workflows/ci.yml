@@ -38,12 +38,11 @@ jobs:
       - run: npm run typecheck
       - name: Verify vendored contract against pinned upstream SHA
         run: npm run contracts:verify -- --upstream
-      - name: Generated contract types are up to date
-        run: |
-          if [ -f scripts/generate-contract-types.mjs ]; then
-            npm run contracts:types
-            git diff --exit-code -- src/contracts/generated
-          fi
+      # Regenerates every output declared in contracts/GENERATED_INVENTORY.json in an isolated
+      # directory, twice, and compares paths and bytes (#448). The step above owns upstream vendor
+      # integrity; here any vendored-byte finding is labelled upstream-vendor, apart from local drift.
+      - name: Generated outputs are fresh (local generation)
+        run: npm run contracts:inventory && npm run contracts:freshness
       - name: Check shared vocabulary and prepare the Knowledge Base update (advisory)
         id: handback
         # On main the deploy workflow calls CI. Publish once there even if standalone push CI is disabled.
