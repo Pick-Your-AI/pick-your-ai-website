@@ -121,6 +121,9 @@
   border-top: 0;
   border-radius: 0;
 }
+.pt-card-sort {
+  display: none;
+}
 .pbar-field {
   display: flex;
   align-items: center;
@@ -191,12 +194,6 @@
   flex-wrap: wrap;
 }
 /*
- * The headline grows from one line ("5 required components missing") to three once an evaluation
- * lands ("Incomplete — 0 of 4 required choices made …"), and because the strip wraps, that pushed the
- * whole parts table down by ~32 px on mobile. Reserve the taller state so the row count of the page
- * is stable while that async result arrives.
- */
-/*
  * The one next step. Its own full-width row, because the status strip is a flex row whose stats
  * squeeze a long sentence into 320px and clip it; guidance must never be clipped.
  */
@@ -236,6 +233,12 @@
 .pnext-go {
   flex: none;
 }
+/*
+ * The headline grows from one line ("5 required components missing") to several once an
+ * evaluation lands ("Incomplete — required choices are still open" plus its detail), and because
+ * the strip wraps, that pushed the whole parts table down by ~32 px on mobile. Reserve the taller
+ * state so the row count of the page is stable while that async result arrives.
+ */
 @media (max-width: 700px) {
   .pstatus-main {
     min-height: calc(4 * 1.45em + 22px);
@@ -1406,6 +1409,18 @@ html.light .pnotice-fail {
   }
   .pt thead {
     display: none;
+  }
+  .pt-card-sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 100%;
+    min-width: 0;
+    font: 600 13px var(--body);
+  }
+  .pt-card-sort select {
+    min-width: 0;
+    flex: 1;
   }
   .pt tbody,
   .pt tr {

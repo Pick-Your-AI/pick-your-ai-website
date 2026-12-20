@@ -29,6 +29,7 @@ Rules:
 | `PYAI_COMMIT_SHA` | `GITHUB_SHA`, then `git rev-parse HEAD` | Stamped into `version.json`. CI sets it to `${{ github.sha }}`. |
 | `VITE_DATA_MODE` | `fixture` | `fixture` or `http` |
 | `VITE_API_BASE_URL` | empty | Only used in `http` mode. If set to another origin, `connect-src` in `public/.htaccess` must allow it. |
+| `VITE_TEAM_API_URL` | `https://bridge.pickyour.ai` | Base URL of the Discord bridge that serves `/team.json` for the Team page. `img-src` and `connect-src` in `public/.htaccess` must allow this origin, so change both in the same release. |
 
 ## Script inputs
 

@@ -6,8 +6,11 @@ import { Link } from 'react-router';
 import { PageHeader } from '../components/layout';
 import { Notice } from '../components/feedback';
 import { teamApiUrl } from '../data/team';
+import { CrmConsentControl } from '../components/crm';
+import { CRM_ORIGIN } from '../lib/crm-tracking';
 
 const TEAM_HOST = new URL(teamApiUrl()).host;
+const CRM_HOST = new URL(CRM_ORIGIN).host;
 
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const ORG_URL = 'https://github.com/Pick-Your-AI';
@@ -18,7 +21,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-13">2026-12-13</time>.
+        <time dateTime="2026-12-17">2026-12-17</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -34,8 +37,9 @@ export default function LegalPage() {
               <strong>No accounts.</strong> You do not sign up or sign in.
             </li>
             <li>
-              <strong>No cookies, analytics or trackers.</strong> The site loads no analytics,
-              advertising or third-party scripts. Typefaces are self-hosted.
+              <strong>No cookies, analytics or trackers by default.</strong> The site loads no
+              analytics, advertising or third-party scripts unless you turn on CRM recognition,
+              described below. Typefaces are self-hosted.
             </li>
             <li>
               <strong>Browser storage and API requests.</strong> By default, builds are saved in
@@ -71,6 +75,22 @@ export default function LegalPage() {
               host, that host can also observe connection and request metadata, including the client
               IP address and requested API routes, and may log it. This notice does not assert a
               particular retention policy for either host.
+            </li>
+            <li id="crm">
+              <strong>Optional CRM recognition.</strong> Off unless you turn it on. If you arrive
+              from one of our emails, the site asks once whether it may load the script of our CRM
+              (Mautic, at <code className="mono">{CRM_HOST}</code>). If you allow it, that script
+              sets cookies and browser storage, records the pages you visit on this site, and can
+              show a short note meant for you. Pages opened from a share link are not recorded, so a
+              shared build stays in your browser. The CRM links these visits to the contact record
+              we hold for you, which is how we know what to show. Turning it off stops the script
+              from the next page load and removes what it stored on this site. Forms and pages on{' '}
+              <code className="mono">{CRM_HOST}</code> have their own{' '}
+              <a className="text-link" href={`${CRM_ORIGIN}/privacy`}>
+                privacy notice for contacts
+              </a>
+              .
+              <CrmConsentControl />
             </li>
           </ul>
         </section>
@@ -125,16 +145,39 @@ export default function LegalPage() {
             <li>
               <strong>What it does not read.</strong> The bot does not read direct messages, voice,
               or your other Discord servers. It reads message content only in threads of the
-              #resources channel (below). Elsewhere it reads only the pinned status posts it wrote
-              itself.
+              #resources channel (to check links, below), and, for /search, in pinned messages of
+              non-sensitive channels and in public knowledge channels that maintainers have
+              explicitly added to the search allowlist (none by default). Regular chat anywhere else
+              is never archived or logged.
+            </li>
+            <li>
+              <strong>/search.</strong> The /search command looks things up in a search index the
+              bot keeps in Cloudflare D1 and can rebuild at any time. The index holds Pick Your AI
+              GitHub documentation; for #resources, each curated link&apos;s address, the fetched
+              page&apos;s title, description and a short excerpt, and the thread name; channel and
+              thread names and pinned messages from non-sensitive channels; and messages from
+              allowlisted public knowledge channels only. It never indexes &quot;Still missing&quot;
+              status posts or lead, moderator, owner, internal or other sensitive channels. A
+              message deleted in Discord is removed from the index immediately; deleted channels and
+              threads, unpinned messages and channels taken off the allowlist drop out at the next
+              hourly sync. Cloudflare keeps restorable backups of the index for up to 30 days, after
+              which removed entries are gone.
+            </li>
+            <li>
+              <strong>How /search answers.</strong> Replies are private (only you see them) and show
+              only what you can already open in Discord and GitHub. Search is deterministic: no AI
+              model sees your query or the matched text. Raw queries are never logged; a query is
+              kept for 15 minutes so you can page through results, and is deleted within the hour
+              after that.
             </li>
             <li>
               <strong>#resources links.</strong> In #resources threads the bot reads each post to
               find its links. It removes posts without a link, and posts whose link is broken or
               belongs in another thread. It fetches each linked page and sends the page&apos;s
               address, title and a short excerpt, with the thread names, to TypeSafe, whose Jev
-              model judges whether the link fits the thread. Post text is never stored or logged.
-              The links wait in a queue for at most a day until they are checked.
+              model judges whether the link fits the thread. The text of your post is never stored
+              or logged; only the link details above, with the thread name, go into the /search
+              index. The links wait in a queue for at most a day until they are checked.
             </li>
             <li>
               <strong>How links are made.</strong> A Discord account is linked to a GitHub username

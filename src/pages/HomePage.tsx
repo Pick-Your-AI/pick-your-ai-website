@@ -14,6 +14,7 @@ import { STARTERS, type Starter } from '../data/fixture/starters';
 import { itemPrice, costShort } from '../lib/item-cost';
 import { LAYERS } from '../lib/layers';
 import { Icon, type IconName } from '../components/icon';
+import { CrmNoteSlot } from '../components/crm';
 
 const STARTER_STYLE: Record<string, { icon: IconName; tone: string }> = {
   'api-support-chat': { icon: 'message', tone: '' },
@@ -497,6 +498,7 @@ export default function HomePage() {
   return (
     <div className="app-page">
       <Hero />
+      <CrmNoteSlot />
       <StatsBand />
       <Templates />
       <CatalogRows />
