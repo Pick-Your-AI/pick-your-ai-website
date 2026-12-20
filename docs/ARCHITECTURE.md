@@ -56,7 +56,7 @@ The website does **not** own compatibility policy. `src/domain/evaluator.ts` int
 
 ## State management
 
-- **Server/data state** lives in TanStack Query. Catalog, graph, ruleset and pricebook use `staleTime: Infinity` because they are immutable. Build-derived queries are keyed by revision.
+- **Server/data state** lives in TanStack Query. Catalog, graph, ruleset and pricebook use `staleTime: Infinity` because they are immutable. Build-derived queries are keyed by build ID and revision. Shared links and files can reuse both with different selections. Each decoded preview gets a separate cache key and starts without the previous preview’s pricing, capacity or compatibility results.
 - **Current draft** lives in `BuilderProvider` (React state). The `pyai.currentBuildId` key points at the draft in `LocalBuildRepository` (`pyai.build.<id>`, `pyai.builds.index`).
 - **Saved-build admission** binds each stored head to its requested browser key before reads, listing or revision checks. Foreign or malformed records remain untouched on save, including unconditional saves; My Builds retains their original identity as an unreadable entry. Unreadable indexes are reported instead of replaced with an empty list, and saves/removals read the index before mutating records.
 - **Save acknowledgements** advance the HTTP revision queue after response identity/revision validation even if browser bookkeeping fails. Transient `BuildSaveResult.cacheWarning` diagnostics are displayed in the builder and cleared after a successful cache update; acknowledged duplicates remain available for recovery JSON export on My Builds. HTTP failures and local-only storage failures still reject. Multi-key browser writes are not transactional.

@@ -164,7 +164,7 @@ function SharedPreview({
   const catalog = useCatalog();
   const ruleset = useRuleset();
   const graph = useGraph();
-  const analysis = useBuildAnalysis(build);
+  const analysis = useBuildAnalysis(build, 'preview');
   const { startNew } = useBuilder();
   const { mode } = useData();
   const navigate = useNavigate();
