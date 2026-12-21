@@ -29,7 +29,7 @@ The zone also holds mail records (MX, SPF, DKIM, DMARC and `mail.pickyour.ai`; s
 | Hop | Certificate | Notes |
 |---|---|---|
 | Browser → Cloudflare | Cloudflare Universal SSL, `*.pickyour.ai, pickyour.ai` (Let's Encrypt), expires 2027-01-14, auto-renews | Minimum TLS 1.2, TLS 1.3 on |
-| Cloudflare → origin | cPanel AutoSSL (Let's Encrypt), `pickyour.ai, www.pickyour.ai`, expires 2027-01-14, auto-renews | Validated by Cloudflare only in SSL mode **Full (strict)**, which was the recorded mode on 2026-10-16. On 2026-12-09 the zone read **Full**, which does not validate the certificate ([details](#companion-subdomain-leaderboardpickyourai)). Re-check the mode before relying on this row. |
+| Cloudflare → origin | cPanel AutoSSL (Let's Encrypt), `pickyour.ai, www.pickyour.ai`, expires 2027-01-14, auto-renews | Zone SSL mode is **Full** (read 2026-12-17; also read as **Full** on 2026-12-09, vs **Full (strict)** recorded on 2026-10-16). **Full** encrypts to the origin without validating the certificate, so an expired AutoSSL certificate will not trigger a 526 at the edge. |
 
 The table above predates the `bridge` record (2026-12-14) and is out of date. Automated review of [#461](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/461) reported on 2026-12-16 that `pickyour.ai` and `bridge.pickyour.ai` now get a Google Trust Services certificate (`pickyour.ai, bridge.pickyour.ai, *.bridge.pickyour.ai`, expires 2027-02-12) and `www.pickyour.ai` gets the Let's Encrypt `*.pickyour.ai` wildcard (expires 2027-03-07). Those values were not re-read for this file, so replace the browser row with one row per hostname group from a fresh probe: `openssl s_client -connect <host>:443 -servername <host> </dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName`.
 
@@ -69,7 +69,7 @@ Changed 2026-12-04.
 
 - **Before:** the origin served the site to any client. A `curl --resolve` request straight to the origin IP was answered by the origin itself, so anyone who knew the IP could skip Cloudflare's WAF, rate limiting and caching.
 - **After:** `public/.htaccess` returns 403 unless the TCP peer (`CONN_REMOTE_ADDR`) is inside one of Cloudflare's published ranges. Matching on the peer rather than `REMOTE_ADDR` keeps it working if the host ever restores visitor IPs from `CF-Connecting-IP`, and means a forged header cannot pass. `/.well-known/` and `/cgi-bin/` are exempt, so AutoSSL renewal is unchanged.
-- **Why not a firewall:** Web Hosting Ultimate is shared hosting. There is no root, iptables or CSF access, and cPanel's IP Blocker can only deny addresses, not allow a list.
+- **Why not the host firewall:** Web Hosting Ultimate is shared hosting. The host runs a server-level firewall, but there is no root, iptables, CSF, or host-firewall configuration access, and cPanel's IP Blocker can only deny addresses, not allow a list.
 - **Limits:** the origin still accepts the connection and completes TLS before refusing, so this does not absorb a volumetric attack on the IP. The list must follow https://www.cloudflare.com/ips/; the comment above the rules records the API etag it was taken from. If Cloudflare adds a range and the list lags, visitors served through that range get 403.
 - **Debugging the origin:** direct requests are refused by design. Go through Cloudflare with a cache-busting query string, or use SSH.
 

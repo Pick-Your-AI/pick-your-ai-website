@@ -1,5 +1,5 @@
 # PickYour.AI — Apache config for the static SPA (owned by operations, see docs/operations/).
-# Served from the cPanel addon docroot public_html/pickyour.ai behind Cloudflare (Full strict).
+# Served from the cPanel addon docroot public_html/pickyour.ai behind Cloudflare (SSL mode Full, zone read 2026-12-17).
 # Requires mod_rewrite, mod_headers, mod_expires; all verified present on the host 2026-10-16.
 
 Options -Indexes -MultiViews
@@ -17,10 +17,11 @@ AddType image/svg+xml .svg
 
   # Origin lock: only Cloudflare's edge may fetch the site. A request that reaches this folder any
   # other way (the origin IP with a pickyour.ai Host header, curl --resolve, or another hostname
-  # mapped to this folder) gets 403. Shared hosting has no firewall, so this is the closest
-  # equivalent. CONN_REMOTE_ADDR is the TCP peer: the check holds whether or not Apache restores the
-  # visitor IP from CF-Connecting-IP, and a forged header cannot pass it. .well-known and cgi-bin
-  # (rule above) stay reachable so AutoSSL keeps renewing. See docs/operations/dns-and-ssl.md.
+  # mapped to this folder) gets 403. The host's server-level firewall cannot be configured from
+  # shared hosting, so the Cloudflare-only lock is done here. CONN_REMOTE_ADDR is the TCP peer:
+  # the check holds whether or not Apache restores the visitor IP from CF-Connecting-IP, and a
+  # forged header cannot pass it. .well-known and cgi-bin (rule above) stay reachable so AutoSSL
+  # keeps renewing. See docs/operations/dns-and-ssl.md.
   # Ranges: https://www.cloudflare.com/ips/ (api.cloudflare.com/client/v4/ips etag
   # 38f79d050aa027e3be3865e495dcc9bc, 2026-12-04). If Cloudflare adds a range, add it here too,
   # or visitors routed through it get 403.
