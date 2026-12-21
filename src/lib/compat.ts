@@ -7,7 +7,7 @@
  * treated as compatible. The failing rule ids are kept so a card can say *why*, not just that.
  */
 import { useQueries } from '@tanstack/react-query';
-import { kindDef, type BuildSnapshot, type ComponentKind } from '../contracts';
+import { kindDef, type BuildSnapshot, type CatalogItem, type ComponentKind } from '../contracts';
 import { nextRole } from '../domain/build';
 import type { CompatibleOption } from '../data/types';
 import { useData } from '../app/data-context';
@@ -15,7 +15,9 @@ import { useData } from '../app/data-context';
 export type CompatOption = CompatibleOption;
 export type VerdictMap = ReadonlyMap<string, CompatOption>;
 
-export const verdictKey = (kind: ComponentKind, itemId: string) => `${kind}|${itemId}`;
+// An item ID can survive a catalog update. Its previous verdict cannot.
+const verdictKey = (kind: ComponentKind, id: string, version: string) =>
+  JSON.stringify([kind, id, version]);
 
 /** Independent kind queries retain successful verdicts while failed kinds can retry. */
 export function useCompatByKind(
@@ -42,7 +44,10 @@ export function useCompatByKind(
   const map = new Map<string, CompatOption>();
   queries.forEach((query, index) => {
     for (const option of query.data ?? []) {
-      map.set(verdictKey(unique[index]!, option.catalog_item_id), option);
+      map.set(
+        verdictKey(unique[index]!, option.catalog_item_id, option.catalog_item_version),
+        option,
+      );
     }
   });
   const failed = queries.filter((query) => query.isError);
@@ -55,12 +60,14 @@ export function useCompatByKind(
   };
 }
 
-/** Verdict for one item, defaulting to `unknown` while the evaluation is in flight. */
-export function verdictFor(map: VerdictMap | undefined, kind: ComponentKind, itemId: string) {
-  return map?.get(verdictKey(kind, itemId))?.verdict ?? 'unknown';
+/** Unknown until the displayed version has been evaluated. */
+export function verdictFor(map: VerdictMap | undefined, item: CatalogItem) {
+  return map?.get(verdictKey(item.kind, item.id, item.version))?.verdict ?? 'unknown';
 }
 
-/** Full option (verdict + failing rule ids) for one item, if it has been evaluated. */
-export function optionFor(map: VerdictMap | undefined, kind: ComponentKind, itemId: string) {
-  return map?.get(verdictKey(kind, itemId));
+/** Match a candidate within a single kind's options. */
+export function optionFor(options: readonly CompatOption[] | undefined, item: CatalogItem) {
+  return options?.find(
+    (option) => option.catalog_item_id === item.id && option.catalog_item_version === item.version,
+  );
 }

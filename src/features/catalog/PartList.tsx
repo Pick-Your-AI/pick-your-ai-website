@@ -214,7 +214,7 @@ export function PartList({
 
   const rows: Row[] = pool.map((item) => ({
     item,
-    verdict: verdictFor(compat.data, item.kind, item.id),
+    verdict: verdictFor(compat.data, item),
     price: itemPrice(
       item,
       build,

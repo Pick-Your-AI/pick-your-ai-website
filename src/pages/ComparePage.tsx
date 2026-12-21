@@ -34,12 +34,13 @@ import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useCatalog, useCompatibleOptions, usePricebook } from '../app/queries';
 import { BILLING_LABELS, idToSlug, slugToId } from '../lib/catalog-view';
+import { optionFor } from '../lib/compat';
 import { itemPrice } from '../lib/item-cost';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../lib/layers';
 import { formatValue, humanize, specFields } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, useToast } from '../components/feedback';
 import { Icon } from '../components/icon';
-import { CompatChip, Money, PartsHead, type Verdict } from '../components/parts';
+import { CompatChip, Money, PartsHead } from '../components/parts';
 import { OutcomeBadge, type Outcome } from '../components/status';
 import { costHeadline, formatMoney } from '../features/builder/analysis';
 
@@ -671,8 +672,7 @@ function FitCell({ item }: { item: CatalogItem }) {
   if (options.isError) return <span className="pchip pchip-unknown">Could not check</span>;
   if (!options.data || options.isPlaceholderData)
     return <span className="cmp-empty">Checking…</span>;
-  const verdict = (options.data.find((o) => o.catalog_item_id === item.id)?.verdict ??
-    'unknown') as Verdict;
+  const verdict = optionFor(options.data, item)?.verdict ?? 'unknown';
   return <CompatChip verdict={verdict} />;
 }
 
