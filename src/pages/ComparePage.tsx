@@ -810,6 +810,19 @@ interface SelectionDiff {
   a?: Selection;
   b?: Selection;
   change: ChangeKind;
+  changedFields: string[];
+}
+
+function changedSettings(a: Selection, b: Selection): string[] {
+  const before = a.settings as Record<string, unknown>;
+  const after = b.settings as Record<string, unknown>;
+  // Clearing and re-entering a field can move it to the end of the object.
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  const fields = [...keys]
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map(humanize);
+  if (a.enabled !== b.enabled) fields.unshift('Enabled');
+  return fields;
 }
 
 function diffSelections(a: BuildSnapshot, b: BuildSnapshot): SelectionDiff[] {
@@ -822,6 +835,7 @@ function diffSelections(a: BuildSnapshot, b: BuildSnapshot): SelectionDiff[] {
     const sb = mapB.get(k);
     const ref = (sa ?? sb)!;
     let change: ChangeKind = 'unchanged';
+    let changedFields: string[] = [];
     if (!sa) change = 'added';
     else if (!sb) change = 'removed';
     else if (
@@ -829,12 +843,11 @@ function diffSelections(a: BuildSnapshot, b: BuildSnapshot): SelectionDiff[] {
       sa.catalog_item_version !== sb.catalog_item_version
     )
       change = 'changed';
-    else if (
-      sa.enabled !== sb.enabled ||
-      JSON.stringify(sa.settings) !== JSON.stringify(sb.settings)
-    )
-      change = 'settings';
-    out.push({ key: k, kind: ref.kind, role: ref.role, a: sa, b: sb, change });
+    else {
+      changedFields = changedSettings(sa, sb);
+      if (changedFields.length) change = 'settings';
+    }
+    out.push({ key: k, kind: ref.kind, role: ref.role, a: sa, b: sb, change, changedFields });
   }
   return out;
 }
@@ -979,6 +992,9 @@ function BuildDiff({ a, b }: { a: Side; b: Side }) {
                         <td data-label="B">{itemName(d.b)}</td>
                         <td data-label="Change">
                           <ChangeLabel change={d.change} />
+                          {d.changedFields.length > 0 && (
+                            <span className="pt-sub">{d.changedFields.join(', ')}</span>
+                          )}
                         </td>
                       </tr>
                     )),

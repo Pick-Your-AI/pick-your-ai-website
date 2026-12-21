@@ -16,7 +16,7 @@ import { assertContract } from '../../src/contracts/validation';
 import { DataContext } from '../../src/app/data-context';
 import { ToastProvider } from '../../src/components/feedback';
 import { createFixtureProviders } from '../../src/data/fixture/providers';
-import { createDraft } from '../../src/domain/build';
+import { createDraft, setEnabled, updateSettings } from '../../src/domain/build';
 import ComparePage from '../../src/pages/ComparePage';
 import { BY_ID, NOW, apiChat } from './scenarios';
 
@@ -30,9 +30,12 @@ function UrlProbe() {
   return <output data-testid="url">{location.search}</output>;
 }
 
-function show(path: string, omitFirstDescription = false, customLicenseComparison = false) {
+function show(
+  path: string,
+  { omitFirstDescription = false, customLicenseComparison = false, secondBuild = apiChat() } = {},
+) {
   const first = { ...apiChat(), revision: 1 };
-  const second = { ...first, revision: 2 };
+  const second = { ...secondBuild, revision: 2 };
   const draft = { ...createDraft(second), revisions: [first, second] };
   const providers = createFixtureProviders({ now: () => NOW });
   if (omitFirstDescription) {
@@ -71,7 +74,7 @@ function show(path: string, omitFirstDescription = false, customLicenseCompariso
     });
   }
   vi.spyOn(providers.builds, 'get').mockImplementation(async (id) =>
-    createDraft({ ...second, id }),
+    createDraft({ ...(id === 'build.test.a' ? first : second), id }),
   );
   vi.mocked(useBuilder).mockReturnValue({
     draft,
@@ -109,7 +112,7 @@ describe('component comparison', () => {
     'demo~workload~support-chat,demo~workload~document-qa',
     'demo~workload~document-qa,demo~workload~support-chat',
   ])('marks absent and present descriptions as different in either order: %s', async (ids) => {
-    show(`/compare?ids=${ids}`, true);
+    show(`/compare?ids=${ids}`, { omitFirstDescription: true });
     const table = await screen.findByRole('table');
     const row = within(table).getByRole('row', { name: /What it is/ });
     expect(row).toHaveTextContent('No description recorded');
@@ -120,7 +123,9 @@ describe('component comparison', () => {
   });
 
   it('distinguishes a custom license reference from the matching standard identifier', async () => {
-    show('/compare?ids=demo~workload~support-chat,demo~workload~document-qa', false, true);
+    show('/compare?ids=demo~workload~support-chat,demo~workload~document-qa', {
+      customLicenseComparison: true,
+    });
     const table = await screen.findByRole('table');
     const row = within(table).getByRole('row', { name: /Licence/ });
     expect(within(row).getByText('MIT', { exact: true })).toBeInTheDocument();
@@ -209,6 +214,32 @@ describe('component comparison', () => {
 });
 
 describe('evaluation coverage and build comparison structure', () => {
+  it.each(['/compare?revisions=1,2', '/compare?builds=build.test.a,build.test.b'])(
+    'treats a cleared and restored setting as unchanged on %s',
+    async (path) => {
+      const cleared = updateSettings(apiChat(), 'sel_workload', { requests_per_day: '' });
+      const restored = updateSettings(cleared, 'sel_workload', { requests_per_day: 2000 });
+      show(path, { secondBuild: restored });
+      expect(await screen.findByText('The selections are identical.')).toBeInTheDocument();
+    },
+  );
+
+  it('names the setting that changed when the selected component stayed the same', async () => {
+    const secondBuild = updateSettings(apiChat(), 'sel_workload', { requests_per_day: 0 });
+    show('/compare?revisions=1,2', { secondBuild });
+    const table = await screen.findByRole('table', { name: 'Selections compared between A and B' });
+    const row = within(table).getByRole('row', { name: /Settings changed/ });
+    expect(row).toHaveTextContent('Requests per day');
+    expect(row).not.toHaveTextContent('Concurrency');
+  });
+
+  it('reports a removed field and an enabled state change together', async () => {
+    const cleared = updateSettings(apiChat(), 'sel_workload', { requests_per_day: '' });
+    show('/compare?revisions=1,2', { secondBuild: setEnabled(cleared, 'sel_workload', false) });
+    const row = await screen.findByRole('row', { name: /Settings changed/ });
+    expect(row).toHaveTextContent('Enabled, Requests per day');
+  });
+
   it('shows offline and online evaluation coverage in the comparison', async () => {
     show('/compare?ids=demo~evaluation_suite~quality-gate');
     const table = await screen.findByRole('table');
