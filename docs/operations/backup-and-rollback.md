@@ -14,9 +14,9 @@
 
 ## Automatic restore
 
-If any step from **Activate** onwards fails in a deploy or rollback run, the workflow runs `remote-release.sh restore <run id>-<attempt>`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. The run still ends red, so the failure is visible.
+If **Activate** recorded `.state/restore` (`started == '1'`) or succeeded and a later step fails in a deploy or rollback run, the workflow runs `remote-release.sh restore <run id>-<attempt>`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. The run still ends red, so the failure is visible.
 
-- If this run's activation never recorded a restore point (the SSH connection or the host lock failed before `activate` got that far), the docroot was not touched. `restore` then changes nothing and logs `restore skipped`. It does not fall back to the restore point left by an earlier deploy.
+- If this run's activation never recorded a restore point (for example on an SSH or lock timeout before `activate` got that far), the docroot was not touched. `restore` then changes nothing and logs `restore skipped`. It does not fall back to the restore point left by an earlier deploy.
 - If the release named in `.state/restore` is no longer on the host, `restore` exits non-zero and leaves the docroot as it is. It never empties the docroot in that case. Only a first-ever deploy, with nothing recorded as live before it, restores to the empty docroot.
 
 ## Rolling back (recommended path)

@@ -16,12 +16,12 @@
 2. **`deploy`**: runs only if `ci` succeeded. It uses `environment: production` and concurrency group `production` (`cancel-in-progress: false`), so deploys queue and never overlap.
    1. Check out the exact `github.sha` (for `scripts/deploy/`).
    2. Download `site-dist` and assert that `version.json.commit == github.sha`.
-   3. `scripts/deploy/setup-ssh.sh` writes the key and pinned host keys from secrets, defines the `pyai-prod` alias, and tests login. Nothing is echoed.
+   3. `scripts/deploy/setup-ssh.sh` writes the key and pinned host keys from secrets, defines the `pyai-prod` alias with OpenSSH `ControlMaster` multiplexing (`ControlPath ~/.ssh/pyai-%C`, `ControlPersist 15m`, `ConnectionAttempts 3`), and tests login (opening the single master connection reused by later steps). Nothing is echoed.
    4. Upload. `remote-release.sh prepare <sha>` seeds `~/pickyour-releases/.incoming-<sha>` from the live release. `rsync --delete` from `dist/` then sends only what changed, and `finalize` renames the directory to `~/pickyour-releases/<sha>`.
    5. `validate <sha>` checks for `index.html`, `.htaccess`, `assets/*.js`, that every `/assets/...` referenced by `index.html` is present, and that `version.json` is stamped with this SHA.
    6. `activate <sha>`:
-      - takes a host-side `flock` (a second safety net beside the GitHub concurrency group)
-      - records what is live in `.state/restore`, and this run's activation id (`<run id>-<attempt>`) in `.state/restore-id`
+      - takes the shared host-side `flock` (`~/.deploy.lock`, shared with other GoDaddy deploys) and the site release `flock` (`~/pickyour-releases/.lock`)
+      - records what is live in `.state/restore`, this run's activation id (`<run id>-<attempt>`) in `.state/restore-id`, and emits `restore-target-recorded` (`started=1` output)
       - tars the docroot to `~/pickyour-releases/backups/`
       - runs `rsync -rlt --delete-delay --delay-updates --exclude=/.well-known --exclude=/cgi-bin` into the docroot
    7. `scripts/deploy/verify-live.sh <sha>` checks through Cloudflare:
@@ -31,7 +31,7 @@
       - SPA deep links return 200, a missing asset returns 404
       - http→https and www→apex redirects
       - `/.well-known` is not rewritten
-   8. On any failure after activation started, `restore` puts back what was live before. On a first-ever deploy that means the empty docroot.
+   8. On any failure after activation recorded `.state/restore` (`started == '1'`) or succeeded, `restore` puts back what was live before. On a first-ever deploy that means the empty docroot.
    9. `prune 5` keeps the five newest releases, plus whatever is current, previous or the restore target.
    10. The job summary prints the host state (`status`).
 3. GitHub records a **deployment** in the `production` environment, with the environment URL and a link to the job log.
@@ -75,6 +75,7 @@ The CPU regression suite runs in the ordinary `npm test` CI gate. Its response e
 ## Host layout
 
 ```
+~/.deploy.lock                      shared GoDaddy host deploy lock (acquired first)
 ~/public_html/pickyour.ai/          live docroot (addon domain). Contains the active release plus
   .well-known/  cgi-bin/            ← preserved, never written by deploys (AutoSSL uses .well-known)
 ~/pickyour-releases/
@@ -84,7 +85,7 @@ The CPU regression suite runs in the ordinary `npm test` CI gate. Its response e
   .state/restore-id                 activation id that wrote .state/restore
   .state/log                        append-only activation/restore/prune log (UTC)
   backups/docroot-<UTC>.tgz         docroot snapshot before each activation (newest 5)
-  .lock                             flock target
+  .lock                             per-site flock target (acquired after ~/.deploy.lock)
 ```
 
 Nothing outside these two paths is touched. The parent `public_html` belongs to a separate site.

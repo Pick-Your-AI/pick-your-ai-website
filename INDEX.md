@@ -107,7 +107,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 
 - [`src/app/routes.tsx`](src/app/routes.tsx): The route table (`routes`, `createRouter`).
 - [`src/app/route-meta.ts`](src/app/route-meta.ts): Per-route titles, descriptions, canonical and Open Graph tags (`SITE_NAME`, `SITE_ORIGIN`, `STATIC_ROUTE_META`, `INDEXABLE_PATHS`, `resolveRouteMeta`).
-- [`src/app/queries.ts`](src/app/queries.ts): Query hooks keyed by build id and revision (`useCatalog`, `useBuildAnalysis`, `useCompatibleOptions`).
+- [`src/app/queries.ts`](src/app/queries.ts): `useCatalog` reads the catalog. `useBuildAnalysis` and `useCompatibleOptions` key draft queries by build ID and revision. `useBuildAnalysis` adds a separate key for each shared preview.
 - [`src/app/builder-context.tsx`](src/app/builder-context.tsx): The working build (`BuilderProvider`, `useBuilder`, `LastChange`).
 - [`src/app/data-context.tsx`](src/app/data-context.tsx): `DataContext` and `useData`, the provider seam every data hook reads from.
 - [`src/app/validators.ts`](src/app/validators.ts): `useValidatorsReady`, which re-renders a component once the lazy contract validators have loaded.
