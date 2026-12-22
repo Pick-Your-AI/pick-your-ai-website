@@ -24,7 +24,7 @@ describe('neutrality and conflict-of-interest policy (#472)', () => {
 
     expect(region).toHaveTextContent(/no paid placement/i);
     expect(region).toHaveTextContent(/does not sell models/i);
-    expect(region).toHaveTextContent(/no affiliate links, referral links or tracking/i);
+    expect(region).toHaveTextContent(/no affiliate links, referral links or affiliate tracking/i);
     expect(region).toHaveTextContent(/same rules and evidence requirements/i);
     expect(region).toHaveTextContent(/recused from decisions/i);
     expect(region).toHaveTextContent(/VerdantBloom/i);

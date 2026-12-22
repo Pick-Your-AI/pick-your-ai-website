@@ -88,4 +88,4 @@ npm run build && npm run test:e2e   # preview on :4317 + Playwright/axe
 
 ## Security notes
 
-The site uses no inline scripts and no `eval`, has no third-party origins, keeps credentials out of the client, and renders imported files as data and never as HTML. Settings named `credential_ref` must match the contract's `secret://` pattern, and the form rejects pasted credentials. See `SECURITY.md`.
+The site uses no inline scripts and no `eval`, contacts no origin but its own by default (the two exceptions are opt-in CRM recognition at `crm.pickyour.ai` and the Team page's fetch from `bridge.pickyour.ai`), keeps credentials out of the client, and renders imported files as data and never as HTML. Settings named `credential_ref` must match the contract's `secret://` pattern, and the form rejects pasted credentials. See `SECURITY.md`.

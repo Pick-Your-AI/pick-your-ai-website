@@ -234,7 +234,12 @@ export default function LegalPage() {
             </li>
             <li>
               <strong>We do not sell models.</strong> Pick Your AI does not sell models and carries
-              no affiliate links, referral links or tracking.
+              no affiliate links, referral links or affiliate tracking. Optional CRM recognition,
+              which is off unless you turn it on, is described under{' '}
+              <a className="text-link" href="#crm">
+                Privacy
+              </a>
+              .
             </li>
             <li>
               <strong>Separate acknowledgment for support.</strong> Any future sponsorship or grant
