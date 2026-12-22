@@ -188,6 +188,11 @@ export default function MyBuildsPage() {
     await builds.remove(summary.id);
     if (summary.id === draft?.build.id) startNew();
     await invalidate();
+    // The card and its buttons are gone. Focus goes to the page heading, as in the approved design
+    // (docs/design/pickyourai-complete.html), not to <body>.
+    const heading = document.querySelector<HTMLElement>('main h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
     toast('Saved build deleted.');
   };
 
