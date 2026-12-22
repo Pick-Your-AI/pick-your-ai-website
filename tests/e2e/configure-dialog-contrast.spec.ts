@@ -6,8 +6,8 @@ import { expect, test, type Locator } from '@playwright/test';
  * theme's white background while inheriting the dialog's near-white text, so typed values were
  * unreadable in light mode. Route sweeps never open a dialog, so this opens one in each theme.
  */
-const contrast = (locator: Locator, pseudo?: string) =>
-  locator.evaluate((element, pseudoElement) => {
+const contrast = (locator: Locator, part: 'text' | 'edge' = 'text') =>
+  locator.evaluate((element, measured) => {
     const channel = (value: number) => {
       const c = value / 255;
       return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -23,10 +23,12 @@ const contrast = (locator: Locator, pseudo?: string) =>
       }
       return 'rgb(255, 255, 255)';
     };
-    const text = luminance(getComputedStyle(element, pseudoElement).color);
-    const background = luminance(opaque(element));
-    return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
-  }, pseudo);
+    const style = getComputedStyle(element);
+    const edge = measured === 'edge';
+    const foreground = luminance(edge ? style.borderTopColor : style.color);
+    const background = luminance(opaque(edge ? element.parentElement : element));
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  }, part);
 
 for (const colorScheme of ['dark', 'light'] as const) {
   test(`the Configure dialog is readable in the ${colorScheme} theme`, async ({ page }) => {
@@ -43,6 +45,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
       .click();
     const dialog = page.getByRole('dialog');
     const field = dialog.locator('input.control-input').first();
+    expect(await contrast(field, 'edge'), 'settings field edge').toBeGreaterThanOrEqual(3);
     await field.fill('not a number');
     await dialog.getByRole('button', { name: /^(Apply|Save)/ }).click();
     const error = dialog.locator('.field-error').first();

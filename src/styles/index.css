@@ -184,9 +184,9 @@ html.light .control-input {
   color: var(--text);
 }
 /* The dialog stays dark in the light theme, so its fields keep the dark field colours too. */
-html.light .modal .control-input {
+html .modal .control-input {
   background: #0f1a24;
-  border-color: var(--line2);
+  border-color: var(--color-border-strong);
 }
 
 .check-row {
