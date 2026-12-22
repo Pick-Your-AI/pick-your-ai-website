@@ -119,7 +119,7 @@ export function PartList({
       if (v === null || v === '') next.delete(k);
       else next.set(k, v);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   // Every kind in scope: one kind on a picker page, a tier's kinds for a layer, all kinds otherwise.
