@@ -8,7 +8,7 @@ import { ToastProvider } from '../../src/components/feedback';
 import { createFixtureProviders } from '../../src/data/fixture/providers';
 import { createDraft } from '../../src/domain/build';
 import ComponentDetailPage from '../../src/features/catalog/ComponentDetailPage';
-import { BY_ID, NOW, apiChat } from './scenarios';
+import { BY_ID, NOW, apiChat, item } from './scenarios';
 
 vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
 
@@ -28,6 +28,7 @@ describe('component detail compatibility presentation', () => {
         restore: vi.fn(),
       });
       const providers = createFixtureProviders({ now: () => NOW });
+      const model = item('model', 'aurora-mini');
       const options = vi
         .spyOn(providers.compatibility, 'compatibleOptions')
         .mockImplementation(() =>
@@ -38,8 +39,8 @@ describe('component detail compatibility presentation', () => {
                   ? []
                   : [
                       {
-                        catalog_item_id: 'demo.model.aurora-mini',
-                        catalog_item_version: '1.0.0',
+                        catalog_item_id: model.id,
+                        catalog_item_version: model.version,
                         verdict: state,
                         rule_ids: [],
                       },
