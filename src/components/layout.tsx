@@ -329,13 +329,21 @@ export function Layout() {
   return (
     <ToastProvider>
       <IconSprite />
-      <a href="#main" className="sr-only sr-only-focusable">
+      <a
+        href="#main"
+        className="sr-only sr-only-focusable"
+        onClick={(event) => {
+          // A share link keeps the build in the URL fragment, so the fragment must not become #main.
+          event.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
         Skip to content
       </a>
       <DemoBanner />
       <Header />
       <CrmRecognition />
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
       <Footer />
