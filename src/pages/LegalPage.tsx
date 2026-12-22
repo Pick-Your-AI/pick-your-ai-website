@@ -15,13 +15,15 @@ const CRM_HOST = new URL(CRM_ORIGIN).host;
 const SITE_REPO = 'https://github.com/Pick-Your-AI/pick-your-ai-website';
 const ORG_URL = 'https://github.com/Pick-Your-AI';
 const ORG_REPO = 'https://github.com/Pick-Your-AI/.github';
+const NEUTRALITY_DRAFT =
+  'https://github.com/Pick-Your-AI/pick-your-ai-sustainability/blob/main/docs/policies/vendor-neutrality-and-sponsorship-ethics-draft.md';
 
 export default function LegalPage() {
   return (
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-17">2026-12-17</time>.
+        <time dateTime="2026-12-21">2026-12-21</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -222,8 +224,48 @@ export default function LegalPage() {
           </ul>
         </section>
 
+        <section className="method-chapter" aria-labelledby="neutrality">
+          <div className="chapter-index">04 / NEUTRALITY AND CONFLICTS</div>
+          <h2 id="neutrality">Neutrality and conflict-of-interest policy</h2>
+          <ul className="legal-list">
+            <li>
+              <strong>No paid placement.</strong> Listing order, scores, compatibility results and
+              comparison eligibility never depend on money, free credits or other support.
+            </li>
+            <li>
+              <strong>We do not sell models.</strong> Pick Your AI does not sell models and carries
+              no affiliate links, referral links or tracking.
+            </li>
+            <li>
+              <strong>Separate acknowledgment for support.</strong> Any future sponsorship or grant
+              support is acknowledged separately from catalog rankings, scores and compatibility
+              results.
+            </li>
+            <li>
+              <strong>Team-linked providers.</strong> Any provider linked to a Pick Your AI team
+              member is listed and checked by the same rules and evidence requirements as every
+              other provider, with the linked member recused from decisions on that provider&apos;s
+              record.
+            </li>
+            <li>
+              <strong>Disclosed relationships.</strong> Because the catalog currently runs on
+              synthetic demo data, no real provider listings or per-listing disclosures are
+              published yet. Once real catalog data is introduced, any team-linked relationship (for
+              example VerdantBloom if listed) will be disclosed both on the provider&apos;s listing
+              and in this register.
+            </li>
+            <li>
+              <strong>Policy status.</strong> This summary reflects the{' '}
+              <a className="text-link" href={NEUTRALITY_DRAFT}>
+                vendor neutrality and sponsorship ethics draft
+              </a>
+              , which is proposed and not yet formally adopted.
+            </li>
+          </ul>
+        </section>
+
         <section className="method-chapter" aria-labelledby="contact">
-          <div className="chapter-index">04 / CONTACT</div>
+          <div className="chapter-index">05 / CONTACT</div>
           <h2 id="contact">Contact</h2>
           <p>
             For questions about this notice, open an issue on{' '}
