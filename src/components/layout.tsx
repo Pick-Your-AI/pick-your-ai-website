@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, type Location } from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
@@ -89,10 +89,35 @@ function ThemeToggle() {
 
 function Header() {
   const location = useLocation();
-  // The menu is open only for the path it was opened on, so navigating closes it without an effect.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const menuOpen = openOn === location.pathname;
+  // The menu is open only for the location object it was opened on. A Link makes a new one even
+  // for the page on screen, and so does Back, so navigating closes the menu without an effect.
+  const [openOn, setOpenOn] = useState<Location | null>(null);
+  const menuOpen = openOn === location;
+  const navRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const { draft } = useBuilder();
+
+  // Closing the menu hides the link that was just followed. Its focus moves to the page heading,
+  // where RouteFocus puts it on a new page. A nav with an offsetParent is still shown.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (nav?.offsetParent || !nav?.contains(document.activeElement)) return;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      // A dialog opened over the menu handles Escape first.
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (navRef.current?.contains(document.activeElement)) menuButtonRef.current?.focus();
+      setOpenOn(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const selectedKinds = new Set(
     (draft?.build.selections ?? []).filter((s) => s.enabled).map((s) => s.kind),
@@ -110,6 +135,7 @@ function Header() {
       <div className="container header-inner">
         <Brand />
         <nav
+          ref={navRef}
           id="mainNav"
           aria-label="Main navigation"
           className={menuOpen ? 'main-nav open' : 'main-nav'}
@@ -142,13 +168,14 @@ function Header() {
             </span>
           </Link>
           <button
+            ref={menuButtonRef}
             aria-expanded={menuOpen}
             aria-controls="mainNav"
             aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
             className="icon-button hamburger"
             type="button"
             title="Toggle menu"
-            onClick={() => setOpenOn(menuOpen ? null : location.pathname)}
+            onClick={() => setOpenOn(menuOpen ? null : location)}
           >
             <Icon name={menuOpen ? 'x' : 'menu'} />
           </button>
