@@ -64,9 +64,9 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.GODADDY_SSH_PRIVATE_KEY }}
           KNOWN_HOSTS: ${{ secrets.GODADDY_SSH_KNOWN_HOSTS }}
-          HOST: ${{ vars.GODADDY_HOST }}
+          HOST: ${{ secrets.GODADDY_HOST }}
           PORT: ${{ vars.GODADDY_PORT }}
-          USER_NAME: ${{ vars.GODADDY_USERNAME }}
+          USER_NAME: ${{ secrets.GODADDY_USERNAME }}
         run: bash scripts/deploy/setup-ssh.sh
 
       - name: Upload release to ~/pickyour-releases/<sha>
@@ -159,9 +159,9 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.GODADDY_SSH_PRIVATE_KEY }}
           KNOWN_HOSTS: ${{ secrets.GODADDY_SSH_KNOWN_HOSTS }}
-          HOST: ${{ vars.GODADDY_HOST }}
+          HOST: ${{ secrets.GODADDY_HOST }}
           PORT: ${{ vars.GODADDY_PORT }}
-          USER_NAME: ${{ vars.GODADDY_USERNAME }}
+          USER_NAME: ${{ secrets.GODADDY_USERNAME }}
         run: bash scripts/deploy/setup-ssh.sh
 
       - name: Validate retained release

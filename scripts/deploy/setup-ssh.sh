@@ -33,4 +33,4 @@ EOF
 chmod 600 ~/.ssh/config
 
 # Fail early (without echoing anything sensitive) if the key or host pin is wrong.
-ssh pyai-prod 'echo "ssh ok: $(whoami)@$(hostname -s)"'
+ssh pyai-prod 'echo "ssh ok"'
