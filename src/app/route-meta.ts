@@ -3,8 +3,9 @@
  * `index.html` holds the root fallback without a shared canonical; `<RouteMeta />` updates
  * `<title>`, description, canonical, Open Graph, Twitter, and robots tags on navigation.
  */
-import { KIND_LABELS, isComponentKind, kindFromSlug } from '../contracts';
+import { KIND_LABELS, isComponentKind, kindFromSlug, kindSlug } from '../contracts';
 import type { ComponentKind } from '../contracts';
+import { itemPath } from '../lib/catalog-view';
 
 export const SITE_ORIGIN = 'https://pickyour.ai';
 export const SITE_NAME = 'Pick Your AI';
@@ -171,13 +172,14 @@ export function buildNotFoundMeta(pathname: string): ResolvedRouteMeta {
   };
 }
 
-export function buildCatalogItemMeta(
-  kindSlug: string,
-  itemSlug: string,
-  item: { name: string; kind: ComponentKind },
-): ResolvedRouteMeta {
+export function buildCatalogItemMeta(item: {
+  id: string;
+  name: string;
+  kind: ComponentKind;
+}): ResolvedRouteMeta {
   const label = KIND_LABELS[item.kind];
-  const canonicalUrl = `${SITE_ORIGIN}/catalog/${kindSlug}/${itemSlug}`;
+  // From the item, not the address: `/catalog/vector_database/…` shows the same page.
+  const canonicalUrl = `${SITE_ORIGIN}${itemPath(item)}`;
   const title = `${item.name} — ${label} — ${SITE_NAME}`;
   const description = `Inspect specifications, compatibility checks, and pricing details for ${item.name} (${label}). Preview with synthetic data.`;
   return {
@@ -218,7 +220,8 @@ export function resolveRouteMeta(pathname: string): ResolvedRouteMeta {
     if (kind) {
       const label = KIND_LABELS[kind];
       if (segments.length === 2) {
-        const canonicalUrl = `${SITE_ORIGIN}/catalog/${segments[1]}`;
+        // From the kind, not the address: `/catalog/vector_database` shows the same page.
+        const canonicalUrl = `${SITE_ORIGIN}/catalog/${kindSlug(kind)}`;
         const title = `${label} catalog — ${SITE_NAME}`;
         const description = `Compare ${label} components, compatibility buckets, and estimated cost lines for your AI stack. Preview with synthetic data.`;
         return {
@@ -306,12 +309,10 @@ export function applyRouteMeta(pathname: string, doc: Document = document): Reso
 
 /** Applies verified component metadata once `ComponentDetailPage` resolves a valid catalog item. */
 export function applyCatalogItemMeta(
-  kindSlug: string,
-  itemSlug: string,
-  item: { name: string; kind: ComponentKind },
+  item: { id: string; name: string; kind: ComponentKind },
   doc: Document = document,
 ): ResolvedRouteMeta {
-  return writeHeadMeta(buildCatalogItemMeta(kindSlug, itemSlug, item), doc);
+  return writeHeadMeta(buildCatalogItemMeta(item), doc);
 }
 
 /** Applies 404 `noindex` metadata when a dynamic lookup resolves to no matching record. */

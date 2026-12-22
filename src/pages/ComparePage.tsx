@@ -33,7 +33,7 @@ import { evidenceDateLabel, itemFreshness } from '../domain/freshness';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useCatalog, useCompatibleOptions, usePricebook } from '../app/queries';
-import { BILLING_LABELS, idToSlug, slugToId } from '../lib/catalog-view';
+import { BILLING_LABELS, idToSlug, itemPath, slugToId } from '../lib/catalog-view';
 import { optionFor } from '../lib/compat';
 import { itemPrice } from '../lib/item-cost';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../lib/layers';
@@ -593,9 +593,7 @@ function ComponentCompare() {
                                   {itemLogo(item).text}
                                 </span>
                                 <span>
-                                  <Link to={`/catalog/${item.kind}/${idToSlug(item.id)}`}>
-                                    {item.name}
-                                  </Link>
+                                  <Link to={itemPath(item)}>{item.name}</Link>
                                   <span className="pt-sub">{KIND_LABELS[item.kind]}</span>
                                 </span>
                               </div>
