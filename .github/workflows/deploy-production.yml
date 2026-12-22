@@ -147,14 +147,22 @@ jobs:
 
       - name: Activate
         id: activate
-        run: ssh pyai-prod 'bash -s' -- activate "$SHA" < scripts/deploy/remote-release.sh
+        run: |
+          set -o pipefail
+          rc=0
+          ssh pyai-prod 'bash -s' -- activate "$SHA" < scripts/deploy/remote-release.sh | tee activate.log || rc=$?
+          if grep -qx 'restore-target-recorded' activate.log; then
+            echo "started=1" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f activate.log
+          exit "$rc"
 
       - name: Verify live site through Cloudflare
         id: verify
         run: bash scripts/deploy/verify-live.sh "$SHA" "$PRODUCTION_URL"
 
       - name: Restore previous release on failure
-        if: failure() && (steps.activate.outcome == 'success' || steps.activate.outcome == 'failure')
+        if: failure() && (steps.activate.outcome == 'success' || steps.activate.outputs.started == '1')
         run: |
           ssh pyai-prod 'bash -s' -- restore < scripts/deploy/remote-release.sh
           ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh
@@ -165,6 +173,8 @@ jobs:
 
       - name: Summary
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: |
           {
             echo "### Production deploy"
@@ -172,13 +182,20 @@ jobs:
             echo "- URL: $PRODUCTION_URL"
             echo "- Activate: ${{ steps.activate.outcome }} · Verify: ${{ steps.verify.outcome }}"
             echo '```'
-            ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh 2>&1 || true
+            ssh -O check pyai-prod 2>&1 || true
+            if [ "$JOB_STATUS" = "success" ]; then
+              ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh 2>&1 || true
+            else
+              echo "status skipped (job $JOB_STATUS)"
+            fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove SSH key
         if: always()
-        run: rm -f ~/.ssh/pyai_deploy_key
+        run: |
+          ssh -O exit pyai-prod 2>/dev/null || true
+          rm -f ~/.ssh/pyai-* ~/.ssh/pyai_deploy_key
 
   rollback:
     name: rollback
@@ -231,28 +248,45 @@ jobs:
 
       - name: Activate rollback target
         id: activate
-        run: ssh pyai-prod 'bash -s' -- activate "$TARGET" < scripts/deploy/remote-release.sh
+        run: |
+          set -o pipefail
+          rc=0
+          ssh pyai-prod 'bash -s' -- activate "$TARGET" < scripts/deploy/remote-release.sh | tee activate.log || rc=$?
+          if grep -qx 'restore-target-recorded' activate.log; then
+            echo "started=1" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f activate.log
+          exit "$rc"
 
       - name: Verify live site through Cloudflare
         id: verify
         run: bash scripts/deploy/verify-live.sh "$TARGET" "$PRODUCTION_URL"
 
       - name: Restore on failure
-        if: failure() && (steps.activate.outcome == 'success' || steps.activate.outcome == 'failure')
+        if: failure() && (steps.activate.outcome == 'success' || steps.activate.outputs.started == '1')
         run: ssh pyai-prod 'bash -s' -- restore < scripts/deploy/remote-release.sh
 
       - name: Summary
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: |
           {
             echo "### Production rollback"
             echo "- Target: \`$TARGET\`"
             echo "- Activate: ${{ steps.activate.outcome }} · Verify: ${{ steps.verify.outcome }}"
             echo '```'
-            ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh 2>&1 || true
+            ssh -O check pyai-prod 2>&1 || true
+            if [ "$JOB_STATUS" = "success" ]; then
+              ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh 2>&1 || true
+            else
+              echo "status skipped (job $JOB_STATUS)"
+            fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove SSH key
         if: always()
-        run: rm -f ~/.ssh/pyai_deploy_key
+        run: |
+          ssh -O exit pyai-prod 2>/dev/null || true
+          rm -f ~/.ssh/pyai-* ~/.ssh/pyai_deploy_key

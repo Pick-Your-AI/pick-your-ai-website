@@ -15,7 +15,7 @@ const { useBuilder } = await import('../../src/app/builder-context');
 afterEach(cleanup);
 
 for (const detail of [false, true]) {
-  it(`withholds stale compatibility while ${detail ? 'detail' : 'compare'} evaluates a new revision`, async () => {
+  it(`matches ${detail ? 'detail' : 'compare'} compatibility to both build revision and item version`, async () => {
     const build = apiChat();
     let current = createDraft(build);
     let release!: () => void;
@@ -80,8 +80,29 @@ for (const detail of [false, true]) {
     ).toBeInTheDocument();
 
     await act(async () => release());
+    const conflict = detail ? '1 demo conflict to review' : 'Incompatible';
+    expect(await screen.findByText(conflict)).toBeInTheDocument();
+
+    const model = item('model', 'aurora-large');
+    const older = {
+      catalog_item_id: model.id,
+      catalog_item_version: 'old-version',
+      verdict: 'compatible' as const,
+      rule_ids: [],
+    };
+    compatibleOptions.mockResolvedValueOnce([older]);
+    await act(() => client.refetchQueries({ queryKey: ['options'] }));
     expect(
-      await screen.findByText(detail ? '1 demo conflict to review' : 'Incompatible'),
+      await screen.findByText(
+        detail ? /^Unknown in demo rules/ : 'Unknown',
+        detail ? {} : { selector: '.pchip-unknown' },
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(success)).not.toBeInTheDocument();
+
+    const evaluated = await original(current.build, 'model', 'primary');
+    compatibleOptions.mockResolvedValueOnce([older, ...evaluated]);
+    await act(() => client.refetchQueries({ queryKey: ['options'] }));
+    expect(await screen.findByText(conflict)).toBeInTheDocument();
   });
 }

@@ -113,6 +113,21 @@ describe('local saved-record identity admission', () => {
     expect((await h.repo.get(requestedId)).build.revision).toBe(2);
   });
 
+  it('does not recreate a deleted build when an old tab saves a later revision', async () => {
+    const h = harness(JSON.stringify(createDraft(snapshot())));
+    const tab = new LocalBuildRepository(h.storage);
+    const { build } = await tab.get(requestedId);
+    await h.repo.remove(requestedId);
+    const afterDelete = [...h.records];
+    await expect(
+      tab.save(createDraft(snapshot(requestedId, 2)), build.revision),
+    ).rejects.toMatchObject({
+      kind: 'conflict',
+      status: 409,
+    });
+    expect([...h.records]).toEqual(afterDelete);
+  });
+
   it('keeps creation, unconditional matching replacement and empty drafts supported', async () => {
     const h = harness();
     const freshId = 'build.new';

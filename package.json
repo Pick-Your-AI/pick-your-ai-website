@@ -20,6 +20,7 @@
     "contracts:update": "node scripts/contracts.mjs update",
     "contracts:types": "node scripts/generate-contract-types.mjs",
     "contracts:inventory": "node scripts/check-contract-inventory.mjs",
+    "contracts:freshness": "node scripts/check-generated-freshness.mjs",
     "vocab:patch": "node scripts/vocabulary.mjs patch",
     "vocab:check": "node scripts/vocabulary.mjs check",
     "vocab:pin": "node scripts/vocabulary.mjs pin",

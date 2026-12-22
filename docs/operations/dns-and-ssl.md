@@ -29,7 +29,7 @@ The zone also holds mail records (MX, SPF, DKIM, DMARC and `mail.pickyour.ai`; s
 | Hop | Certificate | Notes |
 |---|---|---|
 | Browser → Cloudflare | Cloudflare Universal SSL, `*.pickyour.ai, pickyour.ai` (Let's Encrypt), expires 2027-01-14, auto-renews | Minimum TLS 1.2, TLS 1.3 on |
-| Cloudflare → origin | cPanel AutoSSL (Let's Encrypt), `pickyour.ai, www.pickyour.ai`, expires 2027-01-14, auto-renews | Validated by Cloudflare because SSL mode is **Full (strict)** |
+| Cloudflare → origin | cPanel AutoSSL (Let's Encrypt), `pickyour.ai, www.pickyour.ai`, expires 2027-01-14, auto-renews | Zone SSL mode is **Full** (read 2026-12-17; also read as **Full** on 2026-12-09, vs **Full (strict)** recorded on 2026-10-16). **Full** encrypts to the origin without validating the certificate, so an expired AutoSSL certificate will not trigger a 526 at the edge. |
 
 The table above predates the `bridge` record (2026-12-14) and is out of date. Automated review of [#461](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/461) reported on 2026-12-16 that `pickyour.ai` and `bridge.pickyour.ai` now get a Google Trust Services certificate (`pickyour.ai, bridge.pickyour.ai, *.bridge.pickyour.ai`, expires 2027-02-12) and `www.pickyour.ai` gets the Let's Encrypt `*.pickyour.ai` wildcard (expires 2027-03-07). Those values were not re-read for this file, so replace the browser row with one row per hostname group from a fresh probe: `openssl s_client -connect <host>:443 -servername <host> </dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName`.
 
@@ -69,7 +69,7 @@ Changed 2026-12-04.
 
 - **Before:** the origin served the site to any client. A `curl --resolve` request straight to the origin IP was answered by the origin itself, so anyone who knew the IP could skip Cloudflare's WAF, rate limiting and caching.
 - **After:** `public/.htaccess` returns 403 unless the TCP peer (`CONN_REMOTE_ADDR`) is inside one of Cloudflare's published ranges. Matching on the peer rather than `REMOTE_ADDR` keeps it working if the host ever restores visitor IPs from `CF-Connecting-IP`, and means a forged header cannot pass. `/.well-known/` and `/cgi-bin/` are exempt, so AutoSSL renewal is unchanged.
-- **Why not a firewall:** Web Hosting Ultimate is shared hosting. There is no root, iptables or CSF access, and cPanel's IP Blocker can only deny addresses, not allow a list.
+- **Why not the host firewall:** Web Hosting Ultimate is shared hosting. The host runs a server-level firewall, but there is no root, iptables, CSF, or host-firewall configuration access, and cPanel's IP Blocker can only deny addresses, not allow a list.
 - **Limits:** the origin still accepts the connection and completes TLS before refusing, so this does not absorb a volumetric attack on the IP. The list must follow https://www.cloudflare.com/ips/; the comment above the rules records the API etag it was taken from. If Cloudflare adds a range and the list lags, visitors served through that range get 403.
 - **Debugging the origin:** direct requests are refused by design. Go through Cloudflare with a cache-busting query string, or use SSH.
 
@@ -139,3 +139,21 @@ The CSP blocks both, which is intended (no third-party trackers), but they show 
 
 - mod_rewrite, mod_headers and mod_expires all work from `.htaccess` in the addon docroot (tested with a probe directory, since removed).
 - PHP 8.3, python3, rsync 3.1.3 and git are present. Node is not. Login shell is bash. Quota is 75 GB / 250k inodes.
+
+## Companion subdomain: `leaderboard.pickyour.ai`
+
+Owned by [`Pick-Your-AI/pick-your-ai-leaderboard`](https://github.com/Pick-Your-AI/pick-your-ai-leaderboard) (runbook: `docs/DEPLOYMENT.md`; topology and 32 KiB vs. 48 KiB URI capacity ADR: `docs/hosting-architecture.md`).
+
+- **DNS change record (live, applied 2026-12-09 in the active `pickyour.ai` Cloudflare zone, nameservers `arya.ns.cloudflare.com`, `bart.ns.cloudflare.com`):**
+
+| State | Name | Type | Content | Proxy | Record ID / Verification |
+| --- | --- | --- | --- | --- | --- |
+| Before (verified 2026-12-08 / 2026-12-09) | `leaderboard.pickyour.ai` | _(absent)_ | _(none)_ | _(none)_ | `dig leaderboard.pickyour.ai` → `NXDOMAIN` |
+| After (live, created 2026-12-09T06:50:47Z) | `leaderboard.pickyour.ai` | `A` | GoDaddy origin (address kept out of this public repo; see `GODADDY_HOST` in [environment-variables.md](environment-variables.md)) | Proxied | `44f452129b5b9dfb044ee4130e8e05d3`; `dig leaderboard.pickyour.ai` returned two Cloudflare edge addresses (TTL 300) |
+
+- **Origin (static SPA):** GoDaddy cPanel subdomain docroot `~/public_html/leaderboard.pickyour.ai` (isolated releases in `~/leaderboard-releases/`; never touches `~/public_html/pickyour.ai`, `~/pickyour-releases/`, `~/public_html/voicedemo.pickyour.ai`, or `~/voicedemo-releases/`). Live HTTPS probe on 2026-12-09 returned `HTTP/2 403` through Cloudflare (`server: cloudflare`, `cf-cache-status: DYNAMIC`) before the cPanel docroot was set up and the first static release was activated. Those headers do not show whether Cloudflare or the origin produced the 403.
+- **TLS (edge verified 2026-12-09):** Cloudflare Universal SSL (`*.pickyour.ai, pickyour.ai`, Let's Encrypt `YE2`, valid `2026-12-07` through `2027-03-07`) covers the edge over HTTP/2 and HTTP/3. On 2026-12-09 the `pickyour.ai` zone's `ssl` setting read `full` and `always_use_https` read `off`.
+  - **SSL mode:** the API value `full` is the dashboard mode **Full**. Cloudflare encrypts to the origin but does not validate the origin certificate. It is not **Full (strict)**, whose API value is `strict`. The [TLS table](#tls) and [README](README.md) record **Full (strict)** from 2026-10-16, so the two readings disagree, and this repo does not show which mode the zone uses now.
+  - **Always Use HTTPS:** the 2026-12-09 reading (`off`) also disagrees with the [Redirects table](#redirects), which records it as on.
+  - **Before launch:** read both settings in the Cloudflare dashboard and record them here. Run cPanel AutoSSL for `leaderboard.pickyour.ai`, then set the mode to **Full (strict)** and turn on **Always Use HTTPS**. Both settings apply to the whole zone, so first check that every proxied hostname has a valid origin certificate. A proxied hostname without one returns 526 under **Full (strict)**.
+- **Edge Proxy Worker (ready in `edge-proxy/`, `cf deploy --dry-run` verified; live deploy pending backend origin provisioning and secrets):** Cloudflare Worker `pickyour-leaderboard-edge` (`workersDev: false`, `previewUrls: false`) mounted on `leaderboard.pickyour.ai/api/v1*`, `leaderboard.pickyour.ai/controls/*`, and `leaderboard.pickyour.ai/webhooks/github`, forwarding to private `BACKEND_ORIGIN` with `X-Edge-Origin-Secret`. Note: proxying through Cloudflare enforces Cloudflare's 32 KiB (32,768-byte) URI ceiling vs. `apps/service`'s 48 KiB request-target contract; see the ADR in `pick-your-ai-leaderboard/docs/hosting-architecture.md` before final production cutover.

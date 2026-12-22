@@ -109,6 +109,9 @@ export function PartList({
   // selection of the kind instead of replacing the primary one (the chooser option is `?add=1`).
   const adding = params.get('add') === '1';
   const selectedIds = (params.get('ids') ?? '').split(',').filter(Boolean).slice(0, MAX_COMPARE);
+  const compareHref = selectedIds.length
+    ? `/compare?ids=${selectedIds.map(encodeURIComponent).join(',')}`
+    : '/compare';
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -180,7 +183,7 @@ export function PartList({
           <Link className="pbtn" to="/builder">
             <Icon name="layers" /> Back to builder
           </Link>
-          <Link className="pbtn pbtn-primary" to="/compare">
+          <Link className="pbtn pbtn-primary" to={compareHref}>
             <Icon name="compare" /> Compare
           </Link>
         </>
@@ -211,7 +214,7 @@ export function PartList({
 
   const rows: Row[] = pool.map((item) => ({
     item,
-    verdict: verdictFor(compat.data, item.kind, item.id),
+    verdict: verdictFor(compat.data, item),
     price: itemPrice(
       item,
       build,
@@ -794,7 +797,7 @@ export function PartList({
         count={selectedIds.length}
         max={MAX_COMPARE}
         onClear={() => update({ ids: null })}
-        onCompare={() => void navigate(`/compare?ids=${selectedIds.join(',')}`)}
+        onCompare={() => void navigate(compareHref)}
       />
     </>
   );
