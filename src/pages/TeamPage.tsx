@@ -96,7 +96,7 @@ function MemberCard({ member }: { member: TeamMember }) {
       {member.links.length ? (
         <ul className="team-links" aria-label={`${member.name} elsewhere`}>
           {member.links.map((l) => (
-            <li key={l.key}>
+            <li key={l.url}>
               <a href={l.url} target="_blank" rel="noopener noreferrer">
                 {LINK_LABELS[l.key]}
                 <Icon name="arrow-up-right" />

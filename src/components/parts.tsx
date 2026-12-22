@@ -20,7 +20,9 @@ import { costShort } from '../lib/item-cost';
 export type Verdict = 'compatible' | 'incompatible' | 'unknown';
 
 const VERDICT: Record<Verdict, { label: string; cls: string; ico: IconName }> = {
-  compatible: { label: 'Compatible', cls: 'pchip-pass', ico: 'check' },
+  // Always qualified (docs/PRODUCT.md, GLOSSARY.md): the verdict means no rule fails with this pick,
+  // not that the pick was shown to work. Same words as VerdictBadge.
+  compatible: { label: 'No rule failures', cls: 'pchip-pass', ico: 'check' },
   incompatible: { label: 'Incompatible', cls: 'pchip-fail', ico: 'x-circle' },
   unknown: { label: 'Unknown', cls: 'pchip-unknown', ico: 'alert' },
 };

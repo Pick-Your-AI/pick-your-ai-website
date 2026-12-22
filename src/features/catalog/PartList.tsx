@@ -502,8 +502,8 @@ export function PartList({
           <div className="plist-head">
             <h2>{pageHeading}</h2>
             <span className="count" aria-live="polite">
-              {sorted.length} of {rows.length} products · {bucketCount.compatible} compatible ·{' '}
-              {bucketCount.unknown} unknown · {bucketCount.incompatible} incompatible
+              {sorted.length} of {rows.length} products · {bucketCount.compatible} with no rule
+              failures · {bucketCount.unknown} unknown · {bucketCount.incompatible} incompatible
             </span>
           </div>
 

@@ -88,6 +88,12 @@ export function buildStructureProblem(build: BuildSnapshot): string | null {
   return null;
 }
 
+/** A number or a dotted version such as `1.0.0`, as text; anything else is not repeated. */
+function versionLike(value: unknown): string | null {
+  const text = typeof value === 'number' ? String(value) : value;
+  return typeof text === 'string' && /^\d{1,4}(\.\d{1,4}){0,3}$/.test(text) ? text : null;
+}
+
 /** Accepts an export envelope or a bare BuildSnapshot. */
 export function importBuild(text: string, currentMode: 'fixture' | 'http'): ImportResult {
   if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: 'File is larger than 512 KB.' };
@@ -103,20 +109,27 @@ export function importBuild(text: string, currentMode: 'fixture' | 'http'): Impo
   let candidate: unknown = data;
   const env = data as Partial<BuildExport>;
   if ('format' in env) {
-    if (env.format !== EXPORT_FORMAT)
-      return { ok: false, error: `Unsupported file format "${String(env.format)}".` };
+    // These values come from the file or link, and the message is shown in the site's own alert.
+    // A value is repeated only when it has the shape of a version; anything else could be a sentence
+    // its author wants this site to appear to say.
+    if (env.format !== EXPORT_FORMAT) return { ok: false, error: 'Unsupported file format.' };
     if (env.formatVersion !== EXPORT_FORMAT_VERSION) {
-      return { ok: false, error: `Unsupported export version ${String(env.formatVersion)}.` };
+      const theirs = versionLike(env.formatVersion);
+      return { ok: false, error: `Unsupported export version${theirs ? ` ${theirs}` : ''}.` };
     }
     if (env.contract?.version !== CONTRACT_PROVENANCE.contractVersion) {
+      const theirs = versionLike(env.contract?.version);
       return {
         ok: false,
-        error: `Build uses contract ${String(env.contract?.version)}; this site uses ${CONTRACT_PROVENANCE.contractVersion}.`,
+        error: `Build uses ${theirs ? `contract ${theirs}` : 'another contract version'}; this site uses ${CONTRACT_PROVENANCE.contractVersion}.`,
       };
     }
     if (env.dataMode && env.dataMode !== currentMode) {
+      const theirs = (['fixture', 'http'] as string[]).includes(env.dataMode)
+        ? `${env.dataMode} data`
+        : 'another data mode';
       warnings.push(
-        `This build was made with ${env.dataMode} data; this site is in ${currentMode} mode, so components may not resolve.`,
+        `This build was made with ${theirs}; this site is in ${currentMode} mode, so components may not resolve.`,
       );
     }
     candidate = env.build;

@@ -325,10 +325,10 @@ test('catalog: compatibility buckets, sorting, search and add-to-stack', async (
 
   // The compatibility filter is on by default, with unknown in its own bucket.
   const filter = page.locator('.pbox', { hasText: 'Compatibility' });
-  await expect(filter.getByRole('checkbox', { name: /Compatible/ })).toBeChecked();
+  await expect(filter.getByRole('checkbox', { name: /No rule failures/ })).toBeChecked();
   await expect(filter.getByRole('checkbox', { name: /Unknown/ })).toBeChecked();
   await expect(filter.getByRole('checkbox', { name: /Incompatible/ })).not.toBeChecked();
-  await expect(page.locator('.plist-head .count')).toContainText(/compatible/);
+  await expect(page.locator('.plist-head .count')).toContainText(/with no rule failures/);
 
   // Every row states its verdict as a word.
   await expect(rows.first().locator('.pchip').first()).toHaveText(
