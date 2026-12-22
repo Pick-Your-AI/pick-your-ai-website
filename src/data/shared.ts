@@ -39,11 +39,14 @@ const OUTCOME_RANK: Record<string, number> = { pass: 0, skipped: 0, unknown: 1, 
 
 /**
  * Evaluates each alternative by substituting it into the build (same selection id and role) and
- * running the published ruleset. A finding counts against a candidate only when the candidate makes
- * that rule's outcome worse than it is with the slot left empty, so a rule that already fails for an
- * unfinished build (e.g. `rule.required.foundation` before T0/T1 are chosen) does not mark every
- * option incompatible. Verdict: any attributable fail → incompatible; any attributable unknown →
- * unknown; otherwise compatible (with the current picks and evidence only).
+ * running the published ruleset. A finding counts against a candidate only when the candidate leaves
+ * that rule worse off than the best outcome reachable for this slot: the better of the slot left
+ * empty and any other option of the kind. A rule that fails whatever is chosen (e.g.
+ * `rule.required.foundation` before T0/T1 are chosen) therefore does not mark every option
+ * incompatible, while a rule that fails with the slot empty and is satisfied by some options (e.g.
+ * `rule.tool.mutation.guardrails`) counts against the options that do not satisfy it. Verdict: any
+ * attributable fail → incompatible; any attributable unknown → unknown; otherwise compatible (with
+ * the current picks and evidence only).
  */
 export function compatibleOptionsLocal(
   build: BuildSnapshot,
@@ -72,12 +75,17 @@ export function compatibleOptionsLocal(
       m.set(f.rule_id, Math.max(m.get(f.rule_id) ?? 0, OUTCOME_RANK[f.outcome] ?? 0));
     return m;
   };
-  const baseline = worst(existing ? removeSelection(build, existing.id) : build);
-  return candidates.map((item) => {
+  const floor = worst(existing ? removeSelection(build, existing.id) : build);
+  const evaluated = candidates.map((item) => {
     const hypothetical = existing
       ? replaceSelection(build, existing.id, item, byId)
       : addOrReplace(build, item, byId, { additional: true });
-    const introduced = [...worst(hypothetical)].filter(([id, r]) => r > (baseline.get(id) ?? 0));
+    return { item, outcomes: worst(hypothetical) };
+  });
+  for (const [id, r] of floor)
+    floor.set(id, Math.min(r, ...evaluated.map(({ outcomes }) => outcomes.get(id) ?? 0)));
+  return evaluated.map(({ item, outcomes }) => {
+    const introduced = [...outcomes].filter(([id, r]) => r > (floor.get(id) ?? 0));
     const fails = introduced.filter(([, r]) => r === OUTCOME_RANK.fail).map(([id]) => id);
     const unknowns = introduced.filter(([, r]) => r === OUTCOME_RANK.unknown).map(([id]) => id);
     return {
