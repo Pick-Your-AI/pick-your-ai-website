@@ -36,6 +36,7 @@ curl -sI --resolve "pickyour.ai:443:$GODADDY_HOST" https://pickyour.ai/   # expe
 | Console: CSP blocked `img1.wsimg.com/...tccl.min.js`, an inline script, or `static.cloudflareinsights.com` | GoDaddy's origin traffic script / Cloudflare Web Analytics injection | Expected and harmless (blocked). To remove: GoDaddy support opt-out, or disable Cloudflare Web Analytics automatic setup. |
 | Console: CSP blocked something from our own bundle | App uses inline script or style, or a new origin | Request a CSP change as [release-procedure.md](release-procedure.md#changing-a-security-header-or-the-csp) describes. Don't loosen the CSP blindly. |
 | AutoSSL renewal failing | `.well-known` blocked or redirected | `.htaccess` must keep `RewriteRule ^(\.well-known|cgi-bin)(/|$) - [L]` first. Deploys never touch `.well-known`. |
+| `timed out waiting for host deploy lock` | Another GoDaddy deploy (`website`, `leaderboard`, or `voicedemo`) holds `~/.deploy.lock` | Wait and re-run the workflow. A stale lock clears when its SSH session ends (`flock` on fd 8). |
 | `timed out waiting for release lock` | Another release operation is running or stuck | Wait. A stale lock clears when its SSH session ends (`flock` on fd 9). |
 | Two deploys queued | Expected | The `production` concurrency group runs them one at a time. A newer pending run replaces an older pending one. |
 
