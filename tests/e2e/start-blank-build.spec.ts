@@ -41,3 +41,45 @@ test('a starter build is still reachable as an explicit choice', async ({ page }
   const firstStarter = page.getByRole('button', { name: /Use this starter|Start with/i }).first();
   await expect(firstStarter).toBeVisible();
 });
+
+test('starting over leaves no empty builds in My Builds', async ({ page }) => {
+  const name = page.getByRole('textbox', { name: 'Build name' });
+  const cards = page.locator('.saved-card');
+  const startOver = async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Build your AI stack/i }).click();
+    await expect(page).toHaveURL(/\/builder$/);
+    await expect(name).toHaveValue('Untitled AI stack');
+    await page.waitForLoadState('networkidle');
+  };
+  // The saved build that a reload would open.
+  const savedName = () =>
+    page.evaluate(() => {
+      const id = localStorage.getItem('pyai.currentBuildId');
+      const stored = id ? localStorage.getItem(`pyai.build.${id}`) : null;
+      return stored ? JSON.parse(stored).build.name : null;
+    });
+
+  await startOver();
+  await startOver();
+  await page.goto('/builds');
+  await expect(page.getByText('No saved configurations yet')).toBeVisible();
+
+  // The first change saves the build, and starting over again keeps it.
+  await startOver();
+  await name.fill('Support desk');
+  await name.press('Enter');
+  await expect.poll(savedName).toBe('Support desk');
+  await startOver();
+  await page.reload();
+  await expect(name).toHaveValue('Untitled AI stack');
+  await page.goto('/builds');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Support desk');
+
+  // "New configuration" asks for a new build, so that one is saved at once.
+  await page.getByRole('button', { name: 'New configuration' }).click();
+  await expect.poll(savedName).toBe('Untitled AI stack');
+  await page.goto('/builds');
+  await expect(cards).toHaveCount(2);
+});

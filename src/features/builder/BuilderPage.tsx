@@ -632,7 +632,7 @@ export default function BuilderPage() {
               type="button"
               className="pbtn"
               onClick={() => {
-                startNew();
+                startNew(undefined, undefined, { save: true });
                 toast('New blank build created.');
               }}
             >
