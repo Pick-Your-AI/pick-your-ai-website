@@ -183,6 +183,11 @@ html.light .control-input {
   border-color: #b9cfca;
   color: var(--text);
 }
+/* The dialog stays dark in the light theme, so its fields keep the dark field colours too. */
+html.light .modal .control-input {
+  background: #0f1a24;
+  border-color: var(--line2);
+}
 
 .check-row {
   display: flex;
@@ -409,6 +414,9 @@ html.light .builder-extras {
 }
 html.light .field-error {
   color: #922f2a;
+}
+html.light .modal .field-error {
+  color: var(--red);
 }
 
 /* ---------- generic content panel + data table (match the mock's card/table treatment) ---------- */
