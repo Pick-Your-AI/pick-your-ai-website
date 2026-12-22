@@ -21,7 +21,7 @@ Copy `.env.example` to `.env.local` to change the data provider (`VITE_DATA_MODE
 3. Keep changes small. Follow the existing code style; Prettier and ESLint are enforced.
 4. Run the checks listed in `AGENTS.md`.
 5. Open a PR using the template. Fill in traceability (research issues, contract dependencies, acceptance criteria, tests, unknowns).
-6. `main` is protected: merging requires one approval from someone other than the author and the `ci-required` check, and only maintainers merge. Every merge to `main` deploys to production automatically.
+6. `main` is protected: merging requires approvals from two different reviewers other than the author and the `ci-required` check, and only maintainers merge. Every merge to `main` deploys to production automatically.
 
 The [organization contributing rules](https://github.com/Pick-Your-AI/.github/blob/main/CONTRIBUTING.md) define roles, credentials and enforcement.
 
