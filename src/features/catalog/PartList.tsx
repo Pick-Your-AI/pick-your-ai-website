@@ -43,7 +43,7 @@ import {
   type Verdict,
 } from '../../components/parts';
 import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
-import { nextAction } from '../builder/analysis';
+import { nextAction, uncheckedKinds, uncheckedList } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
 import { useCompatByKind, verdictFor } from '../../lib/compat';
@@ -142,6 +142,7 @@ export function PartList({
 
   const ctx = useMemo(() => (build ? buildContext(build, byId) : undefined), [build, byId]);
   const cov = useMemo(() => (build && ctx ? coverage(build, ctx) : undefined), [build, ctx]);
+  const unchecked = build ? uncheckedKinds(build, byId, report, ruleset.data) : [];
 
   /*
    * Paint the page identity before the catalog resolves. The parts table needs data, but the
@@ -428,6 +429,7 @@ export function PartList({
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
+            unchecked={unchecked.length ? uncheckedList(unchecked) : undefined}
             nextStep={nextAction(
               cov,
               report,

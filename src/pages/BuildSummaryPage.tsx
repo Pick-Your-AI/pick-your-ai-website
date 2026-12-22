@@ -32,6 +32,8 @@ import {
   formatMoney,
   nextAction,
   overall,
+  uncheckedKinds,
+  uncheckedList,
 } from '../features/builder/analysis';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
@@ -96,6 +98,8 @@ export default function BuildSummaryPage() {
    * to remove, so the sentence states the verdict and the remediation below names the kinds.
    */
   const outcome = overall(report);
+  const unchecked = uncheckedKinds(build, byId, report, ruleset.data);
+  const notChecked = outcome === 'pass' && unchecked.length > 0;
   const flagged = flaggedFindings(report);
 
   return (
@@ -182,11 +186,12 @@ export default function BuildSummaryPage() {
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incomplete ?? undefined}
+            unchecked={unchecked.length ? uncheckedList(unchecked) : undefined}
           />
         </div>
 
         <div
-          className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete ? ' warning' : ''}`}
+          className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete || notChecked ? ' warning' : ''}`}
           data-testid="overall-status"
         >
           <div className="compat-title">
@@ -200,7 +205,9 @@ export default function BuildSummaryPage() {
                       ? 'x-circle'
                       : outcome === 'unknown'
                         ? 'alert'
-                        : 'check-circle'
+                        : notChecked
+                          ? 'alert'
+                          : 'check-circle'
               }
             />
             <strong>
@@ -212,7 +219,9 @@ export default function BuildSummaryPage() {
                     ? 'Incompatible'
                     : outcome === 'unknown'
                       ? 'Unknowns'
-                      : 'Compatible (rules pass)'}
+                      : notChecked
+                        ? 'Not fully checked'
+                        : 'Compatible (rules pass)'}
             </strong>
             {!report
               ? null
@@ -222,7 +231,9 @@ export default function BuildSummaryPage() {
                   ? ` — ${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                   : outcome === 'unknown'
                     ? ` — ${report.summary.unknown} check${report.summary.unknown === 1 ? '' : 's'} unknown`
-                    : ` — ${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
+                    : notChecked
+                      ? ` — no rule covers ${uncheckedList(unchecked)} in this deployment mode`
+                      : ` — ${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
           </div>
           <p>
             {!report
@@ -233,7 +244,9 @@ export default function BuildSummaryPage() {
                   ? 'This stack is not compatible as configured. Fixes are listed below.'
                   : outcome === 'unknown'
                     ? 'No failures, but missing information is not treated as compatible.'
-                    : 'Compatibility is not proof of quality or production readiness.'}
+                    : notChecked
+                      ? 'No rule failed, but unchecked is not a pass.'
+                      : 'Compatibility is not proof of quality or production readiness.'}
           </p>
           {!analysis.reportIsCurrent && analysis.report ? (
             <p className="hint-text" role="status">

@@ -36,6 +36,8 @@ import {
   costHeadline,
   nextAction,
   primaryAction,
+  uncheckedKinds,
+  uncheckedList,
   waitingOnByRule,
 } from './analysis';
 import { evidenceLine } from './evidence';
@@ -402,7 +404,8 @@ export default function BuilderPage() {
     );
     toast(`${name} is included in checks again.`);
   };
-  const nextStep = nextAction(cov, report, total, offKinds);
+  const unchecked = uncheckedKinds(build, byId, report, ruleset.data);
+  const nextStep = nextAction(cov, report, total, offKinds, undefined, unchecked);
   /*
    * The entry state (design phase 3): a build with no selections at all — not even disabled ones —
    * opens on the first-run panel, with the register behind a disclosure. The first pick ends it.
@@ -421,7 +424,7 @@ export default function BuilderPage() {
       : unknown
         ? 'unknown'
         : report
-          ? cov.missing.length
+          ? cov.missing.length || unchecked.length
             ? 'unknown'
             : 'pass'
           : 'none';
@@ -665,7 +668,9 @@ export default function BuilderPage() {
                   : cov.missing.length
                     ? `${cov.missing.length} required component${cov.missing.length === 1 ? '' : 's'} missing`
                     : report
-                      ? 'Compatible (rules pass) — no compatibility errors'
+                      ? unchecked.length
+                        ? `Not fully checked — no rule covers ${uncheckedList(unchecked)} in this deployment mode`
+                        : 'Compatible (rules pass) — no compatibility errors'
                       : 'Not evaluated yet'
           }
           detail={
@@ -677,7 +682,9 @@ export default function BuilderPage() {
                   ? 'Unknown is not a pass.'
                   : cov.missing.length
                     ? 'The rows marked Required are still empty.'
-                    : undefined
+                    : unchecked.length
+                      ? 'No rule failed, but unchecked is not a pass.'
+                      : undefined
           }
           stats={[
             { label: 'Required', value: `${requiredDone}/${cov.needed.length}` },

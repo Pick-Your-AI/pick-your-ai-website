@@ -1,8 +1,16 @@
 import { formatMoney } from '../../lib/item-cost';
 export { formatMoney, costShort, type CostShort } from '../../lib/item-cost';
-import type { ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
-import { KIND_LABELS, withArticle } from '../../contracts';
+import type {
+  BuildSnapshot,
+  CatalogItem,
+  ComponentKind,
+  CostEstimate,
+  EvaluationReport,
+  Ruleset,
+} from '../../contracts';
+import { KINDS, KIND_LABELS, labelInSentence, withArticle } from '../../contracts';
 import type { Coverage } from '../../domain/activation';
+import { buildContext, kindNeed, primarySelection } from '../../domain/activation';
 import type { Outcome } from '../../components/status';
 import { worstOutcome } from '../../components/status';
 
@@ -56,6 +64,39 @@ export function overall(report: EvaluationReport | undefined): Outcome | null {
   return 'skipped';
 }
 
+/**
+ * Kinds this deployment mode needs whose enabled primary pick no applicable rule examined. The
+ * published ruleset reads hosting, accelerator and engine picks only in self-hosted mode, so in
+ * hybrid and managed mode every rule about them is "not applicable" and a report with no failure
+ * says nothing about them. Callers must not present such a report as a pass.
+ */
+export function uncheckedKinds(
+  build: BuildSnapshot,
+  catalog: ReadonlyMap<string, CatalogItem>,
+  report: EvaluationReport | undefined,
+  ruleset: Ruleset | undefined,
+): ComponentKind[] {
+  if (!report || !ruleset) return [];
+  const { mode } = buildContext(build, catalog);
+  const applied = new Set(
+    report.findings.filter((f) => f.outcome !== 'skipped').map((f) => f.rule_id),
+  );
+  return KINDS.filter(
+    ({ kind, activation }) =>
+      (activation === 'self_hosted' || activation === 'non_api') &&
+      kindNeed(kind, mode) === 'needed' &&
+      primarySelection(build, kind) &&
+      !ruleset.rules.some((rule) => applied.has(rule.id) && rule.affected_kinds.includes(kind)),
+  ).map(({ kind }) => kind);
+}
+
+/** "the hosting platform, accelerator or inference engine", for a sentence about unchecked picks. */
+export function uncheckedList(kinds: readonly ComponentKind[]): string {
+  return `the ${new Intl.ListFormat('en', { type: 'disjunction' }).format(
+    kinds.map((kind) => labelInSentence(KIND_LABELS[kind])),
+  )}`;
+}
+
 export function costHeadline(cost: CostEstimate | undefined): { text: string; detail: string } {
   if (!cost) return { text: 'Unknown', detail: 'No estimate yet.' };
   const total = formatMoney(cost.total.amount, cost.currency);
@@ -95,6 +136,8 @@ export function nextAction(
    * name the builder or the import step instead.
    */
   reEnableWhere = 'in the parts table',
+  /** From `uncheckedKinds()`: picks no applicable rule examined in this deployment mode. */
+  unchecked: readonly ComponentKind[] = [],
 ): string {
   const missing = coverage.missing[0];
   /*
@@ -124,6 +167,8 @@ export function nextAction(
   if (unknown) return `Review what is unknown: ${unknown.message}`;
   if (cost && cost.coverage !== 'complete')
     return 'Pricing is incomplete — review unpriced components in the cost breakdown.';
+  if (unchecked.length)
+    return `No published rule checks ${uncheckedList(unchecked)} in this deployment mode, so this revision is not a compatibility pass.`;
   return 'All configured checks pass for this revision. Review the summary, then save or share it.';
 }
 

@@ -22,7 +22,14 @@ import { Icon } from '../components/icon';
 import { MiniBuild } from '../components/parts';
 import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
-import { costHeadline, flaggedFindings, nextAction, overall } from '../features/builder/analysis';
+import {
+  costHeadline,
+  flaggedFindings,
+  nextAction,
+  overall,
+  uncheckedKinds,
+  uncheckedList,
+} from '../features/builder/analysis';
 import { incompleteBuild, reEnableKinds } from '../features/builder/incomplete';
 
 const PREVIEW_NOTE = 'Shared builds are previews; there is no server-side sharing yet.';
@@ -191,6 +198,8 @@ function SharedPreview({
   const cov = coverage(build, buildContext(build, catalog.byId));
   const cost = analysis.costIsCurrent ? analysis.cost : undefined;
   const outcome = overall(report);
+  const unchecked = uncheckedKinds(build, byId, report, ruleset.data);
+  const notChecked = outcome === 'pass' && unchecked.length > 0;
   const flagged = flaggedFindings(report);
 
   return (
@@ -274,11 +283,12 @@ function SharedPreview({
           conflicts={report?.summary.failed ?? 0}
           unknown={report?.summary.unknown ?? 0}
           incomplete={incomplete ?? undefined}
+          unchecked={unchecked.length ? uncheckedList(unchecked) : undefined}
         />
       </div>
 
       <div
-        className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete ? ' warning' : ''}`}
+        className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete || notChecked ? ' warning' : ''}`}
         data-testid="overall-status"
       >
         <div className="compat-title">
@@ -292,7 +302,9 @@ function SharedPreview({
                     ? 'x-circle'
                     : outcome === 'unknown'
                       ? 'alert'
-                      : 'check-circle'
+                      : notChecked
+                        ? 'alert'
+                        : 'check-circle'
             }
           />
           {!report
@@ -303,7 +315,9 @@ function SharedPreview({
                 ? `${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                 : outcome === 'unknown'
                   ? `${report.summary.unknown} check${report.summary.unknown === 1 ? '' : 's'} unknown`
-                  : `${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
+                  : notChecked
+                    ? `Not fully checked — no rule covers ${uncheckedList(unchecked)} in this deployment mode`
+                    : `${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
         </div>
         <p>
           {!report
@@ -320,7 +334,9 @@ function SharedPreview({
                 ? 'This stack is not compatible as configured.'
                 : outcome === 'unknown'
                   ? 'No failures, but missing information is not treated as compatible.'
-                  : 'Compatibility is not proof of quality or production readiness.'}
+                  : notChecked
+                    ? 'No rule failed, but unchecked is not a pass.'
+                    : 'Compatibility is not proof of quality or production readiness.'}
         </p>
       </div>
       {analysis.evaluation.isError ? (

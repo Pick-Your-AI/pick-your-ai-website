@@ -197,6 +197,7 @@ export function MiniBuild({
   unknown,
   incomplete,
   nextStep,
+  unchecked,
   statusTestId = 'overall-status',
 }: {
   /** Pages that already have an `overall-status` panel pass a distinct id here. */
@@ -219,6 +220,11 @@ export function MiniBuild({
    * Required 5/5 and would otherwise give no hint which choice is missing).
    */
   nextStep?: string | undefined;
+  /**
+   * The picks no applicable rule examined in this deployment mode, as a phrase ("the hosting
+   * platform or accelerator"). A report with no failure is then not presented as a pass.
+   */
+  unchecked?: string | undefined;
 }) {
   // An empty stack has no cost yet — `$0.00` would read as a measured zero.
   const total = costShort(selected === 0 ? undefined : cost);
@@ -267,7 +273,9 @@ export function MiniBuild({
             : outcome === 'unknown'
               ? 'Some checks cannot be decided yet.'
               : outcome === 'pass'
-                ? 'No published rule fails for this revision.'
+                ? unchecked
+                  ? `No published rule fails, but none checks ${unchecked} in this deployment mode.`
+                  : 'No published rule fails for this revision.'
                 : 'Not evaluated yet.'}{' '}
         Estimates are synthetic demo data, not quotes.
       </p>

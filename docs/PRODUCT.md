@@ -43,4 +43,4 @@ The primary nav is **Builder** (with a selection count), Catalog, Compare, My Bu
 
 ## Terminology
 
-Use **stack/build**, **component**, **kind** and **tier** as the core nouns. The outcome words are **Pass, Fail, Unknown and Skipped**. Severity is a separate dimension, with the words **Error, Warning and Info**. "Compatible" is used only for rule passes and is always qualified ("rules pass"; "No rule failures"). Missing data is always "Unknown" or "Not specified", never blank or 0. The label "Synthetic" marks demo data.
+Use **stack/build**, **component**, **kind** and **tier** as the core nouns. The outcome words are **Pass, Fail, Unknown and Skipped**. Severity is a separate dimension, with the words **Error, Warning and Info**. "Compatible" is used only for rule passes and is always qualified ("rules pass"; "No rule failures"). A build whose hosting, accelerator or engine picks no applicable rule examined (the published rules read them only in self-hosted mode, so this covers hybrid and managed builds) reads "Not fully checked", never "Compatible". Missing data is always "Unknown" or "Not specified", never blank or 0. The label "Synthetic" marks demo data.
