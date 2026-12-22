@@ -610,8 +610,8 @@ export function PartList({
                         <div className="pnotice" style={{ margin: 8 }}>
                           <Icon name="search" />
                           <span>
-                            <strong>No components match.</strong> Adjust the search, the outcome
-                            buckets or the open-source filter.
+                            <strong>No components match.</strong> Adjust your search, the outcome
+                            filters or “Declared licence only”.
                           </span>
                         </div>
                       </td>
