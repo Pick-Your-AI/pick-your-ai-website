@@ -332,7 +332,7 @@ test('catalog: compatibility buckets, sorting, search and add-to-stack', async (
 
   // Every row states its verdict as a word.
   await expect(rows.first().locator('.pchip').first()).toHaveText(
-    /Compatible|Unknown|Incompatible/,
+    /No rule failures|Unknown|Incompatible/,
   );
 
   // Turning on the incompatible bucket reveals blocked rows and is reflected in the URL.
