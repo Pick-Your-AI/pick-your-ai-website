@@ -11,16 +11,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MemoryRouter } from 'react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import type { PropsWithChildren } from 'react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { BASELINE_RULESET } from '../../src/contracts';
-import { createProviders, DataConfigError } from '../../src/data/config';
+import { createProviders } from '../../src/data/config';
 import { createHttpProviders } from '../../src/data/http/providers';
 import { createFixtureProviders } from '../../src/data/fixture/providers';
 import type { DataProviders } from '../../src/data/types';
 import { createBuild } from '../../src/domain/build';
 import { DemoBanner } from '../../src/components/layout';
+import { BuilderProvider, useBuilder } from '../../src/app/builder-context';
 import { DataContext } from '../../src/app/data-context';
+import { STARTERS } from '../../src/data/fixture/starters';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '../../src/components/feedback';
 
@@ -125,27 +128,26 @@ describe('finding 2: static evaluation refuses a ruleset the build did not lock'
 
 describe("finding 6: a starter never ships another catalog's locks", () => {
   it('keeps the configured locks and drops selections the catalog does not contain', async () => {
-    const { STARTERS } = await import('../../src/data/fixture/starters');
+    localStorage.clear();
     const template = STARTERS[0]!.build();
     expect(template.locks.catalog_snapshot_id).not.toBe(SNAPSHOT);
+    expect(template.selections.length).toBeGreaterThan(0);
 
-    // The rebase the builder applies when a template is chosen in static mode.
-    const base = createBuild({ catalogSnapshotId: SNAPSHOT, pricebookId: PRICEBOOK });
-    const catalogIds = new Set(
-      JSON.parse(
-        readFileSync('public/v1/catalog/snapshots/catalog.pilot.open-1', 'utf8'),
-      ).items.map((i: { id: string }) => i.id),
-    );
-    const selections = template.selections.filter((x) => catalogIds.has(x.catalog_item_id));
-    const kept = new Set(selections.map((x) => x.id));
-    const build = {
-      ...template,
-      locks: base.locks,
-      selections,
-      links: template.links.filter(
-        (l) => kept.has(l.from_selection_id) && kept.has(l.to_selection_id),
+    const providers = prov();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const { result } = renderHook(() => useBuilder(), {
+      wrapper: ({ children }: PropsWithChildren) => (
+        <QueryClientProvider client={client}>
+          <DataContext.Provider value={providers}>
+            <BuilderProvider>{children}</BuilderProvider>
+          </DataContext.Provider>
+        </QueryClientProvider>
       ),
-    };
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    act(() => result.current.startNew(template, 'Starter', { rebase: true }));
+    await waitFor(() => expect(result.current.draft?.build.name).toBe('Starter'));
+    const build = result.current.draft!.build;
 
     expect(build.locks.catalog_snapshot_id).toBe(SNAPSHOT);
     expect(build.locks.pricebook_id).toBe(PRICEBOOK);
@@ -153,8 +155,8 @@ describe("finding 6: a starter never ships another catalog's locks", () => {
     expect(build.selections).toEqual([]);
     expect(build.links).toEqual([]);
     // And the rebased build is analysable rather than rejected.
-    await expect(prov().compatibility.evaluate(build)).resolves.toBeDefined();
-    await expect(prov().pricing.estimate(build)).resolves.toBeDefined();
+    await expect(providers.compatibility.evaluate(build)).resolves.toBeDefined();
+    await expect(providers.pricing.estimate(build)).resolves.toBeDefined();
   });
 });
 
@@ -317,10 +319,11 @@ describe('finding 4: static mode cannot silently downgrade API build storage', (
         VITE_DATA_MODE: 'http',
         VITE_API_BASE_URL: API,
         VITE_CATALOG_SNAPSHOT: SNAPSHOT,
+        VITE_PRICEBOOK_ID: PRICEBOOK,
         VITE_BUILD_STORE: 'http',
         VITE_API_SURFACE: 'static',
       }),
-    ).toThrow(DataConfigError);
+    ).toThrow(/VITE_BUILD_STORE=http cannot be combined/);
   });
 
   it('still allows static with local build storage, and performs no writes', async () => {
