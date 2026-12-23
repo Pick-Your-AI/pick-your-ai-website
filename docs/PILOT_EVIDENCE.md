@@ -14,7 +14,11 @@ There is no hosted-service admission, SLA or independent quality comparison. `bi
 
 ## Primary-source checks, 2026-11-05
 
-**Publisher model card** — <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct>
+**Publisher organization page** — <https://huggingface.co/Qwen>
+
+- Identifies the publisher, Qwen. It is a live page with no revision to pin.
+
+**Publisher model card** — <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/README.md>
 
 - Names `Qwen2.5-0.5B-Instruct`, with the publisher's Qwen organization.
 - States **"Context Length: Full 32,768 tokens and generation 8192 tokens."**
@@ -34,7 +38,7 @@ There is no hosted-service admission, SLA or independent quality comparison. `bi
 
 All entries are `verification_status: unverified`. This is deliberate: these are source-checked primary-source claims without an independent reviewer or independent corroboration. The website's evidence rule is unchanged — independent support is needed before moving an entry to `verified`.
 
-The two listed sources are two artifacts from the same publisher, not two independent publishers. They are recorded separately because they ground different fields, not because they provide independent corroboration.
+All the listed sources come from the same publisher, so none of them independently corroborates another. They are recorded separately because they ground different fields.
 
 ## Cost scope
 
@@ -53,7 +57,8 @@ Unknown cost remains incomplete coverage, not free hosting. In particular, do no
 ## Commands to reproduce the source checks
 
 ```sh
-curl -fsSL https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct
+curl -fsSL https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct/revision/7ae557604adf67be50417f59c2c2f167def9a775
+curl -fsSL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/raw/7ae557604adf67be50417f59c2c2f167def9a775/README.md
 curl -fsSL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/raw/7ae557604adf67be50417f59c2c2f167def9a775/config.json
 curl -fsSL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/raw/7ae557604adf67be50417f59c2c2f167def9a775/LICENSE
 ```
