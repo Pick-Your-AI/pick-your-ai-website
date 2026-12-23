@@ -13,13 +13,13 @@ import { join } from 'node:path';
 import { MemoryRouter } from 'react-router';
 import type { PropsWithChildren } from 'react';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BASELINE_RULESET } from '../../src/contracts';
 import { createProviders } from '../../src/data/config';
 import { createHttpProviders } from '../../src/data/http/providers';
 import { createFixtureProviders } from '../../src/data/fixture/providers';
 import type { DataProviders } from '../../src/data/types';
-import { createBuild } from '../../src/domain/build';
+import { createBuild, createDraft } from '../../src/domain/build';
 import { DemoBanner } from '../../src/components/layout';
 import { BuilderProvider, useBuilder } from '../../src/app/builder-context';
 import { DataContext } from '../../src/app/data-context';
@@ -51,6 +51,21 @@ const prov = (overrides: Partial<Parameters<typeof createHttpProviders>[0]> = {}
     fetch: staticFetch,
     ...overrides,
   });
+
+/** The real builder over the given providers, as a first visit with nothing saved. */
+function renderBuilder(providers: DataProviders) {
+  localStorage.clear();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return renderHook(() => useBuilder(), {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <DataContext.Provider value={providers}>
+          <BuilderProvider>{children}</BuilderProvider>
+        </DataContext.Provider>
+      </QueryClientProvider>
+    ),
+  });
+}
 
 function bannerText(): string {
   return screen.getByRole('note', { name: 'Demo mode' }).textContent ?? '';
@@ -86,12 +101,11 @@ describe('finding 1: a new build locks the pricebook this deployment publishes',
     expect(p.catalog.defaultPricebookId).toBeUndefined();
   });
 
-  it('prices a build created only from that default, with no manual lock edit', async () => {
+  it('prices the build a first visit opens, with no manual lock edit', async () => {
     const providers = prov();
-    const build = createBuild({
-      catalogSnapshotId: SNAPSHOT,
-      pricebookId: providers.catalog.defaultPricebookId,
-    });
+    const { result } = renderBuilder(providers);
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const build = result.current.draft!.build;
     expect(build.locks.pricebook_id).toBe(PRICEBOOK);
     // This is the first-visit path: no fixture pricebook exists in the mirror, so the old default
     // would 404 here rather than price.
@@ -128,22 +142,12 @@ describe('finding 2: static evaluation refuses a ruleset the build did not lock'
 
 describe("finding 6: a starter never ships another catalog's locks", () => {
   it('keeps the configured locks and drops selections the catalog does not contain', async () => {
-    localStorage.clear();
     const template = STARTERS[0]!.build();
     expect(template.locks.catalog_snapshot_id).not.toBe(SNAPSHOT);
     expect(template.selections.length).toBeGreaterThan(0);
 
     const providers = prov();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-    const { result } = renderHook(() => useBuilder(), {
-      wrapper: ({ children }: PropsWithChildren) => (
-        <QueryClientProvider client={client}>
-          <DataContext.Provider value={providers}>
-            <BuilderProvider>{children}</BuilderProvider>
-          </DataContext.Provider>
-        </QueryClientProvider>
-      ),
-    });
+    const { result } = renderBuilder(providers);
     await waitFor(() => expect(result.current.ready).toBe(true));
     act(() => result.current.startNew(template, 'Starter', { rebase: true }));
     await waitFor(() => expect(result.current.draft?.build.name).toBe('Starter'));
@@ -283,7 +287,7 @@ describe('finding 3: sourced records are not described as synthetic', () => {
     ).toBe(true);
   });
 
-  it('does not claim synthetic data in fixture mode', async () => {
+  it('discloses synthetic data in fixture mode', async () => {
     const providers = createFixtureProviders({ now: () => '2026-11-05T14:30:00Z' });
     renderBanner(providers);
     await waitFor(() => expect(bannerText()).toMatch(/use synthetic illustrative demo data/));
@@ -340,20 +344,35 @@ describe('finding 4: static mode cannot silently downgrade API build storage', (
       fetch: counting,
     });
     await providers.catalog.getSnapshot();
-    await providers.pricing.estimate(
-      createBuild({ catalogSnapshotId: SNAPSHOT, pricebookId: PRICEBOOK }),
-    );
+    const build = createBuild({ catalogSnapshotId: SNAPSHOT, pricebookId: PRICEBOOK });
+    await providers.pricing.estimate(build);
+    await providers.compatibility.evaluate(build);
+    await providers.builds.save(createDraft(build), null);
+    expect((await providers.builds.get(build.id)).build.id).toBe(build.id);
     expect(new Set(calls)).toEqual(new Set(['GET']));
   });
 
-  it('leaves full + http unchanged', () => {
-    const p = createProviders({
-      VITE_DATA_MODE: 'http',
-      VITE_API_BASE_URL: API,
-      VITE_CATALOG_SNAPSHOT: SNAPSHOT,
-      VITE_BUILD_STORE: 'http',
-      VITE_API_SURFACE: 'full',
+  it('still sends full + http builds and estimates to the API', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${String(url)}`);
+      return Promise.resolve(new Response('{}', { status: 503 }));
     });
-    expect(p.mode).toBe('http');
+    try {
+      const p = createProviders({
+        VITE_DATA_MODE: 'http',
+        VITE_API_BASE_URL: API,
+        VITE_CATALOG_SNAPSHOT: SNAPSHOT,
+        VITE_BUILD_STORE: 'http',
+        VITE_API_SURFACE: 'full',
+      });
+      const build = createBuild({ catalogSnapshotId: SNAPSHOT, pricebookId: PRICEBOOK });
+      await expect(p.builds.save(createDraft(build), null)).rejects.toMatchObject({ kind: 'http' });
+      await expect(p.pricing.estimate(build)).rejects.toMatchObject({ kind: 'http' });
+      expect(calls).toContain(`POST ${API}/builds`);
+      expect(calls.some((c) => c.startsWith('POST') && c.includes('/estimate-cost'))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
