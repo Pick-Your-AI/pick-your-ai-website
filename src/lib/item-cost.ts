@@ -16,6 +16,7 @@
  *
  * Amounts are synthetic (see methodology → pricing).
  */
+import { isSyntheticPricebook } from './catalog-view';
 import type { BuildSnapshot, CatalogItem, CostEstimate, Pricebook, Selection } from '../contracts';
 import { estimateCost } from '../domain/cost';
 import { addOrReplace, defaultSettings } from '../domain/build';
@@ -232,7 +233,7 @@ export function costShort(cost: CostEstimate | undefined): CostShort {
     return {
       text: total,
       qualifier: `per ${cost.period_days} days`,
-      note: `Complete coverage over ${cost.period_days} days — synthetic estimate, not a quote.`,
+      note: `Complete coverage over ${cost.period_days} days — ${isSyntheticPricebook(cost.pricebook_id) ? 'synthetic estimate' : 'estimate'}, not a quote.`,
       complete: true,
     };
   }

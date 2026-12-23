@@ -432,7 +432,9 @@ export class StaticMirrorCompatibilityEvaluator implements CompatibilityEvaluato
     }
     const snapshotId = build.locks.catalog_snapshot_id;
     const snapshot = await this.memo(`snapshot:${snapshotId}`, () =>
-      this.catalog.getSnapshot(snapshotId).catch(() => {
+      this.catalog.getSnapshot(snapshotId).catch((error: unknown) => {
+        // Only a missing artifact is "not published"; an outage must reach the user as an outage.
+        if (!isDataError(error) || error.kind !== 'not_found') throw error;
         throw new DataError(
           'unsupported',
           `Build locks catalog snapshot ${snapshotId}, which this deployment does not publish. Compatibility is not evaluated against a different snapshot.`,
@@ -518,7 +520,9 @@ export class StaticMirrorPricingProvider implements PricingProvider {
     // The estimate is labelled with the build's lock, so it must be priced from that revision.
     const snapshotId = build.locks.catalog_snapshot_id;
     const snapshot = await this.memo(`snapshot:${snapshotId}`, () =>
-      this.catalog.getSnapshot(snapshotId).catch(() => {
+      this.catalog.getSnapshot(snapshotId).catch((error: unknown) => {
+        // Only a missing artifact is "not published"; an outage must reach the user as an outage.
+        if (!isDataError(error) || error.kind !== 'not_found') throw error;
         throw new DataError(
           'unsupported',
           `Build locks catalog snapshot ${snapshotId}, which this deployment does not publish. Cost is not estimated against a different snapshot.`,

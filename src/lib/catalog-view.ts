@@ -207,13 +207,24 @@ export function isSyntheticCatalog(items: readonly CatalogItem[] | undefined): b
   return (items ?? []).some((item) => (item.tags ?? []).includes('synthetic'));
 }
 
+/** Provenance of a list, from the records it shows rather than from the rest of the catalog. */
+export function catalogLabel(items: readonly CatalogItem[]): string {
+  if (!isSyntheticCatalog(items)) return 'configured catalog';
+  return items.every((item) => isSyntheticCatalog([item]))
+    ? 'synthetic demo catalog'
+    : 'includes synthetic demo records';
+}
+
+/** Only the bundled demo pricebook holds synthetic prices. */
+export const isSyntheticPricebook = (id: string): boolean => id === DEFAULT_PRICEBOOK_ID;
+
 /**
  * Footer label for the pricebook actually loaded. Only the bundled demo pricebook is called
  * synthetic; a sourced one (e.g. the static mirror's `prices.pilot.1`) is named by its id.
  */
 export function pricebookLabel(pricebook: { id: string } | undefined): string {
   if (!pricebook) return 'pricebook not loaded';
-  return pricebook.id === DEFAULT_PRICEBOOK_ID
+  return isSyntheticPricebook(pricebook.id)
     ? 'synthetic demo pricebook'
     : `pricebook ${pricebook.id}`;
 }

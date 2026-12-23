@@ -47,7 +47,8 @@ import { nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import {
   KEY_FIELDS,
-  isSyntheticCatalog,
+  catalogLabel,
+  isSyntheticPricebook,
   itemPath,
   kindPath,
   rowSubtitle,
@@ -83,11 +84,11 @@ export function PartList({
   const [params, setParams] = useSearchParams();
   const { draft, apply } = useBuilder();
   const catalog = useCatalog();
-  // Items carry 'synthetic' explicitly. The synthetic fixture label must not describe real sourced
-  // items, and removing it must not invent an independent-verification claim.
-  const containsSynthetic =
-    catalog.data === undefined ? true : isSyntheticCatalog(catalog.data.items);
   const pricebook = usePricebook(draft?.build.locks.pricebook_id);
+  // Cost labels follow the pricebook that priced them, not the catalog. Until one is known the
+  // conservative synthetic label stays.
+  const pricebookId = pricebook.data?.id ?? draft?.build.locks.pricebook_id;
+  const syntheticPrices = pricebookId === undefined || isSyntheticPricebook(pricebookId);
   const analysis = useBuildAnalysis(draft?.build);
   const ruleset = useRuleset();
 
@@ -439,7 +440,7 @@ export function PartList({
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
-            synthetic={containsSynthetic}
+            synthetic={syntheticPrices}
             nextStep={nextAction(
               cov,
               report,
@@ -593,7 +594,7 @@ export function PartList({
                 <caption>
                   {sorted.length} component{sorted.length === 1 ? '' : 's'}
                   {single ? ` · ${KIND_LABELS[single]}` : ''}{' '}
-                  {containsSynthetic ? ' · synthetic demo catalog' : ' · configured catalog'}
+                  {` · ${catalogLabel(sorted.length ? sorted.map(({ item }) => item) : pool)}`}
                 </caption>
                 <thead>
                   <tr>
@@ -788,7 +789,7 @@ export function PartList({
               The legend detail lives in the column headers' titles instead.
             */}
             <span className="pbar-meta">
-              {containsSynthetic
+              {syntheticPrices
                 ? 'Synthetic demo estimates'
                 : 'Estimates from the configured pricebook'}{' '}
               · not a quote ·{' '}

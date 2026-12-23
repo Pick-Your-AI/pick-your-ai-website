@@ -49,7 +49,7 @@ import { ObjectivesForm } from './ObjectivesForm';
 import { SettingsForm } from './SettingsForm';
 import { BuilderLoading, BUILDER_DESCRIPTION } from './BuilderLoading';
 import { FirstRunPanel, LayerRail } from './FirstRunPanel';
-import { pricebookLabel } from '../../lib/catalog-view';
+import { isSyntheticPricebook, pricebookLabel } from '../../lib/catalog-view';
 
 function GroupRow({
   tier,
@@ -856,7 +856,7 @@ export default function BuilderPage() {
               <small>
                 {total
                   ? total.coverage === 'complete'
-                    ? `/${total.period_days} days · synthetic estimate`
+                    ? `/${total.period_days} days · ${isSyntheticPricebook(total.pricebook_id) ? 'synthetic estimate' : 'estimate'}`
                     : `/${total.period_days} days · lower bound, ${total.unpriced_selection_ids.length} unpriced`
                   : 'nothing priced yet'}
               </small>
