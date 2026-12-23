@@ -186,7 +186,7 @@ function Footer() {
               <a href="https://x.com/Pick_Your_AI">X</a>
               <a href="https://www.threads.com/@pickyour.ai">Threads</a>
               <a href="https://discord.gg/pick-your-ai">Discord</a>
-              <a href="https://bsky.app/profile/did:plc:q7yjj25tgcuvdktsqi6ectpo">Bluesky</a>
+              <a href="https://bsky.app/profile/pickyour.ai">Bluesky</a>
               <a href="https://huggingface.co/Pick-Your-AI">Hugging Face</a>
               <a href="https://www.reddit.com/r/PickYourAI/">Reddit</a>
             </nav>

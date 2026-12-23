@@ -4,11 +4,12 @@ This is the interface between the site build (this repository's `ci.yml`, owned 
 
 ## Inputs
 
-| Variable            | Default                                 | Meaning                                                                               |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------- |
-| `PYAI_COMMIT_SHA`   | `GITHUB_SHA`, then `git rev-parse HEAD` | Commit stamped into `version.json`                                                    |
-| `VITE_DATA_MODE`    | `fixture`                               | `fixture` (synthetic data) or `http` (contract API). Any other value fails the build. |
-| `VITE_API_BASE_URL` | empty                                   | Contract API base URL, used only in `http` mode                                       |
+| Variable            | Default                                 | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PYAI_COMMIT_SHA`   | `GITHUB_SHA`, then `git rev-parse HEAD` | Commit stamped into `version.json`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `VITE_DATA_MODE`    | `fixture`                               | `fixture` (synthetic data) or `http` (contract API). Any other value fails the build.                                                                                                                                                                                                                                                                                                                                                |
+| `VITE_API_BASE_URL` | empty                                   | Contract API base URL, used only in `http` mode                                                                                                                                                                                                                                                                                                                                                                                      |
+| `VITE_TEAM_API_URL` | `https://bridge.pickyour.ai`            | Team page (`src/data/team.ts`) and `/legal` (`src/pages/LegalPage.tsx`) bridge base URL. Not set by `ci.yml` or `deploy-production.yml`; set it on the `build` job in `ci.yml`. Changing this origin requires updating `connect-src` and `img-src` in `public/.htaccess` in the same release (operations-owned; see [Changing a security header or the CSP](operations/release-procedure.md#changing-a-security-header-or-the-csp)). |
 
 ## Output: `dist/`
 
@@ -34,7 +35,7 @@ This is the interface between the site build (this repository's `ci.yml`, owned 
 
 ## CI
 
-Workflow `CI` (`.github/workflows/ci.yml`) runs on `pull_request`, `push` to any branch, and `workflow_call`. Jobs:
+The `CI` workflow (`.github/workflows/ci.yml`) runs on pull requests and pushes to `release/**` branches. On pushes to `main`, the production deploy workflow runs the same checks through `workflow_call`.
 
 | Job                 | Checks                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |

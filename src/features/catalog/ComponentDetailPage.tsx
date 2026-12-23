@@ -25,6 +25,7 @@ import { applyCatalogItemMeta, applyNotFoundMeta } from '../../app/route-meta';
 import { ErrorState, Loading, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { BILLING_LABELS, idToSlug, itemPath, slugToId } from '../../lib/catalog-view';
+import { optionFor } from '../../lib/compat';
 import { itemPrice } from '../../lib/item-cost';
 import { itemLogo } from '../../lib/layers';
 import { type FieldDef, formatValue, specFields } from '../../lib/schema-fields';
@@ -86,9 +87,7 @@ export default function ComponentDetailPage() {
   const verification = strongestVerification(item);
   const inStack = Boolean(build?.selections.some((s) => s.catalog_item_id === item.id));
 
-  const verdict = options.isPlaceholderData
-    ? undefined
-    : options.data?.find((option) => option.catalog_item_id === item.id);
+  const verdict = options.isPlaceholderData ? undefined : optionFor(options.data, item);
   const conflicts = verdict?.verdict === 'incompatible' ? Math.max(verdict.rule_ids.length, 1) : 0;
   const unknown = !verdict || verdict.verdict === 'unknown';
 
