@@ -14,7 +14,7 @@ import { decodeShareFragment, importBuild, type ImportResult } from '../domain/s
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useBuildAnalysis, useCatalog, useGraph, useRuleset } from '../app/queries';
-import { itemPath } from '../lib/catalog-view';
+import { isSyntheticPricebook, itemPath } from '../lib/catalog-view';
 import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
@@ -274,6 +274,7 @@ function SharedPreview({
           conflicts={report?.summary.failed ?? 0}
           unknown={report?.summary.unknown ?? 0}
           incomplete={incomplete ?? undefined}
+          synthetic={isSyntheticPricebook(build.locks.pricebook_id)}
         />
       </div>
 
@@ -402,7 +403,7 @@ function SharedPreview({
           <>
             <p className="summary-headline">{headline.text}</p>
             <p>{headline.detail}</p>
-            {mode === 'fixture' ? (
+            {isSyntheticPricebook(build.locks.pricebook_id) ? (
               <p className="severity severity-warning">Synthetic demo prices — not a quote.</p>
             ) : null}
           </>

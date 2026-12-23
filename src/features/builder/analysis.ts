@@ -1,3 +1,4 @@
+import { isSyntheticPricebook } from '../../lib/catalog-view';
 import { formatMoney } from '../../lib/item-cost';
 export { formatMoney, costShort, type CostShort } from '../../lib/item-cost';
 import type { ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
@@ -68,7 +69,7 @@ export function costHeadline(cost: CostEstimate | undefined): { text: string; de
   if (cost.coverage === 'complete') {
     return {
       text: `${total} / ${cost.period_days} days`,
-      detail: 'Synthetic estimate with complete coverage — not a quote.',
+      detail: `${isSyntheticPricebook(cost.pricebook_id) ? 'Synthetic estimate' : 'Estimate'} with complete coverage — not a quote.`,
     };
   }
   if (cost.coverage === 'partial') {

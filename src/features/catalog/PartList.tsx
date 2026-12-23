@@ -85,10 +85,9 @@ export function PartList({
   const { draft, apply } = useBuilder();
   const catalog = useCatalog();
   const pricebook = usePricebook(draft?.build.locks.pricebook_id);
-  // Cost labels follow the pricebook that priced them, not the catalog. Until one is known the
-  // conservative synthetic label stays.
+  // Cost labels follow the pricebook that priced them, not the catalog.
   const pricebookId = pricebook.data?.id ?? draft?.build.locks.pricebook_id;
-  const syntheticPrices = pricebookId === undefined || isSyntheticPricebook(pricebookId);
+  const syntheticPrices = isSyntheticPricebook(pricebookId);
   const analysis = useBuildAnalysis(draft?.build);
   const ruleset = useRuleset();
 

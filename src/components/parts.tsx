@@ -196,7 +196,7 @@ export function MiniBuild({
   conflicts,
   unknown,
   incomplete,
-  synthetic = true,
+  synthetic,
   nextStep,
   statusTestId = 'overall-status',
 }: {
@@ -220,8 +220,8 @@ export function MiniBuild({
    * Required 5/5 and would otherwise give no hint which choice is missing).
    */
   nextStep?: string | undefined;
-  /** Whether the catalog being presented is the synthetic fixture. Real sourced records say so. */
-  synthetic?: boolean;
+  /** Whether the prices are synthetic. Required, so no page can call sourced prices demo data. */
+  synthetic: boolean;
 }) {
   // An empty stack has no cost yet — `$0.00` would read as a measured zero.
   const total = costShort(selected === 0 ? undefined : cost);

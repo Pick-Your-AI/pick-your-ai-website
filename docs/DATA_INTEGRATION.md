@@ -41,8 +41,7 @@ The website never edits research data. It reads published, immutable revisions a
 | `EvidenceProvider`         | Derived from item `provenance`                                                            | Same, since v1 has no evidence endpoint                                                                                           |
 | `ResourceEstimateProvider` | Unavailable, so VRAM rules report **Unknown**                                             | Unavailable, since v1 has no read endpoint (see gaps)                                                                             |
 
-| **Static-mirror composition** |
-| When `VITE_API_SURFACE=static`, the immutable GET artifacts stay as above, and `LocalCompatibilityEvaluator` and the local estimator consume the same published catalog, ruleset and pricebook. No dynamic endpoints are consumed. Unknowns stay unknown. |
+**Static-mirror composition.** With `VITE_API_SURFACE=static`, the immutable GET artifacts stay as above. `StaticMirrorCompatibilityEvaluator` and `StaticMirrorPricingProvider` run the local evaluator and estimator over the published catalog, ruleset and pricebook, and refuse a build locked to artifacts this deployment does not publish. No dynamic endpoints are used. Unknowns stay unknown.
 
 The HTTP providers also check revision scoping: an evaluation or quote for a different `build_revision` is rejected as malformed.
 
@@ -50,15 +49,14 @@ The HTTP providers also check revision scoping: an evaluation or quote for a dif
 
 Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 
-| Variable                | Values              | Default    | Notes                                                                                                    |
-| ----------------------- | ------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
-| `VITE_DATA_MODE`        | `fixture` \| `http` | `fixture`  | Any other value fails the build (`scripts/version-plugin.ts`) and shows a configuration error at runtime |
-| `VITE_API_BASE_URL`     | URL ending in `/v1` | —          | Required in `http` mode                                                                                  |
-| `VITE_CATALOG_SNAPSHOT` | snapshot id         | —          | Required in `http` mode, because v1 has no "current snapshot" endpoint                                   |
-| `VITE_PRICEBOOK_ID`     | pricebook id        | build lock | Required for `http` + `static`; optional for `full`                                                      |
-| `VITE_BUILD_STORE`      | `local` \| `http`   | `local`    | Store builds on the API instead of in the browser                                                        |
-
-| `VITE_API_SURFACE` | `full` \| `static` | `full` | `static` consumes only immutable GET artifacts; compatibility and cost run locally. This is the path for published real records without deploying a dynamic API. |
+| Variable                | Values              | Default    | Notes                                                                                                                                                            |
+| ----------------------- | ------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_DATA_MODE`        | `fixture` \| `http` | `fixture`  | Any other value fails the build (`scripts/version-plugin.ts`) and shows a configuration error at runtime                                                         |
+| `VITE_API_BASE_URL`     | URL ending in `/v1` | —          | Required in `http` mode                                                                                                                                          |
+| `VITE_CATALOG_SNAPSHOT` | snapshot id         | —          | Required in `http` mode, because v1 has no "current snapshot" endpoint                                                                                           |
+| `VITE_PRICEBOOK_ID`     | pricebook id        | build lock | Required for `http` + `static`; optional for `full`                                                                                                              |
+| `VITE_BUILD_STORE`      | `local` \| `http`   | `local`    | Store builds on the API instead of in the browser                                                                                                                |
+| `VITE_API_SURFACE`      | `full` \| `static`  | `full`     | `static` consumes only immutable GET artifacts; compatibility and cost run locally. This is the path for published real records without deploying a dynamic API. |
 
 `dist/version.json` records `dataMode`, and the footer shows it. In `http` mode the demo banner disappears, but synthetic tags on any item still render.
 
@@ -73,7 +71,7 @@ Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 5. ☐ In the `build` job of `.github/workflows/ci.yml`, change `VITE_DATA_MODE: fixture` to `http` and add `VITE_API_BASE_URL` and `VITE_CATALOG_SNAPSHOT`. Use repository variables for these, not secrets: they end up in the public bundle.
 6. ☐ Request the CSP `connect-src` change if the API is on another origin.
 7. ☐ Run the Playwright suite against `http` mode with a recorded API, as in `tests/unit/providers.test.ts › fakeApi`.
-8. ☐ Real items must carry `verification_status` and `source_uri` provenance. `isSyntheticCatalog` uses only the explicit synthetic tag; real sourced records are labelled sourced pilot records, never synthetic simply because they remain unverified.
+8. ☐ Real items must carry `verification_status` and `source_uri` provenance. `isSyntheticCatalog` uses only the explicit synthetic tag; lists of real sourced records are captioned "configured catalog", and mixed lists "includes synthetic demo records". A record is never called synthetic just because it is unverified.
 9. ☐ Update `docs/RESEARCH_MAPPING.md` and `CHANGELOG.md`.
 
 ## 5. Fixture strategy

@@ -26,7 +26,7 @@ There is no hosted-service admission, SLA or independent quality comparison. `bi
 - `model_type: qwen2`
 - `vocab_size: 151936`
 
-**Publisher-distributed license** — <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE>
+**Publisher-distributed license** — <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/LICENSE>
 
 - The text is Apache License, Version 2.0, January 2004. That license permits use, modification and redistribution without royalties subject to its conditions.
 
@@ -55,7 +55,7 @@ Unknown cost remains incomplete coverage, not free hosting. In particular, do no
 ```sh
 curl -fsSL https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct
 curl -fsSL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/raw/7ae557604adf67be50417f59c2c2f167def9a775/config.json
-curl -fsSL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/raw/main/LICENSE
+curl -fsSL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/raw/7ae557604adf67be50417f59c2c2f167def9a775/LICENSE
 ```
 
 The URLs, dates and captured values above describe the observed state on 2026-11-05. A later change must be captured as a new immutable revision, not silently overwrite this pilot's revision.

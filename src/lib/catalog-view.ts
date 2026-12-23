@@ -215,8 +215,18 @@ export function catalogLabel(items: readonly CatalogItem[]): string {
     : 'includes synthetic demo records';
 }
 
-/** Only the bundled demo pricebook holds synthetic prices. */
-export const isSyntheticPricebook = (id: string): boolean => id === DEFAULT_PRICEBOOK_ID;
+/**
+ * Only the bundled demo pricebook holds synthetic prices. Until a pricebook is known, the
+ * conservative synthetic label stays.
+ */
+export const isSyntheticPricebook = (id: string | undefined): boolean =>
+  id === undefined || id === DEFAULT_PRICEBOOK_ID;
+
+/** Caption for priced amounts, naming where the prices came from. */
+export const pricesLabel = (pricebookId: string): string =>
+  isSyntheticPricebook(pricebookId)
+    ? 'Synthetic demo prices — not a quote'
+    : `Prices from pricebook ${pricebookId} — not a quote`;
 
 /**
  * Footer label for the pricebook actually loaded. Only the bundled demo pricebook is called
