@@ -24,5 +24,9 @@ describe('Discord bot policies', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Pick Your AI Noise \(voice allowlist bot\)/i)).toBeTruthy();
     expect(screen.getByText(/noise\.pickyour\.ai/i)).toBeTruthy();
+    expect(screen.getByText(/90 days/i)).toBeTruthy();
+    expect(
+      screen.getByText(/message a server moderator or organization maintainer in Discord/i),
+    ).toBeTruthy();
   });
 });

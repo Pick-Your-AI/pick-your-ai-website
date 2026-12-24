@@ -240,10 +240,18 @@ export default function LegalPage() {
             <li>
               <strong>What it stores.</strong> Strictly partitioned by Discord server ID in
               Cloudflare D1: the active allowlist (<code className="mono">noise_targets</code>:
-              listed user ID, adding Admin/Moderator user ID, timestamp, and optional short note), a
-              bounded audit log capped at the 1,000 most recent actions per server (action type,
-              invoking user ID, target user ID, optional reason, outcome, Discord HTTP status, and
-              timestamp), and short-lived cooldown counters that expire automatically.
+              listed user ID, adding Admin/Moderator user ID, timestamp, and optional short note),
+              an audit log (<code className="mono">action_audit</code>: action type, invoking user
+              ID, target user ID, optional reason, outcome, Discord HTTP status, and timestamp), and
+              short-lived cooldown counters (<code className="mono">rate_limits</code>).
+            </li>
+            <li>
+              <strong>How long records are kept.</strong> Active allowlist entries remain until
+              removed. Audit log entries are deleted automatically after <strong>90 days</strong> or
+              once a server exceeds <strong>1,000</strong> entries, whichever comes first, via both
+              write-time pruning and a daily cleanup job. Cooldown counters expire automatically
+              within minutes. Cloudflare keeps restorable D1 backups for up to 30 days, after which
+              deleted records are gone.
             </li>
             <li>
               <strong>What it does not access.</strong> The bot runs without a Gateway WebSocket or
@@ -261,9 +269,11 @@ export default function LegalPage() {
               Server Audit Log (<code className="mono">X-Audit-Log-Reason</code>).
             </li>
             <li>
-              <strong>Removal.</strong> Server Admins and Moderators can remove any member at any
-              time with <code className="mono">/noise-admin remove</code>, immediately revoking
-              voice mute/disconnect access.
+              <strong>Removal and record deletion.</strong> Server Admins and Moderators can remove
+              any member at any time with <code className="mono">/noise-admin remove</code>,
+              immediately revoking voice mute/disconnect access. To ask to be taken off the list, or
+              to ask for your stored allowlist and audit records to be deleted, message a server
+              moderator or organization maintainer in Discord.
             </li>
           </ul>
         </section>
