@@ -23,7 +23,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-21">2026-12-21</time>.
+        <time dateTime="2026-12-24">2026-12-24</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -211,6 +211,12 @@ export default function LegalPage() {
               GitHub by the organization&apos;s maintainers, not by the bot.
             </li>
             <li>
+              <strong>Pick Your AI Noise</strong> only allows server-muting or voice-disconnecting
+              members currently listed by a server Admin or Moderator; adding or removing a member
+              takes effect immediately, and listed members remain subject to server moderation
+              rules.
+            </li>
+            <li>
               Use of the server and the bot is subject to Discord&apos;s Terms of Service and the{' '}
               <a className="text-link" href={`${ORG_REPO}/blob/main/CODE_OF_CONDUCT.md`}>
                 Pick Your AI Code of Conduct
@@ -220,6 +226,44 @@ export default function LegalPage() {
             <li>
               The bot is provided <strong>as is, without warranty</strong>, may change or stop at
               any time, and is not for use outside the Pick Your AI server.
+            </li>
+          </ul>
+
+          <h3 id="discord-noise-bot">Pick Your AI Noise (voice allowlist bot)</h3>
+          <p>
+            Pick Your AI Noise is a single-purpose voice control bot running on Cloudflare Workers
+            at <code className="mono">noise.pickyour.ai</code> for the Pick Your AI Discord server.
+            Server Admins and Moderators maintain an allowlist of members whom anyone in the server
+            may server-mute or disconnect from voice—and nobody else.
+          </p>
+          <ul className="legal-list">
+            <li>
+              <strong>What it stores.</strong> Strictly partitioned by Discord server ID in
+              Cloudflare D1: the active allowlist (<code className="mono">noise_targets</code>:
+              listed user ID, adding Admin/Moderator user ID, timestamp, and optional short note), a
+              bounded audit log capped at the 1,000 most recent actions per server (action type,
+              invoking user ID, target user ID, optional reason, outcome, Discord HTTP status, and
+              timestamp), and short-lived cooldown counters that expire automatically.
+            </li>
+            <li>
+              <strong>What it does not access.</strong> The bot runs without a Gateway WebSocket or
+              privileged intents (<code className="mono">MESSAGE_CONTENT</code>,{' '}
+              <code className="mono">GUILD_MEMBERS</code>, and{' '}
+              <code className="mono">GUILD_PRESENCES</code> are all off). It never reads messages or
+              direct messages, never captures or processes voice audio, never kicks, bans, times
+              out, or edits roles or channels, and never sends data to AI models or sells or trains
+              on data.
+            </li>
+            <li>
+              <strong>Logs and audit trail.</strong> Cloudflare Workers invocation logs and traces
+              are disabled and query strings are redacted so Discord interaction tokens are never
+              logged. Every voice update records an attribution string in Discord&apos;s native
+              Server Audit Log (<code className="mono">X-Audit-Log-Reason</code>).
+            </li>
+            <li>
+              <strong>Removal.</strong> Server Admins and Moderators can remove any member at any
+              time with <code className="mono">/noise-admin remove</code>, immediately revoking
+              voice mute/disconnect access.
             </li>
           </ul>
         </section>
