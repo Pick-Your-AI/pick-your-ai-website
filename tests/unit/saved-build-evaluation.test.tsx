@@ -84,6 +84,44 @@ describe('saved-build evaluation', () => {
     }
   });
 
+  it.each([
+    ['an empty stack', () => buildWith([])],
+    ['a stack with one pick', () => buildWith([['workload', 'support-chat']])],
+  ])('calls %s incomplete instead of in conflict', async (_name, scenario) => {
+    const { report, status } = await showBuild(scenario(), true);
+    expect(report.summary.failed).toBe(1);
+    const working = screen.getByText('IN PROGRESS').parentElement!;
+    for (const card of [status, working]) {
+      await waitFor(() => expect(card).toHaveTextContent('Incomplete (provisional)'));
+      expect(card).not.toHaveTextContent(/conflict/i);
+    }
+  });
+
+  it('keeps the unknown count next to Incomplete', async () => {
+    const { report, status } = await showBuild(buildWith([['model', 'aurora-large']]), true);
+    expect(report.summary.unknown).toBeGreaterThan(0);
+    const text = `Incomplete (provisional) · ${report.summary.unknown} unknown`;
+    await waitFor(() => expect(status).toHaveTextContent(text));
+    await waitFor(() =>
+      expect(screen.getByText('IN PROGRESS').parentElement!).toHaveTextContent(text),
+    );
+  });
+
+  it('still counts the conflicts when a stack has a real one and missing choices', async () => {
+    const build = contradictory();
+    build.selections = build.selections.filter((s) => s.kind !== 'context_policy');
+    const { report, status } = await showBuild(build, true);
+    expect(report.findings.find((f) => f.rule_id === 'rule.required.foundation')?.outcome).toBe(
+      'fail',
+    );
+    expect(report.summary.failed).toBeGreaterThan(1);
+    const working = screen.getByText('IN PROGRESS').parentElement!;
+    for (const card of [status, working]) {
+      await waitFor(() => expect(card).toHaveTextContent(`${report.summary.failed} conflicts`));
+      expect(card).not.toHaveTextContent('Incomplete');
+    }
+  });
+
   it('shows a clean status only when no checks failed or remain unknown', async () => {
     const { report, status } = await showBuild(apiChat(), true);
     expect(report.summary.failed).toBe(0);
