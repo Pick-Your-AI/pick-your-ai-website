@@ -1,10 +1,18 @@
 import { formatMoney } from '../../lib/item-cost';
 export { formatMoney, costShort, type CostShort } from '../../lib/item-cost';
-import type { ComponentKind, CostEstimate, EvaluationReport } from '../../contracts';
-import { KIND_LABELS, withArticle } from '../../contracts';
+import type {
+  BuildSnapshot,
+  CatalogItem,
+  ComponentKind,
+  CostEstimate,
+  EvaluationReport,
+  Ruleset,
+} from '../../contracts';
+import { KINDS, KIND_LABELS, labelInSentence, withArticle } from '../../contracts';
 import type { Coverage } from '../../domain/activation';
+import { buildContext, kindNeed, primarySelection } from '../../domain/activation';
 import type { Outcome } from '../../components/status';
-import { worstOutcome } from '../../components/status';
+import { asSentence, worstOutcome } from '../../components/status';
 
 export type Finding = EvaluationReport['findings'][number];
 
@@ -56,6 +64,67 @@ export function overall(report: EvaluationReport | undefined): Outcome | null {
   return 'skipped';
 }
 
+/**
+ * Kinds this deployment mode needs whose enabled primary pick no applicable rule read. The published
+ * ruleset reads the infrastructure picks almost only in self-hosted mode, so in hybrid and managed
+ * mode a report with no failure can say nothing about them. A rule covers the kinds its expressions
+ * read, not its `affected_kinds`: `rule.deployment.target.region` lists the hosting platform but
+ * compares only the target's region. Undefined when `ruleset` is not the one the report names.
+ */
+export function uncheckedKinds(
+  build: BuildSnapshot,
+  catalog: ReadonlyMap<string, CatalogItem>,
+  report: EvaluationReport,
+  ruleset: Ruleset | undefined,
+): ComponentKind[] | undefined {
+  const { mode } = buildContext(build, catalog);
+  const picked = KINDS.filter(
+    ({ kind, activation }) =>
+      (activation === 'self_hosted' || activation === 'non_api') &&
+      kindNeed(kind, mode) === 'needed' &&
+      primarySelection(build, kind),
+  ).map(({ kind }) => kind);
+  if (!picked.length) return [];
+  if (ruleset?.id !== report.ruleset_id || ruleset.version !== report.ruleset_version)
+    return undefined;
+  const applied = new Set(
+    report.findings.filter((f) => f.outcome !== 'skipped').map((f) => f.rule_id),
+  );
+  const read = new Set(
+    ruleset.rules
+      .filter((rule) => applied.has(rule.id))
+      // Without `affected_kinds`, so a rule that names no kind covers none.
+      .flatMap((rule) => operandKinds({ ...rule, affected_kinds: [] })),
+  );
+  return picked.filter((kind) => !read.has(kind));
+}
+
+/**
+ * Why a report without a failure is not a pass, as a clause for a status line or the next step; null
+ * when every infrastructure pick was read by a rule. `ruleset` comes from `useReportRuleset()`.
+ */
+export function coverageGap(
+  build: BuildSnapshot,
+  catalog: ReadonlyMap<string, CatalogItem>,
+  report: EvaluationReport | undefined,
+  ruleset: { data: Ruleset | undefined; isError: boolean },
+): string | null {
+  if (!report) return null;
+  const kinds = uncheckedKinds(build, catalog, report, ruleset.data);
+  if (!kinds)
+    return ruleset.isError
+      ? `rule coverage is unavailable because ruleset ${report.ruleset_id} ${report.ruleset_version} could not be loaded`
+      : 'rule coverage is still loading';
+  if (!kinds.length) return null;
+  const list = new Intl.ListFormat('en', { type: 'disjunction' }).format(
+    kinds.map((kind) => labelInSentence(KIND_LABELS[kind])),
+  );
+  return `no rule covers the ${list} in this deployment mode`;
+}
+
+/** Said beside a failing or unknown verdict, which must not hide that other picks went unchecked. */
+export const gapNote = (gap: string | null) => (gap ? ` Not fully checked: ${gap}.` : '');
+
 export function costHeadline(cost: CostEstimate | undefined): { text: string; detail: string } {
   if (!cost) return { text: 'Unknown', detail: 'No estimate yet.' };
   const total = formatMoney(cost.total.amount, cost.currency);
@@ -95,6 +164,8 @@ export function nextAction(
    * name the builder or the import step instead.
    */
   reEnableWhere = 'in the parts table',
+  /** From `coverageGap()`: said with every step, so a finding or a price never hides it. */
+  gap: string | null = null,
 ): string {
   const missing = coverage.missing[0];
   /*
@@ -118,12 +189,14 @@ export function nextAction(
   if (coverage.dependsOnMode.length)
     return 'Choose a deployment mode so the builder knows which infrastructure is needed.';
   if (!report) return 'Compatibility results for this build are not available yet.';
+  const also = gap ? ` ${asSentence(gap)}` : '';
   const fail = report?.findings.find((f) => f.outcome === 'fail');
-  if (fail) return `Resolve the failing check: ${fail.message} ${fail.remediation}`.trim();
+  if (fail) return `Resolve the failing check: ${fail.message} ${fail.remediation}`.trim() + also;
   const unknown = report?.findings.find((f) => f.outcome === 'unknown');
-  if (unknown) return `Review what is unknown: ${unknown.message}`;
+  if (unknown) return `Review what is unknown: ${unknown.message}${also}`;
   if (cost && cost.coverage !== 'complete')
-    return 'Pricing is incomplete — review unpriced components in the cost breakdown.';
+    return `Pricing is incomplete — review unpriced components in the cost breakdown.${also}`;
+  if (gap) return `${asSentence(gap)} This revision is not a compatibility pass.`;
   return 'All configured checks pass for this revision. Review the summary, then save or share it.';
 }
 

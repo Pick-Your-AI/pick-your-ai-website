@@ -67,3 +67,6 @@ export function SyntheticBadge({ className = '' }: { className?: string }) {
     </span>
   );
 }
+
+/** A lower-case clause as a sentence of its own. */
+export const asSentence = (clause: string) => `${clause[0]!.toUpperCase()}${clause.slice(1)}.`;

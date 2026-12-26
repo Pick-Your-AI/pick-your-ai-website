@@ -25,7 +25,13 @@ import {
 import { buildContext, coverage, kindNeed } from '../../domain/activation';
 import { addOrReplace, replaceSelection } from '../../domain/build';
 import { useBuilder } from '../../app/builder-context';
-import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../app/queries';
+import {
+  useBuildAnalysis,
+  useCatalog,
+  usePricebook,
+  useReportRuleset,
+  useRuleset,
+} from '../../app/queries';
 import { Icon } from '../../components/icon';
 import {
   ActiveFilters,
@@ -43,7 +49,7 @@ import {
   type Verdict,
 } from '../../components/parts';
 import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
-import { nextAction } from '../builder/analysis';
+import { coverageGap, nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
 import { useCompatByKind, verdictFor } from '../../lib/compat';
@@ -142,6 +148,8 @@ export function PartList({
 
   const ctx = useMemo(() => (build ? buildContext(build, byId) : undefined), [build, byId]);
   const cov = useMemo(() => (build && ctx ? coverage(build, ctx) : undefined), [build, ctx]);
+  const reportRuleset = useReportRuleset(report);
+  const gap = build ? coverageGap(build, byId, report, reportRuleset) : null;
 
   /*
    * Paint the page identity before the catalog resolves. The parts table needs data, but the
@@ -428,6 +436,7 @@ export function PartList({
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
+            gap={gap}
             nextStep={nextAction(
               cov,
               report,
