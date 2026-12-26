@@ -178,10 +178,14 @@ html.light .notice-ok {
 .control-input::placeholder {
   color: var(--dim);
 }
-html.light .control-input {
+/* Not in a dialog: it stays dark in the light theme, so its fields keep the base field colours. */
+html.light .control-input:not(.modal *) {
   background: #fff;
   border-color: #b9cfca;
   color: var(--text);
+}
+.modal .control-input {
+  border-color: var(--color-border-strong);
 }
 
 .check-row {
@@ -409,6 +413,9 @@ html.light .builder-extras {
 }
 html.light .field-error {
   color: #922f2a;
+}
+html.light .modal .field-error {
+  color: var(--red);
 }
 
 /* ---------- generic content panel + data table (match the mock's card/table treatment) ---------- */
