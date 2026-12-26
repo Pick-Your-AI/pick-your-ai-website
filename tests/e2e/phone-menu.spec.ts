@@ -24,15 +24,18 @@ async function expectClosed(page: Page) {
 test('a link to the page already open closes the phone menu', async ({ page }) => {
   await page.goto('/');
   const discover = menu(page).getByRole('link', { name: 'Discover' });
+  const heading = page.getByRole('heading', { level: 1 });
   await openMenu(page);
+  // Start away from the heading that received focus on initial load.
+  await toggle(page).focus();
   await discover.tap();
   await expectClosed(page);
+  await expect(heading).toBeFocused();
 
-  // The link is hidden with the menu, so keyboard focus moves to the heading, as on a new page.
   await openMenu(page);
   await discover.press('Enter');
   await expectClosed(page);
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(heading).toBeFocused();
 
   // The logo sits beside the menu and leads to the same page.
   await openMenu(page);
@@ -99,6 +102,7 @@ test('links, Back and Forward close the menu even on the same path', async ({ pa
   await menu(page).getByRole('link', { name: 'Catalog' }).tap();
   await expect(page).toHaveURL(/\/catalog$/);
   await expectClosed(page);
+  await expect(page.getByRole('heading', { level: 1, name: /All components/ })).toBeFocused();
   await openMenu(page);
   await page.goBack();
   await expect(page).toHaveURL(/\/catalog\?layer=T1$/);

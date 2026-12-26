@@ -102,7 +102,7 @@ function Header() {
   const menuOpen = openOn !== null;
   const navRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreToggleFocus = useRef(false);
+  const focusOnClose = useRef<'toggle' | 'heading' | null>(null);
   const { draft } = useBuilder();
 
   // Filters replace the query in place. A link to the current URL also replaces the
@@ -117,15 +117,18 @@ function Header() {
 
   useLayoutEffect(() => {
     if (menuOpen) return;
+    const target = focusOnClose.current;
+    focusOnClose.current = null;
     // On Escape, wait for the button's label and expanded state to reflect the closed menu.
-    if (restoreToggleFocus.current) {
-      restoreToggleFocus.current = false;
+    if (target === 'toggle') {
       menuButtonRef.current?.focus();
       return;
     }
-    // A followed link may now be hidden. Move its focus to the heading, as RouteFocus does.
+    // WebKit can leave focus on the body when a link is tapped. Wait for the new heading
+    // here because a same-path link can clear filters and replace the old heading.
     const nav = navRef.current;
-    if (nav?.offsetParent || !nav?.contains(document.activeElement)) return;
+    if (nav?.offsetParent || (target !== 'heading' && !nav?.contains(document.activeElement)))
+      return;
     const heading = document.querySelector<HTMLElement>('main h1');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
@@ -136,7 +139,7 @@ function Header() {
     const onKey = (event: KeyboardEvent) => {
       // A dialog opened over the menu handles Escape first.
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      restoreToggleFocus.current = true;
+      focusOnClose.current = 'toggle';
       setOpenOn(null);
     };
     window.addEventListener('keydown', onKey);
@@ -154,6 +157,15 @@ function Header() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'nav-link active' : 'nav-link';
 
+  const onMenuLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // RouteFocus handles navigation to another path.
+    if (menuOpen && event.currentTarget.pathname === location.pathname) {
+      focusOnClose.current = 'heading';
+    }
+  };
+
   return (
     <header className="site-header no-print">
       <div className="container header-inner">
@@ -165,7 +177,7 @@ function Header() {
           className={menuOpen ? 'main-nav open' : 'main-nav'}
         >
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={linkClass}>
+            <NavLink key={n.to} to={n.to} end={n.end} className={linkClass} onClick={onMenuLink}>
               {n.label}
             </NavLink>
           ))}
