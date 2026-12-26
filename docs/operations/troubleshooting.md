@@ -31,6 +31,7 @@ curl -sI --resolve "pickyour.ai:443:$GODADDY_HOST" https://pickyour.ai/   # expe
 | **403** for some visitors or regions only | Cloudflare published a range the origin lock doesn't list | Compare https://www.cloudflare.com/ips/ with the list in `public/.htaccess` and add the range in a PR. |
 | Direct `--resolve` request returns **403** | Expected: the origin lock | Test through Cloudflare instead. |
 | Deep link returns **404** | SPA fallback missing, or the route contains a dot (`/b/x.json`) | Routes must not end in `.ext`. Check that `public/.htaccess` is in `dist/`. |
+| Static route (`/about`, `/builder`…) returns **301** to `/<route>/` | `DirectorySlash Off` or the prerendered-route rewrite is missing from `public/.htaccess` | Both must stay. `verify-live.sh` step 4 requires `200` on the slash-less path ([#441](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/441)). |
 | Missing `/assets/*.js` returns HTML instead of 404 | Fallback rewrote an asset path | Check the `RewriteCond %{REQUEST_URI} !^/assets/` rule |
 | Browser shows an old version after a deploy | Old `index.html` cached | `index.html` is `no-cache`, so a hard refresh fixes it. If Cloudflare shows `HIT` on HTML, someone added a cache rule. Remove it. |
 | Console: CSP blocked `img1.wsimg.com/...tccl.min.js`, an inline script, or `static.cloudflareinsights.com` | GoDaddy's origin traffic script / Cloudflare Web Analytics injection | Expected and harmless (blocked). To remove: GoDaddy support opt-out, or disable Cloudflare Web Analytics automatic setup. |
