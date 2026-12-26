@@ -12,9 +12,12 @@ const toggle = (page: Page) => page.getByRole('button', { name: /^(Open|Close) n
 async function openMenu(page: Page) {
   await toggle(page).tap();
   await expect(menu(page)).toBeVisible();
+  await expect(toggle(page)).toHaveAccessibleName('Close navigation');
+  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
 }
 async function expectClosed(page: Page) {
   await expect(menu(page)).toBeHidden();
+  await expect(toggle(page)).toHaveAccessibleName('Open navigation');
   await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
 }
 
@@ -51,9 +54,18 @@ test('Escape closes the phone menu and returns focus to its button', async ({ pa
   await page.goto('/');
   await openMenu(page);
   await menu(page).getByRole('link', { name: 'Compare' }).focus();
+  // Capture what the button exposes when focus lands, before a later render can correct it.
+  const atFocus = await toggle(page).evaluateHandle((button) => {
+    const states: { label: string | null; expanded: string | null }[] = [];
+    button.addEventListener('focus', () => {
+      states.push({ label: button.ariaLabel, expanded: button.ariaExpanded });
+    });
+    return states;
+  });
   await page.keyboard.press('Escape');
   await expectClosed(page);
   await expect(toggle(page)).toBeFocused();
+  expect(await atFocus.jsonValue()).toEqual([{ label: 'Open navigation', expanded: 'false' }]);
 });
 
 test('Escape returns focus to the menu button even from outside the nav', async ({ page }) => {

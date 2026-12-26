@@ -102,6 +102,7 @@ function Header() {
   const menuOpen = openOn !== null;
   const navRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreToggleFocus = useRef(false);
   const { draft } = useBuilder();
 
   // Filters replace the query in place. A link to the current URL also replaces the
@@ -114,9 +115,15 @@ function Header() {
     setOpenOn(filterChange ? location : null);
   }
 
-  // Closing the menu hides the link that was just followed. Its focus moves to the page heading,
-  // where RouteFocus puts it on a new page. A nav with an offsetParent is still shown.
   useLayoutEffect(() => {
+    if (menuOpen) return;
+    // On Escape, wait for the button's label and expanded state to reflect the closed menu.
+    if (restoreToggleFocus.current) {
+      restoreToggleFocus.current = false;
+      menuButtonRef.current?.focus();
+      return;
+    }
+    // A followed link may now be hidden. Move its focus to the heading, as RouteFocus does.
     const nav = navRef.current;
     if (nav?.offsetParent || !nav?.contains(document.activeElement)) return;
     const heading = document.querySelector<HTMLElement>('main h1');
@@ -129,7 +136,7 @@ function Header() {
     const onKey = (event: KeyboardEvent) => {
       // A dialog opened over the menu handles Escape first.
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      menuButtonRef.current?.focus();
+      restoreToggleFocus.current = true;
       setOpenOn(null);
     };
     window.addEventListener('keydown', onKey);
