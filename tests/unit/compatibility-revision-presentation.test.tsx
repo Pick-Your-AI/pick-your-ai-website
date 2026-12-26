@@ -63,7 +63,7 @@ for (const detail of [false, true]) {
       </QueryClientProvider>
     );
     const view = render(tree());
-    const success = detail ? 'No conflicts in demo rules' : 'No rule failures';
+    const success = detail ? 'No conflicts in demo rules' : 'No new rule failures';
     expect(await screen.findByText(success)).toBeInTheDocument();
 
     current = createDraft({

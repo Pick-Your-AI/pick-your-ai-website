@@ -169,8 +169,12 @@ export function parseMember(
   if (isRecord(raw.links)) {
     for (const key of LINK_KEYS) {
       const url = safeHttpUrl(raw.links[key]);
-      // The same address twice (once under a name it does not belong to) is listed once.
-      if (url && !links.some((l) => l.url === url)) links.push({ key: linkKeyFor(key, url), url });
+      if (!url) continue;
+      const label = linkKeyFor(key, url);
+      // The same address twice is listed once, under the name that belongs to it if one does.
+      const listed = links.find((l) => l.url === url);
+      if (!listed) links.push({ key: label, url });
+      else if (listed.key === 'other') listed.key = label;
     }
   }
 

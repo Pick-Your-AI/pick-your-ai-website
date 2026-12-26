@@ -114,6 +114,11 @@ describe('team data', () => {
     expect(
       links({ github: 'https://example.test/sam', other: 'https://example.test/sam' }),
     ).toEqual([{ key: 'other', url: 'https://example.test/sam' }]);
+    // Under the name that belongs to it, whichever key came first.
+    const profile = 'https://www.linkedin.com/in/octodev';
+    expect(links({ github: profile, linkedin: profile })).toEqual([
+      { key: 'linkedin', url: profile },
+    ]);
   });
 
   it('limits how much one response can put on the page', () => {

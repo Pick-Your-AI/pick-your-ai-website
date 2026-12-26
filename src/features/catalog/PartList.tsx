@@ -40,6 +40,7 @@ import {
   SortHeader,
   type ActiveFilter,
   type SortDir,
+  verdictLabel,
   type Verdict,
 } from '../../components/parts';
 import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
@@ -355,7 +356,7 @@ export function PartList({
     activeFilters.push({
       key: 'show',
       label: 'Outcome',
-      value: buckets.map((b) => b[0]!.toUpperCase() + b.slice(1)).join(', '),
+      value: buckets.map(verdictLabel).join(', '),
     });
 
   const layerOfRow = (tier: Tier) => layerOf(tier);
@@ -502,7 +503,7 @@ export function PartList({
           <div className="plist-head">
             <h2>{pageHeading}</h2>
             <span className="count" aria-live="polite">
-              {sorted.length} of {rows.length} products · {bucketCount.compatible} with no rule
+              {sorted.length} of {rows.length} products · {bucketCount.compatible} with no new rule
               failures · {bucketCount.unknown} unknown · {bucketCount.incompatible} incompatible
             </span>
           </div>
