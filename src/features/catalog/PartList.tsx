@@ -464,6 +464,7 @@ export function PartList({
             {mode === 'all' ? (
               <Facet title="Layer">
                 <Link
+                  preventScrollReset
                   className={layer ? 'popt' : 'popt'}
                   to="/catalog"
                   style={{ fontWeight: layer ? 400 : 600 }}
@@ -472,6 +473,7 @@ export function PartList({
                 </Link>
                 {LAYERS.map((l) => (
                   <Link
+                    preventScrollReset
                     key={l.tier}
                     className="popt"
                     to={`/catalog?layer=${l.tier}`}
