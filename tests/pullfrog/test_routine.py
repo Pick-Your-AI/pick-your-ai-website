@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '.github' / 'scripts'))
 with patch.dict(os.environ, {'REPO': 'example/repo', 'GITHUB_RUN_ID': '1', 'GITHUB_RUN_ATTEMPT': '1'}):
     import pullfrog_final
+from pullfrog_context import split_evidence
 import pullfrog_routine as routine
 
 
@@ -30,6 +31,35 @@ class PrepareEvidenceTest(unittest.TestCase):
         separators = '\r\v\f\x1c\x1d\x1e\x85\u2028\u2029'
         diff = ('diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n'
                 '@@ -1 +1 @@\n-old\n+value = "a' + separators + r'\u2028' + 'b"\n')
+        pages, task = self.stage_split_diff(diff, 'lead')
+        expected = r'[L1] +value = "a\r\v\f\x1c\x1d\x1e\x85\u2028\u2029\\u2028b"'
+        self.assertIn(expected + '\n', pages)
+        self.assertNotIn('\u2028', pages)
+        self.assertIn('backslashes', task)
+
+    def test_split_diff_stages_wrapped_rows_losslessly(self):
+        header = ('diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n'
+                  '@@ -1,2 +1 @@\n')
+        first = '-' + 'a' * 899
+        middle = '-' + 'b' * 899
+        last = '-c'
+        addition = '+' + 'd' * 28000 + '[L999] +looks like another addition'
+        for role in ('lead', 'behavior'):
+            for deletions in ((first + middle, last), (first, middle + last)):
+                with self.subTest(role=role, first_row_length=len(deletions[0])):
+                    diff = '\n'.join((header.rstrip('\n'), *deletions, addition)) + '\n'
+                    pages, task = self.stage_split_diff(diff, role)
+                    physical_rows = pages.split('--- Candidate diff ---\n', 1)[1].splitlines()
+                    rows = []
+                    for row in physical_rows:
+                        if row.startswith(r'\> '):
+                            rows[-1] += row[3:]
+                        else:
+                            rows.append(row)
+                    self.assertEqual(rows, [*header.splitlines(), *deletions, '[L1] ' + addition])
+                    self.assertIn(r'\> ', task)
+
+    def stage_split_diff(self, diff, role):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / '.git' / 'info').mkdir(parents=True)
@@ -40,14 +70,19 @@ class PrepareEvidenceTest(unittest.TestCase):
                 'repository': 'example/repo', 'pr': 1, 'head_sha': 'a' * 40,
                 'base_sha': 'b' * 40, 'diff_base': 'b' * 40, 'title': '', 'body': '',
                 'issues': [], 'evidence_limits': {}, 'related_sources': [],
+                'prior_reviews': [], 'review_comments': [],
                 'files': ['example.py'],
                 'file_inventory': [{'path': 'example.py', 'changed_lines': [[1, 1]]}],
-                'diff': '', 'diff_parts': ['evidence-0001.txt'],
-                'evidence_files': ['evidence-0001.txt'],
+                'diff': diff,
             }
-            context.write_text(json.dumps(packet))
-            (context.parent / 'evidence-0001.txt').write_text(json.dumps(diff) + '\n')
-            env = {'REVIEW_LANE': 'lead', 'REVIEW_MODEL': routine.ROLES['lead'][0]}
+            split_evidence(context, packet)
+            # Force the fragment path for short fixtures as well.
+            if not packet['diff_parts']:
+                name = 'evidence-0001.txt'
+                (context.parent / name).write_text(json.dumps(diff) + '\n')
+                packet.update(diff='', diff_parts=[name], evidence_files=[name])
+                context.write_text(json.dumps(packet))
+            env = {'REVIEW_LANE': role, 'REVIEW_MODEL': routine.ROLES[role][0]}
             previous = Path.cwd()
             try:
                 os.chdir(root)
@@ -55,15 +90,12 @@ class PrepareEvidenceTest(unittest.TestCase):
                      patch.object(pullfrog_final, 'CONTEXT', context), \
                      patch.object(pullfrog_final, 'stage_directory', return_value=stage), \
                      patch.object(pullfrog_final, 'load_packet', return_value=packet), \
-                     patch.object(routine.subprocess, 'run'), patch.dict(os.environ, env):
+                     patch.object(routine.subprocess, 'run'), patch.dict(os.environ, env, clear=True):
                     routine.prepare()
             finally:
                 os.chdir(previous)
             pages = ''.join(p.read_text() for p in sorted(stage.glob('page-*.txt')))
-            expected = r'[L1] +value = "a\r\v\f\x1c\x1d\x1e\x85\u2028\u2029\\u2028b"'
-            self.assertIn(expected + '\n', pages)
-            self.assertNotIn('\u2028', pages)
-            self.assertIn('backslashes', context.with_name('task.txt').read_text())
+            return pages, context.with_name('task.txt').read_text()
 
     def test_transformed_and_source_diffs_in_all_lanes_and_storage_modes(self):
         svg = ('diff --git a/image.svg b/image.svg\n--- a/image.svg\n+++ b/image.svg\n'

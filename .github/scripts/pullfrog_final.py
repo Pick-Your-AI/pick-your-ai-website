@@ -18,6 +18,7 @@ JOBS = {
     "lead": ("Verify final findings", r"deepseek/deepseek-flash", "deepseek/deepseek-flash"),
 }
 REPORT_LIMIT = 120_000
+EVIDENCE_LINE_LIMIT = 900
 REPO = os.environ["REPO"]
 RUN = os.environ["GITHUB_RUN_ID"]
 ATTEMPT = os.environ["GITHUB_RUN_ATTEMPT"]
@@ -291,7 +292,8 @@ def stage_evidence(c, specialists=None, *, expected_model=None):
     for label, text in documents:
         for line in [f"--- {label} ---", *text.splitlines()]:
             # The native reader truncates long individual lines, even in small files.
-            for piece in ([line[i:i+900] for i in range(0, len(line), 900)] or [""]):
+            for start in range(0, max(1, len(line)), EVIDENCE_LINE_LIMIT):
+                piece = line[start:start + EVIDENCE_LINE_LIMIT]
                 length = len(piece.encode()) + 1
                 if size + length > 28000 or len(lines) >= 600:
                     flush()
