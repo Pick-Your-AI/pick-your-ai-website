@@ -1373,10 +1373,11 @@ html.light .pnotice-fail {
 /* ------------------------------------------------------------------ responsive ---------------- */
 
 /*
- * Between the phone cards and a full-width page, a part list can be wider than its box, and its last
- * column, Add, was cut off. Headings may wrap here, and Add stays in view while the rest scrolls.
+ * Between the phone cards (<= 760 px) and a full-width page (>= 1440 px), a part list can be wider
+ * than its box, and its last column, Add, was cut off. Headings may wrap here, and Add stays in
+ * view while the rest scrolls.
  */
-@media (min-width: 761px) and (max-width: 1439px) {
+@media (width > 760px) and (width < 1440px) {
   .pt-sort {
     /* Leave room for the cost label beside Add on tablets. */
     padding-inline: 6px;
