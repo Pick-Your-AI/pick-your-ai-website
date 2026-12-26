@@ -30,7 +30,13 @@ import { itemPrice } from '../../lib/item-cost';
 import { itemLogo } from '../../lib/layers';
 import { type FieldDef, formatValue, specFields } from '../../lib/schema-fields';
 import NotFoundPage from '../../pages/NotFoundPage';
-import { accessSummary, licenseLine, strongestVerification, verificationLabel } from './shared';
+import {
+  accessSummary,
+  licenseLine,
+  safeSourceUrl,
+  strongestVerification,
+  verificationLabel,
+} from './shared';
 
 export default function ComponentDetailPage() {
   const { pathname } = useLocation();
@@ -233,19 +239,33 @@ export default function ComponentDetailPage() {
             </div>
             <ul className="detail-provenance">
               {item.provenance.length ? (
-                item.provenance.map((entry, index) => (
-                  <li key={`${entry.checked_at}-${index}`}>
-                    {entry.source_uri ? (
-                      <a className="text-link" href={entry.source_uri} rel="noopener noreferrer">
-                        Source
-                      </a>
-                    ) : (
-                      <span className="dim">No source URL recorded</span>
-                    )}{' '}
-                    · {entry.verification_status} · checked {entry.checked_at.slice(0, 10)}
-                    {entry.notes ? <span className="pt-sub">{entry.notes}</span> : null}
-                  </li>
-                ))
+                item.provenance.map((entry, index) => {
+                  const sourceHref = safeSourceUrl(entry.source_uri);
+                  const hasSourceUri = Boolean(entry.source_uri?.trim());
+                  return (
+                    <li key={`${entry.checked_at}-${index}`}>
+                      {sourceHref ? (
+                        <a
+                          className="text-link"
+                          href={sourceHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Source
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      ) : (
+                        <span className="dim">
+                          {hasSourceUri
+                            ? 'Source URL not linked (requires http or https)'
+                            : 'No source URL recorded'}
+                        </span>
+                      )}{' '}
+                      · {entry.verification_status} · checked {entry.checked_at.slice(0, 10)}
+                      {entry.notes ? <span className="pt-sub">{entry.notes}</span> : null}
+                    </li>
+                  );
+                })
               ) : (
                 <li className="dim">No provenance records in this demo item.</li>
               )}
