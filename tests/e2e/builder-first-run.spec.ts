@@ -92,7 +92,10 @@ test.describe('builder first run', () => {
     page,
   }) => {
     await page.goto('/builds');
-    await expect(page.getByText(/saved here as soon as you change something/)).toBeVisible();
+    await expect(
+      page.getByText(/usually saves here automatically when you make a change/i),
+    ).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 
     await page.goto('/catalog/workload');
     await page
@@ -110,5 +113,40 @@ test.describe('builder first run', () => {
       await expect(place).toContainText('Incomplete');
       await expect(place).not.toContainText('conflict');
     }
+  });
+
+  test('shows the save error in My Builds when the first autosave fails', async ({ page }) => {
+    await page.goto('/catalog/workload');
+    const row = page.getByRole('row', { name: /Demo Customer Support Chat/ });
+    await expect(row).toBeVisible();
+
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key.startsWith('pyai.build.') || key === 'pyai.builds.index') {
+          throw new DOMException('Synthetic denied storage', 'QuotaExceededError');
+        }
+        return setItem.call(this, key, value);
+      };
+    });
+
+    await row.getByRole('button', { name: 'Add' }).click();
+    const menu = page.getByRole('button', { name: 'Open navigation' });
+    if (await menu.isVisible()) await menu.click();
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'My Builds' })
+      .click();
+    await expect(page).toHaveURL(/\/builds$/);
+
+    await expect(page.locator('.working-card')).toContainText('1 of 7 layers selected');
+    await expect(page.locator('.working-card')).toContainText('Incomplete');
+    await expect(page.getByRole('alert')).toContainText(
+      'Not saved: Browser storage is full or unavailable.',
+    );
+    await expect(page.locator('.saved-card')).toHaveCount(0);
+    await expect(page.locator('.saved-empty')).toContainText(
+      /usually saves here automatically when you make a change/i,
+    );
   });
 });

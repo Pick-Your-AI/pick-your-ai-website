@@ -87,7 +87,7 @@ const formatDate = (iso: string) =>
 
 export default function MyBuildsPage() {
   const { builds, mode, pricing, compatibility } = useData();
-  const { draft, open, startNew } = useBuilder();
+  const { draft, open, startNew, saveState } = useBuilder();
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -337,38 +337,50 @@ export default function MyBuildsPage() {
         {!draft ? (
           <Loading label="Loading your working build…" />
         ) : (
-          <div className="working-card">
-            <div className="working-symbol">
-              <Icon name="layers" />
-            </div>
-            <div>
-              <h3>{draft.build.name}</h3>
-              <p>
-                Your current, editable configuration · {workingLayers} of {LAYERS.length} layers
-                selected
-              </p>
-              <div className="build-meta-row">
-                <span title={workingCost.note}>
-                  {workingCost.text}
-                  {workingCost.qualifier ? ` ${workingCost.qualifier}` : ''}
-                </span>
-                <span title={workingStatus.note}>{workingStatus.text}</span>
-                <span>IN PROGRESS</span>
+          <>
+            <div className="working-card">
+              <div className="working-symbol">
+                <Icon name="layers" />
+              </div>
+              <div>
+                <h3>{draft.build.name}</h3>
+                <p>
+                  Your current, editable configuration · {workingLayers} of {LAYERS.length} layers
+                  selected
+                </p>
+                <div className="build-meta-row">
+                  <span title={workingCost.note}>
+                    {workingCost.text}
+                    {workingCost.qualifier ? ` ${workingCost.qualifier}` : ''}
+                  </span>
+                  <span title={workingStatus.note}>{workingStatus.text}</span>
+                  <span>IN PROGRESS</span>
+                </div>
+              </div>
+              <div className="working-actions">
+                <button className="btn btn-outline btn-small" type="button" onClick={saveCopy}>
+                  Save a copy
+                </button>
+                <button
+                  className="btn btn-primary btn-small"
+                  type="button"
+                  onClick={() => void navigate('/builder')}
+                >
+                  Continue editing →
+                </button>
               </div>
             </div>
-            <div className="working-actions">
-              <button className="btn btn-outline btn-small" type="button" onClick={saveCopy}>
-                Save a copy
-              </button>
-              <button
-                className="btn btn-primary btn-small"
-                type="button"
-                onClick={() => void navigate('/builder')}
-              >
-                Continue editing →
-              </button>
-            </div>
-          </div>
+            {saveState?.status === 'error' ? (
+              <p className="notice-error" role="alert">
+                Not saved: {saveState.message}
+                {saveState.warning ? ` ${saveState.warning}` : ''}
+              </p>
+            ) : saveState?.warning ? (
+              <p className="local-note" role="status">
+                {saveState.warning}
+              </p>
+            ) : null}
+          </>
         )}
 
         <div className="saved-section-heading lower">
@@ -403,8 +415,8 @@ export default function MyBuildsPage() {
               <Icon name="layers" />
               <h3>No saved configurations yet</h3>
               <p>
-                Your build is saved here as soon as you change something. You can also save a copy
-                now.
+                Your build usually saves here automatically when you make a change. You can also
+                save a copy now.
               </p>
               <button className="btn btn-primary" type="button" onClick={saveCopy}>
                 Save your current build →
