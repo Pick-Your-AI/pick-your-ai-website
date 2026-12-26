@@ -248,6 +248,8 @@ function StarterCard({ starter, index }: { starter: Starter; index: number }) {
 }
 
 function Templates() {
+  const navigate = useNavigate();
+  const { startNew } = useBuilder();
   const { mode } = useData();
   if (mode !== 'fixture') return null;
   return (
@@ -262,9 +264,16 @@ function Templates() {
               needs. These are synthetic demonstration templates, not endorsements.
             </p>
           </div>
-          <Link className="subtle-link" to="/builder">
+          <button
+            className="subtle-link"
+            type="button"
+            onClick={() => {
+              startNew();
+              void navigate('/builder');
+            }}
+          >
             Or start from scratch <Icon name="arrow-right" />
-          </Link>
+          </button>
         </div>
         <div className="template-grid">
           {STARTERS.map((s, i) => (
