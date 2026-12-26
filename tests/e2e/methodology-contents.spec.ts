@@ -34,3 +34,22 @@ test('from the keyboard, the next Tab starts in the section, and Back returns', 
   await expect(page).toHaveURL(/\/methodology$/);
   await expect(page.locator('h1')).toBeInViewport();
 });
+
+for (const action of ['click', 'Enter']) {
+  test(`a first ${action} keeps the query string and Back restores the original URL`, async ({
+    page,
+  }) => {
+    const url = '/methodology?from=guide&topic=cost%20estimate';
+    await page.goto(url);
+    const link = page.locator('.method-toc').getByRole('link', { name: 'Pricing' });
+    if (action === 'click') await link.click();
+    else await link.press('Enter');
+
+    await expect(page).toHaveURL(`${url}#pricing`);
+    await expect(page.locator('#pricing h2')).toBeFocused();
+    await expect(page.locator('#pricing h2')).toBeInViewport();
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+    await expect(page.locator('h1')).toBeInViewport();
+  });
+}

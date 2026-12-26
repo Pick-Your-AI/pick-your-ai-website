@@ -6,7 +6,7 @@
  * own expression AST, so nothing about a rule is invented by the website.
  */
 import { Fragment, useState, type MouseEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
   BASELINE_GRAPH,
   BASELINE_RULESET,
@@ -621,6 +621,7 @@ function focusSection(event: MouseEvent, id: string) {
 }
 
 export default function MethodologyPage() {
+  const { search } = useLocation();
   return (
     <>
       <div className="page-masthead method-head">
@@ -656,7 +657,7 @@ export default function MethodologyPage() {
           {/* Router links: after a plain `#` link, the router puts the old scroll position back. */}
           {SECTIONS.map((section) => (
             <Link
-              to={`#${section.id}`}
+              to={{ search, hash: `#${section.id}` }}
               key={section.id}
               onClick={(event) => focusSection(event, section.id)}
             >
