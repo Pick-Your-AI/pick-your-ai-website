@@ -179,6 +179,17 @@ describe('component comparison', () => {
     expect(row.querySelector('.is-diff')).not.toBeNull();
   });
 
+  it('links each compared component to its catalog address, not an underscore copy of it', async () => {
+    show('/compare?ids=demo~hosting_platform~nimbus-cloud,demo~hosting_platform~onprem-rack');
+    const table = await screen.findByRole('table');
+    const hrefs = within(table)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'))
+      .filter((href) => href?.startsWith('/catalog/'));
+    expect(hrefs).toContain('/catalog/hosting-platform/demo~hosting_platform~nimbus-cloud');
+    expect(hrefs.filter((href) => href?.startsWith('/catalog/hosting_platform'))).toEqual([]);
+  });
+
   it('resolves data-source reference arrays in knowledge-base comparisons', async () => {
     show('/compare?ids=demo~knowledge_base~policies,demo~knowledge_base~customers');
     const table = await screen.findByRole('table');
