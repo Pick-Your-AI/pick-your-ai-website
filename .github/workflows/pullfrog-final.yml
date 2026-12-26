@@ -43,7 +43,7 @@ jobs:
     steps:
       - &checkout
         name: Read the trusted gate implementation
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -59,7 +59,7 @@ jobs:
       - id: freeze
         name: Freeze the exact review packet for all three reviewers
         if: steps.register.outputs.cached == 'false'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: final-packet-${{ github.run_id }}-${{ github.run_attempt }}
           path: review/
@@ -92,7 +92,7 @@ jobs:
       - *checkout
       - &packet
         name: Load the immutable review packet
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: &packet-inputs
           artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
           merge-multiple: true
@@ -103,7 +103,7 @@ jobs:
         run: python3 .github/scripts/pullfrog_final.py prepare
       - id: model
         name: Review the candidate
-        uses: pullfrog/pullfrog@4aeccc0c8870c753276f7abe6a646b3cec818780
+        uses: pullfrog/pullfrog@d06da497b8b5192665e2bd6a8f7f2267577ed3d8
         with:
           cwd: review
           model: ${{ env.MODEL }}
@@ -166,7 +166,7 @@ jobs:
         run: python3 .github/scripts/pullfrog_final.py prepare
       - id: model
         name: Verify the findings against the candidate
-        uses: pullfrog/pullfrog@4aeccc0c8870c753276f7abe6a646b3cec818780
+        uses: pullfrog/pullfrog@d06da497b8b5192665e2bd6a8f7f2267577ed3d8
         with:
           cwd: review
           model: deepseek/deepseek-flash
@@ -198,7 +198,7 @@ jobs:
       - name: Load the verdict's review packet
         if: needs.astra.result == 'success' && needs.opus.result == 'success' && needs.lead.result == 'success'
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: *packet-inputs
       - name: Publish the verdict for the exact candidate
         env:
