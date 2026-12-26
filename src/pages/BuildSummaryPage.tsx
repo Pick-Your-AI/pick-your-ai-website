@@ -16,7 +16,7 @@ import { useValidatorsReady } from '../app/validators';
 import { canExport, exportBuild, exportFileName } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
-import { useBuildAnalysis, useCatalog, useRuleset } from '../app/queries';
+import { useBuildAnalysis, useCatalog, useReportRuleset, useRuleset } from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
 import { formatValue, humanize, settingsFields } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
@@ -28,12 +28,12 @@ import { buildMarkdown, download } from '../features/builder/BuildToolbar';
 import { incompleteBuild, reEnableKinds } from '../features/builder/incomplete';
 import {
   costHeadline,
+  coverageGap,
   flaggedFindings,
   formatMoney,
+  gapNote,
   nextAction,
   overall,
-  uncheckedKinds,
-  uncheckedList,
 } from '../features/builder/analysis';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
@@ -57,6 +57,7 @@ export default function BuildSummaryPage() {
   const ruleset = useRuleset();
   const build = draft?.build;
   const analysis = useBuildAnalysis(build);
+  const reportRuleset = useReportRuleset(analysis.reportIsCurrent ? analysis.report : undefined);
 
   if (catalog.isError) {
     return (
@@ -98,8 +99,8 @@ export default function BuildSummaryPage() {
    * to remove, so the sentence states the verdict and the remediation below names the kinds.
    */
   const outcome = overall(report);
-  const unchecked = uncheckedKinds(build, byId, report, ruleset.data);
-  const notChecked = outcome === 'pass' && unchecked.length > 0;
+  const gap = coverageGap(build, byId, report, reportRuleset);
+  const notChecked = outcome === 'pass' && gap;
   const flagged = flaggedFindings(report);
 
   return (
@@ -186,7 +187,7 @@ export default function BuildSummaryPage() {
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incomplete ?? undefined}
-            unchecked={unchecked.length ? uncheckedList(unchecked) : undefined}
+            gap={gap}
           />
         </div>
 
@@ -232,7 +233,7 @@ export default function BuildSummaryPage() {
                   : outcome === 'unknown'
                     ? ` — ${report.summary.unknown} check${report.summary.unknown === 1 ? '' : 's'} unknown`
                     : notChecked
-                      ? ` — no rule covers ${uncheckedList(unchecked)} in this deployment mode`
+                      ? ` — ${gap}`
                       : ` — ${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
           </div>
           <p>
@@ -241,9 +242,9 @@ export default function BuildSummaryPage() {
               : incomplete
                 ? `Next step: ${nextAction(cov, report, cost, reEnableKinds(cov.disabled, build, report, ruleset.data), 'in the builder')} Provisional inference from presence rules; the contract findings below are unchanged.`
                 : outcome === 'fail'
-                  ? 'This stack is not compatible as configured. Fixes are listed below.'
+                  ? `This stack is not compatible as configured. Fixes are listed below.${gapNote(gap)}`
                   : outcome === 'unknown'
-                    ? 'No failures, but missing information is not treated as compatible.'
+                    ? `No failures, but missing information is not treated as compatible.${gapNote(gap)}`
                     : notChecked
                       ? 'No rule failed, but unchecked is not a pass.'
                       : 'Compatibility is not proof of quality or production readiness.'}

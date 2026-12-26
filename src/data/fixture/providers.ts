@@ -80,9 +80,13 @@ export class FixtureCatalogRepository implements CatalogRepository {
     await delay(this.latency);
     return (await this.data).graph;
   }
-  async getRuleset() {
+  async getRuleset(ref?: { id: string; version: string }) {
     await delay(this.latency);
-    return (await this.data).ruleset;
+    const { ruleset } = await this.data;
+    if (ref && (ref.id !== ruleset.id || ref.version !== ruleset.version)) {
+      throw new DataError('not_found', `Ruleset ${ref.id} ${ref.version} is not available.`);
+    }
+    return ruleset;
   }
 }
 

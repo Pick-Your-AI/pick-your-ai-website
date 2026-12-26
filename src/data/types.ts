@@ -24,7 +24,7 @@ export interface CatalogRepository {
   listItems(kind?: ComponentKind): Promise<CatalogItem[]>;
   getItem(id: string): Promise<CatalogItem>;
   getDependencyGraph(): Promise<DependencyGraph>;
-  getRuleset(): Promise<Ruleset>;
+  getRuleset(ref?: { id: string; version: string }): Promise<Ruleset>;
 }
 
 export interface SavedBuildSummary {

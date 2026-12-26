@@ -27,17 +27,23 @@ import {
 import { canExport, encodeShareFragment, exportBuild, exportFileName } from '../../domain/share';
 import { useBuilder } from '../../app/builder-context';
 import { useData } from '../../app/data-context';
-import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../app/queries';
+import {
+  useBuildAnalysis,
+  useCatalog,
+  usePricebook,
+  useReportRuleset,
+  useRuleset,
+} from '../../app/queries';
 import { ErrorState, Loading, Modal, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { Findings, Money, NotEvaluated, PartsHead, StatusStrip } from '../../components/parts';
 import {
   flaggedFindings,
   costHeadline,
+  coverageGap,
+  gapNote,
   nextAction,
   primaryAction,
-  uncheckedKinds,
-  uncheckedList,
   waitingOnByRule,
 } from './analysis';
 import { evidenceLine } from './evidence';
@@ -322,6 +328,7 @@ export default function BuilderPage() {
   const ruleset = useRuleset();
   const build = draft?.build;
   const analysis = useBuildAnalysis(build);
+  const reportRuleset = useReportRuleset(analysis.reportIsCurrent ? analysis.report : undefined);
 
   const [name, setName] = useState<string | null>(null);
   const [configure, setConfigure] = useState<string | null>(null);
@@ -404,8 +411,8 @@ export default function BuilderPage() {
     );
     toast(`${name} is included in checks again.`);
   };
-  const unchecked = uncheckedKinds(build, byId, report, ruleset.data);
-  const nextStep = nextAction(cov, report, total, offKinds, undefined, unchecked);
+  const gap = coverageGap(build, byId, report, reportRuleset);
+  const nextStep = nextAction(cov, report, total, offKinds, undefined, gap);
   /*
    * The entry state (design phase 3): a build with no selections at all — not even disabled ones —
    * opens on the first-run panel, with the register behind a disclosure. The first pick ends it.
@@ -424,7 +431,7 @@ export default function BuilderPage() {
       : unknown
         ? 'unknown'
         : report
-          ? cov.missing.length || unchecked.length
+          ? cov.missing.length || gap
             ? 'unknown'
             : 'pass'
           : 'none';
@@ -668,8 +675,8 @@ export default function BuilderPage() {
                   : cov.missing.length
                     ? `${cov.missing.length} required component${cov.missing.length === 1 ? '' : 's'} missing`
                     : report
-                      ? unchecked.length
-                        ? `Not fully checked — no rule covers ${uncheckedList(unchecked)} in this deployment mode`
+                      ? gap
+                        ? `Not fully checked — ${gap}`
                         : 'Compatible (rules pass) — no compatibility errors'
                       : 'Not evaluated yet'
           }
@@ -677,12 +684,12 @@ export default function BuilderPage() {
             incomplete
               ? 'Provisional inference from presence rules; the contract finding below is unchanged.'
               : failed
-                ? 'See the compatibility notes below.'
+                ? `See the compatibility notes below.${gapNote(gap)}`
                 : unknown
-                  ? 'Unknown is not a pass.'
+                  ? `Unknown is not a pass.${gapNote(gap)}`
                   : cov.missing.length
                     ? 'The rows marked Required are still empty.'
-                    : unchecked.length
+                    : gap
                       ? 'No rule failed, but unchecked is not a pass.'
                       : undefined
           }

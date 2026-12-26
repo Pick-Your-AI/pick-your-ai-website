@@ -13,7 +13,13 @@ import { useValidatorsReady } from '../app/validators';
 import { decodeShareFragment, importBuild, type ImportResult } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
-import { useBuildAnalysis, useCatalog, useGraph, useRuleset } from '../app/queries';
+import {
+  useBuildAnalysis,
+  useCatalog,
+  useGraph,
+  useReportRuleset,
+  useRuleset,
+} from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
 import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
@@ -24,11 +30,11 @@ import { PageHeader } from '../components/layout';
 import { OutcomeBadge, SyntheticBadge } from '../components/status';
 import {
   costHeadline,
+  coverageGap,
   flaggedFindings,
+  gapNote,
   nextAction,
   overall,
-  uncheckedKinds,
-  uncheckedList,
 } from '../features/builder/analysis';
 import { incompleteBuild, reEnableKinds } from '../features/builder/incomplete';
 
@@ -172,6 +178,7 @@ function SharedPreview({
   const ruleset = useRuleset();
   const graph = useGraph();
   const analysis = useBuildAnalysis(build, 'preview');
+  const reportRuleset = useReportRuleset(analysis.reportIsCurrent ? analysis.report : undefined);
   const { startNew } = useBuilder();
   const { mode } = useData();
   const navigate = useNavigate();
@@ -198,8 +205,8 @@ function SharedPreview({
   const cov = coverage(build, buildContext(build, catalog.byId));
   const cost = analysis.costIsCurrent ? analysis.cost : undefined;
   const outcome = overall(report);
-  const unchecked = uncheckedKinds(build, byId, report, ruleset.data);
-  const notChecked = outcome === 'pass' && unchecked.length > 0;
+  const gap = coverageGap(build, byId, report, reportRuleset);
+  const notChecked = outcome === 'pass' && gap;
   const flagged = flaggedFindings(report);
 
   return (
@@ -283,7 +290,7 @@ function SharedPreview({
           conflicts={report?.summary.failed ?? 0}
           unknown={report?.summary.unknown ?? 0}
           incomplete={incomplete ?? undefined}
-          unchecked={unchecked.length ? uncheckedList(unchecked) : undefined}
+          gap={gap}
         />
       </div>
 
@@ -316,7 +323,7 @@ function SharedPreview({
                 : outcome === 'unknown'
                   ? `${report.summary.unknown} check${report.summary.unknown === 1 ? '' : 's'} unknown`
                   : notChecked
-                    ? `Not fully checked — no rule covers ${uncheckedList(unchecked)} in this deployment mode`
+                    ? `Not fully checked — ${gap}`
                     : `${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
         </div>
         <p>
@@ -331,9 +338,9 @@ function SharedPreview({
                   'after you import this build',
                 )} Provisional inference from presence rules; the contract findings below are unchanged.`
               : outcome === 'fail'
-                ? 'This stack is not compatible as configured.'
+                ? `This stack is not compatible as configured.${gapNote(gap)}`
                 : outcome === 'unknown'
-                  ? 'No failures, but missing information is not treated as compatible.'
+                  ? `No failures, but missing information is not treated as compatible.${gapNote(gap)}`
                   : notChecked
                     ? 'No rule failed, but unchecked is not a pass.'
                     : 'Compatibility is not proof of quality or production readiness.'}

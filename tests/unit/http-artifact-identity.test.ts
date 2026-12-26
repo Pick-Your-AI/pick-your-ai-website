@@ -77,6 +77,13 @@ const reads: ArtifactRead[] = [
     read: (p) => p.catalog.getRuleset(),
   },
   {
+    name: 'explicit ruleset',
+    contract: 'Ruleset',
+    value: { ...BASELINE_RULESET, id: 'ruleset.requested', version: '2.3.4' },
+    path: '/rulesets/ruleset.requested?version=2.3.4',
+    read: (p) => p.catalog.getRuleset({ id: 'ruleset.requested', version: '2.3.4' }),
+  },
+  {
     name: 'configured pricebook',
     contract: 'Pricebook',
     value: DEMO_PRICEBOOK,
