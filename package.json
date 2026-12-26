@@ -24,7 +24,7 @@
     "vocab:patch": "node scripts/vocabulary.mjs patch",
     "vocab:check": "node scripts/vocabulary.mjs check",
     "vocab:pin": "node scripts/vocabulary.mjs pin",
-    "test": "node --test scripts/deploy/live-admission.test.mjs && vitest run",
+    "test": "node --test scripts/deploy/*.test.mjs && vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "audit": "npm audit --omit=dev --audit-level=high",
