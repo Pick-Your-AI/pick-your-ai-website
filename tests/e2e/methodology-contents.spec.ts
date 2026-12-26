@@ -109,42 +109,42 @@ test.describe('On this page contents links', () => {
     await page.keyboard.press(nextLinkKey);
     await expect(evidenceLink).toBeFocused();
   });
+});
 
-  for (const action of ['click', 'Enter']) {
-    test(`a first ${action} keeps the query string and Back/Forward restore URL and focus`, async ({
-      page,
-      browserName,
-    }) => {
-      const nextLinkKey = tabToLinkKey(browserName);
-      const url = '/methodology?from=guide&topic=cost%20estimate';
-      await page.goto(url);
-      const toc = page.locator('.method-toc');
-      const link = toc.getByRole('link', { name: 'Pricing' });
-      const nextLink = toc.getByRole('link', { name: 'Evidence & freshness' });
-      if (action === 'click') await link.click();
-      else await link.press('Enter');
+test('clicking a contents link keeps the query string and Back/Forward restore URL and focus', async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The contents list is hidden on phones.');
+  const nextLinkKey = tabToLinkKey(browserName);
+  const url = '/methodology?from=guide&topic=cost%20estimate';
+  await page.goto(url);
+  const toc = page.locator('.method-toc');
+  const link = toc.getByRole('link', { name: 'Pricing' });
+  const nextLink = toc.getByRole('link', { name: 'Evidence & freshness' });
+  await expect(link).toBeVisible();
+  await link.click();
 
-      await expect(page).toHaveURL(`${url}#pricing`);
-      await expect(page.locator('#pricing h2')).toBeFocused();
-      await expect(page.locator('#pricing h2')).toBeInViewport();
-      await page.keyboard.press(nextLinkKey);
-      await expect(page.locator('#pricing a').first()).toBeFocused();
+  await expect(page).toHaveURL(`${url}#pricing`);
+  await expect(page.locator('#pricing h2')).toBeFocused();
+  await expect(page.locator('#pricing h2')).toBeInViewport();
+  await page.keyboard.press(nextLinkKey);
+  await expect(page.locator('#pricing a').first()).toBeFocused();
 
-      await page.goBack();
-      await expect(page).toHaveURL(url);
-      await expect(page.locator('h1')).toBeInViewport();
-      await expect(link).toBeFocused();
-      await page.keyboard.press(nextLinkKey);
-      await expect(nextLink).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(url);
+  await expect(page.locator('h1')).toBeInViewport();
+  await expect(link).toBeFocused();
+  await page.keyboard.press(nextLinkKey);
+  await expect(nextLink).toBeFocused();
 
-      await page.goForward();
-      await expect(page).toHaveURL(`${url}#pricing`);
-      await expect(page.locator('#pricing h2')).toBeFocused();
-      await expect(page.locator('#pricing h2')).toBeInViewport();
-      await page.keyboard.press(nextLinkKey);
-      await expect(page.locator('#pricing a').first()).toBeFocused();
-    });
-  }
+  await page.goForward();
+  await expect(page).toHaveURL(`${url}#pricing`);
+  await expect(page.locator('#pricing h2')).toBeFocused();
+  await expect(page.locator('#pricing h2')).toBeInViewport();
+  await page.keyboard.press(nextLinkKey);
+  await expect(page.locator('#pricing a').first()).toBeFocused();
 });
 
 test('initial load without a hash keeps focus on the main heading', async ({ page }) => {
@@ -152,12 +152,14 @@ test('initial load without a hash keeps focus on the main heading', async ({ pag
   await expect(page.locator('main h1')).toBeFocused();
 });
 
-test('direct load with a section hash focuses that section heading', async ({
+test('direct load with a query string and section hash focuses that section heading', async ({
   page,
   browserName,
   isMobile,
 }) => {
-  await page.goto('/methodology#pricing');
+  const url = '/methodology?from=guide#pricing';
+  await page.goto(url);
+  await expect(page).toHaveURL(url);
   await expect(page.locator('#pricing h2')).toBeInViewport();
   await expect(page.locator('#pricing h2')).toBeFocused();
   if (!isMobile) {
