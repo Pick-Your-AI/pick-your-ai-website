@@ -10,7 +10,12 @@ import type { BuildSnapshot } from '../contracts';
 import { KIND_LABELS, TIERS, TIER_LABELS, kindsInTier } from '../contracts';
 import { buildStaleness } from '../domain/freshness';
 import { useValidatorsReady } from '../app/validators';
-import { decodeShareFragment, importBuild, type ImportResult } from '../domain/share';
+import {
+  MAX_IMPORT_BYTES,
+  decodeShareFragment,
+  importBuild,
+  type ImportResult,
+} from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useBuildAnalysis, useCatalog, useGraph, useRuleset } from '../app/queries';
@@ -44,6 +49,11 @@ export default function SharedBuildPage() {
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
+    // Checked before the file is read into memory.
+    if (f.size > MAX_IMPORT_BYTES) {
+      setFileError(`Could not preview ${f.name}: File is larger than 512 KB.`);
+      return;
+    }
     const result = importBuild(await f.text(), mode);
     if (result.ok) {
       setFileError(null);
@@ -93,7 +103,8 @@ export default function SharedBuildPage() {
         compact
         breadcrumb="SHARED BUILD"
         eyebrow="SHARED BUILD · READ-ONLY PREVIEW"
-        title={build ? build.name : 'Shared build'}
+        // The name is its author's text, so the heading says whose it is before it says what.
+        title={build ? `Shared build: ${build.name}` : 'Shared build'}
       >
         {PREVIEW_NOTE} Viewing a shared build never changes your own builds.
       </PageHeader>

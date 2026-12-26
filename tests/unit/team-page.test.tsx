@@ -11,6 +11,7 @@ import {
   parseTeamList,
   safeHttpUrl,
   teamApiUrl,
+  TEAM_LIMITS,
   type TeamList,
 } from '../../src/data/team';
 import { DataError } from '../../src/data/errors';
@@ -82,6 +83,69 @@ describe('team data', () => {
       { key: 'other', url: 'http://example.test/sam' },
     ]);
     expect(parseMember({ ...SAM, photo: 'http://bridge.test/p.jpg' })!.photo).toBeNull();
+  });
+
+  it('labels a link with a site name only when it points to that site', () => {
+    const links = (given: Record<string, string>) => parseMember({ ...SAM, links: given })!.links;
+    expect(
+      links({
+        github: 'https://gist.github.com/octodev',
+        x: 'https://twitter.com/octodev',
+        youtube: 'https://youtu.be/abc',
+      }),
+    ).toEqual([
+      { key: 'github', url: 'https://gist.github.com/octodev' },
+      { key: 'x', url: 'https://twitter.com/octodev' },
+      { key: 'youtube', url: 'https://youtu.be/abc' },
+    ]);
+    // A look-alike host, or any other site, is shown as a plain link.
+    expect(
+      links({
+        github: 'https://github.com.example.test/octodev',
+        linkedin: 'https://example.test/in/octodev',
+        website: 'https://example.test/',
+      }),
+    ).toEqual([
+      { key: 'other', url: 'https://github.com.example.test/octodev' },
+      { key: 'other', url: 'https://example.test/in/octodev' },
+      { key: 'website', url: 'https://example.test/' },
+    ]);
+    // The same address is listed once.
+    expect(
+      links({ github: 'https://example.test/sam', other: 'https://example.test/sam' }),
+    ).toEqual([{ key: 'other', url: 'https://example.test/sam' }]);
+    // Under the name that belongs to it, whichever key came first.
+    const profile = 'https://www.linkedin.com/in/octodev';
+    expect(links({ github: profile, linkedin: profile })).toEqual([
+      { key: 'linkedin', url: profile },
+    ]);
+  });
+
+  it('limits how much one response can put on the page', () => {
+    const long = 'word '.repeat(2000);
+    const m = parseMember({
+      ...SAM,
+      name: long,
+      bio: long,
+      highlights: { contributions: Array.from({ length: 50 }, (_, i) => `Item ${i}`) },
+      teams: Array.from({ length: 50 }, (_, i) => `Team ${i}`),
+      links: { website: `https://example.test/${'a'.repeat(TEAM_LIMITS.url)}` },
+    })!;
+    expect(m.name.length).toBeLessThanOrEqual(TEAM_LIMITS.name);
+    expect(m.name.endsWith('…')).toBe(true);
+    expect(m.bio.length).toBeLessThanOrEqual(TEAM_LIMITS.bio);
+    expect(m.highlights.contributions).toHaveLength(TEAM_LIMITS.contributions);
+    expect(m.teams).toHaveLength(TEAM_LIMITS.teams);
+    expect(m.links).toEqual([]);
+    expect(parseMember({ ...SAM, id: 'x'.repeat(TEAM_LIMITS.id + 1) })).toBeNull();
+
+    const many = Array.from({ length: TEAM_LIMITS.members + 25 }, (_, i) => ({
+      ...SAM,
+      id: `member-${i}`,
+    }));
+    const list = parseTeamList({ schemaVersion: 1, members: many });
+    expect(list.members).toHaveLength(TEAM_LIMITS.members);
+    expect(list.skipped).toBe(25);
   });
 
   it('keeps photos only from the bridge origin the CSP allows', () => {

@@ -20,10 +20,15 @@ import { costShort } from '../lib/item-cost';
 export type Verdict = 'compatible' | 'incompatible' | 'unknown';
 
 const VERDICT: Record<Verdict, { label: string; cls: string; ico: IconName }> = {
-  compatible: { label: 'Compatible', cls: 'pchip-pass', ico: 'check' },
+  // Always qualified (docs/PRODUCT.md, GLOSSARY.md): the verdict means the pick adds no rule failure.
+  // Failures the build already has can remain. Same words as VerdictBadge.
+  compatible: { label: 'No new rule failures', cls: 'pchip-pass', ico: 'check' },
   incompatible: { label: 'Incompatible', cls: 'pchip-fail', ico: 'x-circle' },
   unknown: { label: 'Unknown', cls: 'pchip-unknown', ico: 'alert' },
 };
+
+/** The words the chip and the filter show for a verdict; the URL keeps the verdict itself. */
+export const verdictLabel = (verdict: Verdict) => VERDICT[verdict].label;
 
 export function CompatChip({ verdict }: { verdict: Verdict }) {
   const v = VERDICT[verdict];
