@@ -38,7 +38,9 @@ curl -sI --resolve "pickyour.ai:443:$GODADDY_HOST" https://pickyour.ai/   # expe
 | AutoSSL renewal failing | `.well-known` blocked or redirected | `.htaccess` must keep `RewriteRule ^(\.well-known|cgi-bin)(/|$) - [L]` first. Deploys never touch `.well-known`. |
 | `timed out waiting for host deploy lock` | Another GoDaddy deploy (`website`, `leaderboard`, or `voicedemo`) holds `~/.deploy.lock` | Wait and re-run the workflow. A stale lock clears when its SSH session ends (`flock` on fd 8). |
 | `timed out waiting for release lock` | Another release operation is running or stuck | Wait. A stale lock clears when its SSH session ends (`flock` on fd 9). |
-| Two deploys queued | Expected | The `production` concurrency group runs them one at a time. A newer pending run replaces an older pending one. |
+| Two deploys queued | Expected | The `deploy-production-runs` concurrency group runs whole runs one at a time (`queue: max`). Pending runs wait and start in the order they reached the lock (not dispatch order); none is cancelled by a newer run. |
+| Deploy failed at **Refuse to replace a newer live release** | Either a newer commit is already live, or the live/target SHA could not be resolved or ordered | The live docroot is unchanged (the staged upload stays inert under `~/pickyour-releases/<sha>`). If the live commit is current `main`, no action is needed; otherwise inspect the annotation and `status` on the host. |
+| Run failed at **authorize** | Run off `main`, a re-run (`run_attempt > 1`) without allowlist membership, or triggering user not in `DEPLOY_DISPATCHERS` | Read the annotation. A repository admin adds the triggering user's login to `DEPLOY_DISPATCHERS`, then re-run or dispatch again. |
 
 ## Known incidents
 
