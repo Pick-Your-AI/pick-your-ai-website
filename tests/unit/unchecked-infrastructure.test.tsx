@@ -101,11 +101,11 @@ describe('infrastructure picks no rule examined', () => {
     // rule.deployment.target.region lists the hosting platform; rule.model.context.fit lists the
     // compute profile. Neither expression reads it.
     const staged = plus(firstRows('managed'), 'deployment_target', 'api-endpoint');
-    const region = evaluate(staged).findings.find(
-      (f) => f.rule_id === 'rule.deployment.target.region',
-    );
-    expect(region?.outcome).toBe('pass');
+    const outcome = (build: BuildSnapshot, id: string) =>
+      evaluate(build).findings.find((f) => f.rule_id === id)?.outcome;
+    expect(outcome(staged, 'rule.deployment.target.region')).toBe('pass');
     expect(unchecked(staged)).toEqual(['hosting_platform']);
+    expect(outcome(firstRows('hybrid'), 'rule.model.context.fit')).toBe('pass');
     expect(unchecked(firstRows('hybrid'))).toContain('compute_profile');
   });
 
