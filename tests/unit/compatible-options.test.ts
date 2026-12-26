@@ -29,6 +29,16 @@ describe('compatible options', () => {
       expect(o.rule_ids).not.toContain('rule.required.foundation');
   });
 
+  it('keeps Provider API unknown on an empty build, because no model is chosen to check', () => {
+    const empty = createBuild({ id: 'build.test.empty', catalogSnapshotId: CATALOG.id, now: NOW });
+    const modes = new Map(options(empty, 'deployment_mode').map((o) => [o.catalog_item_id, o]));
+    const api = modes.get(item('deployment_mode', 'api').id)!;
+    expect(api.verdict).toBe('unknown');
+    expect(api.rule_ids).toContain('rule.api.model.access');
+    expect(modes.get(item('deployment_mode', 'hybrid').id)!.verdict).toBe('compatible');
+    expect(modes.get(item('deployment_mode', 'managed').id)!.verdict).toBe('compatible');
+  });
+
   it('still reports a contradiction the candidate introduces', () => {
     const verdicts = new Map(options(contradictory(), 'model').map((o) => [o.catalog_item_id, o]));
     const weightsOnly = verdicts.get(item('model', 'open-8b').id)!;
