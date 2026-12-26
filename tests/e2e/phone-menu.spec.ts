@@ -53,10 +53,7 @@ test('the phone menu stays closed on return to the page it was opened on', async
   await expectClosed(page);
 });
 
-test('Escape closes the phone menu and returns focus to its button', async ({ page }) => {
-  await page.goto('/');
-  await openMenu(page);
-  await menu(page).getByRole('link', { name: 'Compare' }).focus();
+async function closeWithEscape(page: Page) {
   // Capture what the button exposes when focus lands, before a later render can correct it.
   const atFocus = await toggle(page).evaluateHandle((button) => {
     const states: { label: string | null; expanded: string | null }[] = [];
@@ -69,6 +66,15 @@ test('Escape closes the phone menu and returns focus to its button', async ({ pa
   await expectClosed(page);
   await expect(toggle(page)).toBeFocused();
   expect(await atFocus.jsonValue()).toEqual([{ label: 'Open navigation', expanded: 'false' }]);
+}
+
+test('Escape closes the phone menu and returns focus to its button', async ({ page }) => {
+  await page.goto('/');
+  await openMenu(page);
+  const compare = menu(page).getByRole('link', { name: 'Compare' });
+  await compare.focus();
+  await expect(compare).toBeFocused();
+  await closeWithEscape(page);
 });
 
 test('Escape returns focus to the menu button even from outside the nav', async ({ page }) => {
@@ -77,9 +83,7 @@ test('Escape returns focus to the menu button even from outside the nav', async 
   const stack = page.getByRole('banner').getByRole('link', { name: /Your stack/ });
   await stack.focus();
   await expect(stack).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expectClosed(page);
-  await expect(toggle(page)).toBeFocused();
+  await closeWithEscape(page);
 });
 
 test('changing and clearing catalog filters leaves the phone menu open', async ({ page }) => {
@@ -120,11 +124,12 @@ test('Escape closes a dialog over the phone menu and leaves the menu open', asyn
     .first()
     .tap();
   await openMenu(page);
-  await page.getByRole('button', { name: 'View JSON' }).press('Enter');
+  const viewJson = page.getByRole('button', { name: 'View JSON' });
+  await viewJson.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(menu(page)).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expectClosed(page);
+  await expect(viewJson).toBeFocused();
+  await closeWithEscape(page);
 });
