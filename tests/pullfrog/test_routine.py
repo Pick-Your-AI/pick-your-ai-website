@@ -15,6 +15,56 @@ import pullfrog_routine as routine
 
 
 class PrepareEvidenceTest(unittest.TestCase):
+    def test_policy_requires_changed_additions_and_keeps_file_level_rule(self):
+        policy = routine.LEAD_POLICY
+        self.assertIn('context lines are reference only', policy)
+        self.assertIn('labeled additions within file_inventory.changed_lines', policy)
+        self.assertIn('no added-line range in file_inventory, use line 0', policy)
+        packet = {'file_inventory': [{'path': 'example.py', 'changed_lines': [[6, 6]]}]}
+        with self.assertRaises(ValueError):
+            routine.anchored_findings([{'path': 'example.py', 'line': 5}], packet)
+        self.assertEqual(routine.anchored_findings([{'path': 'example.py', 'line': 6}], packet),
+                         [{'path': 'example.py', 'line': 6}])
+
+    def test_split_lead_stages_embedded_line_separators_losslessly(self):
+        separators = '\r\v\f\x1c\x1d\x1e\x85\u2028\u2029'
+        diff = ('diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n'
+                '@@ -1 +1 @@\n-old\n+value = "a' + separators + r'\u2028' + 'b"\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / '.git' / 'info').mkdir(parents=True)
+            context = root / 'review' / 'context.json'
+            context.parent.mkdir()
+            stage = root / 'stage'
+            packet = {
+                'repository': 'example/repo', 'pr': 1, 'head_sha': 'a' * 40,
+                'base_sha': 'b' * 40, 'diff_base': 'b' * 40, 'title': '', 'body': '',
+                'issues': [], 'evidence_limits': {}, 'related_sources': [],
+                'files': ['example.py'],
+                'file_inventory': [{'path': 'example.py', 'changed_lines': [[1, 1]]}],
+                'diff': '', 'diff_parts': ['evidence-0001.txt'],
+                'evidence_files': ['evidence-0001.txt'],
+            }
+            context.write_text(json.dumps(packet))
+            (context.parent / 'evidence-0001.txt').write_text(json.dumps(diff) + '\n')
+            env = {'REVIEW_LANE': 'lead', 'REVIEW_MODEL': routine.ROLES['lead'][0]}
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                with patch.object(routine, 'CONTEXT', context), \
+                     patch.object(pullfrog_final, 'CONTEXT', context), \
+                     patch.object(pullfrog_final, 'stage_directory', return_value=stage), \
+                     patch.object(pullfrog_final, 'load_packet', return_value=packet), \
+                     patch.object(routine.subprocess, 'run'), patch.dict(os.environ, env):
+                    routine.prepare()
+            finally:
+                os.chdir(previous)
+            pages = ''.join(p.read_text() for p in sorted(stage.glob('page-*.txt')))
+            expected = r'[L1] +value = "a\r\v\f\x1c\x1d\x1e\x85\u2028\u2029\\u2028b"'
+            self.assertIn(expected + '\n', pages)
+            self.assertNotIn('\u2028', pages)
+            self.assertIn('backslashes', context.with_name('task.txt').read_text())
+
     def test_transformed_and_source_diffs_in_all_lanes_and_storage_modes(self):
         svg = ('diff --git a/image.svg b/image.svg\n--- a/image.svg\n+++ b/image.svg\n'
                '@@ -13510 +13510 @@\n-fill="red"\n+fill="blue"\n')
