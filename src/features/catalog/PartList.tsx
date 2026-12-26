@@ -119,7 +119,7 @@ export function PartList({
       if (v === null || v === '') next.delete(k);
       else next.set(k, v);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   // Every kind in scope: one kind on a picker page, a tier's kinds for a layer, all kinds otherwise.
@@ -464,6 +464,7 @@ export function PartList({
             {mode === 'all' ? (
               <Facet title="Layer">
                 <Link
+                  preventScrollReset
                   className={layer ? 'popt' : 'popt'}
                   to="/catalog"
                   style={{ fontWeight: layer ? 400 : 600 }}
@@ -472,6 +473,7 @@ export function PartList({
                 </Link>
                 {LAYERS.map((l) => (
                   <Link
+                    preventScrollReset
                     key={l.tier}
                     className="popt"
                     to={`/catalog?layer=${l.tier}`}
