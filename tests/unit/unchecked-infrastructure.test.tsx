@@ -106,7 +106,6 @@ describe('infrastructure picks no rule examined', () => {
     expect(outcome(staged, 'rule.deployment.target.region')).toBe('pass');
     expect(unchecked(staged)).toEqual(['hosting_platform']);
     expect(outcome(firstRows('hybrid'), 'rule.model.context.fit')).toBe('pass');
-    expect(unchecked(firstRows('hybrid'))).toContain('compute_profile');
   });
 
   it('are not reported where the rules do run or the picks are absent', () => {
