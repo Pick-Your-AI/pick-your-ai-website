@@ -1,5 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useNavigationType,
+  type Location,
+} from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
@@ -89,10 +97,54 @@ function ThemeToggle() {
 
 function Header() {
   const location = useLocation();
-  // The menu is open only for the path it was opened on, so navigating closes it without an effect.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const menuOpen = openOn === location.pathname;
+  const navigationType = useNavigationType();
+  const [openOn, setOpenOn] = useState<Location | null>(null);
+  const menuOpen = openOn !== null;
+  const navRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const focusOnClose = useRef<'toggle' | 'heading' | null>(null);
   const { draft } = useBuilder();
+
+  // Filters replace the query in place. A link to the current URL also replaces the
+  // history entry, but leaves the query unchanged. Back and Forward always close the menu.
+  if (openOn && openOn !== location) {
+    const filterChange =
+      navigationType === 'REPLACE' &&
+      openOn.pathname === location.pathname &&
+      openOn.search !== location.search;
+    setOpenOn(filterChange ? location : null);
+  }
+
+  useLayoutEffect(() => {
+    if (menuOpen) return;
+    const target = focusOnClose.current;
+    focusOnClose.current = null;
+    // On Escape, wait for the button's label and expanded state to reflect the closed menu.
+    if (target === 'toggle') {
+      menuButtonRef.current?.focus();
+      return;
+    }
+    // WebKit can leave focus on the body when a link is tapped. Wait for the new heading
+    // here because a same-path link can clear filters and replace the old heading.
+    const nav = navRef.current;
+    if (nav?.offsetParent || (target !== 'heading' && !nav?.contains(document.activeElement)))
+      return;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      // A dialog opened over the menu handles Escape first.
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      focusOnClose.current = 'toggle';
+      setOpenOn(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const selectedKinds = new Set(
     (draft?.build.selections ?? []).filter((s) => s.enabled).map((s) => s.kind),
@@ -105,17 +157,27 @@ function Header() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'nav-link active' : 'nav-link';
 
+  const onMenuLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // RouteFocus handles navigation to another path.
+    if (menuOpen && event.currentTarget.pathname === location.pathname) {
+      focusOnClose.current = 'heading';
+    }
+  };
+
   return (
     <header className="site-header no-print">
       <div className="container header-inner">
         <Brand />
         <nav
+          ref={navRef}
           id="mainNav"
           aria-label="Main navigation"
           className={menuOpen ? 'main-nav open' : 'main-nav'}
         >
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={linkClass}>
+            <NavLink key={n.to} to={n.to} end={n.end} className={linkClass} onClick={onMenuLink}>
               {n.label}
             </NavLink>
           ))}
@@ -142,13 +204,14 @@ function Header() {
             </span>
           </Link>
           <button
+            ref={menuButtonRef}
             aria-expanded={menuOpen}
             aria-controls="mainNav"
             aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
             className="icon-button hamburger"
             type="button"
             title="Toggle menu"
-            onClick={() => setOpenOn(menuOpen ? null : location.pathname)}
+            onClick={() => setOpenOn(menuOpen ? null : location)}
           >
             <Icon name={menuOpen ? 'x' : 'menu'} />
           </button>
