@@ -5,8 +5,8 @@
  * here is read from the vendored baseline ruleset and its condition is rendered from the contract's
  * own expression AST, so nothing about a rule is invented by the website.
  */
-import { Fragment, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Fragment, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import {
   BASELINE_GRAPH,
   BASELINE_RULESET,
@@ -611,7 +611,17 @@ function Limits() {
   );
 }
 
+/** A router link leaves focus on itself. This moves it to the section, so the next Tab starts there. */
+function focusSection(event: MouseEvent, id: string) {
+  // A modified click opens the section in another tab or window.
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const heading = document.querySelector<HTMLElement>(`#${id} h2`);
+  heading?.setAttribute('tabindex', '-1');
+  heading?.focus({ preventScroll: true });
+}
+
 export default function MethodologyPage() {
+  const { search } = useLocation();
   return (
     <>
       <div className="page-masthead method-head">
@@ -644,10 +654,15 @@ export default function MethodologyPage() {
       <div className="container methodology-layout">
         <aside className="method-toc">
           <div className="eyebrow">ON THIS PAGE</div>
+          {/* Router links: after a plain `#` link, the router puts the old scroll position back. */}
           {SECTIONS.map((section) => (
-            <a href={`#${section.id}`} key={section.id}>
+            <Link
+              to={{ search, hash: `#${section.id}` }}
+              key={section.id}
+              onClick={(event) => focusSection(event, section.id)}
+            >
               {section.label}
-            </a>
+            </Link>
           ))}
           <div className="method-toc-note">
             <Icon name="shield" />
