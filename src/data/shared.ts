@@ -39,7 +39,8 @@ const OUTCOME_RANK: Record<string, number> = { pass: 0, skipped: 0, unknown: 1, 
 
 /**
  * Evaluates each alternative by substituting it into the build (same selection id and role) and
- * running the published ruleset. A finding counts against a candidate only when the candidate leaves
+ * running the whole published ruleset: a rule can depend on a kind it does not list in
+ * `affected_kinds` (the memory-fit rules apply only in self-hosted mode). A finding counts against a candidate only when the candidate leaves
  * that rule worse off than the best outcome reachable for this slot: the better of the slot left
  * empty and any other option of the kind. A rule that fails whatever is chosen (e.g.
  * `rule.required.foundation` before T0/T1 are chosen) therefore does not mark every option
@@ -57,15 +58,13 @@ export function compatibleOptionsLocal(
 ): CompatibleOption[] {
   const candidates = snapshot.items.filter((i) => i.kind === kind);
   const existing = build.selections.find((s) => s.kind === kind && s.role === role);
-  const relevant = ruleset.rules.filter((r) => (r.affected_kinds as string[]).includes(kind));
   const byId = new Map(snapshot.items.map((i) => [i.id, i]));
-  const scoped = { ...ruleset, rules: relevant };
   // Evidence is tied to the current revision; hypothetical builds must not reuse it.
   const evaluate = (b: BuildSnapshot) =>
     evaluateBuild({
       build: b,
       catalog: snapshot,
-      ruleset: scoped,
+      ruleset,
       resourceEstimate: null,
       costEstimate: null,
     });

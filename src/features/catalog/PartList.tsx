@@ -46,7 +46,7 @@ import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
 import { nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
-import { useCompatByKind, verdictFor } from '../../lib/compat';
+import { brokenRules, useCompatByKind, verdictFor } from '../../lib/compat';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../../lib/layers';
 import { humanize, formatValue, specFields as schemaSpecFields } from '../../lib/schema-fields';
 import { ErrorState, Loading, useToast } from '../../components/feedback';
@@ -688,7 +688,15 @@ export function PartList({
                             );
                           })}
                           <td data-label="Compatibility">
-                            <CompatChip verdict={verdict} />
+                            {/* One box, so the phone card keeps the reason under the badge. */}
+                            <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                              <CompatChip verdict={verdict} />
+                              {brokenRules(compat.data, item).map((id) => (
+                                <span className="pchip-cause" key={id}>
+                                  Breaks <span className="mono">{id}</span>
+                                </span>
+                              ))}
+                            </div>
                           </td>
                           <td className="num" data-label="Est. cost">
                             {price.amount === null ? (

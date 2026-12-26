@@ -64,11 +64,18 @@ describe('compatible options', () => {
     expect(frameworks.get(item('agent_framework', 'agentkit-py').id)!.verdict).toBe('compatible');
   });
 
+  it('counts a rule that depends on the pick without listing its kind', () => {
+    // The memory-fit rules apply only in self-hosted mode, but do not list the deployment mode.
+    const oneGpu = STARTERS.find((s) => s.id === 'self-hosted-one-gpu')!.build();
+    const modes = new Map(options(oneGpu, 'deployment_mode').map((o) => [o.catalog_item_id, o]));
+    const selfHosted = modes.get(item('deployment_mode', 'self-hosted').id)!;
+    expect(selfHosted.verdict).toBe('unknown');
+    expect(selfHosted.rule_ids).toEqual(['rule.vram.estimate.fit', 'rule.vram.per.device.fit']);
+    expect(modes.get(item('deployment_mode', 'hybrid').id)!.verdict).toBe('compatible');
+  });
+
   it('never calls a pick compatible when it leaves a rule worse off than another option', () => {
     const rank: Record<string, number> = { pass: 0, skipped: 0, unknown: 1, fail: 2 };
-    const affects = new Map(
-      BASELINE_RULESET.rules.map((r) => [r.id, r.affected_kinds as string[]]),
-    );
     const offenders: string[] = [];
     for (const starter of STARTERS) {
       const build = starter.build();
@@ -88,8 +95,7 @@ describe('compatible options', () => {
             costEstimate: null,
           });
           for (const f of report.findings)
-            if (affects.get(f.rule_id)!.includes(kind))
-              worst.set(f.rule_id, Math.max(worst.get(f.rule_id) ?? 0, rank[f.outcome] ?? 0));
+            worst.set(f.rule_id, Math.max(worst.get(f.rule_id) ?? 0, rank[f.outcome] ?? 0));
           outcomes.set(candidate.id, worst);
         }
         for (const option of options(build, kind)) {
