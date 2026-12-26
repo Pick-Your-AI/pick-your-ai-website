@@ -122,6 +122,21 @@ function project(
   }
 }
 
+/**
+ * True for the estimator's rate-problem warnings (no rate for the item, a rate that does not
+ * apply, or multiple applicable rates for one meter), whose text names internal rate ids. Kept
+ * beside the producers below so the shapes stay in step: `no rate for …`,
+ * `rate <id> not applicable (…)`, and `<N> applicable rates for meter <meter> (…)`, after the
+ * `<selection id>: ` prefix.
+ */
+export function isRateWarning(message: string): boolean {
+  return (
+    /^no rate for /.test(message) ||
+    /^rate \S+ not applicable \(/.test(message) ||
+    /^\d+ applicable rates for meter \S+ \(/.test(message)
+  );
+}
+
 function rateApplies(
   r: Pricebook['rates'][number],
   sel: Selection,
