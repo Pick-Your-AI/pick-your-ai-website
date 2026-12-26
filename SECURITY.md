@@ -11,8 +11,11 @@ Report vulnerabilities privately through [GitHub security advisories](https://gi
 
 ## Practices
 
-- The site is fully static. It has no server-side code, accounts, or cookies, and stores builds only in the visitor's browser (`localStorage`).
-- No third-party trackers or analytics are loaded.
+- The site is fully static. It has no server-side code or accounts, sets no cookies of its own, and stores builds only in the visitor's browser (`localStorage`).
+- No trackers or analytics are loaded by default, and by default the site contacts no origin but its own. There are two exceptions, both described on `/legal`:
+  - **Opt-in CRM recognition** (`https://crm.pickyour.ai`). Off unless the visitor turns it on. When allowed, the CRM's script is loaded from that origin; it sets cookies and records the pages visited on this site.
+  - **The Team page** (`https://bridge.pickyour.ai`). Opening `/team` fetches approved member profiles and photos from that origin. The request sends no cookies, builds or preferences, and no other page contacts it.
+- The production Content-Security-Policy allows those two origins and no others.
 - All data from providers (fixtures today, the contract API later) is validated against the JSON Schemas at runtime before use; imported build files are validated the same way and rendered as text, never as HTML.
 - Deployment credentials live only in the GitHub `production` environment. They are never exposed to the client bundle, committed, or logged.
 - GitHub Actions use least-privilege `permissions` and are pinned to full commit SHAs. Dependabot monitors npm and Actions dependencies; CI runs `npm audit` and dependency review.

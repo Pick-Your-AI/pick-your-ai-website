@@ -2,7 +2,8 @@
  * Privacy and terms. The plain-language preview notice covers browser storage and the optional
  * API configuration without assuming a deployed service or its retention policy.
  */
-import { Link } from 'react-router';
+import type { MouseEvent } from 'react';
+import { Link, useLocation } from 'react-router';
 import { PageHeader } from '../components/layout';
 import { Notice } from '../components/feedback';
 import { teamApiUrl } from '../data/team';
@@ -18,7 +19,22 @@ const ORG_REPO = 'https://github.com/Pick-Your-AI/.github';
 const NEUTRALITY_DRAFT =
   'https://github.com/Pick-Your-AI/pick-your-ai-sustainability/blob/main/docs/policies/vendor-neutrality-and-sponsorship-ethics-draft.md';
 
+/** The router shows the paragraph but leaves focus on the link; move it, so Tab goes on from there. */
+function focusCrm(event: MouseEvent) {
+  // A modified click opens the page in another tab or window.
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const paragraph = document.getElementById('crm');
+  if (!paragraph) return;
+  // Focusable only while it holds this focus, so a later click on its text does not focus it.
+  const release = () => paragraph.removeAttribute('tabindex');
+  paragraph.tabIndex = -1;
+  paragraph.addEventListener('blur', release, { once: true });
+  paragraph.addEventListener('mousedown', release, { once: true });
+  paragraph.focus({ preventScroll: true });
+}
+
 export default function LegalPage() {
+  const { search } = useLocation();
   return (
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
@@ -234,7 +250,12 @@ export default function LegalPage() {
             </li>
             <li>
               <strong>We do not sell models.</strong> Pick Your AI does not sell models and carries
-              no affiliate links, referral links or tracking.
+              no affiliate links, referral links or affiliate tracking. Optional CRM recognition,
+              which is off unless you turn it on, is described under{' '}
+              <Link className="text-link" to={{ search, hash: '#crm' }} onClick={focusCrm}>
+                Privacy
+              </Link>
+              .
             </li>
             <li>
               <strong>Separate acknowledgment for support.</strong> Any future sponsorship or grant
