@@ -326,6 +326,7 @@ export default function BuilderPage() {
   const [configure, setConfigure] = useState<string | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [objectivesMounted, setObjectivesMounted] = useState(false);
+  const registerRef = useRef<HTMLDetailsElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const objectivesRef = useRef<HTMLDivElement>(null);
 
@@ -451,9 +452,13 @@ export default function BuilderPage() {
         kind,
       ]),
     );
-    (
-      tableRef.current?.querySelector<HTMLElement>(`tr[data-kind="${kind}"] button`) ??
-      tableRef.current
+    // Removing the last component closes the register, and nothing inside a closed disclosure can take
+    // focus. Its summary can: it stands where the table was and says that nothing is chosen.
+    const register = registerRef.current;
+    (register?.open
+      ? (tableRef.current?.querySelector<HTMLElement>(`tr[data-kind="${kind}"] button`) ??
+        tableRef.current)
+      : register?.querySelector('summary')
     )?.focus();
     toast(`${itemName} removed from your stack.`);
   };
@@ -805,7 +810,12 @@ export default function BuilderPage() {
           The register behind a disclosure at zero selections; open from the first pick on. `key`
           remounts it so a build that gains its first selection opens the table automatically.
         */}
-        <details className="pregister" open={!firstRun} key={firstRun ? 'closed' : 'open'}>
+        <details
+          ref={registerRef}
+          className="pregister"
+          open={!firstRun}
+          key={firstRun ? 'closed' : 'open'}
+        >
           <summary>
             Your stack — {requiredDone} of {cov.needed.length} required chosen · show all{' '}
             {LAYERS.length} layers

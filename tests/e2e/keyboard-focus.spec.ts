@@ -53,6 +53,22 @@ test('removing a component and applying objectives keep focus in the builder', a
   await expect(apply).toBeFocused();
 });
 
+test('removing the last component moves focus to the closed stack section', async ({ page }) => {
+  await page.goto('/catalog/workload?show=all');
+  await page.getByRole('button', { name: 'Add' }).first().click();
+  await page.goto('/builder');
+  const remove = page.getByRole('button', { name: /^Remove .* from the stack$/ });
+  await expect(remove).toHaveCount(1);
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'What are you building?' })).toBeVisible();
+  // The table closes again on an empty build, so nothing inside it can take focus.
+  await expect(page.locator('.pregister')).not.toHaveAttribute('open');
+  const summary = page.locator('.pregister > summary');
+  await expect(summary).toBeFocused();
+  await expect(summary).toBeInViewport({ ratio: 1 });
+});
+
 test('the build JSON can be reached and scrolled from the keyboard', async ({ page }) => {
   await openStarter(page);
   await page.getByRole('button', { name: 'View JSON' }).click();
