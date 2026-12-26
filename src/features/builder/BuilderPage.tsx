@@ -11,7 +11,8 @@
  * reachable from their group header, so the table stays as short as the build actually is.
  */
 import '../../styles/dense.css';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
 import type { BuildSnapshot, CatalogItem, ComponentKind, Tier } from '../../contracts';
 import { KIND_LABELS, kindDef, kindsInTier, labelInSentence } from '../../contracts';
@@ -325,6 +326,9 @@ export default function BuilderPage() {
   const [configure, setConfigure] = useState<string | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [objectivesMounted, setObjectivesMounted] = useState(false);
+  const registerRef = useRef<HTMLDetailsElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const objectivesRef = useRef<HTMLDivElement>(null);
 
   const byId = catalog.byId;
   const ctx = useMemo(() => (build ? buildContext(build, byId) : undefined), [build, byId]);
@@ -441,9 +445,21 @@ export default function BuilderPage() {
   };
 
   const remove = (selectionId: string, kind: ComponentKind, itemName: string) => {
-    apply((b) => removeSelection(b, selectionId), `Removed ${KIND_LABELS[kind]}: ${itemName}`, [
-      kind,
-    ]);
+    // The row and its Remove button are gone after this. Rendered first, so focus can move to what
+    // took the row's place (its "Choose …" button, or the kind's remaining row) and not to <body>.
+    flushSync(() =>
+      apply((b) => removeSelection(b, selectionId), `Removed ${KIND_LABELS[kind]}: ${itemName}`, [
+        kind,
+      ]),
+    );
+    // Removing the last component closes the register, and nothing inside a closed disclosure can take
+    // focus. Its summary can: it stands where the table was and says that nothing is chosen.
+    const register = registerRef.current;
+    (register?.open
+      ? (tableRef.current?.querySelector<HTMLElement>(`tr[data-kind="${kind}"] button`) ??
+        tableRef.current)
+      : register?.querySelector('summary')
+    )?.focus();
     toast(`${itemName} removed from your stack.`);
   };
 
@@ -794,13 +810,19 @@ export default function BuilderPage() {
           The register behind a disclosure at zero selections; open from the first pick on. `key`
           remounts it so a build that gains its first selection opens the table automatically.
         */}
-        <details className="pregister" open={!firstRun} key={firstRun ? 'closed' : 'open'}>
+        <details
+          ref={registerRef}
+          className="pregister"
+          open={!firstRun}
+          key={firstRun ? 'closed' : 'open'}
+        >
           <summary>
             Your stack — {requiredDone} of {cov.needed.length} required chosen · show all{' '}
             {LAYERS.length} layers
           </summary>
           <div className="pt-wrap">
             <div
+              ref={tableRef}
               className="pt-scroll"
               tabIndex={0}
               role="region"
@@ -971,18 +993,24 @@ export default function BuilderPage() {
             <summary>
               <Icon name="list" /> Objectives and policy
             </summary>
-            <div className="pdetails-body">
+            <div ref={objectivesRef} className="pdetails-body">
               {objectivesMounted ? (
                 <ObjectivesForm
                   key={`${build.id}-${build.revision}`}
                   build={build}
-                  onApply={(objectives, policy) =>
-                    apply(
-                      (b) => ({ ...updateObjectives(b, objectives), policy }),
-                      'Updated build objectives',
-                      ['workload', 'cost_policy', 'hosting_platform', 'deployment_target'],
-                    )
-                  }
+                  onApply={(objectives, policy) => {
+                    // The form is rebuilt for the new revision; focus returns to its Apply button.
+                    flushSync(() =>
+                      apply(
+                        (b) => ({ ...updateObjectives(b, objectives), policy }),
+                        'Updated build objectives',
+                        ['workload', 'cost_policy', 'hosting_platform', 'deployment_target'],
+                      ),
+                    );
+                    objectivesRef.current
+                      ?.querySelector<HTMLElement>('button[type="submit"]')
+                      ?.focus();
+                  }}
                 />
               ) : null}
             </div>
@@ -1033,7 +1061,9 @@ export default function BuilderPage() {
             .catch(() => toast('Copy was blocked by this browser.'));
         }}
       >
-        <pre id="jsonPreview">{jsonPreview}</pre>
+        <pre id="jsonPreview" tabIndex={0} role="region" aria-label="Build JSON">
+          {jsonPreview}
+        </pre>
       </Modal>
 
       <Modal

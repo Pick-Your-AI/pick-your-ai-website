@@ -365,7 +365,7 @@ export default function BuildSummaryPage() {
                     className="table-scroll"
                     tabIndex={0}
                     role="region"
-                    aria-label="Scrollable table"
+                    aria-label="Rule outcomes, scrollable"
                   >
                     <table className="data-table">
                       <caption className="sr-only">Every rule outcome for this revision</caption>
@@ -572,7 +572,12 @@ function SelectionsSection({
           Start with T0: what should the system do, and how will it be deployed?
         </EmptyState>
       ) : (
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable table">
+        <div
+          className="table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Selections, scrollable"
+        >
           <table className="data-table">
             <caption className="sr-only">Selected components grouped by tier</caption>
             <thead>
@@ -662,7 +667,12 @@ function CostBreakdown({
         <time dateTime={cost.estimated_at}>{formatDate(cost.estimated_at)}</time>.
       </p>
       {cost.line_items.length ? (
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable table">
+        <div
+          className="table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Cost line items, scrollable"
+        >
           <table className="data-table">
             <caption>Synthetic demo prices — not a quote</caption>
             <thead>

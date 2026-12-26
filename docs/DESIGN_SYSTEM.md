@@ -96,11 +96,11 @@ shows the worst outcome and is styled as a warning whenever anything is unknown 
 
 ## Accessibility requirements (WCAG 2.2 AA)
 
-- Keyboard: everything is operable with native controls (the builder's summary rows are real buttons), focus is always visible, and the skip link works.
+- Keyboard: everything is operable with native controls (the builder's summary rows are real buttons), focus is always visible, and the skip link works. Focus moves to the h1 after client-side navigation only; the page a visit starts on is left alone so the first Tab reaches the skip link. An action that removes its own control (removing a component, deleting a saved build, applying objectives) moves focus to what replaced it, never to `<body>`.
 - Structure: one h1 per page, ordered headings, landmarks (`header`, `nav` with labels, `main`, `footer`), tables with captions and `scope`, scrollable regions focusable.
-- Forms: visible labels, required markers, inline errors linked by `aria-describedby` and `aria-invalid`.
-- Announcements: re-evaluation results appear in an `aria-live="polite"` region; save, copy, import and delete report through the toast (`role="status"`) or an alert.
-- Colour: contrast meets AA in both themes (see the contrast floor above). Status always pairs an icon with a word.
+- Forms: visible labels, required markers, inline errors linked by `aria-describedby` and `aria-invalid`. A refused form moves focus to its first refused field.
+- Announcements: re-evaluation results appear in an `aria-live="polite"` region; save, copy, import and delete report through the toast (`role="status"`) or an alert. The toast empties before each message, so a repeated message is read again, and stays for at least 6 s.
+- Colour: contrast meets AA in both themes (see the contrast floor above). Status always pairs an icon with a word. A link inside a sentence is underlined.
 - Target size: 24×24 minimum (2.5.8).
 - Mobile: the header collapses to a menu at 760 px, the builder's step list becomes a horizontal strip and its columns stack, directory rows become two-column cards. Verified at 390 px and 1440 px; widths of 320 px and up are supported.
 - Verification: axe (WCAG 2.0/2.1/2.2 A and AA tags) runs on every route on desktop and mobile in CI (`tests/e2e/smoke.spec.ts`).

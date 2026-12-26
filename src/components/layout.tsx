@@ -277,10 +277,20 @@ export function HoldRouteScroll() {
   return null;
 }
 
-/** Moves focus to the main heading after client-side navigation (screen-reader friendly). */
+/**
+ * Moves focus to the main heading after client-side navigation (screen-reader friendly). The page
+ * the visit starts on is left alone: the browser begins at the top of the document, so the first
+ * Tab reaches "Skip to content" and the header.
+ */
 export function RouteFocus() {
   const location = useLocation();
+  const entry = useRef(location);
+  const navigated = useRef(false);
   useEffect(() => {
+    if (entry.current !== location) navigated.current = true;
+  }, [location]);
+  useEffect(() => {
+    if (!navigated.current) return;
     let heading: HTMLElement | null = null;
     let ownsFocus = true;
     const focusHeading = () => {

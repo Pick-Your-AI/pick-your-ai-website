@@ -83,6 +83,8 @@ export default function MyBuildsPage() {
     [],
   );
   const fileRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pendingDelete = useRef<{ id: string; order: string[] } | null>(null);
   const analysis = useBuildAnalysis(draft?.build ?? null);
   const invalidate = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ['builds'] }),
@@ -185,7 +187,14 @@ export default function MyBuildsPage() {
   };
 
   const removeOne = async (summary: SavedBuildSummary) => {
-    await builds.remove(summary.id);
+    const pending = { id: summary.id, order: sorted.map((s) => s.id) };
+    pendingDelete.current = pending;
+    try {
+      await builds.remove(summary.id);
+    } catch (error) {
+      if (pendingDelete.current === pending) pendingDelete.current = null;
+      throw error;
+    }
     if (summary.id === draft?.build.id) startNew();
     await invalidate();
     toast('Saved build deleted.');
@@ -208,6 +217,30 @@ export default function MyBuildsPage() {
     }
     return b.updatedAt.localeCompare(a.updatedAt);
   });
+
+  // Once React has removed the card, its buttons are gone too. Focus moves to the card now in its
+  // place, so the page does not jump, or to the page heading when no build is left.
+  useEffect(() => {
+    const pending = pendingDelete.current;
+    if (!pending || !list.data || list.data.some((s) => s.id === pending.id)) return;
+    pendingDelete.current = null;
+    if (document.activeElement !== document.body) return;
+    const left = new Set(list.data.map((s) => s.id));
+    const place = pending.order
+      .slice(0, pending.order.indexOf(pending.id))
+      .filter((id) => left.has(id)).length;
+    const cards = gridRef.current?.querySelectorAll('.saved-card') ?? [];
+    const next = cards[Math.min(place, cards.length - 1)]?.querySelector<HTMLElement>(
+      '.saved-card-actions button:enabled',
+    );
+    if (next) {
+      next.focus();
+      return;
+    }
+    const heading = document.querySelector<HTMLElement>('main h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  }, [list.data]);
 
   const workingTotal = analysis.costIsCurrent ? analysis.cost : undefined;
   const workingCost = costShort(workingTotal);
@@ -380,7 +413,7 @@ export default function MyBuildsPage() {
           </div>
         </div>
 
-        <div className="saved-grid">
+        <div ref={gridRef} className="saved-grid">
           {list.isError ? (
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : !list.data ? (
@@ -578,6 +611,10 @@ function SavedCard({
               onClick={() =>
                 void run('Delete', onDelete).then(() => {
                   setConfirming(false);
+                  // After a refused delete the card stays, but the button that had focus is gone.
+                  requestAnimationFrame(() => {
+                    if (document.activeElement === document.body) deleteRef.current?.focus();
+                  });
                 })
               }
             >
