@@ -1,3 +1,4 @@
+import { DEFAULT_PRICEBOOK_ID } from '../domain/build';
 import { specFields } from './schema-fields';
 import type { CatalogItem, ComponentKind } from '../contracts';
 import { KIND_LABELS, kindSlug } from '../contracts';
@@ -198,4 +199,42 @@ export function rowSubtitle(item: CatalogItem): string {
   }
 
   return item.license?.spdx_id ?? '';
+}
+
+/** The synthetic fixture is identified by item tags, never by publisher names or absence of prices.
+ * A sourced item is not labelled synthetic just because it lacks a price or independent review. */
+export function isSyntheticCatalog(items: readonly CatalogItem[] | undefined): boolean {
+  return (items ?? []).some((item) => (item.tags ?? []).includes('synthetic'));
+}
+
+/** Provenance of a list, from the records it shows rather than from the rest of the catalog. */
+export function catalogLabel(items: readonly CatalogItem[]): string {
+  if (!isSyntheticCatalog(items)) return 'configured catalog';
+  return items.every((item) => isSyntheticCatalog([item]))
+    ? 'synthetic demo catalog'
+    : 'includes synthetic demo records';
+}
+
+/**
+ * Only the bundled demo pricebook holds synthetic prices. Until a pricebook is known, the
+ * conservative synthetic label stays.
+ */
+export const isSyntheticPricebook = (id: string | undefined): boolean =>
+  id === undefined || id === DEFAULT_PRICEBOOK_ID;
+
+/** Caption for priced amounts, naming where the prices came from. */
+export const pricesLabel = (pricebookId: string): string =>
+  isSyntheticPricebook(pricebookId)
+    ? 'Synthetic demo prices — not a quote'
+    : `Prices from pricebook ${pricebookId} — not a quote`;
+
+/**
+ * Footer label for the pricebook actually loaded. Only the bundled demo pricebook is called
+ * synthetic; a sourced one (e.g. the static mirror's `prices.pilot.1`) is named by its id.
+ */
+export function pricebookLabel(pricebook: { id: string } | undefined): string {
+  if (!pricebook) return 'pricebook not loaded';
+  return isSyntheticPricebook(pricebook.id)
+    ? 'synthetic demo pricebook'
+    : `pricebook ${pricebook.id}`;
 }
