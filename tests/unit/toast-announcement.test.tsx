@@ -9,10 +9,10 @@ import { ToastProvider, useToast } from '../../src/components/feedback';
 
 const REFUSAL = 'Add at least 2 components before exporting.';
 
-function Trigger() {
+function Trigger({ message = REFUSAL }: { message?: string }) {
   const toast = useToast();
   return (
-    <button type="button" onClick={() => toast(REFUSAL)}>
+    <button type="button" onClick={() => toast(message)}>
       Export
     </button>
   );
@@ -50,8 +50,20 @@ it('keeps a message on screen long enough to read', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
   await nextFrame();
   expect(status).toHaveClass('visible');
-  act(() => void vi.advanceTimersByTime(5000));
+  act(() => void vi.advanceTimersByTime(5900));
   expect(status).toHaveClass('visible');
-  act(() => void vi.advanceTimersByTime(2000));
+  act(() => void vi.advanceTimersByTime(200));
   expect(status).not.toHaveClass('visible');
+});
+
+it('keeps a long message on screen for longer', async () => {
+  render(
+    <ToastProvider>
+      <Trigger message={'x'.repeat(100)} />
+    </ToastProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+  await nextFrame();
+  act(() => void vi.advanceTimersByTime(7900));
+  expect(screen.getByRole('status')).toHaveClass('visible');
 });

@@ -28,9 +28,11 @@ it('moves focus to the first refused settings field', () => {
   render(<SettingsForm kind="workload" values={{}} onApply={onApply} onCancel={() => {}} />);
   const requests = screen.getByLabelText(/requests per day/i);
   fireEvent.change(requests, { target: { value: '2,000' } });
+  fireEvent.change(screen.getByLabelText(/latency budget/i), { target: { value: '1.5' } });
   const apply = screen.getByRole('button', { name: 'Apply settings' });
   apply.focus();
   fireEvent.click(apply);
   expect(onApply).not.toHaveBeenCalled();
   expect(requests).toHaveFocus();
+  expect(requests).toHaveAccessibleDescription(/\S/);
 });
