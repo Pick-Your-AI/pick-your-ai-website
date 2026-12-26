@@ -87,4 +87,28 @@ test.describe('builder first run', () => {
     await page.locator('.pbtn-primary').click();
     await expect(page).toHaveURL(/\/catalog\/workload/);
   });
+
+  test('saves the first pick by itself, and My Builds calls that stack incomplete', async ({
+    page,
+  }) => {
+    await page.goto('/builds');
+    await expect(page.getByText(/saved here as soon as you change something/)).toBeVisible();
+
+    await page.goto('/catalog/workload');
+    await page
+      .getByRole('row', { name: /Demo Customer Support Chat/ })
+      .getByRole('button', { name: 'Add' })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('pyai.currentBuildId')))
+      .not.toBeNull();
+
+    // An open choice is not a conflict: both places use the builder's word for it.
+    await page.goto('/builds');
+    await expect(page.locator('.saved-card')).toHaveCount(1);
+    for (const place of [page.locator('.saved-card'), page.locator('.working-card')]) {
+      await expect(place).toContainText('Incomplete');
+      await expect(place).not.toContainText('conflict');
+    }
+  });
 });

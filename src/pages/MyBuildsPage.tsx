@@ -9,7 +9,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { BuildSnapshot, CostEstimate } from '../contracts';
+import type { BuildSnapshot, CostEstimate, EvaluationReport, Ruleset } from '../contracts';
 import { kindDef } from '../contracts';
 import { createDraft, newBuildId } from '../domain/build';
 import { canExport, exportBuild, exportFileName, importBuild } from '../domain/share';
@@ -17,13 +17,14 @@ import type { SavedBuildSummary } from '../data/types';
 import { isDataError } from '../data/errors';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
-import { useBuildAnalysis } from '../app/queries';
+import { useBuildAnalysis, useRuleset } from '../app/queries';
 import { LAYERS } from '../lib/layers';
 import { ErrorState, Loading, useToast } from '../components/feedback';
 import { Icon } from '../components/icon';
 import { PageHeader } from '../components/layout';
 import { download } from '../features/builder/BuildToolbar';
 import { costShort } from '../features/builder/analysis';
+import { incompleteBuild } from '../features/builder/incomplete';
 
 const LIST_KEY = ['builds', 'list'] as const;
 const UNREADABLE = '(unreadable saved build)';
@@ -37,15 +38,31 @@ interface BuildDetail {
    * an all-unpriced build displayed as $0/mo and a partial total displayed as complete.
    */
   cost: CostEstimate;
-  conflicts: number;
-  unknown: number;
+  report: EvaluationReport;
 }
 
-function validationStatus(conflicts: number, unknown: number): string {
+/**
+ * Like the builder, says “Incomplete” only when every failure is a required choice still open. The
+ * rules do not say that themselves, it is inferred from them, so it is marked provisional (#31).
+ */
+function validationStatus(
+  build: BuildSnapshot | undefined,
+  report: EvaluationReport | undefined,
+  ruleset: Ruleset | undefined,
+): { text: string; note?: string } {
+  if (!report) return { text: 'Not checked' };
+  const { failed, unknown } = report.summary;
+  const incomplete = incompleteBuild(build, report, ruleset);
   const statuses = [];
-  if (conflicts) statuses.push(`${conflicts} conflict${conflicts === 1 ? '' : 's'}`);
+  if (incomplete) statuses.push('Incomplete (provisional)');
+  else if (failed) statuses.push(`${failed} conflict${failed === 1 ? '' : 's'}`);
   if (unknown) statuses.push(`${unknown} unknown`);
-  return statuses.join(' · ') || 'No conflicts';
+  return {
+    text: statuses.join(' · ') || 'No conflicts',
+    note: incomplete
+      ? 'Required choices are still open. Provisional inference from presence rules; the contract findings are unchanged.'
+      : undefined,
+  };
 }
 
 const errorText = (e: unknown, fallback: string) =>
@@ -84,6 +101,7 @@ export default function MyBuildsPage() {
   );
   const fileRef = useRef<HTMLInputElement>(null);
   const analysis = useBuildAnalysis(draft?.build ?? null);
+  const ruleset = useRuleset().data;
   const invalidate = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ['builds'] }),
     [queryClient],
@@ -105,12 +123,7 @@ export default function MyBuildsPage() {
             const stored = await builds.get(summary.id);
             const cost = await pricing.estimate(stored.build);
             const report = await compatibility.evaluate(stored.build, { costEstimate: cost });
-            map.set(summary.id, {
-              build: stored.build,
-              cost,
-              conflicts: report.summary.failed,
-              unknown: report.summary.unknown,
-            });
+            map.set(summary.id, { build: stored.build, cost, report });
           } catch {
             /* Left out of the map: the card falls back to the summary and stays deletable. */
           }
@@ -211,7 +224,11 @@ export default function MyBuildsPage() {
 
   const workingTotal = analysis.costIsCurrent ? analysis.cost : undefined;
   const workingCost = costShort(workingTotal);
-  const workingSummary = analysis.reportIsCurrent ? analysis.report?.summary : undefined;
+  const workingStatus = validationStatus(
+    draft?.build,
+    analysis.reportIsCurrent ? analysis.report : undefined,
+    ruleset,
+  );
   const workingLayers = draft ? filledLayers(draft.build) : 0;
 
   return (
@@ -335,11 +352,7 @@ export default function MyBuildsPage() {
                   {workingCost.text}
                   {workingCost.qualifier ? ` ${workingCost.qualifier}` : ''}
                 </span>
-                <span>
-                  {workingSummary
-                    ? validationStatus(workingSummary.failed, workingSummary.unknown)
-                    : 'Not checked'}
-                </span>
+                <span title={workingStatus.note}>{workingStatus.text}</span>
                 <span>IN PROGRESS</span>
               </div>
             </div>
@@ -390,7 +403,8 @@ export default function MyBuildsPage() {
               <Icon name="layers" />
               <h3>No saved configurations yet</h3>
               <p>
-                Your current stack is ready to save. Give it a name in the builder, then hit Save.
+                Your build is saved here as soon as you change something. You can also save a copy
+                now.
               </p>
               <button className="btn btn-primary" type="button" onClick={saveCopy}>
                 Save your current build →
@@ -474,6 +488,7 @@ function SavedCard({
   const layers = detail ? filledLayers(detail.build) : null;
   // Coverage-aware: a partial estimate reads as a lower bound, never as the full monthly price.
   const cost = costShort(detail?.cost);
+  const status = validationStatus(detail?.build, detail?.report, useRuleset().data);
 
   return (
     <article className="saved-card">
@@ -510,9 +525,7 @@ function SavedCard({
             </div>
             <div>
               <small>DEMO VALIDATION</small>
-              <strong>
-                {detail ? validationStatus(detail.conflicts, detail.unknown) : 'Not checked'}
-              </strong>
+              <strong title={status.note}>{status.text}</strong>
             </div>
           </div>
         ) : null}
