@@ -75,6 +75,61 @@ test('deleting a saved build moves focus to the page heading', async ({ page }) 
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
+for (const [place, index] of [
+  ['first', 0],
+  ['middle', 3],
+  ['last', 7],
+] as const) {
+  test(`deleting the ${place} of eight saved builds keeps focus at its place in the list`, async ({
+    page,
+  }) => {
+    await openStarter(page);
+    await page.goto('/builds');
+    const cards = page.locator('.saved-card');
+    await expect(cards).toHaveCount(1);
+    for (let count = 2; count <= 8; count++) {
+      await page
+        .getByRole('button', { name: /^Duplicate / })
+        .first()
+        .click();
+      await expect(cards).toHaveCount(count);
+    }
+    // A card's buttons are disabled while it is being duplicated.
+    await expect(cards.getByText('Duplicate…')).toHaveCount(0);
+
+    await cards
+      .nth(index)
+      .getByRole('button', { name: /^Delete / })
+      .focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Yes, delete' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Yes, delete' })).toHaveCount(0);
+    // The last card is the current draft, and a new empty build may take its place at the top.
+    const card = place === 'last' ? cards.last() : cards.nth(index);
+    const open = card.getByRole('button', { name: 'Open build' });
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('a refused delete returns focus to the Delete button', async ({ page }) => {
+  await openStarter(page);
+  await page.goto('/builds');
+  const remove = page.getByRole('button', { name: /^Delete / });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    Storage.prototype.removeItem = () => {
+      throw new Error('blocked');
+    };
+  });
+  await page.getByRole('button', { name: 'Yes, delete' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.saved-card').getByRole('alert')).toBeVisible();
+  await expect(remove).toBeFocused();
+});
+
 test('a link inside a sentence is underlined', async ({ page }) => {
   await openStarter(page);
   await page
