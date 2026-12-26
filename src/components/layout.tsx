@@ -1,5 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation, type Location } from 'react-router';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useNavigationType,
+  type Location,
+} from 'react-router';
 import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
@@ -89,13 +97,22 @@ function ThemeToggle() {
 
 function Header() {
   const location = useLocation();
-  // The menu is open only for the location object it was opened on. A Link makes a new one even
-  // for the page on screen, and so does Back, so navigating closes the menu without an effect.
+  const navigationType = useNavigationType();
   const [openOn, setOpenOn] = useState<Location | null>(null);
-  const menuOpen = openOn === location;
+  const menuOpen = openOn !== null;
   const navRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const { draft } = useBuilder();
+
+  // Filters replace the query in place. A link to the current URL also replaces the
+  // history entry, but leaves the query unchanged. Back and Forward always close the menu.
+  if (openOn && openOn !== location) {
+    const filterChange =
+      navigationType === 'REPLACE' &&
+      openOn.pathname === location.pathname &&
+      openOn.search !== location.search;
+    setOpenOn(filterChange ? location : null);
+  }
 
   // Closing the menu hides the link that was just followed. Its focus moves to the page heading,
   // where RouteFocus puts it on a new page. A nav with an offsetParent is still shown.
@@ -112,7 +129,7 @@ function Header() {
     const onKey = (event: KeyboardEvent) => {
       // A dialog opened over the menu handles Escape first.
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (navRef.current?.contains(document.activeElement)) menuButtonRef.current?.focus();
+      menuButtonRef.current?.focus();
       setOpenOn(null);
     };
     window.addEventListener('keydown', onKey);

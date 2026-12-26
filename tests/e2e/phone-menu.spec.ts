@@ -56,6 +56,47 @@ test('Escape closes the phone menu and returns focus to its button', async ({ pa
   await expect(toggle(page)).toBeFocused();
 });
 
+test('Escape returns focus to the menu button even from outside the nav', async ({ page }) => {
+  await page.goto('/');
+  await openMenu(page);
+  const stack = page.getByRole('banner').getByRole('link', { name: /Your stack/ });
+  await stack.focus();
+  await expect(stack).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expectClosed(page);
+  await expect(toggle(page)).toBeFocused();
+});
+
+test('changing and clearing catalog filters leaves the phone menu open', async ({ page }) => {
+  await page.goto('/catalog');
+  await openMenu(page);
+  await page.getByRole('button', { name: /^Show \d+ incompatible$/ }).tap();
+  await expect(page.getByRole('button', { name: /^Hide \d+ incompatible$/ })).toBeVisible();
+  await expect(menu(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Clear all' }).tap();
+  await expect(page).toHaveURL(/\/catalog$/);
+  await expect(menu(page)).toBeVisible();
+
+  await menu(page).getByRole('link', { name: 'Catalog' }).tap();
+  await expectClosed(page);
+});
+
+test('links, Back and Forward close the menu even on the same path', async ({ page }) => {
+  await page.goto('/catalog?layer=T1');
+  await openMenu(page);
+  await menu(page).getByRole('link', { name: 'Catalog' }).tap();
+  await expect(page).toHaveURL(/\/catalog$/);
+  await expectClosed(page);
+  await openMenu(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/catalog\?layer=T1$/);
+  await expectClosed(page);
+  await openMenu(page);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/catalog$/);
+  await expectClosed(page);
+});
+
 test('Escape closes a dialog over the phone menu and leaves the menu open', async ({ page }) => {
   await page.goto('/templates');
   await page
