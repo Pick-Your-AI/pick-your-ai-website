@@ -43,14 +43,27 @@ test('a link to the page already open closes the phone menu', async ({ page }) =
   await expectClosed(page);
 });
 
-test('the phone menu stays closed on return to the page it was opened on', async ({ page }) => {
+test('Back and Forward keep the phone menu closed when returning to a page', async ({ page }) => {
   await page.goto('/');
+  const heading = page.getByRole('heading', { level: 1 });
   await openMenu(page);
   await menu(page).getByRole('link', { name: 'About' }).tap();
   await expect(page).toHaveURL(/\/about$/);
-  await page.goBack();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Great AI starts/);
+  await expect(heading).toHaveText(/AI is complicated/);
   await expectClosed(page);
+
+  // Leave About once with the menu closed and once with it open.
+  for (const openOnAbout of [false, true]) {
+    if (openOnAbout) await openMenu(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(heading).toHaveText(/Great AI starts/);
+    await expectClosed(page);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(heading).toHaveText(/AI is complicated/);
+    await expectClosed(page);
+  }
 });
 
 async function closeWithEscape(page: Page) {
