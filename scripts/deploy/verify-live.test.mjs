@@ -68,8 +68,8 @@ case "$url" in
         echo '<html>521 Web server is down PRIVATE</html>' > "$output"
         echo 521
         exit 0 ;;
-      redirect-then-challenge)
-        printf 'HTTP/2 302\r\nLocation: https://demo.invalid/login?token=PRIVATE\r\nCF-Ray: 1111111111111111-SJC\r\nSet-Cookie: first=PRIVATE\r\n\r\nHTTP/2 403\r\nContent-Type: text/html ; boundary=PRIVATE\r\nCF-Ray: af0123456789beef-LAX\r\nCf-Mitigated: challenge\r\nSet-Cookie: second=PRIVATE\r\n\r\n' > "$headers"
+      redirect-then-403)
+        printf 'HTTP/2 302\r\nLocation: https://demo.invalid/login?token=PRIVATE\r\nCF-Ray: 1111111111111111-SJC\r\nCf-Mitigated: challenge\r\nSet-Cookie: first=PRIVATE\r\n\r\nHTTP/2 403\r\nContent-Type: text/html ; boundary=PRIVATE\r\nCF-Ray: af0123456789beef-LAX\r\nSet-Cookie: second=PRIVATE\r\n\r\n' > "$headers"
         echo '<html>PRIVATE</html>' > "$output"
         echo 403
         exit 0 ;;
@@ -267,10 +267,10 @@ test('verify-live.sh reports HTTP 403/503/521 Cloudflare diagnostics without lea
   );
   assert.match(non200.log, /live commit '<none>'/);
 
-  const redirected = h.verify('redirect-then-challenge');
+  const redirected = h.verify('redirect-then-403');
   assert.match(
     redirected.stderr,
-    /version\.json HTTP 403 type=text\/html cf-ray=af0123456789beef-LAX cf-mitigated=challenge/,
+    /version\.json HTTP 403 type=text\/html cf-ray=af0123456789beef-LAX cf-mitigated=-/,
   );
   assert.doesNotMatch(redirected.log, /1111111111111111-SJC/);
 
