@@ -211,10 +211,10 @@ export default function LegalPage() {
               GitHub by the organization&apos;s maintainers, not by the bot.
             </li>
             <li>
-              <strong>Pick Your AI Noise</strong> only allows server-muting or voice-disconnecting
-              members currently listed by a server Admin or Moderator; adding or removing a member
-              takes effect immediately, and listed members remain subject to server moderation
-              rules.
+              Once the production bot is enabled, <strong>Pick Your AI Noise</strong> only allows
+              server-muting or voice-disconnecting members currently listed by a server Admin or
+              Moderator; adding or removing a member takes effect immediately, and listed members
+              remain subject to server moderation rules.
             </li>
             <li>
               Use of the server and the bot is subject to Discord&apos;s Terms of Service and the{' '}
@@ -233,8 +233,9 @@ export default function LegalPage() {
           <p>
             Pick Your AI Noise is a single-purpose voice control bot running on Cloudflare Workers
             at <code className="mono">noise.pickyour.ai</code> for the Pick Your AI Discord server.
-            Server Admins and Moderators maintain an allowlist of members whom anyone in the server
-            may server-mute or disconnect from voice—and nobody else.
+            Once the production bot is enabled, Server Admins and Moderators maintain an allowlist
+            of members whom anyone in the server may server-mute or disconnect from voice—and nobody
+            else.
           </p>
           <ul className="legal-list">
             <li>
@@ -247,11 +248,11 @@ export default function LegalPage() {
             </li>
             <li>
               <strong>How long records are kept.</strong> Active allowlist entries remain until
-              removed. Audit log entries are deleted automatically after <strong>90 days</strong> or
-              once a server exceeds <strong>1,000</strong> entries, whichever comes first, via both
-              write-time pruning and a daily cleanup job. Cooldown counters expire automatically
-              within minutes. Cloudflare keeps restorable D1 backups for up to 30 days, after which
-              deleted records are gone.
+              removed. Audit log entries older than <strong>90 days</strong> are pruned on the next
+              daily cleanup or sooner on a write. A separate cap limits the audit log to
+              <strong> 1,000</strong> entries per server. Cooldown counters expire automatically
+              within minutes. Cloudflare D1 backups can retain recoverable copies for up to 30 days
+              after a row is actually deleted.
             </li>
             <li>
               <strong>What it does not access.</strong> The bot runs without a Gateway WebSocket or
@@ -265,15 +266,18 @@ export default function LegalPage() {
             <li>
               <strong>Logs and audit trail.</strong> Cloudflare Workers invocation logs and traces
               are disabled and query strings are redacted so Discord interaction tokens are never
-              logged. Every voice update records an attribution string in Discord&apos;s native
-              Server Audit Log (<code className="mono">X-Audit-Log-Reason</code>).
+              logged. The bot sends an attribution reason with eligible requests using{' '}
+              <code className="mono">X-Audit-Log-Reason</code>. Discord can merge disconnects into
+              one native Server Audit Log entry and keep only the first reason. Discord keeps its
+              native audit entries for 45 days.
             </li>
             <li>
-              <strong>Removal and record deletion.</strong> Server Admins and Moderators can remove
-              any member at any time with <code className="mono">/noise-admin remove</code>,
-              immediately revoking voice mute/disconnect access. To ask to be taken off the list, or
-              to ask for your stored allowlist and audit records to be deleted, message a server
-              moderator or organization maintainer in Discord.
+              <strong>Removal and record deletion.</strong> Once the production bot is enabled,
+              Server Admins and Moderators can remove any member at any time with{' '}
+              <code className="mono">/noise-admin remove</code>, immediately revoking voice
+              mute/disconnect access. To ask to be taken off the list, or to ask for your stored
+              allowlist and audit records in the bot&apos;s D1 database to be deleted, message a
+              server moderator or organization maintainer in Discord.
             </li>
           </ul>
         </section>

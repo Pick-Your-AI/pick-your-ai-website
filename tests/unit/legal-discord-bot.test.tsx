@@ -29,4 +29,61 @@ describe('Discord bot policies', () => {
       screen.getByText(/message a server moderator or organization maintainer in Discord/i),
     ).toBeTruthy();
   });
+
+  it('states when Noise controls and removal become available', () => {
+    render(
+      <DataContext.Provider value={createFixtureProviders()}>
+        <MemoryRouter>
+          <LegalPage />
+        </MemoryRouter>
+      </DataContext.Provider>,
+    );
+    const terms = screen.getByText('Pick Your AI Noise', { selector: 'strong' }).closest('li');
+    const removal = screen.getByText('Removal and record deletion.').closest('li');
+    const introduction = screen.getByText(/noise\.pickyour\.ai/i).closest('p');
+    expect(terms).toHaveTextContent(/once the production bot is enabled/i);
+    expect(introduction).toHaveTextContent(/once the production bot is enabled/i);
+    expect(removal).toHaveTextContent(/once the production bot is enabled/i);
+    expect(removal).toHaveTextContent('/noise-admin remove');
+  });
+
+  it('explains audit pruning and the recovery window after deletion', () => {
+    render(
+      <DataContext.Provider value={createFixtureProviders()}>
+        <MemoryRouter>
+          <LegalPage />
+        </MemoryRouter>
+      </DataContext.Provider>,
+    );
+    const retention = screen.getByText('How long records are kept.').closest('li');
+    expect(retention).toHaveTextContent(
+      /older than 90 days are pruned on the next daily cleanup or sooner on a write/i,
+    );
+    expect(retention).toHaveTextContent(
+      /separate cap limits the audit log to 1,000 entries per server/i,
+    );
+    expect(retention).toHaveTextContent(/up to 30 days after a row is actually deleted/i);
+  });
+
+  it('distinguishes Discord audit entries from bot records', () => {
+    render(
+      <DataContext.Provider value={createFixtureProviders()}>
+        <MemoryRouter>
+          <LegalPage />
+        </MemoryRouter>
+      </DataContext.Provider>,
+    );
+    const audit = screen.getByText('Logs and audit trail.').closest('li');
+    const removal = screen.getByText('Removal and record deletion.').closest('li');
+    expect(audit).toHaveTextContent(
+      /sends an attribution reason with eligible requests using X-Audit-Log-Reason/i,
+    );
+    expect(audit).toHaveTextContent(
+      /Discord can merge disconnects into one native Server Audit Log entry and keep only the first reason/i,
+    );
+    expect(audit).toHaveTextContent(/Discord keeps its native audit entries for 45 days/i);
+    expect(removal).toHaveTextContent(
+      /stored allowlist and audit records in the bot.s D1 database to be deleted/i,
+    );
+  });
 });
