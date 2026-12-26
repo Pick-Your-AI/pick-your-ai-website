@@ -178,14 +178,13 @@ html.light .notice-ok {
 .control-input::placeholder {
   color: var(--dim);
 }
-html.light .control-input {
+/* Not in a dialog: it stays dark in the light theme, so its fields keep the base field colours. */
+html.light .control-input:not(.modal *) {
   background: #fff;
   border-color: #b9cfca;
   color: var(--text);
 }
-/* The dialog stays dark in the light theme, so its fields keep the dark field colours too. */
-html .modal .control-input {
-  background: #0f1a24;
+.modal .control-input {
   border-color: var(--color-border-strong);
 }
 
