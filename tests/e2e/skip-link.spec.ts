@@ -31,3 +31,35 @@ test('skip to content keeps a shared build open and moves focus to the content',
   await expect(page.getByText('This shared build cannot be opened.')).toHaveCount(0);
   await expect(page.locator('main')).toBeFocused();
 });
+
+/*
+ * A permanently focusable <main> takes the focus on every click on plain text, and the next Tab
+ * then restarts at the top of the page instead of continuing below the click.
+ */
+for (const skipFirst of [false, true]) {
+  test(`Tab continues where the reader clicked${skipFirst ? ' after using the skip link' : ''}`, async ({
+    page,
+  }) => {
+    await page.goto('/methodology');
+    const headings = page.locator('main h2');
+    await expect(headings.first()).toBeVisible();
+    if (skipFirst) {
+      await page.getByRole('link', { name: 'Skip to content' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('main')).toBeFocused();
+    }
+
+    const heading = headings.nth(Math.floor((await headings.count()) / 2));
+    await heading.click();
+    await page.keyboard.press('Tab');
+
+    const followsHeading = await heading.evaluate(
+      (el) =>
+        document.activeElement !== document.body &&
+        Boolean(
+          el.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+    );
+    expect(followsHeading).toBe(true);
+  });
+}
