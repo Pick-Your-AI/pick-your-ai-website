@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrmConsentControl, CrmNoteSlot, CrmRecognition } from '../../src/components/crm';
 import {
@@ -9,6 +9,7 @@ import {
   shouldAsk,
   writeConsent,
 } from '../../src/lib/crm-tracking';
+import LegalPage from '../../src/pages/LegalPage';
 
 const EMAIL = '?utm_source=pickyour-crm&utm_medium=email';
 
@@ -22,6 +23,18 @@ function show(url: string) {
     <MemoryRouter initialEntries={[url]}>
       <CrmRecognition />
       <CrmNoteSlot />
+    </MemoryRouter>,
+  );
+}
+
+function showWithLegal(url: string) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <CrmRecognition />
+      <Routes>
+        <Route path="/" element={<CrmNoteSlot />} />
+        <Route path="/legal" element={<LegalPage />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -129,5 +142,82 @@ describe('CRM recognition consent', () => {
     show('/shared#b1.abc');
     expect(crmScripts()).toHaveLength(0);
     expect((window as { mt?: unknown }).mt).toBeUndefined();
+  });
+
+  it('hides the prompt after deciding on /legal#crm and keeps it hidden when toggled off', () => {
+    showWithLegal(`/${EMAIL}`);
+    expect(screen.getByRole('region', { name: /one of our emails/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Details' }));
+    expect(screen.getByRole('heading', { name: 'Privacy and terms' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /one of our emails/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('yes');
+    expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('no');
+    expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+  });
+
+  it('hides the prompt when another tab records a choice', () => {
+    show(`/${EMAIL}`);
+    expect(screen.getByRole('region', { name: /one of our emails/i })).toBeInTheDocument();
+
+    act(() => {
+      localStorage.setItem(CONSENT_KEY, 'no');
+      window.dispatchEvent(new StorageEvent('storage', { key: CONSENT_KEY, newValue: 'no' }));
+    });
+    expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+    expect(crmScripts()).toHaveLength(0);
+  });
+
+  it('hides the prompt and loads the script when another tab allows recognition', () => {
+    show(`/${EMAIL}`);
+    expect(screen.getByRole('region', { name: /one of our emails/i })).toBeInTheDocument();
+
+    act(() => {
+      localStorage.setItem(CONSENT_KEY, 'yes');
+      window.dispatchEvent(new StorageEvent('storage', { key: CONSENT_KEY, newValue: 'yes' }));
+    });
+    expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+    expect(crmScripts()).toHaveLength(1);
+  });
+
+  it('hides the prompt on /legal#crm even when browser storage rejects writes', () => {
+    showWithLegal(`/${EMAIL}`);
+    fireEvent.click(screen.getByRole('link', { name: 'Details' }));
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+      expect(readConsent()).toBe('yes');
+      expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+      expect(readConsent()).toBe('no');
+      expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+      act(() => writeConsent('no'));
+    }
+    expect(readConsent()).toBe('no');
+  });
+
+  it('does not reopen the prompt if consent storage is cleared after deciding on /legal#crm', () => {
+    showWithLegal(`/${EMAIL}`);
+    fireEvent.click(screen.getByRole('link', { name: 'Details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
+
+    act(() => {
+      localStorage.removeItem(CONSENT_KEY);
+      window.dispatchEvent(new StorageEvent('storage', { key: CONSENT_KEY, newValue: null }));
+    });
+    expect(readConsent()).toBeNull();
+    expect(screen.queryByRole('region', { name: /one of our emails/i })).toBeNull();
   });
 });

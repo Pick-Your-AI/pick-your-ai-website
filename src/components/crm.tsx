@@ -38,9 +38,13 @@ export function useCrmConsent(): CrmConsent {
 export function CrmRecognition() {
   const consent = useCrmConsent();
   const location = useLocation();
-  const [asking] = useState(() => shouldAsk(location.search, consent));
-  const [answered, setAnswered] = useState(false);
+  const [asking, setAsking] = useState(() => shouldAsk(location.search, consent));
   const fragment = hasFragment(location.hash);
+
+  // Stop asking once a choice is recorded anywhere (banner, /legal#crm, or another tab).
+  if (asking && consent !== null) {
+    setAsking(false);
+  }
 
   useEffect(() => {
     // A share link carries the build in its fragment, and a page view would send the full address.
@@ -49,10 +53,10 @@ export function CrmRecognition() {
     trackPage();
   }, [consent, location.pathname, fragment]);
 
-  if (!asking || answered) return null;
+  if (!asking || consent !== null) return null;
   const choose = (value: 'yes' | 'no') => {
     writeConsent(value);
-    setAnswered(true);
+    setAsking(false);
   };
   return (
     <section className="crm-consent no-print" aria-labelledby="crm-consent-title">
