@@ -5,7 +5,7 @@
  */
 import { KIND_LABELS, isComponentKind, kindFromSlug, kindSlug } from '../contracts';
 import type { ComponentKind } from '../contracts';
-import { itemPath } from '../lib/catalog-view';
+import { itemPath } from '../lib/catalog-path';
 
 export const SITE_ORIGIN = 'https://pickyour.ai';
 export const SITE_NAME = 'Pick Your AI';
