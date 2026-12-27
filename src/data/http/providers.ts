@@ -109,9 +109,9 @@ export class HttpCatalogRepository implements CatalogRepository {
     );
     return requireArtifactId('DependencyGraph', value, id);
   }
-  async getRuleset() {
-    const id = this.cfg.rulesetId ?? BASELINE_RULESET.id;
-    const version = this.cfg.rulesetVersion ?? BASELINE_RULESET.version;
+  async getRuleset(ref?: { id: string; version: string }) {
+    const id = ref?.id ?? this.cfg.rulesetId ?? BASELINE_RULESET.id;
+    const version = ref?.version ?? this.cfg.rulesetVersion ?? BASELINE_RULESET.version;
     const { value } = await this.client.contract(
       'Ruleset',
       'GET',

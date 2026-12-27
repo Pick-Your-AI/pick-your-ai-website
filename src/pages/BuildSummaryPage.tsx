@@ -16,7 +16,7 @@ import { useValidatorsReady } from '../app/validators';
 import { canExport, exportBuild, exportFileName } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
-import { useBuildAnalysis, useCatalog, useRuleset } from '../app/queries';
+import { useBuildAnalysis, useCatalog, useReportRuleset, useRuleset } from '../app/queries';
 import { itemPath } from '../lib/catalog-view';
 import { formatValue, humanize, settingsFields } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
@@ -28,8 +28,10 @@ import { buildMarkdown, download } from '../features/builder/BuildToolbar';
 import { incompleteBuild, reEnableKinds } from '../features/builder/incomplete';
 import {
   costHeadline,
+  coverageGap,
   flaggedFindings,
   formatMoney,
+  gapNote,
   nextAction,
   overall,
 } from '../features/builder/analysis';
@@ -55,6 +57,7 @@ export default function BuildSummaryPage() {
   const ruleset = useRuleset();
   const build = draft?.build;
   const analysis = useBuildAnalysis(build);
+  const reportRuleset = useReportRuleset(analysis.reportIsCurrent ? analysis.report : undefined);
 
   if (catalog.isError) {
     return (
@@ -96,6 +99,8 @@ export default function BuildSummaryPage() {
    * to remove, so the sentence states the verdict and the remediation below names the kinds.
    */
   const outcome = overall(report);
+  const gap = coverageGap(build, byId, report, reportRuleset);
+  const notChecked = outcome === 'pass' && gap;
   const flagged = flaggedFindings(report);
 
   return (
@@ -182,11 +187,12 @@ export default function BuildSummaryPage() {
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incomplete ?? undefined}
+            gap={gap}
           />
         </div>
 
         <div
-          className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete ? ' warning' : ''}`}
+          className={`compat-panel${!report ? ' neutral' : outcome === 'fail' && !incomplete ? ' danger' : outcome === 'unknown' || incomplete || notChecked ? ' warning' : ''}`}
           data-testid="overall-status"
         >
           <div className="compat-title">
@@ -200,7 +206,9 @@ export default function BuildSummaryPage() {
                       ? 'x-circle'
                       : outcome === 'unknown'
                         ? 'alert'
-                        : 'check-circle'
+                        : notChecked
+                          ? 'alert'
+                          : 'check-circle'
               }
             />
             <strong>
@@ -212,7 +220,9 @@ export default function BuildSummaryPage() {
                     ? 'Incompatible'
                     : outcome === 'unknown'
                       ? 'Unknowns'
-                      : 'Compatible (rules pass)'}
+                      : notChecked
+                        ? 'Not fully checked'
+                        : 'Compatible (rules pass)'}
             </strong>
             {!report
               ? null
@@ -222,7 +232,9 @@ export default function BuildSummaryPage() {
                   ? ` — ${report.summary.failed} failing check${report.summary.failed === 1 ? '' : 's'}`
                   : outcome === 'unknown'
                     ? ` — ${report.summary.unknown} check${report.summary.unknown === 1 ? '' : 's'} unknown`
-                    : ` — ${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
+                    : notChecked
+                      ? ` — ${gap}`
+                      : ` — ${report.summary.passed} checks pass, ${report.summary.skipped} do not apply`}
           </div>
           <p>
             {!report
@@ -230,10 +242,12 @@ export default function BuildSummaryPage() {
               : incomplete
                 ? `Next step: ${nextAction(cov, report, cost, reEnableKinds(cov.disabled, build, report, ruleset.data), 'in the builder')} Provisional inference from presence rules; the contract findings below are unchanged.`
                 : outcome === 'fail'
-                  ? 'This stack is not compatible as configured. Fixes are listed below.'
+                  ? `This stack is not compatible as configured. Fixes are listed below.${gapNote(gap)}`
                   : outcome === 'unknown'
-                    ? 'No failures, but missing information is not treated as compatible.'
-                    : 'Compatibility is not proof of quality or production readiness.'}
+                    ? `No failures, but missing information is not treated as compatible.${gapNote(gap)}`
+                    : notChecked
+                      ? 'No rule failed, but unchecked is not a pass.'
+                      : 'Compatibility is not proof of quality or production readiness.'}
           </p>
           {!analysis.reportIsCurrent && analysis.report ? (
             <p className="hint-text" role="status">

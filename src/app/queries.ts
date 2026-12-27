@@ -5,7 +5,7 @@
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { BuildSnapshot, CatalogItem, ComponentKind } from '../contracts';
+import type { BuildSnapshot, CatalogItem, ComponentKind, EvaluationReport } from '../contracts';
 import { newBuildId } from '../domain/build';
 import { useData } from './data-context';
 
@@ -39,6 +39,24 @@ export function useRuleset() {
     queryFn: () => catalog.getRuleset(),
     staleTime: Infinity,
   });
+}
+
+/**
+ * The ruleset a report was produced with. In http mode a build can be locked to another version than
+ * the one this site is configured with, and the server's report follows the build's lock.
+ */
+export function useReportRuleset(report: EvaluationReport | undefined) {
+  const { catalog } = useData();
+  const site = useRuleset();
+  const same =
+    site.data?.id === report?.ruleset_id && site.data?.version === report?.ruleset_version;
+  const named = useQuery({
+    queryKey: ['catalog', 'ruleset', report?.ruleset_id, report?.ruleset_version],
+    queryFn: () => catalog.getRuleset({ id: report!.ruleset_id, version: report!.ruleset_version }),
+    enabled: Boolean(report) && !site.isPending && !same,
+    staleTime: Infinity,
+  });
+  return same ? site : named;
 }
 
 export function usePricebook(id?: string) {

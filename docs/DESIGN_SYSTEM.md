@@ -94,6 +94,11 @@ The site has two intentional registers that share one palette and one type scale
 Severity (Error / Warning / Info) is printed next to the outcome as its own word. The summary panel
 shows the worst outcome and is styled as a warning whenever anything is unknown or unselected.
 
+A report is "Compatible (rules pass)" only when a rule that applied read every infrastructure pick
+the deployment mode needs. Otherwise the status reads "Not fully checked" in the unknown style and
+names those picks, also beside a failing or unknown check. The published rules read these picks
+almost only in self-hosted mode, so this covers most hybrid and managed builds.
+
 ## Accessibility requirements (WCAG 2.2 AA)
 
 - Keyboard: everything is operable with native controls (the builder's summary rows are real buttons), focus is always visible, and the skip link works.
