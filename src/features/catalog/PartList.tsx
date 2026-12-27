@@ -25,7 +25,13 @@ import {
 import { buildContext, coverage, kindNeed } from '../../domain/activation';
 import { addOrReplace, replaceSelection } from '../../domain/build';
 import { useBuilder } from '../../app/builder-context';
-import { useBuildAnalysis, useCatalog, usePricebook, useRuleset } from '../../app/queries';
+import {
+  useBuildAnalysis,
+  useCatalog,
+  usePricebook,
+  useReportRuleset,
+  useRuleset,
+} from '../../app/queries';
 import { Icon } from '../../components/icon';
 import {
   ActiveFilters,
@@ -43,7 +49,7 @@ import {
   type Verdict,
 } from '../../components/parts';
 import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
-import { nextAction } from '../builder/analysis';
+import { coverageGap, nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
 import {
   KEY_FIELDS,
@@ -54,7 +60,7 @@ import {
   rowSubtitle,
   specValue,
 } from '../../lib/catalog-view';
-import { useCompatByKind, verdictFor } from '../../lib/compat';
+import { brokenRules, useCompatByKind, verdictFor } from '../../lib/compat';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../../lib/layers';
 import { humanize, formatValue, specFields as schemaSpecFields } from '../../lib/schema-fields';
 import { ErrorState, Loading, useToast } from '../../components/feedback';
@@ -130,7 +136,7 @@ export function PartList({
       if (v === null || v === '') next.delete(k);
       else next.set(k, v);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   // Every kind in scope: one kind on a picker page, a tier's kinds for a layer, all kinds otherwise.
@@ -153,6 +159,8 @@ export function PartList({
 
   const ctx = useMemo(() => (build ? buildContext(build, byId) : undefined), [build, byId]);
   const cov = useMemo(() => (build && ctx ? coverage(build, ctx) : undefined), [build, ctx]);
+  const reportRuleset = useReportRuleset(report);
+  const gap = build ? coverageGap(build, byId, report, reportRuleset) : null;
 
   /*
    * Paint the page identity before the catalog resolves. The parts table needs data, but the
@@ -440,6 +448,7 @@ export function PartList({
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
             synthetic={syntheticPrices}
+            gap={gap}
             nextStep={nextAction(
               cov,
               report,
@@ -476,6 +485,7 @@ export function PartList({
             {mode === 'all' ? (
               <Facet title="Layer">
                 <Link
+                  preventScrollReset
                   className={layer ? 'popt' : 'popt'}
                   to="/catalog"
                   style={{ fontWeight: layer ? 400 : 600 }}
@@ -484,6 +494,7 @@ export function PartList({
                 </Link>
                 {LAYERS.map((l) => (
                   <Link
+                    preventScrollReset
                     key={l.tier}
                     className="popt"
                     to={`/catalog?layer=${l.tier}`}
@@ -623,8 +634,8 @@ export function PartList({
                         <div className="pnotice" style={{ margin: 8 }}>
                           <Icon name="search" />
                           <span>
-                            <strong>No components match.</strong> Adjust the search, the outcome
-                            buckets or the open-source filter.
+                            <strong>No components match.</strong> Adjust your search, the outcome
+                            filters or “Declared licence only”.
                           </span>
                         </div>
                       </td>
@@ -701,7 +712,15 @@ export function PartList({
                             );
                           })}
                           <td data-label="Compatibility">
-                            <CompatChip verdict={verdict} />
+                            {/* One box, so the phone card keeps the reason under the badge. */}
+                            <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                              <CompatChip verdict={verdict} />
+                              {brokenRules(compat.data, item).map((id) => (
+                                <span className="pchip-cause" key={id}>
+                                  Breaks <span className="mono">{id}</span>
+                                </span>
+                              ))}
+                            </div>
                           </td>
                           <td className="num" data-label="Est. cost">
                             {price.amount === null ? (

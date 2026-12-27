@@ -33,7 +33,14 @@ import { evidenceDateLabel, itemFreshness } from '../domain/freshness';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useCatalog, useCompatibleOptions, usePricebook } from '../app/queries';
-import { BILLING_LABELS, catalogLabel, idToSlug, pricesLabel, slugToId } from '../lib/catalog-view';
+import {
+  BILLING_LABELS,
+  catalogLabel,
+  idToSlug,
+  itemPath,
+  pricesLabel,
+  slugToId,
+} from '../lib/catalog-view';
 import { optionFor } from '../lib/compat';
 import { itemPrice } from '../lib/item-cost';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../lib/layers';
@@ -212,7 +219,7 @@ function ComponentCompare() {
      * empty.
      */
     search.set('ids', trimmed.map((id) => (id ? idToSlug(id) : '')).join(','));
-    setParams(search, { replace: true });
+    setParams(search, { replace: true, preventScrollReset: true });
   };
 
   const setSlot = (index: number, value: string) => {
@@ -228,7 +235,7 @@ function ComponentCompare() {
     const search = new URLSearchParams();
     search.set('layer', next);
     if (first.length) search.set('ids', first.map(idToSlug).join(','));
-    setParams(search, { replace: true });
+    setParams(search, { replace: true, preventScrollReset: true });
   };
 
   const isSelected = (item: CatalogItem) =>
@@ -593,9 +600,7 @@ function ComponentCompare() {
                                   {itemLogo(item).text}
                                 </span>
                                 <span>
-                                  <Link to={`/catalog/${item.kind}/${idToSlug(item.id)}`}>
-                                    {item.name}
-                                  </Link>
+                                  <Link to={itemPath(item)}>{item.name}</Link>
                                   <span className="pt-sub">{KIND_LABELS[item.kind]}</span>
                                 </span>
                               </div>

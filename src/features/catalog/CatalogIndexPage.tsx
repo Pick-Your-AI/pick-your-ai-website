@@ -18,7 +18,7 @@ export default function CatalogIndexPage() {
   return (
     <div className="app-page parts-page">
       <div className="container">
-        <CatalogList key={layer ?? 'all'} layer={layer} />
+        <CatalogList layer={layer} />
       </div>
     </div>
   );

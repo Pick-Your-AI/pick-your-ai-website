@@ -1,8 +1,13 @@
-/* Page content is lazy-loaded; the small builder loading shell is available immediately. */
+/*
+ * Page content is lazy-loaded, except the home page and the small builder loading shell. The home
+ * page is where most visits start: in the entry bundle it renders as soon as that arrives, without
+ * waiting for one more request.
+ */
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { Layout } from '../components/layout';
 import { RouteError } from '../pages/RouteError';
 import BuilderRoute from '../features/builder/BuilderRoute';
+import HomePage from '../pages/HomePage';
 
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({
   Component: (await load()).default,
@@ -13,7 +18,7 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     errorElement: <RouteError />,
     children: [
-      { index: true, lazy: page(() => import('../pages/HomePage')) },
+      { index: true, Component: HomePage },
       { path: 'ascii-study', lazy: page(() => import('../pages/AsciiStudyPage')) },
       { path: 'builder', Component: BuilderRoute },
       { path: 'catalog', lazy: page(() => import('../features/catalog/CatalogIndexPage')) },

@@ -60,9 +60,18 @@ export function useCompatByKind(
   };
 }
 
+const evaluated = (map: VerdictMap | undefined, item: CatalogItem) =>
+  map?.get(verdictKey(item.kind, item.id, item.version));
+
 /** Unknown until the displayed version has been evaluated. */
 export function verdictFor(map: VerdictMap | undefined, item: CatalogItem) {
-  return map?.get(verdictKey(item.kind, item.id, item.version))?.verdict ?? 'unknown';
+  return evaluated(map, item)?.verdict ?? 'unknown';
+}
+
+/** The ids of the rules that choosing this version breaks; empty unless it is incompatible. */
+export function brokenRules(map: VerdictMap | undefined, item: CatalogItem): readonly string[] {
+  const option = evaluated(map, item);
+  return option?.verdict === 'incompatible' ? option.rule_ids : [];
 }
 
 /** Match a candidate within a single kind's options. */

@@ -88,7 +88,8 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/domain/invalidation.ts`](src/domain/invalidation.ts): Bidirectional graph invalidation (`affectedByChange`).
 - [`src/domain/share.ts`](src/domain/share.ts): `BuildExport` (`pickyour.ai/build-export` v1), `MAX_IMPORT_BYTES` (512 KiB), and `#b1.` URL-fragment sharing.
 - [`src/lib/layers.ts`](src/lib/layers.ts): Seven UI `LAYERS` mapped 1:1 to contract `T0`–`T6` tiers.
-- [`src/lib/catalog-view.ts`](src/lib/catalog-view.ts): `idToSlug`/`slugToId` (`~` dot encoding), `KEY_FIELDS`, `BILLING_LABELS`, and `rowSubtitle`.
+- [`src/lib/catalog-path.ts`](src/lib/catalog-path.ts): `idToSlug`/`slugToId` (`~` dot encoding), `kindPath`, and `itemPath`.
+- [`src/lib/catalog-view.ts`](src/lib/catalog-view.ts): `KEY_FIELDS`, `BILLING_LABELS`, and `rowSubtitle`.
 - [`src/lib/schema-fields.ts`](src/lib/schema-fields.ts): `FieldDef`, `specFields`, `settingsFields`, and `formatValue`, derived from the contract schemas for facets, spec tables, and settings forms.
 - [`src/lib/crm-tracking.ts`](src/lib/crm-tracking.ts): Optional CRM recognition consent (`CONSENT_KEY`, `CrmConsent`, `CRM_SOURCE`, `CRM_MEDIUM`, `shouldAsk`, `loadCrm`).
 - [`src/lib/ascii-stack.ts`](src/lib/ascii-stack.ts): `renderStack` and `StackFrame` for the original text-art stack (see `docs/ASSETS.md`).

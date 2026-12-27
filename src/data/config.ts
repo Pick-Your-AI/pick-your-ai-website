@@ -8,6 +8,7 @@
  *   VITE_API_SURFACE      full (default) | static — static consumes immutable GET artifacts
  *                         (catalog snapshot, pricebook, ruleset, dependencies) and evaluates
  *                         locally, so real data can be consumed without a dynamic service.
+ *   DEV                   set by Vite: the dev server gets the fixture providers' simulated latency
  */
 import { createFixtureProviders } from './fixture/providers';
 import { createHttpProviders } from './http/providers';
@@ -20,13 +21,16 @@ export interface DataEnv {
   VITE_PRICEBOOK_ID?: string;
   VITE_BUILD_STORE?: string;
   VITE_API_SURFACE?: string;
+  DEV?: boolean;
 }
 
 export class DataConfigError extends Error {}
 
 export function createProviders(env: DataEnv): DataProviders {
   const mode = env.VITE_DATA_MODE || 'fixture';
-  if (mode === 'fixture') return createFixtureProviders({ latencyMs: 120 });
+  // The delay exists to make loading states visible while developing. A production build would
+  // only make every visitor wait for data that is already in the bundle.
+  if (mode === 'fixture') return createFixtureProviders({ latencyMs: env.DEV ? 120 : 0 });
   if (mode !== 'http')
     throw new DataConfigError(`VITE_DATA_MODE must be "fixture" or "http", got "${mode}".`);
   const surface = env.VITE_API_SURFACE || 'full';

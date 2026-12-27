@@ -54,8 +54,8 @@ export default function ComponentDetailPage() {
       applyNotFoundMeta(pathname);
       return;
     }
-    applyCatalogItemMeta(kindSlug, itemSlug, item);
-  }, [catalog.isPending, catalog.isError, item, kind, kindSlug, itemSlug, pathname]);
+    applyCatalogItemMeta(item);
+  }, [catalog.isPending, catalog.isError, item, kind, pathname]);
 
   if (catalog.isPending)
     return (

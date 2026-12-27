@@ -1,7 +1,7 @@
 /*
  * Fixture providers: synthetic, schema-validated data served in-browser. They exercise the same
- * interfaces and validation paths as the HTTP providers, with a small simulated latency so loading
- * states are real.
+ * interfaces and validation paths as the HTTP providers. `latencyMs` adds a simulated latency so
+ * loading states can be seen; `config.ts` sets it on the dev server only.
  */
 import type {
   BuildSnapshot,
@@ -80,9 +80,13 @@ export class FixtureCatalogRepository implements CatalogRepository {
     await delay(this.latency);
     return (await this.data).graph;
   }
-  async getRuleset() {
+  async getRuleset(ref?: { id: string; version: string }) {
     await delay(this.latency);
-    return (await this.data).ruleset;
+    const { ruleset } = await this.data;
+    if (ref && (ref.id !== ruleset.id || ref.version !== ruleset.version)) {
+      throw new DataError('not_found', `Ruleset ${ref.id} ${ref.version} is not available.`);
+    }
+    return ruleset;
   }
 }
 

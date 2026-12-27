@@ -13,6 +13,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { CatalogItem, CostEstimate, EvaluationReport } from '../contracts';
 import { Icon, type IconName } from './icon';
+import { asSentence } from './status';
 import { costShort } from '../lib/item-cost';
 
 // --------------------------------------------------------------------------------- chips -----
@@ -198,6 +199,7 @@ export function MiniBuild({
   incomplete,
   synthetic,
   nextStep,
+  gap,
   statusTestId = 'overall-status',
 }: {
   /** Pages that already have an `overall-status` panel pass a distinct id here. */
@@ -222,6 +224,8 @@ export function MiniBuild({
   nextStep?: string | undefined;
   /** Whether the prices are synthetic. Required, so no page can call sourced prices demo data. */
   synthetic: boolean;
+  /** From `coverageGap()`: what the rules did not look at. Shown with every evaluated outcome. */
+  gap?: string | null | undefined;
 }) {
   // An empty stack has no cost yet — `$0.00` would read as a measured zero.
   const total = costShort(selected === 0 ? undefined : cost);
@@ -270,8 +274,19 @@ export function MiniBuild({
             : outcome === 'unknown'
               ? 'Some checks cannot be decided yet.'
               : outcome === 'pass'
-                ? 'No published rule fails for this revision.'
+                ? gap
+                  ? 'No rule failed, but unchecked is not a pass.'
+                  : 'No published rule fails for this revision.'
                 : 'Not evaluated yet.'}{' '}
+        {gap && !incomplete ? (
+          <>
+            <span className="pchip pchip-unknown">
+              <Icon name="alert" />
+              Not fully checked
+            </span>{' '}
+            {asSentence(gap)}{' '}
+          </>
+        ) : null}
         {synthetic
           ? 'Estimates are synthetic demo data, not quotes.'
           : 'Estimates use the configured pricebook. An unknown cost is not zero or a quote.'}
