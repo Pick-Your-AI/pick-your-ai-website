@@ -329,7 +329,28 @@ export function Layout() {
   return (
     <ToastProvider>
       <IconSprite />
-      <a href="#main" className="sr-only sr-only-focusable">
+      <a
+        href="#main"
+        className="sr-only sr-only-focusable"
+        onClick={(event) => {
+          // A share link keeps the build in the URL fragment, so the fragment must not become #main.
+          event.preventDefault();
+          const main = document.getElementById('main');
+          if (!main) return;
+          // Focusable only while it holds this focus: a permanent tabindex would make every click on
+          // plain text focus <main>, and the next Tab would restart at the top of the page. A click
+          // inside <main> does not blur it, so a press releases it too.
+          const release = () => {
+            main.removeAttribute('tabindex');
+            main.removeEventListener('blur', release);
+            main.removeEventListener('mousedown', release);
+          };
+          main.tabIndex = -1;
+          main.addEventListener('blur', release);
+          main.addEventListener('mousedown', release);
+          main.focus();
+        }}
+      >
         Skip to content
       </a>
       <DemoBanner />
