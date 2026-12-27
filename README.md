@@ -39,7 +39,7 @@
 > **Preview status.** The real component catalog is still being researched. Every component, price, and compatibility result on the site today is **synthetic demonstration data**, labelled as such. Unknown information is never treated as compatible.
 
 - Research and contracts: [Pick-Your-AI/pick-your-ai-research](https://github.com/Pick-Your-AI/pick-your-ai-research)
-- Brand kit: [Pick-Your-AI/pick-your-ai-brand-kit](https://github.com/Pick-Your-AI/pick-your-ai-brand-kit) (v1.0.1 design tokens, self-hosted fonts, and mark)
+- Brand kit: [Pick-Your-AI/pick-your-ai-brand-kit](https://github.com/Pick-Your-AI/pick-your-ai-brand-kit) (design tokens, self-hosted fonts, and mark; version in the header of [`src/styles/brand/tokens.css`](src/styles/brand/tokens.css))
 - Website delivery board: [Project 3](https://github.com/orgs/Pick-Your-AI/projects/3) · [Program tracking](https://github.com/Pick-Your-AI/pick-your-ai-website/issues/1)
 - Contributor recognition planning: [pick-your-ai-leaderboard](https://github.com/Pick-Your-AI/pick-your-ai-leaderboard) · [Delivery project](https://github.com/orgs/Pick-Your-AI/projects/6)
 
@@ -52,7 +52,7 @@
 - Assemble multi-tier AI stacks across `T0`–`T6` component kinds driven by the vendored research contract in `contracts/v1/`
 - Evaluate compatibility deterministically using contract-defined enums (`pass`, `fail`, `unknown`, `skipped`) where unknown information is never treated as compatible
 - Inspect synthetic cost estimates, compare two builds side by side (`ComparePage`), explore starter templates (`TemplatesPage`), and save or share local builds (`MyBuildsPage`, `SharedBuildPage`)
-- Render light and dark themes using vendored [Pick Your AI brand kit](https://github.com/Pick-Your-AI/pick-your-ai-brand-kit) v1.0.1 design tokens, self-hosted Space Grotesk, DM Sans, and IBM Plex Mono fonts, and WCAG 2.2 AA accessibility checks
+- Render light and dark themes using vendored [Pick Your AI brand kit](https://github.com/Pick-Your-AI/pick-your-ai-brand-kit) design tokens (version in the header of [`src/styles/brand/tokens.css`](src/styles/brand/tokens.css)), self-hosted Space Grotesk, DM Sans, and IBM Plex Mono fonts, and WCAG 2.2 AA accessibility checks
 - Display opt-in contributor profiles on the live Team page (`TeamPage`) alongside static AI-reader entry points (`/llms.txt` and `/llms-full.txt`)
 
 ## Tech Stack
@@ -107,7 +107,7 @@ This site is intentionally static. The origin host has no Node runtime, so `npm 
 ## Status
 
 - **Preview with synthetic demonstration data:** The real component catalog is still being researched in [`pick-your-ai-research`](https://github.com/Pick-Your-AI/pick-your-ai-research) and companion catalog repositories; preview prices and verdicts are synthetic fixtures, not live vendor quotes.
-- **Brand kit v1.0.1 adoption:** Brand kit tokens, self-hosted fonts, logo files, and `brand-check@v1` (warn mode in `.github/workflows/ci.yml`) are active while remaining legacy CSS colour literals in `src/styles/*.css` migrate onto design tokens (`.brand-check.yml`, `#394`).
+- **Brand kit adoption:** First adopted at v1.0.0 ([#395](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/395)). Brand kit tokens, self-hosted fonts, logo files, and `brand-check@v1` (warn mode in `.github/workflows/ci.yml`) are active while remaining legacy CSS colour literals in `src/styles/*.css` migrate onto design tokens (`.brand-check.yml`, `#394`).
 - **Roadmap & vocabulary:** See [`ROADMAP.md`](ROADMAP.md), [`INDEX.md`](INDEX.md), [`GLOSSARY.md`](GLOSSARY.md), and [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Notes
