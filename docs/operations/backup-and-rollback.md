@@ -14,7 +14,7 @@
 
 ## Automatic restore
 
-If any step from **Activate** onwards fails in a deploy or rollback run, the workflow runs `remote-release.sh restore`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. The run still ends red, so the failure is visible.
+If **Activate** recorded `.state/restore` (`started == '1'`) or succeeded and a later step fails in a deploy or rollback run, the workflow runs `remote-release.sh restore`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. If **Activate** fails before reaching `.state/restore` (for example on an SSH or lock timeout), `restore` is skipped so production is not rolled back an extra release. The run still ends red, so the failure is visible.
 
 ## Rolling back (recommended path)
 

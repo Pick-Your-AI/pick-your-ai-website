@@ -202,7 +202,7 @@ export const DEMO_ITEMS: CatalogItem[] = [
   item('model', {
     slug: 'open-8b',
     name: 'Demo Open 8B',
-    description: 'Open-weights model sized for a single accelerator.',
+    description: 'Text model with open weights. Whether it fits on one accelerator is unknown.',
     spec: {
       provider_ref: id('model_provider', 'openlab'),
       model_type: 'generative',
@@ -226,7 +226,8 @@ export const DEMO_ITEMS: CatalogItem[] = [
   item('model', {
     slug: 'open-70b',
     name: 'Demo Open 70B',
-    description: 'Large open-weights model; typically needs several accelerators.',
+    description:
+      'Text model with restricted weight access. The number of accelerators needed is unknown.',
     spec: {
       provider_ref: id('model_provider', 'openlab'),
       model_type: 'generative',
@@ -477,7 +478,8 @@ export const DEMO_ITEMS: CatalogItem[] = [
   item('embedding_model', {
     slug: 'embed-768',
     name: 'Demo Embed 768',
-    description: 'Open-weights text embedding model (768 dimensions).',
+    description:
+      'Text embedding model with 768 dimensions. The licence for its weights is unknown.',
     spec: {
       provider_ref: id('model_provider', 'openlab'),
       embedding_dimensions: 768,

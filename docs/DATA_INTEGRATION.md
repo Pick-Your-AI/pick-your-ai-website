@@ -73,7 +73,7 @@ Set these at build time (Vite `VITE_*` variables, baked into the static bundle):
 
 ## 5. Fixture strategy
 
-- `src/data/fixture/catalog.ts` holds 64 fictional items covering all 29 kinds. Each has `tags: ['synthetic']`, provenance `verification_status: "unverified"` with a "SYNTHETIC DEMO FIXTURE" note, and the `demo.*` id prefix.
+- `src/data/fixture/catalog.ts` holds 65 fictional items covering all 29 kinds. Each has `tags: ['synthetic']`, provenance `verification_status: "unverified"` with a "SYNTHETIC DEMO FIXTURE" note, and the `demo.*` id prefix.
 - `src/data/fixture/pricebook.ts` holds the synthetic rates (`price_type: estimate`, unverified). One is deliberately expired.
 - `src/data/fixture/starters.ts` holds four demo starter stacks, labelled "(demo)".
 - Fixtures go through the same validators as live responses (`assertContract`), and tests validate them against the schemas.

@@ -2,6 +2,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { BuildSnapshot } from '../../contracts';
 import { DEMO_REGIONS } from '../../data/fixture/catalog';
+import { parseExactSafeInteger } from './numeric-input';
 
 type Objectives = BuildSnapshot['objectives'];
 type Policy = NonNullable<BuildSnapshot['policy']>;
@@ -52,14 +53,19 @@ export function ObjectivesForm({
     }
     const numeric: Partial<Objectives> = {};
     for (const n of NUMERIC) {
-      const raw = form[n.key] ?? '';
+      const raw = form[n.key]?.trim() ?? '';
       if (raw === '') {
         (numeric as Record<string, unknown>)[n.key] = undefined;
         continue;
       }
-      const v = Number(raw);
-      if (!Number.isInteger(v) || v < n.min) errs[n.key] = `Enter a whole number ≥ ${n.min}.`;
-      else (numeric as Record<string, unknown>)[n.key] = v;
+      const exact = parseExactSafeInteger(raw);
+      if (exact === 'unsafe') {
+        errs[n.key] = `Enter a whole number between ${n.min} and ${Number.MAX_SAFE_INTEGER}.`;
+      } else if (exact === 'not-integer' || exact < n.min) {
+        errs[n.key] = `Enter a whole number ≥ ${n.min}.`;
+      } else {
+        (numeric as Record<string, unknown>)[n.key] = Number(exact);
+      }
     }
     setErrors(errs);
     if (Object.keys(errs).length) return;

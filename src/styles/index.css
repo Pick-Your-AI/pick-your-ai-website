@@ -1173,6 +1173,22 @@ html.light .detail-buy .status-bar.neutral {
   }
 }
 
+/* ---------- footer social profiles (#489) ---------- */
+/* The mock's `.footer-column a { display: block }` stacks the ten social links one per line, which
+   sets the footer height and leaves empty space under the other columns. Wrap them as a row in DOM
+   order (tab order unchanged) so they use the brand column's width at every breakpoint. */
+.footer-brand .footer-column {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+  row-gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.footer-brand .footer-column a {
+  display: inline-block;
+  margin-bottom: 0;
+}
+
 /* ---------- brand mark and wordmark (brand kit decision 0002) ---------- */
 /* The header shows the kit's mark file; the mock's CSS "P" tile (.brand-mark) is retired. */
 .brand-logo {

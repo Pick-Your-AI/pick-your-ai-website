@@ -1,11 +1,12 @@
 /*
  * TanStack Query hooks. Every key that depends on a build includes (build id, revision), so results
- * for another build or revision are never shown as current. Previous cost/report data is kept as
- * an explicitly flagged stale placeholder; capacity evidence is hidden until it is current.
+ * for another build or revision are never shown as current. Drafts can retain explicitly stale
+ * placeholders. A shared preview starts without any evidence from the previous build.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { BuildSnapshot, CatalogItem, ComponentKind } from '../contracts';
+import { newBuildId } from '../domain/build';
 import { useData } from './data-context';
 
 export function useCatalog() {
@@ -53,21 +54,31 @@ const buildKey = (b: BuildSnapshot | null | undefined) =>
   [b?.id ?? 'none', b?.revision ?? 0] as const;
 
 /** Cost → resources → evaluation for the exact build revision. */
-export function useBuildAnalysis(build: BuildSnapshot | null | undefined) {
+export function useBuildAnalysis(
+  build: BuildSnapshot | null | undefined,
+  source: 'draft' | 'preview' = 'draft',
+) {
   const data = useData();
   const enabled = Boolean(build);
+  // A file and a link can describe different stacks with the same ID and revision.
+  // Give each decoded preview its own cache key without changing the snapshot sent to providers.
+  const key = useMemo(
+    () => (source === 'preview' ? ['preview', newBuildId(), ...buildKey(build)] : buildKey(build)),
+    [build, source],
+  );
+  const cache = source === 'preview' ? { gcTime: 0 } : { placeholderData: keepPreviousData };
   const cost = useQuery({
-    queryKey: ['cost', ...buildKey(build)],
+    queryKey: ['cost', ...key],
     queryFn: () => data.pricing.estimate(build!),
     enabled,
-    placeholderData: keepPreviousData,
+    ...cache,
     retry: 1,
   });
   const resources = useQuery({
-    queryKey: ['resources', ...buildKey(build)],
+    queryKey: ['resources', ...key],
     queryFn: () => data.resources.estimate(build!),
     enabled,
-    placeholderData: keepPreviousData,
+    ...cache,
     retry: 1,
   });
   const costReady =
@@ -82,7 +93,7 @@ export function useBuildAnalysis(build: BuildSnapshot | null | undefined) {
   const evaluation = useQuery({
     queryKey: [
       'evaluation',
-      ...buildKey(build),
+      ...key,
       costReady ? cost.data?.id : null,
       resourceEstimate?.id ?? null,
     ],
@@ -92,7 +103,7 @@ export function useBuildAnalysis(build: BuildSnapshot | null | undefined) {
         resourceEstimate,
       }),
     enabled: enabled && !cost.isPending,
-    placeholderData: keepPreviousData,
+    ...cache,
     retry: 1,
   });
   const report = evaluation.data;

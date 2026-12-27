@@ -231,6 +231,13 @@ export class LocalBuildRepository implements BuildRepository {
             { status: 409 },
           );
         }
+      } else if (expectedRevision !== null && expectedRevision !== 0) {
+        // The HTTP cache uses 0 for an empty slot. A saved revision must still exist.
+        throw new DataError(
+          'conflict',
+          'This build is no longer saved in this browser. Go to My Builds and choose Save a copy to keep your edits.',
+          { status: 409 },
+        );
       }
       const problem = validateDraftBuild(stored.build);
       if (problem)

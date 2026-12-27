@@ -98,3 +98,38 @@ test('Save a copy opens the builder with a visible local failure and an export',
   await (await downloaded).saveAs(testInfo.outputPath('synthetic-copy-export.json'));
   await page.screenshot({ path: testInfo.outputPath('copy-save-error.png'), fullPage: true });
 });
+
+test('editing a stale tab cannot bring back a deleted build', async ({ page, context }) => {
+  await page.goto('/builder');
+  const name = page.getByRole('textbox', { name: 'Build name' });
+  await name.fill('Shared draft');
+  await name.press('Enter');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('pyai.currentBuildId')))
+    .toBeTruthy();
+  const id = await page.evaluate(() => localStorage.getItem('pyai.currentBuildId'));
+  const stored = () => page.evaluate((key) => localStorage.getItem(key), `pyai.build.${id}`);
+
+  const library = await context.newPage();
+  await library.goto('/builds');
+  await library.getByRole('button', { name: 'Delete Shared draft' }).click();
+  await library.getByRole('button', { name: 'Yes, delete' }).click();
+  await expect.poll(stored).toBeNull();
+
+  await name.fill('Keep these edits');
+  await name.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Not saved:' })).toContainText(
+    'Save a copy',
+  );
+  await expect(name).toHaveValue('Keep these edits');
+  expect(await stored()).toBeNull();
+
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole('link', { name: 'My Builds' }).click();
+  await page.getByRole('button', { name: 'Save a copy', exact: true }).click();
+  await expect(name).toHaveValue('Keep these edits (copy)');
+  await page.reload();
+  await expect(name).toHaveValue('Keep these edits (copy)');
+  expect(await stored()).toBeNull();
+});

@@ -42,3 +42,46 @@ describe('footer Learn column navigation', () => {
     expect(within(nav).queryByRole('link', { name: 'Team' })).not.toBeInTheDocument();
   });
 });
+
+describe('footer social profiles navigation', () => {
+  it('keeps all ten social destinations, with distinct names and hrefs, under one labelled nav', () => {
+    vi.mocked(useBuilder).mockReturnValue({ draft: null } as unknown as ReturnType<
+      typeof useBuilder
+    >);
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: <Layout />,
+          children: [{ index: true, element: <h1>Home</h1> }],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+
+    render(
+      <DataContext.Provider value={createFixtureProviders()}>
+        <RouterProvider router={router} />
+      </DataContext.Provider>,
+    );
+
+    const footer = screen.getByRole('contentinfo');
+    const social = within(footer).getByRole('navigation', { name: 'Social profiles' });
+    const links = within(social).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'GitHub',
+      'LinkedIn',
+      'Instagram',
+      'YouTube',
+      'X',
+      'Threads',
+      'Discord',
+      'Bluesky',
+      'Hugging Face',
+      'Reddit',
+    ]);
+    const hrefs = links.map((link) => link.getAttribute('href'));
+    expect(new Set(hrefs).size).toBe(10);
+    for (const href of hrefs) expect(href).toMatch(/^https:\/\//);
+  });
+});

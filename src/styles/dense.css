@@ -121,6 +121,9 @@
   border-top: 0;
   border-radius: 0;
 }
+.pt-card-sort {
+  display: none;
+}
 .pbar-field {
   display: flex;
   align-items: center;
@@ -1406,6 +1409,18 @@ html.light .pnotice-fail {
   }
   .pt thead {
     display: none;
+  }
+  .pt-card-sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 100%;
+    min-width: 0;
+    font: 600 13px var(--body);
+  }
+  .pt-card-sort select {
+    min-width: 0;
+    flex: 1;
   }
   .pt tbody,
   .pt tr {

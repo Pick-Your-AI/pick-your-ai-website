@@ -8,6 +8,7 @@ PORT="${PORT:-22}"
 
 umask 077
 mkdir -p ~/.ssh
+chmod 700 ~/.ssh
 printf '%s\n' "$SSH_KEY" | tr -d '\r' >~/.ssh/pyai_deploy_key
 printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' >~/.ssh/pyai_known_hosts
 cat >>~/.ssh/config <<EOF
@@ -24,6 +25,10 @@ Host pyai-prod
   ConnectTimeout 20
   ServerAliveInterval 15
   ServerAliveCountMax 4
+  ControlMaster auto
+  ControlPath ~/.ssh/pyai-%C
+  ControlPersist 15m
+  ConnectionAttempts 3
 EOF
 chmod 600 ~/.ssh/config
 

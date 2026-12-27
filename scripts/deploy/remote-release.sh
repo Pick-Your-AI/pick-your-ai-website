@@ -9,6 +9,8 @@
 #   ~/pickyour-releases/.state/restore  sha that was live when the last activation started
 #   ~/pickyour-releases/.state/log      append-only activation log
 #   ~/pickyour-releases/backups/        tarball of the docroot taken before each activation
+#   ~/.deploy.lock                      shared GoDaddy host deploy lock (acquired first)
+#   ~/pickyour-releases/.lock           website release lock (acquired second)
 #
 # Commands:
 #   prepare <sha>            print the staging dir to rsync into (creates it)
@@ -25,6 +27,7 @@ DOCROOT="${PYAI_DOCROOT:-$HOME/public_html/pickyour.ai}"
 RELEASES="$HOME/pickyour-releases"
 STATE="$RELEASES/.state"
 BACKUPS="$RELEASES/backups"
+HOST_LOCK="$HOME/.deploy.lock"
 LOCK="$RELEASES/.lock"
 PRESERVE=(.well-known cgi-bin)
 
@@ -35,11 +38,16 @@ need_sha() { [[ "${1:-}" =~ ^[0-9a-f]{40}$ ]] || die "expected a full 40-char co
 # Safety rails: refuse to run against anything but the addon docroot.
 [[ "$DOCROOT" == "$HOME/public_html/pickyour.ai" ]] || die "unexpected docroot $DOCROOT"
 [ -d "$DOCROOT" ] || die "docroot $DOCROOT does not exist"
-mkdir -p "$STATE" "$BACKUPS"
 
-# One release operation at a time, even if two workflows race past GitHub's concurrency group.
-exec 9>"$LOCK"
-flock -w 300 9 || die "timed out waiting for release lock"
+# Serialize release operations across all sites on this GoDaddy host (HOST_LOCK first)
+# and within pickyour.ai (LOCK second); `status` stays lock-free.
+acquire_locks() {
+  exec 8>"$HOST_LOCK"
+  flock -w 300 8 || die "timed out waiting for host deploy lock"
+  mkdir -p "$STATE" "$BACKUPS"
+  exec 9>"$LOCK"
+  flock -w 300 9 || die "timed out waiting for release lock"
+}
 
 sync_into_docroot() {
   local src="$1" mode ex=() p
@@ -87,6 +95,7 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
   prepare)
     need_sha "${1:-}"
+    acquire_locks
     staging="$RELEASES/.incoming-$1"
     rm -rf "$staging"
     # Seed from the newest existing release so rsync only transfers what changed.
@@ -96,6 +105,7 @@ case "$cmd" in
     ;;
   finalize)
     need_sha "${1:-}"
+    acquire_locks
     staging="$RELEASES/.incoming-$1"
     [ -d "$staging" ] || die "nothing staged for $1"
     rm -rf "${RELEASES:?}/$1"
@@ -104,15 +114,19 @@ case "$cmd" in
     echo "finalized $1"
     ;;
   validate)
-    need_sha "${1:-}"; validate "$1"
+    need_sha "${1:-}"
+    acquire_locks
+    validate "$1"
     ;;
   activate)
     need_sha "${1:-}"; sha="$1"
+    acquire_locks
     validate "$sha" >/dev/null
     cur="$(cat "$STATE/current" 2>/dev/null || true)"
     # Record what is live *before* touching the docroot, so `restore` returns to it even if
     # this activation dies halfway through.
     echo "$cur" >"$STATE/restore"
+    echo "restore-target-recorded"
     backup_docroot
     if [ "$cur" != "$sha" ]; then echo "$cur" >"$STATE/previous"; fi
     echo "$sha" >"$STATE/current"
@@ -121,6 +135,7 @@ case "$cmd" in
     log "activated $sha (was: ${cur:-none})"
     ;;
   restore)
+    acquire_locks
     # Return to whatever was live before the most recent activation.
     target="$(cat "$STATE/restore" 2>/dev/null || true)"
     failed="$(cat "$STATE/current" 2>/dev/null || true)"
@@ -143,10 +158,14 @@ case "$cmd" in
   status)
     echo "current=$(cat "$STATE/current" 2>/dev/null || true)"
     echo "previous=$(cat "$STATE/previous" 2>/dev/null || true)"
-    echo "releases:"; ls -1t "$RELEASES" | grep -E '^[0-9a-f]{40}$' || true
+    echo "releases:"
+    if [ -d "$RELEASES" ]; then
+      ls -1t "$RELEASES" | grep -E '^[0-9a-f]{40}$' || true
+    fi
     echo "docroot:"; ls -A "$DOCROOT"
     ;;
   prune)
+    acquire_locks
     keep="${1:-5}"
     cur="$(cat "$STATE/current" 2>/dev/null || true)"
     prev="$(cat "$STATE/previous" 2>/dev/null || true)"

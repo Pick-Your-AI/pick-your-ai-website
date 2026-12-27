@@ -22,6 +22,7 @@ const INDEXED_FOLDERS: ReadonlyArray<{ path: string; recursive: boolean; only?: 
   { path: 'src/data', recursive: true },
   { path: 'src/domain', recursive: true },
   { path: 'src/lib', recursive: true },
+  { path: 'src/features', recursive: true, only: /\.ts$/ },
   { path: 'contracts', recursive: false, only: /\.json$/ },
   { path: 'contracts/v1/schemas', recursive: false },
   { path: '.github/workflows', recursive: false },

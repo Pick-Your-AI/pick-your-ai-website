@@ -16,7 +16,7 @@ import { createFixtureProviders } from '../../src/data/fixture/providers';
 import type { ResourceEstimateResult } from '../../src/data/types';
 import { createDraft } from '../../src/domain/build';
 import BuildSummaryPage from '../../src/pages/BuildSummaryPage';
-import { BY_ID, NOW, apiChat, resourceEstimate } from './scenarios';
+import { BY_ID, NOW, apiChat, contradictory, resourceEstimate } from './scenarios';
 
 vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
 
@@ -43,6 +43,7 @@ const deferred = <T,>() => {
 async function analysisHarness(
   resourceFor: (build: BuildSnapshot) => ResourceEstimate = (build) =>
     resourceEstimate(build, '8', 'calibrated'),
+  source: 'draft' | 'preview' = 'draft',
 ) {
   const build = apiChat();
   const providers = createFixtureProviders({ now: () => NOW });
@@ -71,7 +72,7 @@ async function analysisHarness(
   const wrapper = wrapperFor(providers, client);
   const initialProps: { current: BuildSnapshot | null } = { current: build };
   const hook = renderHook(
-    ({ current }: { current: BuildSnapshot | null }) => useBuildAnalysis(current),
+    ({ current }: { current: BuildSnapshot | null }) => useBuildAnalysis(current, source),
     {
       initialProps,
       wrapper,
@@ -173,6 +174,27 @@ describe('capacity evidence presentation', () => {
 });
 
 describe('build analysis identity', () => {
+  it('withholds the previous preview’s evidence while a second file is loading', async () => {
+    const h = await analysisHarness(undefined, 'preview');
+    const next = contradictory();
+    h.rerender({ current: next });
+    expect(h.result.current.cost).toBeUndefined();
+    expect(h.result.current.resources).toBeUndefined();
+    expect(h.result.current.report).toBeUndefined();
+    expect(h.estimate).toHaveBeenCalledWith(next);
+    expect(h.estimateResources).toHaveBeenCalledWith(next);
+
+    await act(async () => h.nextCost.resolve(h.cost));
+    await waitFor(() =>
+      expect(h.evaluate).toHaveBeenCalledWith(next, {
+        costEstimate: h.cost,
+        resourceEstimate: null,
+      }),
+    );
+    expect(h.result.current.reportIsCurrent).toBe(false);
+    h.unmount();
+  });
+
   it.each(['another build at the same revision', 'a new revision of the same build'])(
     'keeps placeholders stale and excludes their evidence for %s',
     async (change) => {

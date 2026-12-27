@@ -3,11 +3,16 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ['**']
+    branches: ['release/**']
+  # Deploy production runs CI on pushes to main.
   workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.ref) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_VERSION: '22'
@@ -21,8 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -32,12 +38,44 @@ jobs:
       - run: npm run typecheck
       - name: Verify vendored contract against pinned upstream SHA
         run: npm run contracts:verify -- --upstream
-      - name: Generated contract types are up to date
+      # Regenerates every output declared in contracts/GENERATED_INVENTORY.json in an isolated
+      # directory, twice, and compares paths and bytes (#448). The step above owns upstream vendor
+      # integrity; here any vendored-byte finding is labelled upstream-vendor, apart from local drift.
+      - name: Generated outputs are fresh (local generation)
+        run: npm run contracts:inventory && npm run contracts:freshness
+      - name: Check shared vocabulary and prepare the Knowledge Base update (advisory)
+        id: handback
+        # On main the deploy workflow calls CI. Publish once there even if standalone push CI is disabled.
+        if: >-
+          github.event_name == 'pull_request' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'Deploy production')
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          WEBSITE_INDEX_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ -f scripts/generate-contract-types.mjs ]; then
-            npm run contracts:types
-            git diff --exit-code -- src/contracts/generated
+          # The PR merge commit includes the base as its first parent. Check multi-commit
+          # pushes too when the previous tip falls outside the shallow checkout.
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE" HEAD -- INDEX.md GLOSSARY.md AGENTS.md 'public/llms*.txt' scripts/vocabulary.mjs; then
+            exit 0
           fi
+          npm run vocab:check || echo "::warning file=GLOSSARY.md::Could not verify shared concepts. See the log and run npm run vocab:check."
+          patch="$RUNNER_TEMP/website-index.patch"
+          if ! npm run --silent vocab:patch > "$patch"; then
+            echo "::warning file=INDEX.md::Could not prepare the Knowledge Base update. See the log and run npm run vocab:patch."
+          elif [ -s "$patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo 'The website index differs from the Knowledge Base. Review the `website-index` patch before applying it to the Knowledge Base branch.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the proposed index patch
+        if: steps.handback.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-index
+          path: ${{ runner.temp }}/website-index.patch
+          retention-days: 7
 
   unit:
     name: unit & integration tests
@@ -47,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -62,7 +100,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -82,15 +120,19 @@ jobs:
           retention-days: 14
 
   e2e:
-    name: browser smoke & accessibility
+    name: browser smoke & accessibility (${{ matrix.shard }}/2)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -99,12 +141,21 @@ jobs:
         with:
           name: site-dist
           path: dist/
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu-latest-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
 
@@ -119,7 +170,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -128,7 +179,16 @@ jobs:
         with:
           name: site-dist
           path: dist/
-      - run: npx playwright install --with-deps chromium
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/playwright-browsers
+          key: playwright-ubuntu-24.04-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Install deterministic screenshot fonts
         run: sudo apt-get install -y fonts-dejavu-core
       - run: npm run test:visual
@@ -153,7 +213,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm run audit
@@ -174,12 +234,12 @@ jobs:
   brand-check:
     # Pick Your AI brand kit (decision 0005). Warn mode: annotations and a summary, never fails.
     # Not part of ci-required until the warning period ends (pick-your-ai-brand-kit#22).
-    # Called by the kit's major tag rather than a commit SHA, as decision 0005 asks of every
-    # caller, with the same ref as kit-ref.
-    uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@v1
+    # Pinned to the verified brand-kit hub commit SHA (brand-kit#48), with the same ref as
+    # kit-ref.
+    uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@565eda4400e3b813a83e972c481a79468612d6d3 # main (brand-kit#48)
     with:
       mode: warn
-      kit-ref: v1
+      kit-ref: 565eda4400e3b813a83e972c481a79468612d6d3
 
   ci-required:
     name: ci-required

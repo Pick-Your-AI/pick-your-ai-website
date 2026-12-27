@@ -242,3 +242,34 @@ it('prices replacement defaults instead of another slot using the same item', as
     instances: 3,
   });
 });
+
+describe('catalog sorting', () => {
+  const rowNames = () =>
+    screen.getAllByRole('rowheader').map((row) => within(row).getByRole('link').textContent);
+
+  it('keeps unpriced compute profiles last when the cost order changes', async () => {
+    show(selfHosted(), '/catalog/compute-profile?show=all', 'compute_profile');
+    const one = item('compute_profile', 'nimbus-1x-c24').name;
+    const four = item('compute_profile', 'nimbus-4x-c80').name;
+    const unpriced = item('compute_profile', 'rack-2x-r48').name;
+    const sort = await screen.findByRole('button', { name: 'Est. cost' });
+    await screen.findByText('$792');
+    await userEvent.click(sort);
+    expect(rowNames()).toEqual([one, four, unpriced]);
+    await userEvent.click(sort);
+    expect(rowNames()).toEqual([four, one, unpriced]);
+  });
+
+  it('keeps missing specs last on a descending sort opened from a URL', async () => {
+    show(
+      apiChat(),
+      '/catalog/model-provider?show=all&sort=spec:supported_auth&dir=desc',
+      'model_provider',
+    );
+    await screen.findByRole('columnheader', { name: 'Supported auth' });
+    expect(rowNames()).toEqual([
+      item('model_provider', 'aurora').name,
+      item('model_provider', 'openlab').name,
+    ]);
+  });
+});

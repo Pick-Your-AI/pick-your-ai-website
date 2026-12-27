@@ -1,3 +1,7 @@
+# Showcase overrides (content only; colours and fonts come from the github-showcase-skill brand data).
+for: Pick-Your-AI/pick-your-ai-website
+icon: assets/icon.png
+subtitle: 'Web builder for AI stacks (synthetic preview)'
 chips:
   key: ['Synthetic preview']
   attrs: ['React 19', 'TypeScript']

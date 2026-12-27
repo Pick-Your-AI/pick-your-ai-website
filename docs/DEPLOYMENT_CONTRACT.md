@@ -35,7 +35,7 @@ This is the interface between the site build (this repository's `ci.yml`, owned 
 
 ## CI
 
-Workflow `CI` (`.github/workflows/ci.yml`) runs on `pull_request`, `push` to any branch, and `workflow_call`. Jobs:
+The `CI` workflow (`.github/workflows/ci.yml`) runs on pull requests and pushes to `release/**` branches. On pushes to `main`, the production deploy workflow runs the same checks through `workflow_call`.
 
 | Job                 | Checks                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |

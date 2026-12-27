@@ -8,6 +8,29 @@ import { addOrReplace } from '../../src/domain/build';
 import { useCompatByKind, verdictFor } from '../../src/lib/compat';
 import { apiChat, BY_ID, item, NOW } from './scenarios';
 
+it('keeps verdicts for different versions of one catalog item separate', async () => {
+  const providers = createFixtureProviders({ now: () => NOW });
+  const model = item('model', 'aurora-large');
+  const base = { catalog_item_id: model.id, rule_ids: [] };
+  vi.spyOn(providers.compatibility, 'compatibleOptions').mockResolvedValue([
+    { ...base, catalog_item_version: model.version, verdict: 'incompatible' },
+    { ...base, catalog_item_version: 'older', verdict: 'compatible' },
+  ]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const { result } = renderHook(() => useCompatByKind(apiChat(), ['model']), {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <DataContext.Provider value={providers}>{children}</DataContext.Provider>
+      </QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(verdictFor(result.current.data, model)).toBe('incompatible');
+  expect(verdictFor(result.current.data, { ...model, version: 'older' })).toBe('compatible');
+  expect(verdictFor(result.current.data, { ...model, version: 'unseen' })).toBe('unknown');
+  client.clear();
+});
+
 it('reevaluates the same revision for additional and replacement roles', async () => {
   const providers = createFixtureProviders({ now: () => NOW });
   const spy = vi.spyOn(providers.compatibility, 'compatibleOptions');
@@ -24,13 +47,13 @@ it('reevaluates the same revision for additional and replacement roles', async (
     { wrapper, initialProps: { options: {} as { role?: string; additional?: boolean } } },
   );
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  expect(verdictFor(result.current.data, 'model_provider', openlab.id)).toBe('incompatible');
+  expect(verdictFor(result.current.data, openlab)).toBe('incompatible');
   rerender({ options: { additional: true } });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  expect(verdictFor(result.current.data, 'model_provider', openlab.id)).toBe('compatible');
+  expect(verdictFor(result.current.data, openlab)).toBe('compatible');
   expect(spy).toHaveBeenLastCalledWith(build, 'model_provider', 'secondary');
   rerender({ options: { role: 'secondary' } });
-  expect(verdictFor(result.current.data, 'model_provider', openlab.id)).toBe('compatible');
+  expect(verdictFor(result.current.data, openlab)).toBe('compatible');
 });
 
 it('uses the next free role when adding a third selection', async () => {

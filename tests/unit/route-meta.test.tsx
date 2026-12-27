@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataContext } from '../../src/app/data-context';
 import {
   INDEXABLE_PATHS,
+  SITE_NAME,
   SITE_ORIGIN,
   STATIC_ROUTE_META,
   applyRouteMeta,
@@ -240,6 +241,37 @@ describe('route metadata, sitemap, and robots consistency', () => {
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
     expect(document.head.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(
       'Demo Aurora Mini — AI Model — Pick Your AI',
+    );
+  });
+
+  it('gives the underscore spelling of a kind the same canonical address as the hyphen one', async () => {
+    for (const path of ['/catalog/vector-database', '/catalog/vector_database']) {
+      const meta = resolveRouteMeta(path);
+      expect(meta.canonicalUrl).toBe('https://pickyour.ai/catalog/vector-database');
+      expect(meta.ogUrl).toBe('https://pickyour.ai/catalog/vector-database');
+    }
+
+    renderCatalogDetail('/catalog/vector_database/demo~vector_database~vectorstore');
+    await waitFor(() => expect(document.title).toMatch(/^Demo VectorStore — /));
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+      'https://pickyour.ai/catalog/vector-database/demo~vector_database~vectorstore',
+    );
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(
+      'https://pickyour.ai/catalog/vector-database/demo~vector_database~vectorstore',
+    );
+  });
+
+  it('describes the sharing image to link previews', () => {
+    const content = (selector: string) =>
+      document.head.querySelector(selector)?.getAttribute('content');
+    const jpeg = readFileSync(resolve(ROOT, 'public/og-card.jpg'));
+    const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+    expect(content('meta[property="og:image:width"]')).toBe(String(jpeg.readUInt16BE(frame + 7)));
+    expect(content('meta[property="og:image:height"]')).toBe(String(jpeg.readUInt16BE(frame + 5)));
+    expect(content('meta[property="og:site_name"]')).toBe(SITE_NAME);
+    expect(content('meta[name="twitter:image"]')).toBe(content('meta[property="og:image"]'));
+    expect(content('meta[name="twitter:image:alt"]')).toBe(
+      content('meta[property="og:image:alt"]'),
     );
   });
 

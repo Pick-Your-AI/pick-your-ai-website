@@ -18,7 +18,7 @@ change that breaks one of them fails `npm test`.
 | `/llms-full.txt` | `public/llms-full.txt`                                | Expanded guidance: what each source means, publication limits and the full external-text rules.                                   |
 | `/version.json`  | `scripts/version-plugin.ts` (generated at build time) | Deployed commit, data mode and contract source revision.                                                                          |
 
-Both text files are maintained by hand and copied unchanged by the static build. They are not
+The website team maintains both guides and the static build copies them unchanged. They are not
 catalog exports and advertise no catalog, rules or measurement JSON. Pipeline-generated discovery
 files remain Data Quality #9 work.
 
@@ -28,7 +28,9 @@ The guides must keep pointing at the same pins as the rest of the repository:
   `contractVersion`);
 - the Knowledge-Base dictionary commit that `AGENTS.md`, `INDEX.md` and `GLOSSARY.md` use.
 
-When either pin moves, update `public/llms.txt` and `public/llms-full.txt` in the same pull request.
+Use the [dictionary update command](../CONTRIBUTING.md#updating-the-vocabulary) to refresh the
+citations in all five files. When the research pin moves, update `public/llms.txt` and
+`public/llms-full.txt` in the same pull request.
 The unit test fails until they agree. The contract-change steps in `CONTRIBUTING.md` and
 `docs/DATA_INTEGRATION.md` §6 include this.
 

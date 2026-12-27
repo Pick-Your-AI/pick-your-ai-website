@@ -15,7 +15,7 @@ Vite 8 · React 19 · TypeScript 6 (strict, `noUncheckedIndexedAccess`) · plain
 | Layer             | Path                                                     | Responsibility                                                                                                                                                                        |
 | ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Presentation      | `src/pages`, `src/features/*`, `src/components`          | Pages, builder UI, catalog UI, primitives (`status.tsx`, `feedback.tsx`, `layout.tsx`, `icon.tsx`) and the view helpers `lib/layers.ts`, `lib/item-cost.ts`, `lib/compat.ts`          |
-| Application       | `src/app`                                                | Routing, `BuilderProvider` (current draft, commit, persistence, invalidation), TanStack Query hooks keyed by build id and revision                                                    |
+| Application       | `src/app`                                                | Routing, `BuilderProvider` (current draft, commit, persistence, invalidation), TanStack Query hooks keyed by build ID and revision with a separate key for each shared preview        |
 | Domain / contract | `src/contracts`, `src/domain`                            | Generated types and validators, registry, baseline graph and ruleset, evaluator (port of `reference/evaluate.py`), activation, invalidation, build operations, cost, freshness, share |
 | Data access       | `src/data`                                               | Provider interfaces (`types.ts`), HTTP client and providers, local build repository, configuration (`config.ts`), `DataError`                                                         |
 | Fixtures          | `src/data/fixture`                                       | Synthetic catalog, pricebook, starter stacks, fixture providers                                                                                                                       |
@@ -42,7 +42,7 @@ user action (Add / Replace / Configure / Remove / Objectives)
   → current-report aria-live announcement: "Revision N evaluated: X failing, Y unknown"
 ```
 
-Build-derived results are keyed by `(build id, revision)`, and evaluation also includes the admitted immutable cost and resource evidence IDs. Late or replacement evidence triggers reevaluation. The query layer excludes evidence from another build or revision and marks previous reports as stale. The builder withholds previous findings, summary outcomes, counts, readiness and screen-reader announcements until the current report is available.
+The keys above apply to drafts. For a shared link or file, `useBuildAnalysis` also scopes all three queries to the decoded preview. For example, the cost key is `['cost', 'preview', previewKey, id, rev]`. Evaluation also includes the admitted immutable cost and resource evidence IDs. Late or replacement evidence triggers reevaluation. The query layer excludes evidence from another build or revision and marks previous reports as stale. The builder withholds previous findings, summary outcomes, counts, readiness and screen-reader announcements until the current report is available.
 
 ## Contracts and versioning
 
@@ -56,7 +56,7 @@ The website does **not** own compatibility policy. `src/domain/evaluator.ts` int
 
 ## State management
 
-- **Server/data state** lives in TanStack Query. Catalog, graph, ruleset and pricebook use `staleTime: Infinity` because they are immutable. Build-derived queries are keyed by revision.
+- **Server/data state** lives in TanStack Query. Catalog, graph, ruleset and pricebook use `staleTime: Infinity` because they are immutable. Two shared builds can have the same ID and revision but different selections. Each preview starts without the previous preview’s pricing, capacity or compatibility results. Its cache key stays local to the page. Providers receive the original build ID and revision.
 - **Current draft** lives in `BuilderProvider` (React state). The `pyai.currentBuildId` key points at the draft in `LocalBuildRepository` (`pyai.build.<id>`, `pyai.builds.index`).
 - **Saved-build admission** binds each stored head to its requested browser key before reads, listing or revision checks. Foreign or malformed records remain untouched on save, including unconditional saves; My Builds retains their original identity as an unreadable entry. Unreadable indexes are reported instead of replaced with an empty list, and saves/removals read the index before mutating records.
 - **Save acknowledgements** advance the HTTP revision queue after response identity/revision validation even if browser bookkeeping fails. Transient `BuildSaveResult.cacheWarning` diagnostics are displayed in the builder and cleared after a successful cache update; acknowledged duplicates remain available for recovery JSON export on My Builds. HTTP failures and local-only storage failures still reject. Multi-key browser writes are not transactional.

@@ -3,6 +3,7 @@
  * when a build is locked to a ruleset or dependency graph other than the one this site uses.
  */
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ import { createDraft } from '../../src/domain/build';
 import { buildStaleness } from '../../src/domain/freshness';
 import { decodeShareFragment, encodeShareFragment, importBuild } from '../../src/domain/share';
 import SharedBuildPage from '../../src/pages/SharedBuildPage';
-import { apiChat, BY_ID, CATALOG, item, NOW } from './scenarios';
+import { apiChat, BY_ID, CATALOG, contradictory, item, NOW } from './scenarios';
 
 vi.mock('../../src/app/builder-context', () => ({ useBuilder: vi.fn() }));
 
@@ -95,7 +96,7 @@ describe('import structure checks', () => {
   });
 });
 
-describe('lock mismatches', () => {
+describe('shared build previews', () => {
   const site = { ruleset: BASELINE_RULESET, graph: BASELINE_GRAPH };
 
   it('reports nothing when the build is locked to the site ruleset and graph', () => {
@@ -156,6 +157,26 @@ describe('lock mismatches', () => {
       client.clear();
     };
   }
+
+  it('checks the selected file even when its ID and revision match the link', async () => {
+    const original = apiChat();
+    const revised = contradictory();
+    expect(revised).toMatchObject({ id: original.id, revision: original.revision });
+    const done = renderShared(original);
+    const cost = () => screen.getByRole('region', { name: 'Estimated cost' });
+    await screen.findByText('No failing or unknown checks in this revision.');
+    const originalCost = cost().textContent;
+
+    const file = new File([JSON.stringify(revised)], 'revised.json', { type: 'application/json' });
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+    await screen.findByText('2 failing checks');
+    expect(cost()).toHaveTextContent('No metered costs');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close file preview' }));
+    await screen.findByText('No failing or unknown checks in this revision.');
+    expect(cost().textContent).toBe(originalCost);
+    done();
+  });
 
   it('warns on the shared page when the link is locked to another ruleset', async () => {
     const done = renderShared(lockedToOther());
