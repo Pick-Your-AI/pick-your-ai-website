@@ -187,7 +187,7 @@ export default function BuildSummaryPage() {
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incomplete ?? undefined}
-            synthetic={isSyntheticPricebook(build.locks.pricebook_id)}
+            synthetic={isSyntheticPricebook(cost?.pricebook_id ?? build.locks.pricebook_id)}
             gap={gap}
           />
         </div>

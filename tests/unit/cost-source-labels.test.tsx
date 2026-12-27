@@ -3,7 +3,7 @@
  * (review of 1e3a520 on PR #343): a sourced pricebook is not "synthetic demo" data.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { useBuilder } from '../../src/app/builder-context';
@@ -24,12 +24,15 @@ const SOURCED = 'prices.pilot.1';
 
 describe.each(['summary', 'shared'] as const)('%s cost labels', (page) => {
   it.each([
-    [DEMO_PRICEBOOK.id, true],
-    [SOURCED, false],
-  ])('follow pricebook %s', async (pricebookId, synthetic) => {
+    [DEMO_PRICEBOOK.id, true, true],
+    [SOURCED, false, true],
+    // The lock is optional; the estimate still names the pricebook that priced it.
+    [SOURCED, false, false],
+  ])('follow pricebook %s (synthetic: %s, locked: %s)', async (pricebookId, synthetic, locked) => {
     await validatorsReady;
     const original = apiChat();
     const build = { ...original, locks: { ...original.locks, pricebook_id: pricebookId } };
+    if (!locked) delete (build.locks as { pricebook_id?: string }).pricebook_id;
     const providers = createFixtureProviders({ now: () => NOW });
     const estimate = await providers.pricing.estimate(original);
     vi.spyOn(providers.pricing, 'estimate').mockResolvedValue({
@@ -63,7 +66,9 @@ describe.each(['summary', 'shared'] as const)('%s cost labels', (page) => {
       expect(stack).toHaveTextContent('Estimates are synthetic demo data');
       expect(await screen.findByText(/Synthetic demo prices/)).toBeInTheDocument();
     } else {
-      expect(stack).toHaveTextContent('Estimates use the configured pricebook');
+      await waitFor(() =>
+        expect(stack).toHaveTextContent('Estimates use the configured pricebook'),
+      );
       if (page === 'summary')
         expect(await screen.findByText(/Prices from pricebook prices\.pilot\.1/)).toBeVisible();
       expect(screen.queryByText(/Synthetic demo prices/)).not.toBeInTheDocument();

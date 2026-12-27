@@ -290,7 +290,7 @@ function SharedPreview({
           conflicts={report?.summary.failed ?? 0}
           unknown={report?.summary.unknown ?? 0}
           incomplete={incomplete ?? undefined}
-          synthetic={isSyntheticPricebook(build.locks.pricebook_id)}
+          synthetic={isSyntheticPricebook(cost?.pricebook_id ?? build.locks.pricebook_id)}
           gap={gap}
         />
       </div>
@@ -426,7 +426,7 @@ function SharedPreview({
           <>
             <p className="summary-headline">{headline.text}</p>
             <p>{headline.detail}</p>
-            {isSyntheticPricebook(build.locks.pricebook_id) ? (
+            {isSyntheticPricebook(cost?.pricebook_id ?? build.locks.pricebook_id) ? (
               <p className="severity severity-warning">Synthetic demo prices — not a quote.</p>
             ) : null}
           </>
