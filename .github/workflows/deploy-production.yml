@@ -26,11 +26,11 @@ on:
 permissions:
   contents: read
 
-# Whole runs (CI included) go through one at a time, so a run whose CI finishes late cannot
-# activate an older commit after a newer one. `queue: max` keeps every pending run (up to 100)
-# waiting instead of letting a newer run cancel an older pending one, so a pending rollback is
-# not dropped. Pending runs start in the order they reached the lock, which is not necessarily
-# the order they were dispatched. `queue: max` requires `cancel-in-progress: false`.
+# Whole runs (CI included) go through one at a time. `queue: max` keeps every pending run (up to
+# 100) waiting instead of letting a newer run cancel an older pending one, so a pending rollback
+# is not dropped. Pending runs start in the order they reached the lock, which is not necessarily
+# the order they were dispatched, so the step "Refuse to replace a newer live release" is what
+# keeps an older commit from going live. `queue: max` requires `cancel-in-progress: false`.
 # Separate from the job-level `production` group, which also covers rollbacks.
 concurrency:
   group: deploy-production-runs
@@ -132,21 +132,31 @@ jobs:
         run: ssh pyai-prod 'bash -s' -- validate "$SHA" < scripts/deploy/remote-release.sh
 
       - name: Refuse to replace a newer live release
+        id: order
         run: |
           set -euo pipefail
           status="$(ssh pyai-prod 'bash -s' -- status < scripts/deploy/remote-release.sh)"
-          # `status` always prints a `current=` line (empty when nothing is live yet). A missing
-          # line means unexpected output, so fail rather than treat it as "nothing live".
-          if ! grep -q '^current=' <<<"$status"; then
-            echo "::error title=Live release unknown::status output has no current= line; refusing to continue without knowing what is live."
+          # The host's shell profile may print lines of its own, so look for `current=` in all of them.
+          live="$(sed -n 's/^current=//p' <<<"$status")"
+          # It is empty before the first deploy, but also when the release state was lost. Only the
+          # docroot listing at the end of `status` tells them apart: nothing but the preserved paths.
+          docroot="$(sed -n '/^docroot:$/,$p' <<<"$status" | grep -vxE '\.well-known|cgi-bin' || true)"
+          known=no
+          if [[ "$live" =~ ^[0-9a-f]{40}$ ]]; then known=yes; fi
+          if grep -qx 'current=' <<<"$status" && [ "$live$docroot" = 'docroot:' ]; then known=yes; fi
+          if [ "$known" = no ]; then
+            echo "::error title=Live release unknown::The host does not say which release is live, and its docroot is not empty or was not listed. Not activating, because an older commit could replace a newer one; production docroot is unchanged. See this step in docs/operations/troubleshooting.md."
             exit 1
           fi
-          live="$(sed -n '1s/^current=//p' <<<"$status")"
           git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
           bash scripts/deploy/check-not-older.sh "$SHA" "$live"
+          echo "live=${live:-none}" >>"$GITHUB_OUTPUT"
 
       - name: Activate
         id: activate
+        env:
+          # `<sha>@<live>`: the host refuses if another release went live after the check above.
+          SHA: ${{ github.sha }}@${{ steps.order.outputs.live }}
         run: |
           set -o pipefail
           rc=0
