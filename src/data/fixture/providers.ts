@@ -1,7 +1,7 @@
 /*
  * Fixture providers: synthetic, schema-validated data served in-browser. They exercise the same
- * interfaces and validation paths as the HTTP providers, with a small simulated latency so loading
- * states are real.
+ * interfaces and validation paths as the HTTP providers. `latencyMs` adds a simulated latency so
+ * loading states can be seen; `config.ts` sets it on the dev server only.
  */
 import type {
   BuildSnapshot,

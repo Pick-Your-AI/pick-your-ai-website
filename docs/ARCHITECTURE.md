@@ -21,7 +21,7 @@ Vite 8 · React 19 · TypeScript 6 (strict, `noUncheckedIndexedAccess`) · plain
 | Fixtures          | `src/data/fixture`                                       | Synthetic catalog, pricebook, starter stacks, fixture providers                                                                                                                       |
 | Infrastructure    | `scripts/`, `.github/workflows/ci.yml`, `vite.config.ts` | Contract vendoring and verification, type generation, `version.json`, CI                                                                                                              |
 
-The presentation layer imports provider _interfaces_ only, through `useData()`. Switching `VITE_DATA_MODE` swaps implementations without touching any page.
+The presentation layer imports provider _interfaces_ only, through `useData()`. Switching `VITE_DATA_MODE` swaps implementations without touching any page. The fixture providers add a 120 ms simulated latency on the dev server only, so loading states can be seen while developing; a production build resolves fixture data without it.
 
 The builder route includes a small loading shell in the initial bundle so its heading can paint before the editor, forms and schema metadata load. The editor remains lazy-loaded behind Suspense, and the same shell covers pending build data. Its parts-list styles load with the shell; other page content remains route-split.
 
@@ -67,7 +67,7 @@ The website does **not** own compatibility policy. `src/domain/evaluator.ts` int
 
 ## Routes (sitemap)
 
-`/` · `/builder` · `/catalog` · `/catalog/:kind` · `/catalog/:kind/:item` · `/compare` · `/summary` · `/builds` · `/shared` · `/methodology` · `/about` · `/legal` · `*` (404). All routes are lazy-loaded.
+`/` · `/builder` · `/catalog` · `/catalog/:kind` · `/catalog/:kind/:item` · `/compare` · `/templates` · `/summary` · `/builds` · `/shared` · `/methodology` · `/about` · `/team` · `/legal` · `/ascii-study` · `*` (404). The home page and the builder's loading shell are in the entry bundle; every other route is lazy-loaded.
 
 ## Build output
 

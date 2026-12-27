@@ -126,6 +126,25 @@ describe('fixture and HTTP providers are interchangeable', () => {
     expect(() => createProviders({ VITE_DATA_MODE: 'live' })).toThrow(DataConfigError);
     expect(() => createProviders({ VITE_DATA_MODE: 'http' })).toThrow(/VITE_API_BASE_URL/);
   });
+
+  it('fixture data waits for the simulated latency on the dev server only', async () => {
+    vi.useFakeTimers();
+    try {
+      const settledAfterMicrotasks = async (env: Parameters<typeof createProviders>[0]) => {
+        let settled = false;
+        void createProviders(env)
+          .catalog.getSnapshot()
+          .then(() => (settled = true));
+        await vi.advanceTimersByTimeAsync(0);
+        return settled;
+      };
+      expect(await settledAfterMicrotasks({})).toBe(true);
+      expect(await settledAfterMicrotasks({ DEV: false })).toBe(true);
+      expect(await settledAfterMicrotasks({ DEV: true })).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('malformed API responses', () => {

@@ -5,6 +5,7 @@
  *   VITE_CATALOG_SNAPSHOT catalog snapshot id to load                    (http mode)
  *   VITE_PRICEBOOK_ID     pricebook id                                    (http mode, optional)
  *   VITE_BUILD_STORE      local (default) | http — where builds are saved
+ *   DEV                   set by Vite: the dev server gets the fixture providers' simulated latency
  */
 import { createFixtureProviders } from './fixture/providers';
 import { createHttpProviders } from './http/providers';
@@ -16,13 +17,16 @@ export interface DataEnv {
   VITE_CATALOG_SNAPSHOT?: string;
   VITE_PRICEBOOK_ID?: string;
   VITE_BUILD_STORE?: string;
+  DEV?: boolean;
 }
 
 export class DataConfigError extends Error {}
 
 export function createProviders(env: DataEnv): DataProviders {
   const mode = env.VITE_DATA_MODE || 'fixture';
-  if (mode === 'fixture') return createFixtureProviders({ latencyMs: 120 });
+  // The delay exists to make loading states visible while developing. A production build would
+  // only make every visitor wait for data that is already in the bundle.
+  if (mode === 'fixture') return createFixtureProviders({ latencyMs: env.DEV ? 120 : 0 });
   if (mode !== 'http')
     throw new DataConfigError(`VITE_DATA_MODE must be "fixture" or "http", got "${mode}".`);
   if (!env.VITE_API_BASE_URL)

@@ -86,6 +86,7 @@ test('study navigation preserves the main design and starts a blank build explic
 }) => {
   await page.goto('/');
   const heading = page.getByRole('heading', { level: 1 });
+  const homeHeading = (await heading.textContent()) ?? '';
   const before = await heading.evaluate((element) => {
     const style = getComputedStyle(element);
     return { font: style.fontFamily, size: style.fontSize, color: style.color };
@@ -105,7 +106,9 @@ test('study navigation preserves the main design and starts a blank build explic
   // Client navigation keeps lazy CSS loaded: it must still have no effect outside the study.
   await page.locator('header a.brand').click();
   await expect(page).toHaveURL(/\/$/);
-  const after = await page.getByRole('heading', { level: 1 }).evaluate((element) => {
+  // The address changes before the home page is drawn: wait for its heading, not the builder's.
+  await expect(heading).toHaveText(homeHeading);
+  const after = await heading.evaluate((element) => {
     const style = getComputedStyle(element);
     return { font: style.fontFamily, size: style.fontSize, color: style.color };
   });
