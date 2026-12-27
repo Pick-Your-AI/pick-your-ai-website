@@ -110,6 +110,10 @@ describe('decimal formatting and rounding', () => {
     expect(multiplyDecimals('1.5', '1', 0)).toBe('2');
     expect(multiplyDecimals('0', '1', 2)).toBe('0.00');
   });
+
+  it('rounds the addDecimals total half-up once instead of rounding each value', () => {
+    expect(addDecimals(['0.001', '0.004'], 2)).toBe('0.01');
+  });
 });
 
 describe('cost estimate with schema-valid huge settings', () => {
