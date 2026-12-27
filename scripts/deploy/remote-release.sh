@@ -6,8 +6,9 @@
 #   ~/pickyour-releases/<sha>/          one immutable copy of dist/ per commit
 #   ~/pickyour-releases/.state/current  sha of the active release
 #   ~/pickyour-releases/.state/previous sha that was active before it (rollback target)
-#   ~/pickyour-releases/.state/restore  sha that was live when the last activation started
-#   ~/pickyour-releases/.state/restore-id  id of the activation that wrote .state/restore
+#   ~/pickyour-releases/.state/restore  sha that was live when the last activation started, or `none`
+#                                       if it was a first deploy into an empty docroot
+#   ~/pickyour-releases/.state/restore-id  id of the activation that wrote .state/restore, then what it wrote
 #   ~/pickyour-releases/.state/log      append-only activation log
 #   ~/pickyour-releases/backups/        tarball of the docroot taken before each activation
 #   ~/.deploy.lock                      shared GoDaddy host deploy lock (acquired first)
@@ -39,6 +40,8 @@ die() { echo "remote-release: $*" >&2; exit 1; }
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >>"$STATE/log"; echo "$*"; }
 need_sha() { [[ "${1:-}" =~ ^[0-9a-f]{40}$ ]] || die "expected a full 40-char commit sha, got '${1:-}'"; }
 check_id() { [[ "${1:-}" =~ ^[0-9A-Za-z._-]{0,64}$ ]] || die "invalid activation id '${1:-}'"; }
+# Write a state file by renaming a finished copy over it: a killed run or a full disk cannot empty it.
+put_state() { printf '%s\n' "$2" >"$STATE/$1.tmp" && mv -f "$STATE/$1.tmp" "$STATE/$1"; }
 
 # Safety rails: refuse to run against anything but the addon docroot.
 [[ "$DOCROOT" == "$HOME/public_html/pickyour.ai" ]] || die "unexpected docroot $DOCROOT"
@@ -52,6 +55,14 @@ acquire_locks() {
   mkdir -p "$STATE" "$BACKUPS"
   exec 9>"$LOCK"
   flock -w 300 9 || die "timed out waiting for release lock"
+}
+
+# Nothing in the docroot but the preserved paths. If it can't be listed, it does not count as empty.
+docroot_is_empty() {
+  local found p
+  found="$(ls -A "$DOCROOT")" || return 1
+  for p in "${PRESERVE[@]}"; do found="$(grep -vxF -e "$p" <<<"$found" || true)"; done
+  [ -z "$found" ]
 }
 
 sync_into_docroot() {
@@ -130,8 +141,11 @@ case "$cmd" in
     cur="$(cat "$STATE/current" 2>/dev/null || true)"
     # Record what is live *before* touching the docroot, so `restore` returns to it even if
     # this activation dies halfway through. The id ties the restore point to this activation.
-    echo "$cur" >"$STATE/restore"
-    echo "$id" >"$STATE/restore-id"
+    # `none` is only written for an empty docroot: `current` is also empty when it was lost.
+    target="$cur"
+    if [ -z "$cur" ] && docroot_is_empty; then target=none; fi
+    put_state restore "$target"
+    put_state restore-id "$id $target"
     echo "restore-target-recorded"
     backup_docroot
     if [ "$cur" != "$sha" ]; then echo "$cur" >"$STATE/previous"; fi
@@ -146,16 +160,22 @@ case "$cmd" in
     id="${1:-}"; check_id "$id"
     target="$(cat "$STATE/restore" 2>/dev/null || true)"
     failed="$(cat "$STATE/current" 2>/dev/null || true)"
-    if [ -n "$id" ] && [ "$id" != "$(cat "$STATE/restore-id" 2>/dev/null || true)" ]; then
+    owner="$(cat "$STATE/restore-id" 2>/dev/null || true)"
+    if [ -n "$id" ] && [ "$id" != "${owner%% *}" ]; then
       # That activation never got as far as recording a restore point, so it did not touch the
       # docroot: the restore point on file belongs to an earlier activation and is stale.
       log "restore skipped: activation $id recorded no restore point; ${failed:-nothing} stays live"
       exit 0
     fi
-    if [ -n "$target" ] && [ ! -d "$RELEASES/$target" ]; then
+    # A lost or damaged value must not read as "nothing was live", and with an id it must be the
+    # value that activation recorded, not one that a later activation left behind.
+    if ! [[ "$target" =~ ^(none|[0-9a-f]{40})$ ]] || { [ -n "$id" ] && [ "$owner" != "$id $target" ]; }; then
+      die "no usable restore point on the host (missing, damaged or not matching the activation id); docroot left as is (${failed:-none}). Roll back by sha instead: docs/operations/backup-and-rollback.md"
+    fi
+    if [ "$target" != none ] && [ ! -d "$RELEASES/$target" ]; then
       die "restore target $target is no longer on the host; docroot left as is (${failed:-none})"
     fi
-    if [ -n "$target" ]; then
+    if [ "$target" != none ]; then
       validate "$target" >/dev/null
       sync_into_docroot "$RELEASES/$target"
       echo "$target" >"$STATE/current"

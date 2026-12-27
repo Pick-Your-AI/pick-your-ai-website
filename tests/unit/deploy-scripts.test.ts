@@ -60,7 +60,7 @@ describe('deploy scripts and workflow (#478)', () => {
     const activateMatch = script.match(/^\s*activate\)\n([\s\S]*?)^\s*;;/m);
     expect(activateMatch).not.toBeNull();
     const body = activateMatch?.[1] ?? '';
-    const restoreWriteIdx = body.indexOf('echo "$cur" >"$STATE/restore"');
+    const restoreWriteIdx = body.indexOf('put_state restore "$target"');
     const markerIdx = body.indexOf('echo "restore-target-recorded"');
     expect(restoreWriteIdx).toBeGreaterThan(-1);
     expect(markerIdx).toBeGreaterThan(restoreWriteIdx);
