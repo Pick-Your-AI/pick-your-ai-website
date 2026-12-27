@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -33,6 +33,12 @@ async function host() {
   await mkdir(bin, { recursive: true });
   await writeFile(join(bin, 'rsync'), FAKE_RSYNC);
   await chmod(join(bin, 'rsync'), 0o755);
+  // macOS has no flock and its stat takes other options. Linux always runs the real ones.
+  if (process.platform === 'darwin') {
+    const tools = { flock: 'exit 0', stat: 'exec /usr/bin/stat -f %Lp "$3"' };
+    for (const [name, body] of Object.entries(tools))
+      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  }
   await mkdir(join(docroot, '.well-known'), { recursive: true });
   await mkdir(join(docroot, 'cgi-bin'));
   const env = { HOME: home, PATH: `${bin}:${process.env.PATH}` };
@@ -58,7 +64,7 @@ async function host() {
         dataMode: 'fixture',
       }),
     );
-    if (mtime) spawnSync('touch', ['-d', mtime, dir]);
+    if (mtime) await utimes(dir, new Date(mtime), new Date(mtime));
   };
   const live = async () => JSON.parse(await readFile(join(docroot, 'version.json'), 'utf8')).commit;
   const state = async (name) => (await readFile(join(releases, '.state', name), 'utf8')).trim();
@@ -133,8 +139,107 @@ test('restore on a first-ever deploy still returns to the empty docroot', async 
   try {
     await h.release(A);
     h.ok(h.rr('activate', A, 'run-0'));
+    assert.equal(await h.state('restore'), 'none');
     h.ok(h.rr('restore', 'run-0'));
     assert.deepEqual((await readdir(h.docroot)).sort(), ['.well-known', 'cgi-bin']);
+  } finally {
+    await rm(h.home, { recursive: true, force: true });
+  }
+});
+
+test('restore refuses a lost or damaged restore point instead of emptying the site', async () => {
+  const h = await host();
+  try {
+    for (const [i, sha] of [A, B].entries()) {
+      await h.release(sha);
+      h.ok(h.rr('activate', sha, `run-${i}`));
+    }
+    const refuses = async (why) => {
+      for (const args of [['restore', 'run-1'], ['restore']]) {
+        const r = h.rr(...args);
+        assert.equal(r.status, 1, `${why}: ${r.stdout}`);
+        assert.match(r.stderr, /no usable restore point/);
+        assert.equal(await h.live(), B);
+        assert.equal(await h.state('current'), B);
+      }
+    };
+    const file = join(h.releases, '.state/restore');
+    await rm(file);
+    await refuses('missing');
+    for (const damaged of ['', '\n', A.slice(0, 20)]) {
+      await writeFile(file, damaged);
+      await refuses(JSON.stringify(damaged));
+    }
+    // A record written before activation ids existed: a plain sha and no restore-id.
+    await writeFile(file, `${A}\n`);
+    await rm(join(h.releases, '.state/restore-id'));
+    h.ok(h.rr('restore'));
+    assert.equal(await h.live(), A);
+  } finally {
+    await rm(h.home, { recursive: true, force: true });
+  }
+});
+
+test('losing track of the live release is not recorded as a first deploy', async () => {
+  const h = await host();
+  try {
+    await h.release(A);
+    h.ok(h.rr('activate', A, 'run-0'));
+    await writeFile(join(h.releases, '.state/current'), '');
+    // The activation itself still works, so a rollback is never blocked.
+    await h.release(B);
+    h.ok(h.rr('activate', B, 'run-1'));
+    for (const args of [['restore', 'run-1'], ['restore']]) {
+      const r = h.rr(...args);
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stderr, /no usable restore point/);
+      assert.equal(await h.live(), B);
+    }
+  } finally {
+    await rm(h.home, { recursive: true, force: true });
+  }
+});
+
+test('an activation killed while it records the restore point leaves no mixed pair', async () => {
+  const h = await host();
+  try {
+    for (const [i, sha] of [A, B].entries()) {
+      await h.release(sha);
+      h.ok(h.rr('activate', sha, `run-${i}`));
+    }
+    // This mv kills the script as soon as the first of the two state files is replaced.
+    const mv = join(h.home, 'bin/mv');
+    await writeFile(mv, '#!/bin/sh\n/bin/mv "$@"\nkill -9 $PPID\n', { mode: 0o755 });
+    await h.release(C);
+    const killed = h.rr('activate', C, 'run-2');
+    assert.equal(killed.signal, 'SIGKILL', killed.stdout);
+    await rm(mv);
+    // The new target must not pass for the one run-1 recorded, and run-2 never touched the site.
+    const older = h.rr('restore', 'run-1');
+    assert.equal(older.status, 1, older.stdout);
+    assert.match(older.stderr, /no usable restore point/);
+    const own = h.rr('restore', 'run-2');
+    h.ok(own);
+    assert.match(own.stdout, /restore skipped/);
+    // By hand it goes back to what was live when run-2 started, not one release further.
+    h.ok(h.rr('restore'));
+    assert.equal(await h.live(), B);
+  } finally {
+    await rm(h.home, { recursive: true, force: true });
+  }
+});
+
+test('an activation id that looks like an option is recorded and restored', async () => {
+  const h = await host();
+  try {
+    await h.release(A);
+    h.ok(h.rr('activate', A, 'run-0'));
+    await h.release(B);
+    for (const id of ['-n', '-e']) {
+      h.ok(h.rr('activate', B, id));
+      h.ok(h.rr('restore', id));
+      assert.equal(await h.live(), A, id);
+    }
   } finally {
     await rm(h.home, { recursive: true, force: true });
   }
