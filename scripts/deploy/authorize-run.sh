@@ -21,10 +21,12 @@ if [ "$EVENT_NAME" = push ] && [ "$RUN_ATTEMPT" = 1 ] && [ "$TRIGGERING_ACTOR" =
   why="first attempt of push to main by $ACTOR"
 else
   listed=no
+  # Works on Bash 3.2 too, which macOS ships: no ${login,,}, and `:-` keeps an empty list valid.
+  shopt -s nocasematch
   IFS=',' read -r -a logins <<<"${DEPLOY_DISPATCHERS:-}"
-  for login in "${logins[@]}"; do
+  for login in "${logins[@]:-}"; do
     login="${login//[[:space:]]/}"
-    if [ -n "$login" ] && [ "${login,,}" = "${TRIGGERING_ACTOR,,}" ]; then listed=yes; fi
+    if [[ -n "$login" && "$login" == "$TRIGGERING_ACTOR" ]]; then listed=yes; fi
   done
   [ "$listed" = yes ] || fail "$TRIGGERING_ACTOR is not in the DEPLOY_DISPATCHERS repository variable, so this $EVENT_NAME run (attempt $RUN_ATTEMPT) may not deploy or roll back. Nothing was deployed or rolled back. Ask a repository admin to add the login, then run it again."
   why="$TRIGGERING_ACTOR is in DEPLOY_DISPATCHERS"
