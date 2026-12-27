@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { checkContractInventory } from '../../scripts/check-contract-inventory.mjs';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
@@ -109,6 +110,22 @@ describe('contract generator inventory (#450)', () => {
     ]);
     expect(ownership.contractsReviewOwners).toBe('@CompleteDotTech');
     expect(ownership.defaultReviewOwners).toContain('@Pick-Your-AI/lead-maintainers-main-website');
+  });
+
+  // Dependabot cannot edit the inventory, so a pinned tool in a shared group would block that whole group.
+  it('keeps every pinned tool in its own Dependabot group', () => {
+    const { tooling } = readJsonFrom(repository, INVENTORY_FILE) as {
+      tooling: { dependencies: object; devDependencies: object };
+    };
+    const runtime = Object.keys(tooling.dependencies);
+    const dev = Object.keys(tooling.devDependencies);
+    const dependabot = parse(readFileSync(join(repository, '.github/dependabot.yml'), 'utf8'));
+
+    expect(dependabot.updates[0].groups).toMatchObject({
+      'contract-tooling': { patterns: [...runtime, ...dev] },
+      'dev-tooling': { 'exclude-patterns': dev },
+      runtime: { 'exclude-patterns': runtime },
+    });
   });
 
   it('fails when the generator is absent', () => {

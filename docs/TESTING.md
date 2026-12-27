@@ -38,7 +38,7 @@ inventory ([issue #450](https://github.com/Pick-Your-AI/pick-your-ai-website/iss
   `package-lock.json` lockfile v3 on Node `>=22`, `.nvmrc` `22`, CI
   `NODE_VERSION: '22'`).
 - **Locked tooling:** `json-schema-to-typescript@16.0.0`, `ajv@8.20.0`,
-  `ajv-formats@3.0.1`, and `prettier@3.10.2` (generator inline Prettier options
+  `ajv-formats@3.0.1`, and `prettier@3.10.3` (generator inline Prettier options
   `singleQuote: true`, `printWidth: 100`, parser `typescript`;
   `src/contracts/generated` excluded in `.prettierignore` and
   `eslint.config.js`).
