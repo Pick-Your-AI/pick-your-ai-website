@@ -918,6 +918,30 @@ html.light .modal .btn-primary {
 .component-card.selected .card-select {
   color: var(--on-accent);
 }
+/* The mock lightens a primary button on hover. The light theme's label is white, so there the hover
+   darkens instead; the always-dark blocks keep the mock's hover with their dark ink. */
+html.light
+  .btn-primary:not(:is(.builder-shell, .preview-panel, .rule-board, .modal) .btn-primary):hover {
+  background: var(--palette-green-800);
+  border-color: var(--palette-green-800);
+}
+/* Saved-build actions: the mock's dark tiles sit on a light strip in the light theme, and its hover
+   colour is the accent, which is also the "Open build" fill. */
+html.light .saved-card-actions button {
+  background: var(--color-surface);
+}
+.saved-card-actions .open,
+.saved-card-actions .open:hover,
+html.light .saved-card-actions .open {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* A field's edge is how it is found (WCAG 1.4.11), so it uses the kit's strong border tone. */
+.control-input,
+html.light .control-input,
+.form-select {
+  border-color: var(--color-border-strong);
+}
 
 /* Theme-following text inside cards, so the always-dark builder and the light pages both pass. */
 .component-card p,
