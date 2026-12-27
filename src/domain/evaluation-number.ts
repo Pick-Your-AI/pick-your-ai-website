@@ -23,8 +23,12 @@ export class EvaluationNumber {
   static from(value: unknown): EvaluationNumber | null {
     if (EvaluationNumber.is(value)) return value;
     let text: string;
-    if (typeof value === 'number' && Number.isFinite(value)) text = String(value);
-    else if (typeof value === 'string' && DECIMAL_STRING.test(value)) text = value;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      text = String(value);
+      // String() rounds large whole numbers: 2 ** 56 prints as 72057594037927940. BigInt() does
+      // not. From 1e21 on the text has an exponent, and Python reads such a number as a float.
+      if (/^-?\d+$/.test(text)) text = String(BigInt(value));
+    } else if (typeof value === 'string' && DECIMAL_STRING.test(value)) text = value;
     else return null;
 
     const match = NUMBER_PARTS.exec(text);

@@ -20,7 +20,9 @@ allowed context-count lists. An unrepresentable sum stays exact and does not mat
 differently rounded list member.
 
 The interpreter admits finite JavaScript numbers using their decimal spelling, including
-scientific notation. A numeric **string** still has to match the complete frozen contract
+scientific notation. Whole numbers below `1e21` use their exact value instead, because
+JavaScript rounds the spelling of large ones: `2 ** 56` is `72057594037927936` and prints as
+`72057594037927940`. A numeric **string** still has to match the complete frozen contract
 decimal format: a nonnegative integer without redundant leading zeros, optionally followed
 by one to twelve fractional digits. Thus numeric `1e-13` is supported while the strings
 `"1e-13"`, `"-1"`, and `"0.0000000000001"` remain nonnumeric. Booleans, nulls and JSON
@@ -56,6 +58,7 @@ Representative cases include:
 | `{"__scaled":"1"} > 0`                                     | Unknown         |
 | Three devices with `1e-13` GB each `> 2e-13` GB            | Pass            |
 | Context count `9007199254740991 + 2 == "9007199254740993"` | Pass            |
+| One device with `2 ** 56` GB in `[2 ** 56]`                | Pass            |
 
 These are synthetic interpreter cases. They are not real hardware specifications or price
 claims. The original published example report and all seven existing scenario comparisons
