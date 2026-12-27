@@ -14,7 +14,7 @@ ROLES = {
     "contracts": ("anthropic/claude-sonnet", r"anthropic/claude-sonnet-[0-9]+(?:-[0-9]+)*",
                   "Does the changed interface or permission contract break an existing caller? Trace one affected caller."),
     "tests": ("openai-compatible/ollama-cloud", r"openai-compatible/(?!ollama-cloud$|byok$)[^\s]+",
-              "Which existing test exercises the changed behavior, and what concrete regression case is missing?"),
+              "What concrete regression case does the change leave untested? Report only a missing case, on the added line of code or test it concerns."),
     "compatibility": ("openrouter/gemini-flash", r"openrouter/google/gemini-[0-9]+(?:\.[0-9]+)*-flash",
                       "Where do the client and server disagree about the changed protocol or serialization?"),
     "glm": ("openai-compatible/byok", r"openai-compatible/glm-[0-9][\w.:-]*",
@@ -163,24 +163,20 @@ def prepare():
     if model != os.environ["REVIEW_MODEL"]:
         raise ValueError("Unexpected model for selected role")
     if role != "lead":
-        # Send only relevant files, issue context and caller/test excerpts to each
-        # specialist. Explicit dispatch without a matching trigger uses the PR diff.
-        patches = sections(c)
-        paths = scope_for(role, patches) or list(patches)
+        # scope_for() only chooses which specialists run. Each one reads the whole
+        # change, because a file alone does not show its callers or tests.
+        diff = "".join(sections(c).values())
         material = restored(c, c["evidence_files"])
         for name in c["evidence_files"]:
             (CONTEXT.parent / name).unlink()
-        sources = material["related_sources"]
-        stems = {Path(p).stem.lower() for p in paths if len(Path(p).stem) >= 3}
-        nearby = {str(Path(p).parent) for p in paths}
-        sources = [v for v in sources if str(Path(v["path"]).parent) in nearby or any(
-            stem in json.dumps(v).lower() for stem in stems)]
-        c = {k: material[k] for k in ("repository", "pr", "head_sha", "base_sha", "diff_base", "title", "body", "issues", "evidence_limits")}
-        c.update(diff="".join(patches[p] for p in paths), files=paths, related_sources=sources,
+        c = {k: material[k] for k in ("repository", "pr", "head_sha", "base_sha", "diff_base", "title", "body", "issues",
+                                      "files", "file_inventory", "related_sources", "evidence_limits")}
+        c.update(diff=diff, evidence_files=[],
                  repository_review_focus=material.get("repository_review_focus", ""),
-                 trusted_playbooks=material.get("trusted_playbooks", []),
-                 file_inventory=[x for x in material["file_inventory"] if x["path"] in paths], evidence_files=[])
+                 trusted_playbooks=material.get("trusted_playbooks", []))
         CONTEXT.write_text(json.dumps(c, ensure_ascii=True))
+        # A specialist cannot ask for more code, so finding nothing is a finished review.
+        question += " If the evidence shows none, return verdict complete with an empty findings array, even when unchanged code such as a caller or test is not supplied."
     reports = []
     if role == "lead":
         for env_name in ("REPORT_A", "REPORT_B"):
