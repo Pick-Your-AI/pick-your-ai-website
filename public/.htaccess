@@ -74,7 +74,9 @@ AddType image/svg+xml .svg
   # Prerendered static routes (#441, #457): the build writes dist/<route>/index.html for each
   # static route. Serve it with a 200 at the slash-less URL that canonical, og:url and the sitemap
   # use, instead of mod_dir's 301 to /<route>/ (DirectorySlash is off above). A directory without
-  # its own index.html (for example /assets or /brand) is not matched and keeps the old behaviour.
+  # its own index.html (for example /assets or /brand) is not matched by this rule. Because
+  # DirectorySlash is off, a slash-less request for one no longer gets a 301 to /<dir>/; it
+  # answers 403 or 404 directly, depending on the host. Nothing links to those paths.
   RewriteCond %{REQUEST_URI} !^/assets(/|$)
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteCond %{REQUEST_FILENAME}/index.html -f
