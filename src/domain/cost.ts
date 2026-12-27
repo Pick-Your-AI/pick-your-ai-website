@@ -133,8 +133,13 @@ export function isRateWarning(message: string): boolean {
   return (
     /^no rate for /.test(message) ||
     /^rate \S+ not applicable \(/.test(message) ||
-    /^\d+ applicable rates for meter \S+ \(/.test(message)
+    isAmbiguousRateWarning(message)
   );
+}
+
+/** The last of those shapes: more than one rate applies to a meter, so none is chosen. */
+export function isAmbiguousRateWarning(message: string): boolean {
+  return /^\d+ applicable rates for meter \S+ \(/.test(message);
 }
 
 function rateApplies(

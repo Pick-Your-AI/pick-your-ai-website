@@ -168,8 +168,37 @@ describe('itemPrice aggregates every applicable meter', () => {
     const price = itemPrice(large, build, BY_ID, ambiguous);
     expect(price.partial).toBe(true);
     expect(price.note).toMatch(/Lower bound/);
-    expect(price.note).toMatch(/no applicable rate/);
-    expect(price.note).not.toMatch(/rate\.demo|at least one meter was left unpriced/);
+    expect(price.note).toMatch(/was left unpriced\. More than one demo rate applies\.$/);
+    expect(price.note).not.toMatch(/rate\.demo|no applicable rate/);
+  });
+
+  it('says more than one rate applies when overlapping rates leave an item Unknown', () => {
+    const overlapping: Pricebook = {
+      ...PRICEBOOK,
+      rates: PRICEBOOK.rates.flatMap((rate) => [rate, { ...rate, id: `${rate.id}.v2` }]),
+    };
+    const large = itemPrice(item('model', 'aurora-large'), build, BY_ID, overlapping);
+    expect(large.label).toBe('Unknown');
+    expect(large.note).toBe('More than one demo rate applies.');
+    // Two input rates apply to aurora-mini, and both of its output rates have expired.
+    const mini = itemPrice(item('model', 'aurora-mini'), build, BY_ID, overlapping);
+    expect(mini.note).toBe('No applicable demo rate. Another meter has more than one.');
+  });
+
+  it('keeps a long imported version out of the note', () => {
+    const version = `1.0.0-${'imported'.repeat(25)}`;
+    const imported = {
+      ...build,
+      selections: build.selections.map((s) => ({ ...s, catalog_item_version: version })),
+    };
+    // A metered and an included component: neither has a rate or billing problem.
+    for (const picked of [item('model', 'aurora-large'), item('context_policy', 'standard-8k')]) {
+      const price = itemPrice(picked, imported, BY_ID, PRICEBOOK);
+      expect(price.label).toBe('Unknown');
+      expect(price.note).toBe('The selected catalog version is unavailable.');
+    }
+    // The Summary lists the estimator's own warnings, which still name the version.
+    expect(estimateCost(imported, BY_ID, PRICEBOOK).warnings.join(' ')).toContain(version);
   });
 
   it('keeps the current selection settings when pricing an already selected item', () => {

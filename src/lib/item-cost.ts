@@ -18,7 +18,7 @@
  * Amounts are synthetic (see methodology → pricing).
  */
 import type { BuildSnapshot, CatalogItem, CostEstimate, Pricebook, Selection } from '../contracts';
-import { estimateCost, isRateWarning } from '../domain/cost';
+import { estimateCost, isAmbiguousRateWarning, isRateWarning } from '../domain/cost';
 import { addOrReplace, defaultSettings } from '../domain/build';
 import { addDecimals } from '../domain/decimal';
 
@@ -93,8 +93,8 @@ function linesFor(estimate: CostEstimate, selectionId: string) {
 }
 
 /**
- * Why the estimator left meters of this selection unpriced. Rate problems (no rate, or none
- * applicable) are summarised without rate ids; any other reason (no usage basis for a meter, a
+ * Why the estimator left meters of this selection unpriced. Rate problems (none applies, or more
+ * than one does) are summarised without rate ids; any other reason (no usage basis for a meter, a
  * missing setting) is the estimator's own sentence, so the row never claims a rate is missing when
  * the rate exists but nothing projects its usage.
  */
@@ -103,10 +103,11 @@ function unpricedReasons(estimate: CostEstimate, selectionId: string) {
   const own = estimate.warnings
     .filter((w) => w.startsWith(prefix))
     .map((w) => w.slice(prefix.length));
-  return {
-    noRate: own.some(isRateWarning),
-    other: [...new Set(own.filter((w) => !isRateWarning(w)))],
-  };
+  const noRate = own.some((w) => isRateWarning(w) && !isAmbiguousRateWarning(w));
+  const other = [...new Set(own.filter((w) => !isRateWarning(w)))];
+  if (own.some(isAmbiguousRateWarning))
+    other.unshift(noRate ? 'Another meter has more than one.' : 'More than one demo rate applies.');
+  return { noRate, other };
 }
 
 /** Price one item; selected=null previews fresh settings instead of an existing selection. */
@@ -128,6 +129,10 @@ export function itemPrice(
   const probe = probeBuild(item, build, catalog, selected);
   const selection = probe.selections[0];
   if (!selection) return { ...UNKNOWN, currency };
+  // An imported build can name any version, however long, so the note does not repeat it.
+  if (selection.catalog_item_version !== item.version) {
+    return { ...UNKNOWN, currency, note: 'The selected catalog version is unavailable.' };
+  }
 
   const estimate = estimateCost(probe, catalog, pricebook);
   const lines = linesFor(estimate, selection.id);
@@ -173,7 +178,7 @@ export function itemPrice(
     2,
   );
   const meters = lines.map((line) => line.meter.replace(/_/g, ' ')).join(', ');
-  // Always say a meter was left unpriced; the rate wording is only for real rate problems.
+  // Always say a meter was left unpriced; the rate wording is only for a meter without a rate.
   const unpricedWhy = [
     reasons.noRate || !reasons.other.length
       ? 'at least one meter has no applicable rate.'
