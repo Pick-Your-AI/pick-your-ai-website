@@ -3,6 +3,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,51 @@ class PrepareEvidenceTest(unittest.TestCase):
             routine.anchored_findings([{'path': 'example.py', 'line': 5}], packet)
         self.assertEqual(routine.anchored_findings([{'path': 'example.py', 'line': 6}], packet),
                          [{'path': 'example.py', 'line': 6}])
+
+    def test_tests_question_asks_only_for_missing_cases(self):
+        question = routine.ROLES['tests'][2]
+        self.assertNotIn('existing test', question)
+        self.assertIn('Report only a missing case, on the added line', question)
+
+    def test_every_reviewer_reads_the_whole_change(self):
+        files = ['src/api.py', 'docs/guide.md', 'tests/test_limits.py']
+        patches = {path: (f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n'
+                          '@@ -1 +1 @@\n-old\n+new\n') for path in files}
+        # The files that match a topic still decide only which specialists run.
+        self.assertEqual(routine.scope_for('contracts', patches), ['src/api.py'])
+        self.assertEqual(routine.scope_for('tests', patches), ['tests/test_limits.py'])
+        inventory = [{'path': path, 'changed_lines': [[1, 1]]} for path in files]
+        # This caller names a changed function, not a changed file.
+        callers = [{'path': 'web/client.py', 'lines': ['load_limits()']}]
+        for role in routine.ROLES:
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as tmp:
+                context = Path(tmp) / 'context.json'
+                packet = {
+                    'repository': 'example/repo', 'pr': 1, 'head_sha': 'a' * 40,
+                    'base_sha': 'b' * 40, 'diff_base': 'b' * 40, 'title': '', 'body': '',
+                    'issues': [], 'evidence_limits': {}, 'related_sources': callers,
+                    'files': files, 'file_inventory': inventory,
+                    'diff': ''.join(patches.values()), 'diff_parts': [], 'evidence_files': [],
+                }
+                captured = []
+                def stage(c, reports, expected_model):
+                    captured.append(copy.deepcopy(c))
+                env = {'REVIEW_LANE': role, 'REVIEW_MODEL': routine.ROLES[role][0]}
+                with patch.object(routine, 'CONTEXT', context), \
+                     patch.object(pullfrog_final, 'load_packet', return_value=packet), \
+                     patch.object(pullfrog_final, 'stage_evidence', side_effect=stage), \
+                     patch.object(routine.subprocess, 'run'), \
+                     patch.dict(os.environ, env, clear=True):
+                    routine.prepare()
+                prepared = captured[0]
+                self.assertEqual(prepared['files'], files)
+                self.assertEqual(prepared['file_inventory'], inventory)
+                self.assertEqual(prepared['related_sources'], callers)
+                self.assertEqual(re.findall(r'^diff --git a/(\S+)', prepared['diff'], re.M), files)
+                task = context.with_name('task.txt').read_text()
+                # Only the lead may still call a review incomplete over unchanged code.
+                self.assertEqual('even when unchanged code such as a caller or test is not supplied' in task,
+                                 role != 'lead')
 
     def test_split_lead_stages_embedded_line_separators_losslessly(self):
         separators = '\r\v\f\x1c\x1d\x1e\x85\u2028\u2029'
@@ -126,12 +172,10 @@ class PrepareEvidenceTest(unittest.TestCase):
                     def stage(c, reports, expected_model):
                         captured.append(copy.deepcopy(c))
                     env = {'REVIEW_LANE': role, 'REVIEW_MODEL': routine.ROLES[role][0]}
-                    # Include both files for the specialist to exercise mixed evidence.
                     with patch.object(routine, 'CONTEXT', context), \
                          patch.object(pullfrog_final, 'load_packet', return_value=packet), \
                          patch.object(pullfrog_final, 'stage_evidence', side_effect=stage), \
                          patch.object(routine.subprocess, 'run'), \
-                         patch.object(routine, 'scope_for', return_value=['image.svg', 'example.py']), \
                          patch.dict(os.environ, env, clear=True):
                         routine.prepare()
                     prepared = captured[0]
