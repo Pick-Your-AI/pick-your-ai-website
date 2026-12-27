@@ -212,7 +212,7 @@ function ComponentCompare() {
      * empty.
      */
     search.set('ids', trimmed.map((id) => (id ? idToSlug(id) : '')).join(','));
-    setParams(search, { replace: true });
+    setParams(search, { replace: true, preventScrollReset: true });
   };
 
   const setSlot = (index: number, value: string) => {
@@ -228,7 +228,7 @@ function ComponentCompare() {
     const search = new URLSearchParams();
     search.set('layer', next);
     if (first.length) search.set('ids', first.map(idToSlug).join(','));
-    setParams(search, { replace: true });
+    setParams(search, { replace: true, preventScrollReset: true });
   };
 
   const isSelected = (item: CatalogItem) =>
