@@ -421,13 +421,9 @@ function exactFloatToEvaluationNumber(value: number): EvaluationNumber {
 }
 
 function evaluationNumberEqualsNumber(decimal: EvaluationNumber, value: number): boolean {
-  if (!Number.isFinite(value)) return false;
-  // JSON integer tokens (< 1e21, no fraction or exponent) parse as Python int; float tokens
-  // parse as IEEE-754 float, which Python Decimal compares by exact binary64 rational value.
-  const other = /[.eE]/.test(String(value))
-    ? exactFloatToEvaluationNumber(value)
-    : EvaluationNumber.from(value)!;
-  return decimal.compare(other) === 0;
+  // Python compares a Decimal with the exact value of an int or float. String(value) can be a
+  // rounded one: 2 ** 56 prints as 72057594037927940.
+  return Number.isFinite(value) && decimal.compare(exactFloatToEvaluationNumber(value)) === 0;
 }
 
 function equalEvaluationNumber(a: unknown, b: unknown): boolean {

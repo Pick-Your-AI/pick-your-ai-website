@@ -67,6 +67,15 @@ function findPython(): string | null {
 const python = findPython();
 const REFERENCE = resolve(import.meta.dirname, '../../contracts/v1/reference/evaluate.py');
 
+/** JSON.stringify rounds large whole numbers (2 ** 56 becomes 72057594037927940); Python needs them in full. */
+function exactJson(data: unknown): string {
+  return JSON.stringify(data, (_key, value: unknown) =>
+    typeof value === 'number' && Number.isInteger(value) && Math.abs(value) < 1e21
+      ? `@int ${BigInt(value)}`
+      : value,
+  ).replace(/"@int (-?\d+)"/g, '$1');
+}
+
 function reference(
   build: BuildSnapshot,
   catalog: CatalogSnapshot,
@@ -77,7 +86,7 @@ function reference(
   try {
     const write = (name: string, data: unknown) => {
       const p = join(dir, name);
-      writeFileSync(p, JSON.stringify(data));
+      writeFileSync(p, exactJson(data));
       return p;
     };
     const args = [
@@ -590,6 +599,24 @@ describe('exact numeric rule outcomes and full reference reports', () => {
       '9007199254740993',
       'in',
       [9007199254740992],
+      'fail',
+    ],
+    [
+      'large integer estimate whose number prints with a rounded last digit',
+      'inference.estimated_required_vram_gb',
+      'gb',
+      '72057594037927936',
+      'in',
+      [2 ** 56],
+      'pass',
+    ],
+    [
+      'estimate that only equals the rounded print of a large integer',
+      'inference.estimated_required_vram_gb',
+      'gb',
+      '72057594037927940',
+      'in',
+      [2 ** 56],
       'fail',
     ],
     [
