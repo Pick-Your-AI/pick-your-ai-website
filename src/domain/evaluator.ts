@@ -65,7 +65,7 @@ function pointerGet(document: unknown, pointer: string): Value | Unknown {
 function structuralEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   // Private numeric metrics are scalars, not empty objects for structural comparison.
-  if (EvaluationNumber.is(a) || EvaluationNumber.is(b)) return false;
+  if (EvaluationNumber.is(a) || EvaluationNumber.is(b)) return equalEvaluationNumber(a, b);
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((x, i) => structuralEqual(x, b[i]));
   }
@@ -164,7 +164,7 @@ export class RuleEvaluator {
             estimate.metric === name &&
             RESOURCE_RANK[estimate.confidence] >= RESOURCE_RANK[minimum]
           ) {
-            return estimate.value;
+            return EvaluationNumber.from(estimate.value) ?? UNKNOWN;
           }
         }
       }
@@ -383,4 +383,60 @@ export class RuleEvaluator {
 
 export function evaluateBuild(inputs: EvaluationInputs): EvaluationReport {
   return new RuleEvaluator(inputs).evaluate();
+}
+
+const FLOAT64_VIEW = new DataView(new ArrayBuffer(8));
+const NEG_POW10_CHUNK = EvaluationNumber.from(1e-300)!;
+const NEG_ONE = EvaluationNumber.from(-1)!;
+
+/** Exact decimal value of a finite IEEE-754 binary64 float (matches Python Decimal.from_float). */
+function exactFloatToEvaluationNumber(value: number): EvaluationNumber {
+  if (value === 0) return EvaluationNumber.from(0)!;
+  FLOAT64_VIEW.setFloat64(0, value, false);
+  const bits = FLOAT64_VIEW.getBigUint64(0, false);
+  const negative = bits >> 63n === 1n;
+  const expBits = Number((bits >> 52n) & 0x7ffn);
+  const fracBits = bits & 0xfffffffffffffn;
+  let mantissa = expBits === 0 ? fracBits : (1n << 52n) | fracBits;
+  let exp2 = expBits === 0 ? -1074 : expBits - 1023 - 52;
+  while ((mantissa & 1n) === 0n) {
+    mantissa >>= 1n;
+    exp2 += 1;
+  }
+  let result: EvaluationNumber;
+  if (exp2 >= 0) {
+    result = EvaluationNumber.from((mantissa << BigInt(exp2)).toString())!;
+  } else {
+    let rem = -exp2;
+    result = EvaluationNumber.from((mantissa * 5n ** BigInt(rem)).toString())!;
+    while (rem >= 300) {
+      result = result.multiply(NEG_POW10_CHUNK);
+      rem -= 300;
+    }
+    if (rem > 0) {
+      result = result.multiply(EvaluationNumber.from(Number(`1e-${rem}`))!);
+    }
+  }
+  return negative ? result.multiply(NEG_ONE) : result;
+}
+
+function evaluationNumberEqualsNumber(decimal: EvaluationNumber, value: number): boolean {
+  if (!Number.isFinite(value)) return false;
+  // JSON integer tokens (< 1e21, no fraction or exponent) parse as Python int; float tokens
+  // parse as IEEE-754 float, which Python Decimal compares by exact binary64 rational value.
+  const other = /[.eE]/.test(String(value))
+    ? exactFloatToEvaluationNumber(value)
+    : EvaluationNumber.from(value)!;
+  return decimal.compare(other) === 0;
+}
+
+function equalEvaluationNumber(a: unknown, b: unknown): boolean {
+  if (EvaluationNumber.is(a)) {
+    if (EvaluationNumber.is(b)) return a.compare(b) === 0;
+    return typeof b === 'number' && evaluationNumberEqualsNumber(a, b);
+  }
+  if (EvaluationNumber.is(b)) {
+    return typeof a === 'number' && evaluationNumberEqualsNumber(b, a);
+  }
+  return false;
 }
