@@ -197,6 +197,7 @@ export function MiniBuild({
   conflicts,
   unknown,
   incomplete,
+  synthetic,
   nextStep,
   gap,
   statusTestId = 'overall-status',
@@ -221,6 +222,8 @@ export function MiniBuild({
    * Required 5/5 and would otherwise give no hint which choice is missing).
    */
   nextStep?: string | undefined;
+  /** Whether the prices are synthetic. Required, so no page can call sourced prices demo data. */
+  synthetic: boolean;
   /** From `coverageGap()`: what the rules did not look at. Shown with every evaluated outcome. */
   gap?: string | null | undefined;
 }) {
@@ -284,7 +287,9 @@ export function MiniBuild({
             {asSentence(gap)}{' '}
           </>
         ) : null}
-        Estimates are synthetic demo data, not quotes.
+        {synthetic
+          ? 'Estimates are synthetic demo data, not quotes.'
+          : 'Estimates use the configured pricebook. An unknown cost is not zero or a quote.'}
       </p>
       <div style={{ padding: '0 10px 10px' }}>
         <Link className="pbtn" to="/builder" style={{ width: '100%' }}>

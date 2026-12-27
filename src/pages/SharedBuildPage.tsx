@@ -20,7 +20,7 @@ import {
   useReportRuleset,
   useRuleset,
 } from '../app/queries';
-import { itemPath } from '../lib/catalog-view';
+import { isSyntheticPricebook, itemPath } from '../lib/catalog-view';
 import { buildContext, coverage } from '../domain/activation';
 import { humanize } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
@@ -290,6 +290,7 @@ function SharedPreview({
           conflicts={report?.summary.failed ?? 0}
           unknown={report?.summary.unknown ?? 0}
           incomplete={incomplete ?? undefined}
+          synthetic={isSyntheticPricebook(cost?.pricebook_id ?? build.locks.pricebook_id)}
           gap={gap}
         />
       </div>
@@ -425,7 +426,7 @@ function SharedPreview({
           <>
             <p className="summary-headline">{headline.text}</p>
             <p>{headline.detail}</p>
-            {mode === 'fixture' ? (
+            {isSyntheticPricebook(cost?.pricebook_id ?? build.locks.pricebook_id) ? (
               <p className="severity severity-warning">Synthetic demo prices — not a quote.</p>
             ) : null}
           </>

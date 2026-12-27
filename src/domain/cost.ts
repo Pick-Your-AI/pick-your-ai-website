@@ -107,6 +107,22 @@ function project(
         assumptions: ['Always-on instances.'],
       };
     }
+    /*
+     * license_month and one_time carry no quantity basis in contracts/v1 (P1, PR #343).
+     *
+     * The schema lists both in the meter enum and stops there: it defines no unit, no
+     * proration rule and no period semantics for either. A monthly licence could be billed
+     * per seat, per month, as a minimum-term commitment or as a flat annual charge, and a
+     * one-time charge is not obviously per unit at all. Returning a quantity here (e.g. '1')
+     * would fabricate a period amount, inflate the total, and — because estimateCost marks a
+     * selection unpriced only on a string result — falsely yield coverage 'complete', which
+     * budget rules then treat as an authoritative monthly total. So these meters return an
+     * unpriced reason instead: no line item and no amount; estimateCost keeps the recorded
+     * rate (id, meter, unit price) visible in the warning so the rate is not silently dropped.
+     */
+    case 'license_month':
+    case 'one_time':
+      return `Meter "${meter}" has no quantity basis in the v1 contract, so the recorded rate cannot be added to a period total — treat the period cost as unknown (left unpriced rather than guessed).`;
     case 'storage_gb_month': {
       const gb = settings.provisioned_gb;
       if (gb === undefined) return 'Set provisioned GB on the storage selection.';
@@ -150,8 +166,24 @@ export function estimateCost(
   const currency = build.objectives.currency;
   const lines: Line[] = [];
   const unpriced = new Set<string>();
+  /*
+   * The preview caveat must describe the pricebook that was actually priced. The fixture demo
+   * pricebook is synthetic; a configured pricebook is not, even though its rates may be unverified
+   * estimates. The domain cannot see build configuration, so it reads the pricebook's own identity
+   * and rate provenance instead of assuming.
+   */
+  const syntheticPricebook = pricebook.id.startsWith('prices.demo.');
+  const unverifiedRates = pricebook.rates.some(
+    (r) => r.provenance.verification_status !== 'verified',
+  );
   const warnings: string[] = [
-    'Preview estimator: synthetic demo prices and a simplified usage model. Not a quote.',
+    syntheticPricebook
+      ? 'Preview estimator: synthetic demo prices and a simplified usage model. Not a quote.'
+      : `Preview estimator over the configured pricebook ${pricebook.id} and a simplified usage model. ${
+          unverifiedRates
+            ? 'Its rates are unverified estimates, not vendor quotes.'
+            : 'Rates are source-recorded, not vendor quotes.'
+        }`,
     'Taxes, network egress, caching, retries and minimum commitments are not modelled.',
   ];
   const unverifiedBypass: string[] = [];
@@ -218,7 +250,12 @@ export function estimateCost(
       const p = project(r.meter, sel, item, build, periodDays);
       if (typeof p === 'string') {
         unpriced.add(sel.id);
-        warnings.push(`${sel.id}: ${p}`);
+        // Keep a matched-but-unprojectable rate visible (e.g. license_month/one_time, which
+        // have no contract quantity basis): name the rate and its recorded unit price in the
+        // warning without adding any fabricated amount to the total.
+        warnings.push(
+          `${sel.id}: ${p} Recorded rate ${r.id} (${r.meter}) is ${r.unit_price.amount} ${r.unit_price.currency} per unit; no period amount is included in the total.`,
+        );
         continue;
       }
       lines.push({

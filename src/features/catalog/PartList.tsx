@@ -51,7 +51,15 @@ import {
 import { incompleteBuild, reEnableKinds } from '../builder/incomplete';
 import { coverageGap, nextAction } from '../builder/analysis';
 import { itemPrice } from '../../lib/item-cost';
-import { KEY_FIELDS, itemPath, kindPath, rowSubtitle, specValue } from '../../lib/catalog-view';
+import {
+  KEY_FIELDS,
+  catalogLabel,
+  isSyntheticPricebook,
+  itemPath,
+  kindPath,
+  rowSubtitle,
+  specValue,
+} from '../../lib/catalog-view';
 import { brokenRules, useCompatByKind, verdictFor } from '../../lib/compat';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../../lib/layers';
 import { humanize, formatValue, specFields as schemaSpecFields } from '../../lib/schema-fields';
@@ -83,6 +91,9 @@ export function PartList({
   const { draft, apply } = useBuilder();
   const catalog = useCatalog();
   const pricebook = usePricebook(draft?.build.locks.pricebook_id);
+  // Cost labels follow the pricebook that priced them, not the catalog.
+  const pricebookId = pricebook.data?.id ?? draft?.build.locks.pricebook_id;
+  const syntheticPrices = isSyntheticPricebook(pricebookId);
   const analysis = useBuildAnalysis(draft?.build);
   const ruleset = useRuleset();
 
@@ -436,6 +447,7 @@ export function PartList({
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incompleteBuild(build, report, ruleset.data) ?? undefined}
+            synthetic={syntheticPrices}
             gap={gap}
             nextStep={nextAction(
               cov,
@@ -591,7 +603,8 @@ export function PartList({
               <table className="pt">
                 <caption>
                   {sorted.length} component{sorted.length === 1 ? '' : 's'}
-                  {single ? ` · ${KIND_LABELS[single]}` : ''} · synthetic demo catalog
+                  {single ? ` · ${KIND_LABELS[single]}` : ''}{' '}
+                  {` · ${catalogLabel(sorted.length ? sorted.map(({ item }) => item) : pool)}`}
                 </caption>
                 <thead>
                   <tr>
@@ -794,7 +807,10 @@ export function PartList({
               The legend detail lives in the column headers' titles instead.
             */}
             <span className="pbar-meta">
-              Synthetic demo estimates · not a quote ·{' '}
+              {syntheticPrices
+                ? 'Synthetic demo estimates'
+                : 'Estimates from the configured pricebook'}{' '}
+              · not a quote ·{' '}
               <abbr title="Free or included billing on an unverified record that the build policy admits">
                 Included*
               </abbr>{' '}

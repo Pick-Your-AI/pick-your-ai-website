@@ -11,6 +11,7 @@ function show(cost: CostEstimate, selected = 5) {
   render(
     <MemoryRouter>
       <MiniBuild
+        synthetic
         selected={selected}
         required={{ done: 5, total: 5 }}
         outcome="none"
@@ -57,6 +58,7 @@ describe('catalog status line', () => {
     render(
       <MemoryRouter>
         <MiniBuild
+          synthetic
           selected={5}
           required={{ done: 5, total: 5 }}
           outcome="fail"

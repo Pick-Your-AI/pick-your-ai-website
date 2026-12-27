@@ -17,7 +17,7 @@ import { canExport, exportBuild, exportFileName } from '../domain/share';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useBuildAnalysis, useCatalog, useReportRuleset, useRuleset } from '../app/queries';
-import { itemPath } from '../lib/catalog-view';
+import { isSyntheticPricebook, itemPath, pricesLabel } from '../lib/catalog-view';
 import { formatValue, humanize, settingsFields } from '../lib/schema-fields';
 import { EmptyState, ErrorState, Loading, Notice } from '../components/feedback';
 import { Icon } from '../components/icon';
@@ -187,6 +187,7 @@ export default function BuildSummaryPage() {
             conflicts={report?.summary.failed ?? 0}
             unknown={report?.summary.unknown ?? 0}
             incomplete={incomplete ?? undefined}
+            synthetic={isSyntheticPricebook(cost?.pricebook_id ?? build.locks.pricebook_id)}
             gap={gap}
           />
         </div>
@@ -678,7 +679,7 @@ function CostBreakdown({
       {cost.line_items.length ? (
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="data-table">
-            <caption>Synthetic demo prices — not a quote</caption>
+            <caption>{pricesLabel(cost.pricebook_id)}</caption>
             <thead>
               <tr>
                 <th scope="col">Selection</th>

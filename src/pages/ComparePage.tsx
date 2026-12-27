@@ -33,7 +33,14 @@ import { evidenceDateLabel, itemFreshness } from '../domain/freshness';
 import { useBuilder } from '../app/builder-context';
 import { useData } from '../app/data-context';
 import { useCatalog, useCompatibleOptions, usePricebook } from '../app/queries';
-import { BILLING_LABELS, idToSlug, itemPath, slugToId } from '../lib/catalog-view';
+import {
+  BILLING_LABELS,
+  catalogLabel,
+  idToSlug,
+  itemPath,
+  pricesLabel,
+  slugToId,
+} from '../lib/catalog-view';
 import { optionFor } from '../lib/compat';
 import { itemPrice } from '../lib/item-cost';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../lib/layers';
@@ -637,7 +644,8 @@ function ComponentCompare() {
 
             <div className="pt-foot">
               <span className="pbar-meta">
-                Rows marked ≠ differ between the selected parts · synthetic demo data · not a quote
+                Rows marked ≠ differ between the selected parts · {catalogLabel(filled)} · not a
+                quote
               </span>
               <Link className="pbtn" to={`/catalog?layer=${tier}`}>
                 Choose other parts <Icon name="arrow-right" />
@@ -1285,8 +1293,8 @@ function CostDiff({
           )}
         </p>
         <p className="pbox-note">
-          {ha.detail} {hb.detail !== ha.detail ? hb.detail : ''} Synthetic demo prices — not a
-          quote.
+          {ha.detail} {hb.detail !== ha.detail ? hb.detail : ''} {pricesLabel(ca.pricebook_id)}.
+          {cb.pricebook_id !== ca.pricebook_id ? ` ${pricesLabel(cb.pricebook_id)}.` : ''}
         </p>
       </>
     );
