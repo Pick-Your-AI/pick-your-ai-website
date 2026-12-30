@@ -15,6 +15,7 @@ import { createDraft } from '../../src/domain/build';
 import BuilderPage from '../../src/features/builder/BuilderPage';
 import * as downloads from '../../src/features/builder/BuildToolbar';
 import MyBuildsPage from '../../src/pages/MyBuildsPage';
+import * as analytics from '../../src/lib/analytics';
 import { apiChat, NOW } from './scenarios';
 
 const baseUrl = 'https://synthetic.invalid/v1';
@@ -292,6 +293,7 @@ describe('remote acknowledgements survive browser cache failures', () => {
   it('retains an export path and explicit warning for an accepted duplicate missing from the browser index', async () => {
     const h = await service();
     const download = vi.spyOn(downloads, 'download').mockImplementation(() => {});
+    const trackEvent = vi.spyOn(analytics, 'trackEvent');
     await show(h.repo, 'builds');
     const duplicate = await screen.findByRole('button', { name: `Duplicate ${snapshot(1).name}` });
     h.controls.afterAccept = async () => {
@@ -312,6 +314,7 @@ describe('remote acknowledgements survive browser cache failures', () => {
         ),
       ).toBe(true);
     });
+    expect(trackEvent.mock.calls).toEqual([['build_start', { method: 'copy' }]]);
     // Exercise the available export controls without prescribing a recovery card or exact copy.
     // A source-only export cannot satisfy the acknowledged-copy identity assertion below.
     for (const button of screen.getAllByRole('button', { name: /export/i })) {
@@ -325,6 +328,8 @@ describe('remote acknowledgements survive browser cache failures', () => {
         ),
       ).toBe(true),
     );
+    const exported = trackEvent.mock.calls.filter(([name]) => name === 'build_export');
+    expect(exported).toHaveLength(download.mock.calls.length);
     expect(h.requests).toEqual([
       { id: acknowledged.id, method: 'POST', revision: 1, ifMatch: null },
     ]);

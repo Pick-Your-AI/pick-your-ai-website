@@ -218,6 +218,7 @@ function SharedPreview({
           className="btn btn-primary"
           onClick={() => {
             startNew(build, build.name);
+            // Counts a previewed file only. On a share link the loader drops this on purpose.
             trackEvent('build_start', { method: 'import' });
             void navigate('/builder');
           }}

@@ -11,7 +11,7 @@
  * component kind with its own spec columns (the /catalog/:kindSlug picker).
  */
 import '../../styles/dense.css';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { CatalogItem, ComponentKind, Tier } from '../../contracts';
 import {
@@ -121,13 +121,16 @@ export function PartList({
     : '/compare';
 
   /*
-   * Reported once typing stops, as words from the public catalog and never as the typed text.
+   * Reported once typing stops, as words from the public catalog and never as the typed text. The text
+   * is also in the URL, so a search restored by Back, a reload or a link is not a new one.
    */
+  const typed = useRef(false);
   const searched = q.trim();
   const catalogItems = catalog.data?.items;
   useEffect(() => {
-    if (searched.length < 3 || !catalogItems) return;
+    if (!typed.current || searched.length < 3 || !catalogItems) return;
     const timer = setTimeout(() => {
+      typed.current = false;
       const names = catalogItems.map((i) => i.name);
       trackEvent('search', { search_term: catalogSearchTerm(searched, names) });
     }, 1500);
@@ -552,7 +555,10 @@ export function PartList({
                 placeholder="Search by name, kind or tag…"
                 type="search"
                 value={q}
-                onChange={(e) => update({ q: e.target.value || null })}
+                onChange={(e) => {
+                  typed.current = true;
+                  update({ q: e.target.value || null });
+                }}
                 style={{ fontWeight: 400 }}
               />
             </div>

@@ -57,9 +57,15 @@ describe('Google Tag Manager loader', () => {
     const layer = page.layer();
     expect(layer[0]).toMatchObject({ 0: 'consent', 1: 'default' });
     expect(layer[0]![2]).toMatchObject({ analytics_storage: 'denied', ad_storage: 'denied' });
+    // The 27 EU states, IS, LI, NO, GB and CH.
+    const regions =
+      'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK';
+    expect([...(layer[0]![2] as { region: string[] }).region].sort().join(' ')).toBe(regions);
     expect(layer[1]![2]).toMatchObject({ analytics_storage: 'granted', ad_storage: 'denied' });
-    expect(layer[2]).toEqual({ page_location: 'https://pickyour.ai/', page_referrer: '' });
-    expect(layer[3]).toMatchObject({ event: 'gtm.js' });
+    expect(layer[1]![2]).not.toHaveProperty('region');
+    expect(layer[2]).toMatchObject({ 0: 'set' });
+    expect(layer[3]).toEqual({ page_location: 'https://pickyour.ai/', page_referrer: '' });
+    expect(layer[4]).toMatchObject({ event: 'gtm.js' });
     expect(page.scripts[0]).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-KCX6VT9Q');
   });
 
@@ -92,6 +98,30 @@ describe('Google Tag Manager loader', () => {
     });
   });
 
+  it('gives the GA4 script clean defaults before it loads and again on each route', () => {
+    const page = open(
+      'https://pickyour.ai/catalog?q=private&ct=abc',
+      'https://mail.example/in?u=j',
+    );
+    const sets = () => page.layer().filter((entry) => entry[0] === 'set');
+    expect(sets().map((entry) => entry[1])).toEqual([
+      {
+        page_location: 'https://pickyour.ai/catalog',
+        page_referrer: 'https://mail.example',
+        send_page_view: false,
+      },
+    ]);
+    page.window.pyaiAnalytics!.pageView({ event: 'page_view' });
+    page.location.href = 'https://pickyour.ai/compare?builds=build.a';
+    page.window.pyaiAnalytics!.pageView({ event: 'page_view' });
+    expect(sets().at(-1)![1]).toEqual({
+      page_location: 'https://pickyour.ai/compare',
+      page_referrer: 'https://pickyour.ai/catalog',
+      send_page_view: false,
+    });
+    expect(JSON.stringify(page.layer())).not.toMatch(/private|abc|u=j|build\.a/);
+  });
+
   it('loads and records nothing on a share link until the visitor moves on', () => {
     const page = open('https://pickyour.ai/shared#b1.secret');
     page.window.pyaiAnalytics!.pageView({ event: 'page_view', page_title: 'Shared build' });
@@ -102,7 +132,7 @@ describe('Google Tag Manager loader', () => {
     page.window.pyaiAnalytics!.pageView({ event: 'page_view', page_title: 'Builder' });
     expect(page.scripts).toHaveLength(1);
     expect(JSON.stringify(page.layer())).not.toContain('secret');
-    expect(page.layer()[2]).toMatchObject({ page_location: 'https://pickyour.ai/builder' });
+    expect(page.layer()[3]).toMatchObject({ page_location: 'https://pickyour.ai/builder' });
   });
 });
 

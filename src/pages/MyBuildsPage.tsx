@@ -164,6 +164,7 @@ export default function MyBuildsPage() {
       updated_at: now,
     };
     const acknowledged = await builds.save(createDraft(copy), null);
+    trackEvent('build_start', { method: 'copy' });
     if (acknowledged.cacheWarning) {
       const recovery = { build: acknowledged.build, warning: acknowledged.cacheWarning };
       setRecoveryCopies((copies) => [...copies, recovery]);
@@ -290,12 +291,13 @@ export default function MyBuildsPage() {
               <button
                 className="btn btn-outline btn-small"
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   download(
                     exportFileName(build),
                     JSON.stringify(exportBuild(build, mode), null, 2) + '\n',
-                  )
-                }
+                  );
+                  trackEvent('build_export', { file_format: 'json' });
+                }}
               >
                 Export recovery JSON for {build.name}
               </button>

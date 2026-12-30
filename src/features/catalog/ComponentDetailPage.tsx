@@ -6,7 +6,7 @@
  * provenance freshness and the illustrative price. Nothing is invented and every price comes from
  * the preview estimator.
  */
-import { Fragment, useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   KIND_LABELS,
@@ -21,7 +21,7 @@ import { addOrReplace } from '../../domain/build';
 import { evidenceDateLabel, itemFreshness } from '../../domain/freshness';
 import { useBuilder } from '../../app/builder-context';
 import { useCatalog, useCompatibleOptions, usePricebook } from '../../app/queries';
-import { applyCatalogItemMeta, applyNotFoundMeta } from '../../app/route-meta';
+import { applyCatalogItemMeta, applyNotFoundMeta, resolveRouteMeta } from '../../app/route-meta';
 import { ErrorState, Loading, useToast } from '../../components/feedback';
 import { Icon } from '../../components/icon';
 import { BILLING_LABELS, idToSlug, itemPath, slugToId } from '../../lib/catalog-view';
@@ -31,7 +31,7 @@ import { itemLogo } from '../../lib/layers';
 import { type FieldDef, formatValue, specFields } from '../../lib/schema-fields';
 import NotFoundPage from '../../pages/NotFoundPage';
 import { accessSummary, licenseLine, strongestVerification, verificationLabel } from './shared';
-import { trackEvent } from '../../lib/analytics';
+import { trackEvent, trackPageView } from '../../lib/analytics';
 
 export default function ComponentDetailPage() {
   const { pathname } = useLocation();
@@ -49,13 +49,25 @@ export default function ComponentDetailPage() {
   const options = useCompatibleOptions(kind ? build : null, kind ?? 'workload');
   const item = catalog.byId.get(itemId);
 
+  const viewed = useRef<string | null>(null);
+
   useEffect(() => {
-    if (catalog.isPending || catalog.isError) return;
-    if (!kind || !item || item.kind !== kind) {
-      applyNotFoundMeta(pathname);
+    // One page view per address: a retried or refreshed catalog is not another view.
+    const view = (title: string) => {
+      if (viewed.current === pathname) return;
+      viewed.current = pathname;
+      trackPageView(title);
+    };
+    if (catalog.isPending) return;
+    if (catalog.isError) {
+      view(resolveRouteMeta(pathname).title);
       return;
     }
-    applyCatalogItemMeta(item);
+    if (!kind || !item || item.kind !== kind) {
+      view(applyNotFoundMeta(pathname).title);
+      return;
+    }
+    view(applyCatalogItemMeta(item).title);
   }, [catalog.isPending, catalog.isError, item, kind, pathname]);
 
   if (catalog.isPending)

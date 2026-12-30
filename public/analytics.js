@@ -54,6 +54,16 @@
     }
   }
 
+  // The defaults for everything the GA4 script sends by itself. Without them its own first hit carries the
+  // raw address and referrer, because it uses neither the data layer keys nor the container's settings.
+  function setDefaults(place) {
+    gtag('set', {
+      page_location: place.page_location,
+      page_referrer: place.page_referrer,
+      send_page_view: false,
+    });
+  }
+
   var loaded = false;
   function load() {
     if (loaded) return;
@@ -61,11 +71,13 @@
     window.dataLayer = window.dataLayer || [];
     consent('denied', DENIED_REGIONS.split(' '));
     consent('granted');
-    // Read by the Google tag when it initialises; page_view itself comes from the app, once per route.
-    window.dataLayer.push({
+    var landing = {
       page_location: pageLocation(),
       page_referrer: pageReferrer(document.referrer),
-    });
+    };
+    setDefaults(landing);
+    // Read by the Google tag when it initialises; page_view itself comes from the app, once per route.
+    window.dataLayer.push(landing);
     window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
     var script = document.createElement('script');
     script.async = true;
@@ -82,6 +94,7 @@
       entry.page_location = pageLocation();
       entry.page_referrer = pageReferrer(previous);
       previous = entry.page_location;
+      setDefaults(entry);
       window.dataLayer.push(entry);
     },
     event: function (entry) {
