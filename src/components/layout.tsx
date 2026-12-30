@@ -4,7 +4,8 @@ import { CONTRACT_PROVENANCE, kindsInTier } from '../contracts';
 import { buildVersion, shortSha } from '../lib/version';
 import { useData } from '../app/data-context';
 import { useBuilder } from '../app/builder-context';
-import { applyRouteMeta } from '../app/route-meta';
+import { applyRouteMeta, resolveRouteMeta } from '../app/route-meta';
+import { trackOutboundClick, trackPageView } from '../lib/analytics';
 import { LAYERS } from '../lib/layers';
 import { Icon, IconSprite } from './icon';
 import { ToastProvider } from './feedback';
@@ -325,6 +326,26 @@ export function RouteMeta() {
   return null;
 }
 
+/**
+ * Sends one page view per route, and the host name of each followed link to another site. Filters and
+ * other query changes on the same path are not page views.
+ */
+export function RouteAnalytics() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    trackPageView(resolveRouteMeta(pathname).title);
+  }, [pathname]);
+  useEffect(() => {
+    document.addEventListener('click', trackOutboundClick);
+    document.addEventListener('auxclick', trackOutboundClick);
+    return () => {
+      document.removeEventListener('click', trackOutboundClick);
+      document.removeEventListener('auxclick', trackOutboundClick);
+    };
+  }, []);
+  return null;
+}
+
 export function Layout() {
   return (
     <ToastProvider>
@@ -356,6 +377,7 @@ export function Layout() {
       <DemoBanner />
       <Header />
       <CrmRecognition />
+      <RouteAnalytics />
       <main id="main">
         <Outlet />
       </main>

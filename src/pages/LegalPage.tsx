@@ -23,7 +23,7 @@ export default function LegalPage() {
     <div className="app-page">
       <PageHeader compact breadcrumb="LEGAL" eyebrow="LEGAL" title="Privacy and terms">
         A plain-language notice for the Pick Your AI preview. Last updated{' '}
-        <time dateTime="2026-12-21">2026-12-21</time>.
+        <time dateTime="2026-12-30">2026-12-30</time>.
       </PageHeader>
       <div className="container legal-content">
         <Notice title="Preview notice.">
@@ -39,9 +39,21 @@ export default function LegalPage() {
               <strong>No accounts.</strong> You do not sign up or sign in.
             </li>
             <li>
-              <strong>No cookies, analytics or trackers by default.</strong> The site loads no
-              analytics, advertising or third-party scripts unless you turn on CRM recognition,
-              described below. Typefaces are self-hosted.
+              <strong>Analytics.</strong> The site loads Google Analytics through Google Tag Manager
+              to count page views and a few actions: starting a build, adding a component, searching
+              the catalog, exporting, copying a share link and following a link to another site.
+              Google receives the page address without its fragment or search terms, the campaign
+              tags of the link you followed, the address of the site that sent you here, each
+              catalog component you add, the catalog words your search matches, the domain of a link
+              you follow, and connection details such as your IP address and browser. The text you
+              type, and the names, objectives and settings of your builds, are not sent. Advertising
+              features are off. Google Analytics sets cookies, except for visitors in the European
+              Economic Area, the United Kingdom and Switzerland, where it runs without cookies.
+            </li>
+            <li>
+              <strong>No other trackers by default.</strong> The site loads no advertising, and no
+              other third-party scripts unless you turn on CRM recognition, described below. Pages
+              opened from a share link load no analytics. Typefaces are self-hosted.
             </li>
             <li>
               <strong>Browser storage and API requests.</strong> By default, builds are saved in
@@ -234,7 +246,7 @@ export default function LegalPage() {
             </li>
             <li>
               <strong>We do not sell models.</strong> Pick Your AI does not sell models and carries
-              no affiliate links, referral links or tracking.
+              no affiliate links, referral links or affiliate tracking.
             </li>
             <li>
               <strong>Separate acknowledgment for support.</strong> Any future sponsorship or grant

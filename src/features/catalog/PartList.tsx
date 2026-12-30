@@ -11,7 +11,7 @@
  * component kind with its own spec columns (the /catalog/:kindSlug picker).
  */
 import '../../styles/dense.css';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { CatalogItem, ComponentKind, Tier } from '../../contracts';
 import {
@@ -56,6 +56,7 @@ import { brokenRules, useCompatByKind, verdictFor } from '../../lib/compat';
 import { LAYERS, headlineKind, itemLogo, layerOf } from '../../lib/layers';
 import { humanize, formatValue, specFields as schemaSpecFields } from '../../lib/schema-fields';
 import { ErrorState, Loading, useToast } from '../../components/feedback';
+import { catalogSearchTerm, trackEvent } from '../../lib/analytics';
 
 const MAX_COMPARE = 3;
 
@@ -118,6 +119,20 @@ export function PartList({
   const compareHref = selectedIds.length
     ? `/compare?ids=${selectedIds.map(encodeURIComponent).join(',')}`
     : '/compare';
+
+  /*
+   * Reported once typing stops, as words from the public catalog and never as the typed text.
+   */
+  const searched = q.trim();
+  const catalogItems = catalog.data?.items;
+  useEffect(() => {
+    if (searched.length < 3 || !catalogItems) return;
+    const timer = setTimeout(() => {
+      const names = catalogItems.map((i) => i.name);
+      trackEvent('search', { search_term: catalogSearchTerm(searched, names) });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [searched, catalogItems]);
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -328,6 +343,11 @@ export function PartList({
         `Replaced ${KIND_LABELS[item.kind]} with ${item.name}`,
         [item.kind],
       );
+      trackEvent('component_add', {
+        method: 'catalog',
+        component_kind: item.kind,
+        component_id: item.id,
+      });
       toast(`${item.name} replaced ${KIND_LABELS[item.kind]}.`);
       void navigate('/builder');
       return;
@@ -341,6 +361,11 @@ export function PartList({
       `${adding ? 'Added an additional' : 'Selected'} ${KIND_LABELS[item.kind]}: ${item.name}`,
       [item.kind],
     );
+    trackEvent('component_add', {
+      method: 'catalog',
+      component_kind: item.kind,
+      component_id: item.id,
+    });
     toast(
       adding
         ? `${item.name} added as an additional ${KIND_LABELS[item.kind].toLowerCase()}.`

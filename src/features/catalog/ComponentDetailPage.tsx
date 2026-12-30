@@ -31,6 +31,7 @@ import { itemLogo } from '../../lib/layers';
 import { type FieldDef, formatValue, specFields } from '../../lib/schema-fields';
 import NotFoundPage from '../../pages/NotFoundPage';
 import { accessSummary, licenseLine, strongestVerification, verificationLabel } from './shared';
+import { trackEvent } from '../../lib/analytics';
 
 export default function ComponentDetailPage() {
   const { pathname } = useLocation();
@@ -106,6 +107,11 @@ export default function ComponentDetailPage() {
       return;
     }
     apply((b) => addOrReplace(b, item, catalog.byId), `Added ${label}: ${item.name}`, [item.kind]);
+    trackEvent('component_add', {
+      method: 'detail',
+      component_kind: item.kind,
+      component_id: item.id,
+    });
     toast(`${item.name} added to your stack.`);
   };
 

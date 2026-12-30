@@ -37,6 +37,7 @@ import {
   overall,
 } from '../features/builder/analysis';
 import { incompleteBuild, reEnableKinds } from '../features/builder/incomplete';
+import { trackEvent } from '../lib/analytics';
 
 const PREVIEW_NOTE = 'Shared builds are previews; there is no server-side sharing yet.';
 
@@ -217,6 +218,7 @@ function SharedPreview({
           className="btn btn-primary"
           onClick={() => {
             startNew(build, build.name);
+            trackEvent('build_start', { method: 'import' });
             void navigate('/builder');
           }}
         >

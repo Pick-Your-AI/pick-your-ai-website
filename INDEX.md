@@ -92,6 +92,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 - [`src/lib/catalog-view.ts`](src/lib/catalog-view.ts): `KEY_FIELDS`, `BILLING_LABELS`, and `rowSubtitle`.
 - [`src/lib/schema-fields.ts`](src/lib/schema-fields.ts): `FieldDef`, `specFields`, `settingsFields`, and `formatValue`, derived from the contract schemas for facets, spec tables, and settings forms.
 - [`src/lib/crm-tracking.ts`](src/lib/crm-tracking.ts): Optional CRM recognition consent (`CONSENT_KEY`, `CrmConsent`, `CRM_SOURCE`, `CRM_MEDIUM`, `shouldAsk`, `loadCrm`).
+- [`src/lib/analytics.ts`](src/lib/analytics.ts): `trackPageView`, `trackEvent` and `AnalyticsEvent` for Google Tag Manager (see `docs/ANALYTICS.md`).
 - [`src/lib/ascii-stack.ts`](src/lib/ascii-stack.ts): `renderStack` and `StackFrame` for the original text-art stack (see `docs/ASSETS.md`).
 - [`src/lib/compat.ts`](src/lib/compat.ts): `useCompatByKind` and `VerdictMap` query helpers.
 - [`src/lib/item-cost.ts`](src/lib/item-cost.ts): Per-item probe pricing (`ItemPrice`, lower-bound `≥` formatting, `Included`/`Included*`/`Unknown`).
@@ -116,6 +117,7 @@ The research contract is authoritative for identifiers, component kinds, tiers, 
 
 ## Documentation, build tooling, and CI
 
+- [`docs/ANALYTICS.md`](docs/ANALYTICS.md): Google Tag Manager rules and event plan.
 - [`docs/PRODUCT.md`](docs/PRODUCT.md): Product scope, sitemap, user journeys, and UI terminology rules.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): Static SPA constraints, layer boundaries, state keys, and routes.
 - [`docs/DATA_INTEGRATION.md`](docs/DATA_INTEGRATION.md): Real-data intake pipeline, `VITE_*` flags, v1 API gaps, and accepted display-label receiving record.
