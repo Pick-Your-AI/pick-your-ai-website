@@ -84,7 +84,7 @@ Changed 2026-12-04.
 
 ## Security headers (origin)
 
-The CSP, as deployed from `public/.htaccess` on `main` (last changed by [#569](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/569), deployed 2026-12-15):
+The CSP, as deployed from `public/.htaccess` on `main` (last deployed change: [#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433), 2026-12-15; the Google hosts apply once [#569](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/569) is merged and deployed):
 
 | Directive | Value |
 |---|---|
