@@ -84,7 +84,7 @@ Changed 2026-12-04.
 
 ## Security headers (origin)
 
-The CSP, as deployed from `public/.htaccess` on `main` (last changed by [#433](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/433), deployed 2026-12-15):
+The CSP, as deployed from `public/.htaccess` on `main` (last changed by [#569](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/569), deployed 2026-12-15):
 
 | Directive | Value |
 |---|---|
@@ -113,7 +113,7 @@ CSP changes:
   - **After:** they allow `https://bridge.pickyour.ai` instead. Photo URLs in `/team.json` come from the bridge's own origin, so only the new host is needed.
   - **Why:** the bridge moved to `bridge.pickyour.ai` (see Domain and DNS above).
   - **Deployed:** merged 2026-12-15 20:41 UTC; [Deploy production run 49642385795](https://github.com/Pick-Your-AI/pick-your-ai-website/actions/runs/49642385795) succeeded.
-- **Changed (DATE, PR):** added `https://www.googletagmanager.com` to `script-src`, `img-src` and `connect-src`, `https://*.google-analytics.com` to `img-src` and `connect-src`, and `https://*.google.com` to `connect-src`, for Google Tag Manager and Google Analytics 4 without advertising features.
+- **Changed (opened 2026-12-30, [#569](https://github.com/Pick-Your-AI/pick-your-ai-website/pull/569)):** added `https://www.googletagmanager.com` to `script-src`, `img-src` and `connect-src`, `https://*.google-analytics.com` to `img-src` and `connect-src`, and `https://*.google.com` to `connect-src`, for Google Tag Manager and Google Analytics 4 without advertising features.
 
 The other headers:
 
