@@ -1,7 +1,7 @@
 /* Which pages and searches are reported, seen from the app: docs/ANALYTICS.md. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBuilder } from '../../src/app/builder-context';
 import { DataContext } from '../../src/app/data-context';
@@ -47,6 +47,7 @@ function show(path: string) {
         <MemoryRouter initialEntries={[path]}>
           <ToastProvider>
             <RouteAnalytics />
+            <Link to="/catalog/model?q=aurora">restored search</Link>
             <Routes>
               <Route path="/catalog/:kindSlug" element={<PartList mode="kind" kind="model" />} />
               <Route path="/catalog/:kindSlug/:itemSlug" element={<ComponentDetailPage />} />
@@ -91,5 +92,16 @@ describe('catalog search', () => {
       event: 'search',
       search_term: 'aurora large',
     });
+  });
+
+  it('does not report a restored search after a short typed one', async () => {
+    show('/catalog/model');
+    const box = await screen.findByRole('searchbox');
+    vi.useFakeTimers();
+    fireEvent.change(box, { target: { value: 'au' } });
+    fireEvent.click(screen.getByRole('link', { name: 'restored search' }));
+    expect(box).toHaveValue('aurora');
+    vi.advanceTimersByTime(5000);
+    expect(event).not.toHaveBeenCalled();
   });
 });

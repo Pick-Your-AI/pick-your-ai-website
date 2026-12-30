@@ -24,6 +24,6 @@ Google Tag Manager (GTM) is the only sender of Google Analytics 4 data. `public/
 | `build_export`   | A build is downloaded, including a recovery copy                                                                                                       | `file_format`                                  |
 | `outbound_click` | A link to another host is followed                                                                                                                     | `link_domain`: host name only                  |
 
-## Before this is deployed
+## Enhanced measurement
 
-**All enhanced measurement options must be off** for the GA4 stream (`G-LPMWZSTHGK`, stream ID `16659319658`), including page changes based on browser history events and site search. They were on when this was checked on 2026-12-30. While they are on, Google Analytics counts route changes twice and records the visitor's own search text from `?q=`. This is a setting in Google Analytics, so nothing in this repository can enforce it.
+**All enhanced measurement options must be off** for the GA4 stream (`G-LPMWZSTHGK`, stream ID `16659319658`), including page changes based on browser history events and site search. The served `gtag/js` showed them on, and then off, on 2026-12-30: check again before deploying, where no `__ccd_em_` tag may appear. If they are on, Google Analytics counts route changes twice and records the visitor's own search text from `?q=`. This is a setting in Google Analytics, so nothing in this repository can enforce it.

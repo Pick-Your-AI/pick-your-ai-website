@@ -124,13 +124,13 @@ export function PartList({
    * Reported once typing stops, as words from the public catalog and never as the typed text. The text
    * is also in the URL, so a search restored by Back, a reload or a link is not a new one.
    */
-  const typed = useRef(false);
+  const typed = useRef<string | null>(null);
   const searched = q.trim();
   const catalogItems = catalog.data?.items;
   useEffect(() => {
-    if (!typed.current || searched.length < 3 || !catalogItems) return;
+    if (typed.current?.trim() !== searched || searched.length < 3 || !catalogItems) return;
     const timer = setTimeout(() => {
-      typed.current = false;
+      typed.current = null;
       const names = catalogItems.map((i) => i.name);
       trackEvent('search', { search_term: catalogSearchTerm(searched, names) });
     }, 1500);
@@ -556,7 +556,7 @@ export function PartList({
                 type="search"
                 value={q}
                 onChange={(e) => {
-                  typed.current = true;
+                  typed.current = e.target.value;
                   update({ q: e.target.value || null });
                 }}
                 style={{ fontWeight: 400 }}
