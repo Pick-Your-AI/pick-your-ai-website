@@ -15,6 +15,7 @@ import { itemPrice, costShort } from '../lib/item-cost';
 import { LAYERS } from '../lib/layers';
 import { Icon, type IconName } from '../components/icon';
 import { CrmNoteSlot } from '../components/crm';
+import { trackEvent } from '../lib/analytics';
 
 const STARTER_STYLE: Record<string, { icon: IconName; tone: string }> = {
   'api-support-chat': { icon: 'message', tone: '' },
@@ -68,6 +69,7 @@ function Hero() {
                  * someone else's choices. Choosing a starter stays an explicit action on /templates.
                  */
                 startNew();
+                trackEvent('build_start', { method: 'blank' });
                 void navigate('/builder');
               }}
             >
@@ -226,6 +228,7 @@ function StarterCard({ starter, index }: { starter: Starter; index: number }) {
       type="button"
       onClick={() => {
         startNew(starter.build(), starter.title);
+        trackEvent('build_start', { method: 'starter', starter_id: starter.id });
         void navigate('/builder');
       }}
     >

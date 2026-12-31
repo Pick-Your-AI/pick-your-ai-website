@@ -24,6 +24,7 @@ import { Icon } from '../components/icon';
 import { PageHeader } from '../components/layout';
 import { download } from '../features/builder/BuildToolbar';
 import { costShort } from '../features/builder/analysis';
+import { trackEvent } from '../lib/analytics';
 
 const LIST_KEY = ['builds', 'list'] as const;
 const UNREADABLE = '(unreadable saved build)';
@@ -136,6 +137,7 @@ export default function MyBuildsPage() {
       return;
     }
     startNew(result.build, result.build.name);
+    trackEvent('build_start', { method: 'import' });
     if (result.warnings.length) setImportNotice(result.warnings.join(' '));
     void invalidate();
     void navigate('/builder');
@@ -144,6 +146,7 @@ export default function MyBuildsPage() {
   const saveCopy = () => {
     if (!draft) return;
     startNew(draft.build, `${draft.build.name} (copy)`);
+    trackEvent('build_start', { method: 'copy' });
     // The builder owns the asynchronous save status and export of this current copy.
     void navigate('/builder');
   };
@@ -161,6 +164,7 @@ export default function MyBuildsPage() {
       updated_at: now,
     };
     const acknowledged = await builds.save(createDraft(copy), null);
+    trackEvent('build_start', { method: 'copy' });
     if (acknowledged.cacheWarning) {
       const recovery = { build: acknowledged.build, warning: acknowledged.cacheWarning };
       setRecoveryCopies((copies) => [...copies, recovery]);
@@ -181,6 +185,7 @@ export default function MyBuildsPage() {
       exportFileName(stored.build),
       JSON.stringify(exportBuild(stored.build, mode), null, 2) + '\n',
     );
+    trackEvent('build_export', { file_format: 'json' });
     toast('Saved build exported.');
   };
 
@@ -241,6 +246,7 @@ export default function MyBuildsPage() {
               type="button"
               onClick={() => {
                 startNew();
+                trackEvent('build_start', { method: 'blank' });
                 void navigate('/builder');
                 toast('New blank build created.');
               }}
@@ -285,12 +291,13 @@ export default function MyBuildsPage() {
               <button
                 className="btn btn-outline btn-small"
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   download(
                     exportFileName(build),
                     JSON.stringify(exportBuild(build, mode), null, 2) + '\n',
-                  )
-                }
+                  );
+                  trackEvent('build_export', { file_format: 'json' });
+                }}
               >
                 Export recovery JSON for {build.name}
               </button>

@@ -18,6 +18,7 @@ import { LAYERS } from '../lib/layers';
 import { Icon } from '../components/icon';
 import { Loading, useToast } from '../components/feedback';
 import { PageHeader } from '../components/layout';
+import { trackEvent } from '../lib/analytics';
 
 /**
  * Kicker copy for the four demo starters, mirroring the mock's per-template labels. Keyed by the
@@ -97,6 +98,7 @@ function TemplateCard({ starter, index }: { starter: Starter; index: number }) {
           type="button"
           onClick={() => {
             startNew(starter.build(), starter.title);
+            trackEvent('build_start', { method: 'starter', starter_id: starter.id });
             void navigate('/builder');
             toast(`${displayTitle(starter)} loaded. Swap any component to customize.`);
           }}
@@ -180,6 +182,7 @@ export default function TemplatesPage() {
             type="button"
             onClick={() => {
               startNew();
+              trackEvent('build_start', { method: 'blank' });
               void navigate('/builder');
               toast('New blank build created.');
             }}

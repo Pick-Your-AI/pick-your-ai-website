@@ -15,6 +15,7 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       'public/theme-init.js',
+      'public/analytics.js',
     ],
   },
   {

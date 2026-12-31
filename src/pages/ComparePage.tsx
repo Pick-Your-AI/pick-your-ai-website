@@ -43,6 +43,7 @@ import { Icon } from '../components/icon';
 import { CompatChip, Money, PartsHead } from '../components/parts';
 import { OutcomeBadge, type Outcome } from '../components/status';
 import { costHeadline, formatMoney } from '../features/builder/analysis';
+import { trackEvent } from '../lib/analytics';
 
 const SLOTS = 3;
 const DEFAULT_TIER: Tier = 'T1';
@@ -239,6 +240,11 @@ function ComponentCompare() {
     apply((build) => addOrReplace(build, item, catalogById), `Added ${item.name} from compare`, [
       item.kind,
     ]);
+    trackEvent('component_add', {
+      method: 'compare',
+      component_kind: item.kind,
+      component_id: item.id,
+    });
     toast(`${item.name} applied to your stack.`);
   };
 

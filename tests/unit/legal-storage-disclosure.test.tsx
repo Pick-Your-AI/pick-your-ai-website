@@ -74,7 +74,8 @@ describe('privacy notice matches supported storage and transport configurations'
     const notice = showNotice(providers);
     expect(notice).toHaveTextContent(/builds.*saved in this browser/i);
     expect(notice).toHaveTextContent(/typefaces are self-hosted/i);
-    expect(notice).toHaveTextContent(/no analytics, advertising or third-party scripts/i);
+    expect(notice).toHaveTextContent(/Google Analytics through Google Tag Manager/i);
+    expect(notice).toHaveTextContent(/share link load no analytics/i);
   });
 
   it('discloses analysis metadata sent in HTTP mode even with local build storage', async () => {

@@ -6,6 +6,7 @@ import { useData } from '../app/data-context';
 import { STARTERS, type Starter } from '../data/fixture/starters';
 import { SyntheticBadge } from '../components/status';
 import { AsciiStack } from '../components/AsciiStack';
+import { trackEvent } from '../lib/analytics';
 
 function Hero() {
   const { startNew } = useBuilder();
@@ -35,6 +36,7 @@ function Hero() {
             className="btn-primary hero-start"
             onClick={() => {
               startNew();
+              trackEvent('build_start', { method: 'blank' });
               void navigate('/builder');
             }}
           >
@@ -133,6 +135,7 @@ function StarterCard({ starter, index }: { starter: Starter; index: number }) {
         className="starter-open"
         onClick={() => {
           startNew(starter.build(), starter.title);
+          trackEvent('build_start', { method: 'starter', starter_id: starter.id });
           void navigate('/builder');
         }}
       >

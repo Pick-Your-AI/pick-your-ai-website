@@ -57,6 +57,7 @@ import { ObjectivesForm } from './ObjectivesForm';
 import { SettingsForm } from './SettingsForm';
 import { BuilderLoading, BUILDER_DESCRIPTION } from './BuilderLoading';
 import { FirstRunPanel, LayerRail } from './FirstRunPanel';
+import { trackEvent } from '../../lib/analytics';
 
 function GroupRow({
   tier,
@@ -464,6 +465,7 @@ export default function BuilderPage() {
       return;
     }
     download(exportFileName(build), JSON.stringify(exportBuild(build, mode), null, 2) + '\n');
+    trackEvent('build_export', { file_format: 'json' });
     toast('Configuration exported as JSON.');
   };
 
@@ -483,6 +485,7 @@ export default function BuilderPage() {
     }
     try {
       await navigator.clipboard.writeText(url);
+      trackEvent('share', { method: 'copy_link', content_type: 'build' });
       toast('Share link copied. The build travels in the link itself (after #).');
     } catch {
       toast('Could not copy the link. Use Export instead.');
@@ -643,6 +646,7 @@ export default function BuilderPage() {
               className="pbtn"
               onClick={() => {
                 startNew();
+                trackEvent('build_start', { method: 'blank' });
                 toast('New blank build created.');
               }}
             >
@@ -775,6 +779,10 @@ export default function BuilderPage() {
             browseCount={catalog.data.items.length}
             onStarter={(template, starterName) => {
               startNew(template, starterName);
+              trackEvent('build_start', {
+                method: 'starter',
+                starter_id: template.id.replace('build.starter.', ''),
+              });
               toast(`${starterName} opened. Change anything you like.`);
             }}
             onBlank={() => void navigate(firstMissingPath ?? '/catalog')}

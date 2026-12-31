@@ -35,6 +35,7 @@ import {
   nextAction,
   overall,
 } from '../features/builder/analysis';
+import { trackEvent } from '../lib/analytics';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
@@ -131,12 +132,13 @@ export default function BuildSummaryPage() {
             className="btn btn-outline btn-small"
             disabled={Boolean(exportProblem)}
             aria-describedby={exportProblem ? 'export-problem' : undefined}
-            onClick={() =>
+            onClick={() => {
               download(
                 exportFileName(build),
                 JSON.stringify(exportBuild(build, mode), null, 2) + '\n',
-              )
-            }
+              );
+              trackEvent('build_export', { file_format: 'json' });
+            }}
           >
             <Icon name="download" /> Export JSON
           </button>
@@ -144,13 +146,14 @@ export default function BuildSummaryPage() {
             type="button"
             className="btn btn-outline btn-small"
             disabled={!build.selections.length}
-            onClick={() =>
+            onClick={() => {
               download(
                 exportFileName(build).replace(/\.json$/, '.md'),
                 buildMarkdown(build, byId),
                 'text/markdown',
-              )
-            }
+              );
+              trackEvent('build_export', { file_format: 'markdown' });
+            }}
           >
             <Icon name="download" /> Export Markdown
           </button>
