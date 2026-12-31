@@ -51,6 +51,15 @@ html.light {
  * before the editor module loads. Catalog and compare also import it; Vite deduplicates the CSS.
  */
 
+/*
+ * Main buttons are pill-shaped, as in the mobile app, so both products share one button. The compact
+ * `.pbtn` buttons in dense.css keep their square corners because they sit inside table rows.
+ */
+.btn,
+.btn-small {
+  border-radius: var(--radius-pill);
+}
+
 /* The theme class is applied to <html> before first paint (see public/theme-init.js). */
 html.light {
   color-scheme: light;
