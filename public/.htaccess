@@ -93,7 +93,7 @@ AddType image/svg+xml .svg
 
   # Security headers. No inline scripts (theme-init.js is an external file). Request CSP changes
   # as docs/operations/release-procedure.md#changing-a-security-header-or-the-csp describes.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://crm.pickyour.ai https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://bridge.pickyour.ai https://crm.pickyour.ai https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self'; connect-src 'self' https://bridge.pickyour.ai https://crm.pickyour.ai https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://crm.pickyour.ai https://www.googletagmanager.com; style-src 'self'; img-src 'self' data: https://bridge.pickyour.ai https://crm.pickyour.ai https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self'; connect-src 'self' https://bridge.pickyour.ai https://crm.pickyour.ai https://www.googletagmanager.com https://*.google-analytics.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
