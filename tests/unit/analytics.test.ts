@@ -56,12 +56,22 @@ describe('Google Tag Manager loader', () => {
     expect(page.scripts).toHaveLength(1);
     const layer = page.layer();
     expect(layer[0]).toMatchObject({ 0: 'consent', 1: 'default' });
-    expect(layer[0]![2]).toMatchObject({ analytics_storage: 'denied', ad_storage: 'denied' });
+    expect(layer[0]![2]).toMatchObject({
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
     // The 27 EU states, IS, LI, NO, GB and CH.
     const regions =
       'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK';
     expect([...(layer[0]![2] as { region: string[] }).region].sort().join(' ')).toBe(regions);
-    expect(layer[1]![2]).toMatchObject({ analytics_storage: 'granted', ad_storage: 'denied' });
+    expect(layer[1]![2]).toMatchObject({
+      analytics_storage: 'granted',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
     expect(layer[1]![2]).not.toHaveProperty('region');
     expect(layer[2]).toMatchObject({ 0: 'set' });
     expect(layer[3]).toEqual({ page_location: 'https://pickyour.ai/', page_referrer: '' });
