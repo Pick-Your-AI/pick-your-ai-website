@@ -98,6 +98,19 @@ describe('Google Tag Manager loader', () => {
     });
   });
 
+  it('credits the page after a share link to the referrer the visitor arrived with', () => {
+    const page = open('https://pickyour.ai/shared#b1.private', 'https://mail.example/in?u=j');
+    page.window.pyaiAnalytics!.pageView({ event: 'page_view' });
+    expect(page.layer()).toEqual([]);
+    page.location.href = 'https://pickyour.ai/builder';
+    page.window.pyaiAnalytics!.pageView({ event: 'page_view' });
+    expect(page.layer().at(-1)).toMatchObject({
+      page_location: 'https://pickyour.ai/builder',
+      page_referrer: 'https://mail.example',
+    });
+    expect(JSON.stringify(page.layer())).not.toMatch(/private|u=j/);
+  });
+
   it('gives the GA4 script clean defaults before it loads and again on each route', () => {
     const page = open(
       'https://pickyour.ai/catalog?q=private&ct=abc',
