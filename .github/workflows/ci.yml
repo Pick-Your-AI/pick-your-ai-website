@@ -236,7 +236,7 @@ jobs:
     # Not part of ci-required until the warning period ends (pick-your-ai-brand-kit#22).
     # Pinned to the verified brand-kit hub commit SHA (brand-kit#48), with the same ref as
     # kit-ref.
-    uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@565eda4400e3b813a83e972c481a79468612d6d3 # main (brand-kit#48)
+    uses: Pick-Your-AI/pick-your-ai-brand-kit/.github/workflows/brand-check.yml@36dfcf3012d328e030a7bed55c434ea525e49982 # main (brand-kit#48)
     with:
       mode: warn
       kit-ref: 565eda4400e3b813a83e972c481a79468612d6d3
