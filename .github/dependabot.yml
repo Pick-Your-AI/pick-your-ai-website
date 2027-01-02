@@ -16,11 +16,17 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:
+      # Dependabot can't update these in contracts/GENERATED_INVENTORY.json, so in a shared group they block the rest.
+      contract-tooling:
+        patterns: [ajv, ajv-formats, json-schema-to-typescript, prettier]
+        update-types: [minor, patch]
       dev-tooling:
         dependency-type: development
+        exclude-patterns: [json-schema-to-typescript, prettier]
         update-types: [minor, patch]
       runtime:
         dependency-type: production
+        exclude-patterns: [ajv, ajv-formats]
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
