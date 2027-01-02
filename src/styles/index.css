@@ -395,6 +395,14 @@ html.light .builder-extras {
   grid-column: 1 / -1;
   margin-top: 4px;
 }
+/* The mock strips every link's underline; a link inside a sentence needs it to be found. */
+.hint-text a,
+.pnotice a:not(.pbtn),
+.pbox-note a,
+.pfinding-why a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .hint-text {
   margin: 5px 0 0;
   font-size: 11px;

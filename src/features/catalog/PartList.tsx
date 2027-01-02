@@ -476,6 +476,7 @@ export function PartList({
                   preventScrollReset
                   className={layer ? 'popt' : 'popt'}
                   to="/catalog"
+                  aria-current={layer ? undefined : 'true'}
                   style={{ fontWeight: layer ? 400 : 600 }}
                 >
                   All layers
@@ -486,6 +487,7 @@ export function PartList({
                     key={l.tier}
                     className="popt"
                     to={`/catalog?layer=${l.tier}`}
+                    aria-current={layer === l.tier ? 'true' : undefined}
                     style={{ fontWeight: layer === l.tier ? 600 : 400 }}
                   >
                     {l.tier} · {l.name}

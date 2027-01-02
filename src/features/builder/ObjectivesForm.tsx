@@ -1,5 +1,6 @@
 /* Build-level objectives and policy (contract build.schema.json `objectives` and `policy`). */
 import { useId, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { BuildSnapshot } from '../../contracts';
 import { DEMO_REGIONS } from '../../data/fixture/catalog';
 import { parseExactSafeInteger } from './numeric-input';
@@ -39,8 +40,9 @@ export function ObjectivesForm({
   const set = (k: string) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const formElement = e.currentTarget;
     const errs: Record<string, string> = {};
     if (!form.region?.trim()) errs.region = 'Region is required.';
     if (!/^[A-Z]{3}$/.test(form.currency ?? ''))
@@ -67,8 +69,12 @@ export function ObjectivesForm({
         (numeric as Record<string, unknown>)[n.key] = Number(exact);
       }
     }
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    // Rendered before the focus call, so the field is announced with its error message.
+    flushSync(() => setErrors(errs));
+    if (Object.keys(errs).length) {
+      formElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     onApply(
       {
         region: form.region!.trim(),

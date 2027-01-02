@@ -20,13 +20,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState('');
   const [visible, setVisible] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const frame = useRef<number | undefined>(undefined);
   const show = useCallback((next: string) => {
-    setMessage(next);
-    setVisible(true);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setVisible(false), 3100);
+    if (frame.current) cancelAnimationFrame(frame.current);
+    // A live region is read out when its text changes. Emptying it first makes a repeated message
+    // (a second refused export, say) a change too.
+    setMessage('');
+    frame.current = requestAnimationFrame(() => {
+      setMessage(next);
+      setVisible(true);
+    });
+    // Long enough to read: a refusal such as "Add at least 2 components…" is shown nowhere else.
+    timer.current = setTimeout(() => setVisible(false), Math.max(6000, next.length * 80));
   }, []);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (frame.current) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
   return (
     <ToastContext.Provider value={show}>
       {children}

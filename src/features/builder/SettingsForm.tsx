@@ -1,5 +1,6 @@
 /* Generic settings form driven by the contract selection schema ($defs/settings_<kind>). */
 import { useId, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { ComponentKind } from '../../contracts';
 import { type FieldDef, settingsFields } from '../../lib/schema-fields';
 import { DECIMAL_INPUT, parseExactSafeInteger } from './numeric-input';
@@ -84,8 +85,9 @@ export function SettingsForm({
     return <p className="muted">This component has no configurable settings in contract v1.</p>;
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const formElement = e.currentTarget;
     const patch: Values = {};
     const errs: Record<string, string> = {};
     for (const f of fields) {
@@ -95,8 +97,12 @@ export function SettingsForm({
       if (err) errs[f.key] = err;
       patch[f.key] = value;
     }
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    // Rendered before the focus call, so the field is announced with its error message.
+    flushSync(() => setErrors(errs));
+    if (Object.keys(errs).length) {
+      formElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     onApply(patch);
   };
 
