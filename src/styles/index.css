@@ -790,11 +790,13 @@ html.light .footer-description,
 html.light .directory-category,
 html.light .directory-column-head,
 html.light .directory-category-cell,
-html.light .compare-key {
+html.light .compare-key,
+html.light .template-type {
   color: var(--muted);
 }
 html.light .catalog-metric strong,
 html.light .footer-column h2,
+html.light .template-bottom,
 html.light .template-showcase-foot > span strong {
   color: var(--text);
 }
@@ -904,6 +906,17 @@ html.light .modal {
 }
 .template-icon.blue {
   --blue: var(--palette-blue-300);
+}
+/* Same for the accent on every fixed dark tile: the light theme's dark green vanishes there. */
+.tiny-counter,
+.float-chip,
+.template-icon,
+.catalog-ico,
+.working-symbol,
+.saved-card-brand,
+.template-node .node-box,
+.detail-note {
+  --accent: var(--palette-mint-300);
 }
 html.light .builder-shell .btn-primary,
 html.light .preview-panel .btn-primary,
