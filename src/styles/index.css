@@ -772,6 +772,13 @@ button.summary-item:hover {
 html.light button.summary-item:hover {
   background: #eaf2f0;
 }
+/* "Or start from scratch" creates a build, so it is a button; keep the mock's link look. */
+button.subtle-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
 
 /* ---------------------------------------------------------------------------------------------
  * Light theme contrast patch.

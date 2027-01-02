@@ -35,6 +35,28 @@ test('the landing call to action starts a blank build, not a preselected stack',
   expect(match?.[1], `expected 0 selections, status was: ${summary}`).toBe('0');
 });
 
+test('"Or start from scratch" opens a blank build and keeps the old one', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Provider-API support chat/ }).click();
+  const status = page.getByTestId('overall-status');
+  await expect(status).toContainText(/Selected\s*7/i);
+
+  // Leave right after a change, so the change must be saved too.
+  await page.getByRole('textbox', { name: 'Build name' }).fill('Support desk');
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: /Pick Your AI/ })
+    .click();
+  await page.getByText('Or start from scratch').click();
+
+  await expect(status).toContainText(/Selected\s*0/i);
+  await expect(page.getByRole('heading', { name: 'What are you building?' })).toBeVisible();
+
+  await page.getByRole('link', { name: /Save \/ history/ }).click();
+  const kept = page.locator('.saved-card', { hasText: 'Support desk' });
+  await expect(kept).toContainText('3 of 7 layers configured');
+});
+
 test('a starter build is still reachable as an explicit choice', async ({ page }) => {
   await page.goto('/templates');
   await page.waitForLoadState('networkidle');
