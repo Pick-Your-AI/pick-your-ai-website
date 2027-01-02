@@ -35,9 +35,12 @@ export function buildContext(
   const selectedKinds = new Set(active.map((s) => s.kind));
   const modeSel = primarySelection(build, 'deployment_mode');
   const modeItem = modeSel ? catalog.get(modeSel.catalog_item_id) : undefined;
+  // Refuse to read spec.mode across a version mismatch, matching evaluator.ts and freshness.ts.
   const mode =
-    modeItem?.kind === 'deployment_mode'
-      ? ((modeItem.spec as { mode: DeploymentModeValue }).mode ?? undefined)
+    modeSel &&
+    modeItem?.kind === 'deployment_mode' &&
+    modeItem.version === modeSel.catalog_item_version
+      ? ((modeItem.spec as { mode?: DeploymentModeValue }).mode ?? undefined)
       : undefined;
   const target = primarySelection(build, 'deployment_target');
   const env = target ? (target.settings as { environment?: string }).environment : undefined;
