@@ -76,6 +76,8 @@ export function Modal({
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Handled here, so the phone menu behind the dialog stays open.
+        e.preventDefault();
         onCloseRef.current();
         return;
       }
