@@ -54,7 +54,7 @@ export function worstOutcome(outcomes: Outcome[]): Outcome | null {
 export type VerdictValue = 'compatible' | 'incompatible' | 'unknown';
 
 export function VerdictBadge({ verdict }: { verdict: VerdictValue }) {
-  if (verdict === 'compatible') return <OutcomeBadge outcome="pass" label="No rule failures" />;
+  if (verdict === 'compatible') return <OutcomeBadge outcome="pass" label="No new rule failures" />;
   if (verdict === 'incompatible') return <OutcomeBadge outcome="fail" label="Incompatible" />;
   return <OutcomeBadge outcome="unknown" label="Unknown" />;
 }

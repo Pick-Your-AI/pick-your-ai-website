@@ -12,7 +12,13 @@ import { Link, useNavigate } from 'react-router';
 import type { BuildSnapshot, CostEstimate } from '../contracts';
 import { kindDef } from '../contracts';
 import { createDraft, newBuildId } from '../domain/build';
-import { canExport, exportBuild, exportFileName, importBuild } from '../domain/share';
+import {
+  MAX_IMPORT_BYTES,
+  canExport,
+  exportBuild,
+  exportFileName,
+  importBuild,
+} from '../domain/share';
 import type { SavedBuildSummary } from '../data/types';
 import { isDataError } from '../data/errors';
 import { useBuilder } from '../app/builder-context';
@@ -130,6 +136,11 @@ export default function MyBuildsPage() {
     if (!file) return;
     setImportError(null);
     setImportNotice(null);
+    // Checked before the file is read into memory.
+    if (file.size > MAX_IMPORT_BYTES) {
+      setImportError('Import failed: File is larger than 512 KB.');
+      return;
+    }
     const result = importBuild(await file.text(), mode);
     if (!result.ok) {
       setImportError(`Import failed: ${result.error}`);

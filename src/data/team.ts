@@ -7,7 +7,9 @@
  * is opened, so approvals appear without a redeploy.
  *
  * The payload is untrusted. Every field is checked, malformed cards are dropped one by one, only
- * http(s) links and https photos are kept, and text is rendered as text (never as HTML).
+ * http(s) links and https photos are kept, and text is rendered as text (never as HTML). A link is
+ * labelled with a site's name only when it points to that site, and the list and its text fields
+ * have size limits, so one response cannot fill the page.
  */
 import { DataError } from './errors';
 
@@ -39,6 +41,35 @@ export const LINK_LABELS: Record<LinkKey, string> = {
   website: 'Website',
   other: 'Link',
 };
+
+/**
+ * The hosts a named link may point to (the host itself or a subdomain). A link under one of these
+ * keys that points anywhere else is still shown, but as a plain "Link": the label "GitHub" on a
+ * link to another site would vouch for it.
+ */
+export const LINK_HOSTS: Partial<Record<LinkKey, readonly string[]>> = {
+  github: ['github.com'],
+  linkedin: ['linkedin.com'],
+  instagram: ['instagram.com'],
+  x: ['x.com', 'twitter.com'],
+  bluesky: ['bsky.app'],
+  youtube: ['youtube.com', 'youtu.be'],
+  tiktok: ['tiktok.com'],
+};
+
+/** Size limits for one response. Longer text is cut with an ellipsis; extra entries are dropped. */
+export const TEAM_LIMITS = {
+  members: 200,
+  id: 64,
+  name: 80,
+  role: 120,
+  bio: 600,
+  highlight: 300,
+  contributions: 8,
+  teams: 12,
+  team: 60,
+  url: 2048,
+} as const;
 
 export interface TeamMember {
   id: string;
@@ -72,9 +103,23 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const text = (v: unknown): string | null => (typeof v === 'string' ? v.trim() : null);
 
+/** Trimmed text cut to `max` characters, with an ellipsis when something was cut. */
+const clipped = (v: unknown, max: number): string | null => {
+  const value = text(v);
+  return value && value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
+};
+
+/** The label key a link may carry: its own when the host belongs to that site, otherwise `other`. */
+export function linkKeyFor(key: LinkKey, url: string): LinkKey {
+  const hosts = LINK_HOSTS[key];
+  if (!hosts) return key;
+  const host = new URL(url).hostname.toLowerCase();
+  return hosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`)) ? key : 'other';
+}
+
 /** Returns the URL when it parses as http(s), otherwise null. */
 export function safeHttpUrl(v: unknown, { httpsOnly = false } = {}): string | null {
-  if (typeof v !== 'string') return null;
+  if (typeof v !== 'string' || v.length > TEAM_LIMITS.url) return null;
   let url: URL;
   try {
     url = new URL(v);
@@ -98,27 +143,38 @@ export function parseMember(
   if (!isRecord(raw)) return null;
   if (raw.schemaVersion !== undefined && raw.schemaVersion !== TEAM_SCHEMA_VERSION) return null;
   const id = text(raw.id);
-  const name = text(raw.name);
-  if (!id || !name) return null;
-  const role = text(raw.role) ?? '';
-  const bio = text(raw.bio) ?? '';
+  const name = clipped(raw.name, TEAM_LIMITS.name);
+  if (!id || id.length > TEAM_LIMITS.id || !name) return null;
+  const role = clipped(raw.role, TEAM_LIMITS.role) ?? '';
+  const bio = clipped(raw.bio, TEAM_LIMITS.bio) ?? '';
 
   const h = isRecord(raw.highlights) ? raw.highlights : {};
   const contributions = Array.isArray(h.contributions)
-    ? h.contributions.map(text).filter((c): c is string => Boolean(c))
+    ? h.contributions
+        .map((c) => clipped(c, TEAM_LIMITS.highlight))
+        .filter((c): c is string => Boolean(c))
+        .slice(0, TEAM_LIMITS.contributions)
     : [];
-  const outside = text(h.outside) || undefined;
-  const funFact = text(h.funFact) || undefined;
+  const outside = clipped(h.outside, TEAM_LIMITS.highlight) || undefined;
+  const funFact = clipped(h.funFact, TEAM_LIMITS.highlight) || undefined;
 
   const teams = Array.isArray(raw.teams)
-    ? raw.teams.map(text).filter((t): t is string => Boolean(t))
+    ? raw.teams
+        .map((t) => clipped(t, TEAM_LIMITS.team))
+        .filter((t): t is string => Boolean(t))
+        .slice(0, TEAM_LIMITS.teams)
     : [];
 
   const links: TeamMember['links'] = [];
   if (isRecord(raw.links)) {
     for (const key of LINK_KEYS) {
       const url = safeHttpUrl(raw.links[key]);
-      if (url) links.push({ key, url });
+      if (!url) continue;
+      const label = linkKeyFor(key, url);
+      // The same address twice is listed once, under the name that belongs to it if one does.
+      const listed = links.find((l) => l.url === url);
+      if (!listed) links.push({ key: label, url });
+      else if (listed.key === 'other') listed.key = label;
     }
   }
 
@@ -148,7 +204,7 @@ export function parseTeamList(data: unknown, opts: { photoOrigin?: string } = {}
   const members: TeamMember[] = [];
   let skipped = 0;
   for (const raw of data.members) {
-    const m = parseMember(raw, opts);
+    const m = members.length < TEAM_LIMITS.members ? parseMember(raw, opts) : null;
     if (!m || seen.has(m.id)) {
       skipped++;
       continue;

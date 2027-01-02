@@ -140,7 +140,10 @@ Each card has `id`, `name`, `role`, `bio`, `highlights` (`contributions[]`, opti
 `funFact`), `teams[]`, `links` (any of `github`, `linkedin`, `instagram`, `x`, `bluesky`,
 `youtube`, `tiktok`, `website`, `other`) and `photo` (an absolute https URL, or `null`).
 `src/data/team.ts` validates the payload: an unknown `schemaVersion` is an error, malformed cards
-are skipped, only http(s) links and https photos are kept, and all text renders as text.
+are skipped, only http(s) links and https photos are kept, and all text renders as text. A link
+under a named key keeps that site's label only when it points to that site (`LINK_HOSTS`, the host
+or a subdomain); any other address is shown as a plain "Link". One response shows at most 200
+members, and long text is cut with an ellipsis (`TEAM_LIMITS`).
 
 | Variable            | Default                      |
 | ------------------- | ---------------------------- |

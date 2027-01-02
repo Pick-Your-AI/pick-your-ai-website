@@ -43,7 +43,7 @@ const ANCHORS: Record<string, RegExp[]> = {
   'term.website.compatibility_verdict': [
     /CompatibilityVerdict = 'compatible' \| 'incompatible' \| 'unknown'/,
     /compatibleOptions/,
-    /No rule failures/,
+    /No new rule failures/,
   ],
   'term.website.deployment_readiness': [/'blocked'/, /'needs_review'/],
   'term.website.on_unknown_policy': [/"on_unknown"/, /"defer"/],
