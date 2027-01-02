@@ -5,7 +5,8 @@
  * numbers, this module runs the real preview estimator (domain/cost.ts) over a one-item probe build
  * that shares the current build's objectives, policy and pricebook. The result is therefore exactly
  * what the estimate would charge for that item — including every billable meter — and it is
- * `Unknown`, never zero, when no applicable rate exists.
+ * `Unknown`, never zero, when no applicable rate exists or its usage cannot be projected; the row
+ * note then gives the estimator's reason.
  *
  * Two rules keep the row honest, because the aggregate estimator already models them:
  *  - a component can have several meters, so every line for the selection is summed. If any meter
@@ -17,7 +18,7 @@
  * Amounts are synthetic (see methodology → pricing).
  */
 import type { BuildSnapshot, CatalogItem, CostEstimate, Pricebook, Selection } from '../contracts';
-import { estimateCost } from '../domain/cost';
+import { estimateCost, isAmbiguousRateWarning, isRateWarning } from '../domain/cost';
 import { addOrReplace, defaultSettings } from '../domain/build';
 import { addDecimals } from '../domain/decimal';
 
@@ -91,6 +92,24 @@ function linesFor(estimate: CostEstimate, selectionId: string) {
   return estimate.line_items.filter((line) => line.selection_id === selectionId);
 }
 
+/**
+ * Why the estimator left meters of this selection unpriced. Rate problems (none applies, or more
+ * than one does) are summarised without rate ids; any other reason (no usage basis for a meter, a
+ * missing setting) is the estimator's own sentence, so the row never claims a rate is missing when
+ * the rate exists but nothing projects its usage.
+ */
+function unpricedReasons(estimate: CostEstimate, selectionId: string) {
+  const prefix = `${selectionId}: `;
+  const own = estimate.warnings
+    .filter((w) => w.startsWith(prefix))
+    .map((w) => w.slice(prefix.length));
+  const noRate = own.some((w) => isRateWarning(w) && !isAmbiguousRateWarning(w));
+  const other = [...new Set(own.filter((w) => !isRateWarning(w)))];
+  if (own.some(isAmbiguousRateWarning))
+    other.unshift(noRate ? 'Another meter has more than one.' : 'More than one demo rate applies.');
+  return { noRate, other };
+}
+
 /** Price one item; selected=null previews fresh settings instead of an existing selection. */
 export function itemPrice(
   item: CatalogItem,
@@ -110,6 +129,10 @@ export function itemPrice(
   const probe = probeBuild(item, build, catalog, selected);
   const selection = probe.selections[0];
   if (!selection) return { ...UNKNOWN, currency };
+  // An imported build can name any version, however long, so the note does not repeat it.
+  if (selection.catalog_item_version !== item.version) {
+    return { ...UNKNOWN, currency, note: 'The selected catalog version is unavailable.' };
+  }
 
   const estimate = estimateCost(probe, catalog, pricebook);
   const lines = linesFor(estimate, selection.id);
@@ -141,7 +164,13 @@ export function itemPrice(
     };
   }
 
-  if (!lines.length) return { ...UNKNOWN, currency };
+  const reasons = unpricedReasons(estimate, selection.id);
+  if (!lines.length) {
+    const note = reasons.other.length
+      ? [reasons.noRate ? `${UNKNOWN.note}.` : null, ...reasons.other].filter(Boolean).join(' ')
+      : UNKNOWN.note;
+    return { ...UNKNOWN, currency, note };
+  }
 
   // Every applicable meter is summed with the estimator's exact decimal semantics.
   const amount = addDecimals(
@@ -149,8 +178,15 @@ export function itemPrice(
     2,
   );
   const meters = lines.map((line) => line.meter.replace(/_/g, ' ')).join(', ');
+  // Always say a meter was left unpriced; the rate wording is only for a meter without a rate.
+  const unpricedWhy = [
+    reasons.noRate || !reasons.other.length
+      ? 'at least one meter has no applicable rate.'
+      : 'at least one meter was left unpriced.',
+    ...reasons.other,
+  ].join(' ');
   const note = unpriced
-    ? `Lower bound · ${lines.length} of this component's meters priced (${meters}); at least one meter has no applicable rate.`
+    ? `Lower bound · ${lines.length} of this component's meters priced (${meters}); ${unpricedWhy}`
     : `Example / ${estimate.period_days} days (${meters})`;
 
   return {
