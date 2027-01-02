@@ -53,8 +53,11 @@ interface BuilderApi {
     summary: string,
     changedKinds: ComponentKind[],
   ) => void;
-  /** Start a new build (optionally from a template build) and make it current. */
-  startNew: (template?: BuildSnapshot, name?: string) => void;
+  /**
+   * Start a new build (optionally from a template build) and make it current. A blank build is
+   * saved with its first change, or at once with `save`.
+   */
+  startNew: (template?: BuildSnapshot, name?: string, options?: { save?: boolean }) => void;
   open: (buildId: string) => Promise<void>;
   /** Restore an older revision's content as a new revision. */
   restore: (revision: number) => void;
@@ -69,9 +72,10 @@ function readCurrentId(): string | null {
     return null;
   }
 }
-function writeCurrentId(id: string) {
+function writeCurrentId(id: string | null) {
   try {
-    localStorage.setItem(CURRENT_KEY, id);
+    if (id) localStorage.setItem(CURRENT_KEY, id);
+    else localStorage.removeItem(CURRENT_KEY);
   } catch {
     /* storage unavailable: draft lives in memory only */
   }
@@ -191,7 +195,7 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
   );
 
   const startNew = useCallback<BuilderApi['startNew']>(
-    (template, name) => {
+    (template, name, options) => {
       // Claim the draft immediately so a slower initial load cannot replace it.
       touched.current = true;
       const request = ++navigation.current;
@@ -219,6 +223,18 @@ export function BuilderProvider({ children }: { children: ReactNode }) {
         setLastChange(null);
         activate(next, null);
         setReady(true);
+        /*
+         * As on a first visit, a blank build is not saved until something changes: saving one per
+         * click filled My Builds with empty stacks. It waits in the queue because the API store
+         * takes a new build only at revision 1. Until the first change no saved build is current, so
+         * a reload opens a blank canvas again and not the previous stack.
+         */
+        if (!template && !options?.save) {
+          saveSession.current!.queue.push(next);
+          writeCurrentId(null);
+          setSaveState({ status: 'idle' });
+          return;
+        }
         void persist(next);
       })();
     },

@@ -129,7 +129,7 @@ describe('builder persistence ordering', () => {
     const h = await harness();
     h.edit('Pending old edit');
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
-    act(() => h.result.current.startNew());
+    act(() => h.result.current.startNew(undefined, undefined, { save: true }));
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(2));
     const newId = h.result.current.draft!.build.id;
     expect(h.save.mock.calls[1]![1]).toBeNull();
@@ -138,6 +138,31 @@ describe('builder persistence ordering', () => {
     expect(h.result.current.saveState.status).toBe('saving');
     await h.finish(1);
     expect(localStorage.getItem('pyai.currentBuildId')).toBe(newId);
+    expect(h.result.current.saveState.status).toBe('saved');
+  });
+
+  it('saves a blank build with its first change, however often one is started', async () => {
+    const h = await harness();
+    act(() => h.result.current.startNew());
+    act(() => h.result.current.startNew());
+    const blank = h.result.current.draft!.build;
+    expect(blank.selections).toEqual([]);
+    expect(h.save).not.toHaveBeenCalled();
+    // A reload must open a blank canvas again, not the build that was open before.
+    expect(localStorage.getItem('pyai.currentBuildId')).toBeNull();
+
+    h.edit('First change');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    await h.finish(0);
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(2));
+    await h.finish(1);
+    expect(
+      h.save.mock.calls.map(([{ build }, expected]) => [build.id, build.revision, expected]),
+    ).toEqual([
+      [blank.id, 1, null],
+      [blank.id, 2, 1],
+    ]);
+    expect(localStorage.getItem('pyai.currentBuildId')).toBe(blank.id);
     expect(h.result.current.saveState.status).toBe('saved');
   });
 

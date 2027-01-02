@@ -179,7 +179,7 @@ export default function TemplatesPage() {
             className="btn btn-outline"
             type="button"
             onClick={() => {
-              startNew();
+              startNew(undefined, undefined, { save: true });
               void navigate('/builder');
               toast('New blank build created.');
             }}

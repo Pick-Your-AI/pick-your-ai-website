@@ -240,7 +240,7 @@ export default function MyBuildsPage() {
               className="btn btn-primary"
               type="button"
               onClick={() => {
-                startNew();
+                startNew(undefined, undefined, { save: true });
                 void navigate('/builder');
                 toast('New blank build created.');
               }}
