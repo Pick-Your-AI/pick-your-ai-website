@@ -48,20 +48,37 @@ export function compareScaled(a: ScaledDecimal, b: ScaledDecimal): -1 | 0 | 1 {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Formats a scaled decimal as a plain decimal string with `places` fraction digits (half-up). */
-export function formatScaled(v: ScaledDecimal, places = 2): string {
-  const negative = v < 0n;
-  let abs = negative ? -v : v;
-  const drop = 10n ** BigInt(SCALE - places);
-  abs = (abs + drop / 2n) / drop;
+function assertValidPlaces(places: number): void {
+  if (!Number.isSafeInteger(places) || places < 0) {
+    throw new RangeError(`Decimal places must be a non-negative integer, got: ${String(places)}`);
+  }
+}
+
+function formatAtScale(value: bigint, scale: number, places: number): string {
+  assertValidPlaces(places);
+  const negative = value < 0n;
+  let abs = negative ? -value : value;
+  if (places < scale) {
+    const drop = 10n ** BigInt(scale - places);
+    abs = (abs + drop / 2n) / drop;
+  } else if (places > scale) {
+    abs *= 10n ** BigInt(places - scale);
+  }
+  const sign = negative && abs > 0n ? '-' : '';
+  if (places === 0) return `${sign}${abs}`;
   const unit = 10n ** BigInt(places);
   const int = abs / unit;
   const frac = (abs % unit).toString().padStart(places, '0');
-  return `${negative ? '-' : ''}${int}${places > 0 ? `.${frac}` : ''}`;
+  return `${sign}${int}.${frac}`;
+}
+
+/** Formats a scaled decimal as a plain decimal string with `places` fraction digits (half away from zero). */
+export function formatScaled(v: ScaledDecimal, places = 2): string {
+  return formatAtScale(v, SCALE, places);
 }
 
 export function decimalString(value: string | number, places = 2): string {
-  const v = toScaled(typeof value === 'number' ? value : value);
+  const v = toScaled(value);
   if (v === null) throw new Error(`Not a decimal: ${String(value)}`);
   return formatScaled(v, places);
 }
@@ -70,7 +87,7 @@ export function multiplyDecimals(a: string, b: string, places = 2): string {
   const x = toScaled(a);
   const y = toScaled(b);
   if (x === null || y === null) throw new Error(`Not decimals: ${a}, ${b}`);
-  return formatScaled((x * y) / FACTOR, places);
+  return formatAtScale(x * y, SCALE * 2, places);
 }
 
 export function addDecimals(values: string[], places = 2): string {
