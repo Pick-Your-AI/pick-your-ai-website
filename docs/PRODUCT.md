@@ -25,18 +25,21 @@ The primary nav is **Builder** (with a selection count), Catalog, Compare, My Bu
 /catalog/:kind         Component selection: search, facets, sort, compatibility buckets, compare tray
 /catalog/:kind/:item   Component details: spec, dependencies, rules, cost context, evidence
 /compare               Components (?ids=), builds (?builds=), revisions (?revisions=)
+/templates             Starter stacks (demo) to open as an editable draft in the builder
 /summary               Printable build summary with cost breakdown
 /builds                My Builds (browser-local)
 /shared                Read-only shared build preview → import
 /methodology           Outcomes, invalidation, pricing, evidence, data mode, all rules and edges
 /about, /legal         Project context; privacy and terms
+/team                  Contributors and maintainers (profiles load from the Discord bot)
+/ascii-study           Study of the seven-layer stack diagram (not indexed)
 ```
 
 ## User journeys
 
 1. **Start from a starter.** Home, then _Open in builder_, gives a pre-filled demo stack. The user reviews its findings, swaps the model, sees the invalidation notice and new results, and exports or shares it.
 2. **Build from scratch.** The builder shows "Choose a workload", and the need badges then guide the user through T0 and T1. Picking a deployment mode turns T2 kinds into _Needed_ or _Not needed_. Optional tiers stay collapsed. The next-action hint names the next missing piece.
-3. **Choose with constraints.** On a selection page the compatibility filter hides incompatible options by default but still counts them. Unknown options form their own bucket, each with a "Why?" list of rules. The user filters by spec facets, compares up to four options, then adds one.
+3. **Choose with constraints.** On a selection page the compatibility filter hides incompatible options by default but still counts them. Unknown options form their own bucket, each with a "Why?" list of rules. The user filters by spec facets, compares up to three options, then adds one.
 4. **Resolve a conflict.** A lettered finding names the affected components and gives the reason and a suggested fix. The user replaces or configures a component, and the finding updates for the new revision.
 5. **Keep and share.** The draft autosaves locally. My Builds lists, opens, duplicates, exports and deletes builds. A share link carries the build in the URL fragment, and the recipient sees a read-only preview and can import it.
 6. **Compare.** The user compares two revisions to see what changed and how outcomes and cost moved, or compares two saved builds.
