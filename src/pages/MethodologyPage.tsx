@@ -5,8 +5,8 @@
  * here is read from the vendored baseline ruleset and its condition is rendered from the contract's
  * own expression AST, so nothing about a rule is invented by the website.
  */
-import { Fragment, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigationType } from 'react-router';
 import {
   BASELINE_GRAPH,
   BASELINE_RULESET,
@@ -179,6 +179,48 @@ const SECTIONS = [
   { id: 'data', label: 'Data & demo mode' },
   { id: 'limits', label: 'Known limitations' },
 ];
+
+const SECTION_IDS = new Set(SECTIONS.map((section) => section.id));
+
+function sectionIdFromHash(hash: string): string | null {
+  if (!hash.startsWith('#')) return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return null;
+  }
+  return SECTION_IDS.has(id) ? id : null;
+}
+
+function focusHeadingElement(heading: HTMLElement | null) {
+  if (!heading) return;
+  heading.setAttribute('tabindex', '-1');
+  heading.focus({ preventScroll: true });
+}
+
+function focusSectionHeading(id: string) {
+  focusHeadingElement(document.querySelector<HTMLElement>(`#${id} h2`));
+}
+
+function focusTocLinkOrTop(tocLink: HTMLAnchorElement | null | undefined) {
+  if (tocLink) {
+    tocLink.focus({ preventScroll: true });
+    if (document.activeElement === tocLink) return;
+  }
+  focusHeadingElement(document.querySelector<HTMLElement>('main h1'));
+}
+
+function isPlainActivation(event: MouseEvent) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
 
 function IssueLink({ n, children }: { n: number; children?: ReactNode }) {
   return (
@@ -612,6 +654,62 @@ function Limits() {
 }
 
 export default function MethodologyPage() {
+  const { search, hash, key } = useLocation();
+  const navigationType = useNavigationType();
+  const tocLinkRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const originByKeyRef = useRef(new Map<string, string>());
+  const pendingOriginRef = useRef<{ key: string; sectionId: string } | null>(null);
+  const lastLocationRef = useRef({ key, hash });
+
+  // Drive focus from location and hash changes so clicks, Enter, Back and Forward all keep focus
+  // aligned with the visible section or originating contents link.
+  useEffect(() => {
+    const previous = lastLocationRef.current;
+    const isInitialMount = previous.key === key && previous.hash === hash;
+    const previousSectionId = sectionIdFromHash(previous.hash);
+    const nextSectionId = sectionIdFromHash(hash);
+    lastLocationRef.current = { key, hash };
+
+    if (isInitialMount) {
+      if (!nextSectionId) return;
+      // RouteFocus runs after Outlet effects on route entry; move to the target section once it
+      // finishes unless the visitor already moved focus elsewhere (for example, the skip link).
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (cancelled) return;
+        const active = document.activeElement;
+        const mainHeading = document.querySelector<HTMLElement>('main h1');
+        if (active && active !== document.body && active !== mainHeading) return;
+        focusSectionHeading(nextSectionId);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const pendingOrigin = pendingOriginRef.current;
+    pendingOriginRef.current = null;
+    if (pendingOrigin && pendingOrigin.key === previous.key) {
+      originByKeyRef.current.set(previous.key, pendingOrigin.sectionId);
+    } else if (navigationType === 'PUSH') {
+      originByKeyRef.current.delete(previous.key);
+    }
+
+    if (nextSectionId) {
+      focusSectionHeading(nextSectionId);
+      return;
+    }
+
+    if (hash === '' && (previousSectionId !== null || originByKeyRef.current.has(key))) {
+      if (navigationType === 'POP') {
+        const originId = originByKeyRef.current.get(key) ?? previousSectionId;
+        focusTocLinkOrTop(originId ? tocLinkRefs.current.get(originId) : null);
+      } else {
+        focusHeadingElement(document.querySelector<HTMLElement>('main h1'));
+      }
+    }
+  }, [hash, key, navigationType]);
+
   return (
     <>
       <div className="page-masthead method-head">
@@ -644,10 +742,23 @@ export default function MethodologyPage() {
       <div className="container methodology-layout">
         <aside className="method-toc">
           <div className="eyebrow">ON THIS PAGE</div>
+          {/* Router links: after a plain `#` link, the router puts the old scroll position back. */}
           {SECTIONS.map((section) => (
-            <a href={`#${section.id}`} key={section.id}>
+            <Link
+              ref={(element) => {
+                if (element) tocLinkRefs.current.set(section.id, element);
+                else tocLinkRefs.current.delete(section.id);
+              }}
+              to={{ search, hash: `#${section.id}` }}
+              key={section.id}
+              onClick={(event) => {
+                if (isPlainActivation(event)) {
+                  pendingOriginRef.current = { key, sectionId: section.id };
+                }
+              }}
+            >
               {section.label}
-            </a>
+            </Link>
           ))}
           <div className="method-toc-note">
             <Icon name="shield" />
