@@ -8,17 +8,17 @@ Deployment branch policy: `main` only. Secrets are only readable by jobs that de
 |---|---|---|---|
 | `GODADDY_SSH_PRIVATE_KEY` | secret | OpenSSH private key of the hosting account owner (existing key, not rotated by this project) | `scripts/deploy/setup-ssh.sh` |
 | `GODADDY_SSH_KNOWN_HOSTS` | secret | Pinned `known_hosts` lines for the origin (ed25519, ecdsa and rsa) | `setup-ssh.sh` (`StrictHostKeyChecking yes`) |
-| `GODADDY_HOST` | variable | Origin IP address | `setup-ssh.sh` |
+| `GODADDY_HOST` | secret | Origin IP address | `setup-ssh.sh` |
 | `GODADDY_PORT` | variable | `22` | `setup-ssh.sh` |
-| `GODADDY_USERNAME` | variable | Hosting account name | `setup-ssh.sh` |
+| `GODADDY_USERNAME` | secret | Hosting account name | `setup-ssh.sh` |
 | `GODADDY_DEPLOY_PATH` | variable | `/home/<account>/public_html/pickyour.ai` | Documentation. `remote-release.sh` hard-codes and enforces the same path as a safety rail. |
 | `PRODUCTION_URL` | variable | `https://pickyour.ai` | `verify-live.sh`, environment URL, `e2e-live.yml` |
 
-This repository is public, so the origin address, account name and host key fingerprints are left out of these docs. Anyone with write access can read the variables with `gh variable list -e production`.
+This repository is public, so the origin address, account name and host key fingerprints are left out of these docs. The address and account name are secrets, so GitHub also hides them in workflow logs. Anyone with write access can list the remaining variables with `gh variable list -e production`.
 
 Rules:
 
-- Never print, `cat` or `echo` the key. `setup-ssh.sh` writes it with `umask 077` and the job deletes it in an `always()` step.
+- Never print, `cat` or `echo` the key, the origin address, the account name or the host name. `setup-ssh.sh` writes it with `umask 077` and the job deletes it in an `always()` step.
 - To rotate the key, the account owner adds the new public key in cPanel → SSH Access, updates the secret (`gh secret set GODADDY_SSH_PRIVATE_KEY -e production < key`), runs a redeploy, and then removes the old public key.
 - If the host key changes (server migration), re-pin it with `ssh-keyscan -t ed25519,ecdsa,rsa <host>`, compare the fingerprints out of band, and update `GODADDY_SSH_KNOWN_HOSTS`.
 

@@ -1,7 +1,7 @@
 /*
  * This repository is public. Its Markdown docs must not name the production origin's IP address
  * or the hosting account's home folder (`/home/<account>/...`), because both help an attacker go
- * around the Cloudflare edge. The real values live in the `production` environment variables
+ * around the Cloudflare edge. The real values live in the `production` environment secrets
  * (see docs/operations/environment-variables.md).
  *
  * This test reads every Markdown file in the repository and fails when it finds:
