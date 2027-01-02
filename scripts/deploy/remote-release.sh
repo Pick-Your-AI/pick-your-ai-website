@@ -92,6 +92,14 @@ PY
 }
 
 cmd="${1:-}"; shift || true
+# `activate <sha>@<live>` activates only while <live> (a sha, or `none`) is still the live release.
+# The deploy job passes what its order check saw; a rollback or a manual activation leaves it out.
+expected=""
+if [ "$cmd" = activate ] && [[ "${1:-}" == *@* ]]; then
+  expected="${1#*@}"
+  [[ "$expected" =~ ^(none|[0-9a-f]{40})$ ]] || die "activate: expected a full sha or 'none' after @, got '$expected'"
+  set -- "${1%%@*}" "${@:2}"
+fi
 case "$cmd" in
   prepare)
     need_sha "${1:-}"
@@ -121,6 +129,10 @@ case "$cmd" in
   activate)
     need_sha "${1:-}"; sha="$1"
     acquire_locks
+    if [ -n "$expected" ]; then
+      now="$(cat "$STATE/current" 2>/dev/null || true)"
+      [ "${now:-none}" = "$expected" ] || die "the live release is ${now:-none}, but the order check saw $expected; nothing was changed. Run the deploy again."
+    fi
     validate "$sha" >/dev/null
     cur="$(cat "$STATE/current" 2>/dev/null || true)"
     # Record what is live *before* touching the docroot, so `restore` returns to it even if
