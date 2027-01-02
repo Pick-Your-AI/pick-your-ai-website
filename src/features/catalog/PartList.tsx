@@ -609,7 +609,7 @@ export function PartList({
                         numeric={key === 'cost'}
                       />
                     ))}
-                    <th scope="col" className="num">
+                    <th scope="col" className="num" data-label="Add">
                       <span>Add</span>
                     </th>
                   </tr>

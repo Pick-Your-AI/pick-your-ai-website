@@ -1372,6 +1372,45 @@ html.light .pnotice-fail {
 
 /* ------------------------------------------------------------------ responsive ---------------- */
 
+/*
+ * Between the phone cards (<= 760 px) and a full-width page (>= 1440 px), a part list can be wider
+ * than its box, and its last column, Add, was cut off. Headings may wrap here, and Add stays in
+ * view while the rest scrolls.
+ */
+@media (width > 760px) and (width < 1440px) {
+  .pt-sort {
+    /* Leave room for the cost label beside Add on tablets. */
+    padding-inline: 6px;
+    white-space: normal;
+  }
+  .pt-sort svg {
+    flex: none;
+  }
+  .pt [data-label='Add'] {
+    position: sticky;
+    right: 0;
+  }
+  /* A heading with keyboard focus is never hidden under the pinned one. */
+  .pt thead th:focus-within {
+    z-index: 3;
+  }
+  /* A collapsed border does not move with a pinned cell, so the cell draws its own. */
+  .pt [data-label='Add']::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 -1px;
+    width: 1px;
+    background: var(--line);
+  }
+  /* The pinned cell hides what scrolls under it, in the colour of its row. */
+  .pt tbody tr {
+    background: var(--surface);
+  }
+  .pt td[data-label='Add'] {
+    background: inherit;
+  }
+}
+
 @media (max-width: 1080px) {
   .parts-cols {
     grid-template-columns: 1fr;
