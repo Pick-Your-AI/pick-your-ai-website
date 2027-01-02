@@ -84,6 +84,88 @@ describe('saved-build evaluation', () => {
     }
   });
 
+  it.each([
+    ['an empty stack', () => buildWith([])],
+    ['a stack with one pick', () => buildWith([['workload', 'support-chat']])],
+  ])('calls %s incomplete instead of in conflict', async (_name, scenario) => {
+    const { report, status } = await showBuild(scenario(), true);
+    expect(report.summary.failed).toBe(1);
+    const working = screen.getByText('IN PROGRESS').parentElement!;
+    for (const card of [status, working]) {
+      await waitFor(() => expect(card).toHaveTextContent('Incomplete (provisional)'));
+      expect(card).not.toHaveTextContent(/conflict/i);
+    }
+  });
+
+  it('keeps the unknown count next to Incomplete', async () => {
+    const { report, status } = await showBuild(buildWith([['model', 'aurora-large']]), true);
+    expect(report.summary.unknown).toBeGreaterThan(0);
+    const text = `Incomplete (provisional) · ${report.summary.unknown} unknown`;
+    await waitFor(() => expect(status).toHaveTextContent(text));
+    await waitFor(() =>
+      expect(screen.getByText('IN PROGRESS').parentElement!).toHaveTextContent(text),
+    );
+  });
+
+  it('still counts the conflicts when a stack has a real one and missing choices', async () => {
+    const build = contradictory();
+    build.selections = build.selections.filter((s) => s.kind !== 'context_policy');
+    const { report, status } = await showBuild(build, true);
+    expect(report.findings.find((f) => f.rule_id === 'rule.required.foundation')?.outcome).toBe(
+      'fail',
+    );
+    expect(report.summary.failed).toBeGreaterThan(1);
+    const working = screen.getByText('IN PROGRESS').parentElement!;
+    for (const card of [status, working]) {
+      await waitFor(() => expect(card).toHaveTextContent(`${report.summary.failed} conflicts`));
+      expect(card).not.toHaveTextContent('Incomplete');
+    }
+  });
+
+  it('keeps the original conflict count when the ruleset is unavailable', async () => {
+    const build = buildWith([['model', 'aurora-large']]);
+    vi.mocked(useBuilder).mockReturnValue({
+      draft: createDraft(build),
+      ready: true,
+      catalogById: new Map(),
+      lastChange: null,
+      saveState: { status: 'saved' },
+      apply: vi.fn(),
+      startNew: vi.fn(),
+      open: vi.fn(),
+      restore: vi.fn(),
+    });
+    const providers = createFixtureProviders({ now: () => NOW });
+    await providers.builds.save(createDraft(build), null);
+    const estimate = await providers.pricing.estimate(build);
+    const report = await providers.compatibility.evaluate(build, { costEstimate: estimate });
+    expect(report.summary.failed).toBe(1);
+    expect(report.summary.unknown).toBeGreaterThan(0);
+    vi.spyOn(providers.compatibility, 'evaluate').mockResolvedValue(report);
+    vi.spyOn(providers.catalog, 'getRuleset').mockRejectedValue(new Error('ruleset unavailable'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DataContext.Provider value={providers}>
+          <MemoryRouter>
+            <ToastProvider>
+              <MyBuildsPage />
+            </ToastProvider>
+          </MemoryRouter>
+        </DataContext.Provider>
+      </QueryClientProvider>,
+    );
+    const card = await screen.findByRole('article');
+    const status = within(card).getByText('DEMO VALIDATION').parentElement!;
+    const working = screen.getByText('IN PROGRESS').parentElement!;
+    const expected = `${report.summary.failed} conflict · ${report.summary.unknown} unknown`;
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    for (const place of [status, working]) {
+      await waitFor(() => expect(place).toHaveTextContent(expected));
+      expect(place).not.toHaveTextContent('Incomplete');
+    }
+  });
+
   it('shows a clean status only when no checks failed or remain unknown', async () => {
     const { report, status } = await showBuild(apiChat(), true);
     expect(report.summary.failed).toBe(0);
