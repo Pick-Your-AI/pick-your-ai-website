@@ -91,3 +91,21 @@ export function specChips(item: CatalogItem, max = 3): string[] {
   }
   return chips;
 }
+
+/**
+ * Returns the normalized URL when `uri` parses as an `http:` or `https:` URL, or `null` for
+ * missing, malformed, relative, or non-HTTP(S) schemes (such as `javascript:`, `data:`,
+ * `vbscript:`, or `file:`).
+ */
+export function safeSourceUrl(uri: string | undefined): string | null {
+  if (typeof uri !== 'string') return null;
+  const trimmed = uri.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+}
