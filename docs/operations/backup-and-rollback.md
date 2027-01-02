@@ -4,7 +4,7 @@
 
 | Item | Where | Retention |
 |---|---|---|
-| Release directories (complete `dist/` per commit) | `~/pickyour-releases/<sha>/` on the host | 5 newest, plus current and previous (never pruned) |
+| Release directories (complete `dist/` per commit) | `~/pickyour-releases/<sha>/` on the host | 5 newest, plus current, previous and the restore target (never pruned) |
 | Docroot snapshot before every activation | `~/pickyour-releases/backups/docroot-<UTC>.tgz` | 5 newest |
 | Build artifacts | GitHub Actions artifact `site-dist` per CI run | 14 days |
 | Source | Git history on `main` (force-push and deletion blocked by ruleset) | Permanent |
@@ -14,7 +14,10 @@
 
 ## Automatic restore
 
-If **Activate** recorded `.state/restore` (`started == '1'`) or succeeded and a later step fails in a deploy or rollback run, the workflow runs `remote-release.sh restore`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. If **Activate** fails before reaching `.state/restore` (for example on an SSH or lock timeout), `restore` is skipped so production is not rolled back an extra release. The run still ends red, so the failure is visible.
+If **Activate** recorded `.state/restore` (`started == '1'`) or succeeded and a later step fails in a deploy or rollback run, the workflow runs `remote-release.sh restore <run id>-<attempt>`. That returns the docroot to the release recorded in `.state/restore`, which is whatever was live when the activation began. If **Activate** fails before reaching `.state/restore` (for example on an SSH or lock timeout), `restore` is skipped so production is not rolled back an extra release. The run still ends red, so the failure is visible.
+
+- The id is a second guard. If the activation with that id did not write the restore point on file, `restore` changes nothing and logs `restore skipped`. It does not fall back to the restore point left by an earlier deploy.
+- If the release named in `.state/restore` is no longer on the host, or that file is missing, damaged or does not match the id, `restore` exits non-zero and leaves the docroot as it is. Roll back by SHA instead, as described below. Only a first deploy into an empty docroot, recorded as `none`, restores to the empty docroot.
 
 ## Rolling back (recommended path)
 
